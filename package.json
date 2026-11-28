@@ -51,7 +51,8 @@
     "tailwindcss": "^4.1.12",
     "three": "^0.187.0",
     "tslib": "^2.3.0",
-    "typescript": "~5.9.2"
+    "typescript": "~5.9.2",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "jsdom": "^31.0.1",

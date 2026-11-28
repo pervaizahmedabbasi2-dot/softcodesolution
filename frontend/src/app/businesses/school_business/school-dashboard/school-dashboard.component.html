@@ -1092,169 +1092,672 @@
           </div>
 
           <!-- Stage-Wise Operations has its dedicated 'stage_wise' tab and Principal Fee Cashiering is dedicated under 'finance' -> 'cashiering' -->
-          <!-- 3. CHARTS ROW: MONTHLY FEE COLLECTION & STUDENTS BY CLASS -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <!-- Left Chart: Monthly Fee Collection -->
-            <div class="apple-card rounded-2xl p-4 sm:p-5 scs-surface-3d space-y-4 min-w-0 overflow-hidden">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex items-center gap-2 min-w-0">
-                  <lucide-icon [name]="'trending-up'" class="w-4 h-4 text-indigo-600 shrink-0"></lucide-icon>
-                  <h3 class="font-bold text-slate-900 text-sm tracking-tight">Monthly Fee Collection</h3>
-                </div>
-                <button (click)="openFinancialMonitoring()" class="text-[11px] font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer flex items-center gap-1 shrink-0">
-                  <span>Live Cash Flow &amp; Charts</span>
-                  <lucide-icon [name]="'arrow-up-right'" class="w-3.5 h-3.5"></lucide-icon>
-                </button>
-              </div>
-
-              <!-- Bar Chart Visual (Refined Enterprise Indigo/Slate Gradient) -->
-              <div class="pt-6 pb-3 px-2.5 sm:px-4 flex items-end justify-around gap-2.5 sm:gap-5 h-52 bg-white rounded-xl border border-slate-100 overflow-x-auto custom-scrollbar">
-                @for (col of monthlyFeeChartData; track col.month) {
-                  <div class="flex flex-col items-center gap-2 flex-1 min-w-[52px] h-full justify-end group">
-                    <span class="text-[10px] font-bold text-slate-700 bg-white border border-slate-200/80 px-1.5 sm:px-2 py-0.5 rounded-md shadow-2xs tabular-nums whitespace-nowrap group-hover:border-indigo-200 transition-colors">PKR {{ col.label }}</span>
-                    <div class="w-10 sm:w-14 bg-gradient-to-t from-emerald-600 via-teal-500 to-emerald-400 rounded-t-lg transition-all duration-300 hover:brightness-110 shadow-xs" [style.height.%]="col.heightPct"></div>
-                    <span class="text-[11px] font-semibold text-slate-500">{{ col.month }}</span>
+          <!-- 3. EXECUTIVE ANALYTICS ROW: MONTHLY FEE COLLECTION & STUDENTS BY CLASS -->
+          @let feeExec = monthlyFeeExecutiveChart;
+          @let activeFeeMonth = selectedFeeMonthDetail;
+          @let classStats = studentsByClassAnalytics;
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+            <!-- Left Chart (7 cols): Monthly Fee Collection & Cash Flow Trajectory -->
+            <div class="xl:col-span-7 apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d flex flex-col justify-between space-y-4 min-w-0 overflow-hidden">
+              <!-- Card Header & Interactive Controls -->
+              <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div class="space-y-1 min-w-0">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-emerald-600 shrink-0">analytics</mat-icon>
+                    <h3 class="font-bold text-slate-950 text-base tracking-tight truncate">Monthly Fee Collection</h3>
                   </div>
-                }
-              </div>
-            </div>
-
-            <!-- Right Chart: Students by Class -->
-            <div class="apple-card rounded-2xl p-4 sm:p-5 scs-surface-3d space-y-4 min-w-0 overflow-hidden">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex items-center gap-2">
-                  <lucide-icon [name]="'pie-chart'" class="w-4 h-4 text-slate-700"></lucide-icon>
-                  <h3 class="font-bold text-slate-900 text-sm tracking-tight">Students by Class</h3>
+                  <div class="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
+                    <span>{{ feeChartMode === 'collection' ? 'Collected vs Pending Target' : 'Fee Inflow vs Operating Expense' }}</span>
+                    <span aria-hidden="true">·</span>
+                    <span class="truncate">{{ activeScopeSummaryLabel }}</span>
+                  </div>
                 </div>
-                <span class="text-xs font-semibold text-slate-500">Total: <strong class="text-slate-900 font-bold">{{ liveEnrolledCount }}</strong> Enrolled</span>
+
+                <div class="flex items-center gap-2 flex-wrap shrink-0">
+                  <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 text-[11px] font-semibold">
+                    <button type="button" (click)="feeChartMode = 'collection'"
+                      class="px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                      [class]="feeChartMode === 'collection' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+                      Collection
+                    </button>
+                    <button type="button" (click)="feeChartMode = 'cashflow'"
+                      class="px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                      [class]="feeChartMode === 'cashflow' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+                      Cash Flow
+                    </button>
+                  </div>
+
+                  <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 text-[11px] font-semibold">
+                    <button type="button" (click)="feeChartRange = '3M'; selectedFeeMonthIndex = null"
+                      class="px-2 py-1 rounded-md transition-colors cursor-pointer"
+                      [class]="feeChartRange === '3M' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+                      3M
+                    </button>
+                    <button type="button" (click)="feeChartRange = '6M'; selectedFeeMonthIndex = null"
+                      class="px-2 py-1 rounded-md transition-colors cursor-pointer"
+                      [class]="feeChartRange === '6M' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+                      6M
+                    </button>
+                  </div>
+
+                  <button type="button" (click)="openFinancialMonitoring()"
+                    class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap">
+                    <span>Live Cash Flow &amp; Charts</span>
+                    <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">north_east</mat-icon>
+                  </button>
+                </div>
               </div>
 
-              <!-- Horizontal Progress Bars -->
-              <div class="space-y-2.5 max-h-52 overflow-y-auto custom-scrollbar pr-1">
-                @for (cls of studentsByClassDistribution; track cls.grade) {
-                  <div>
-                    <div class="flex items-center justify-between text-xs font-semibold mb-1">
-                      <span class="text-slate-700 text-[11px]">{{ cls.grade }}</span>
-                      <span class="text-slate-500 text-[11px] font-bold tabular-nums">{{ cls.count }}</span>
+              <!-- Headline KPI Telemetry Strip (Unboxed Tabular Numerals) -->
+              @if (activeFeeMonth) {
+                <div class="grid grid-cols-3 gap-4 py-3 border-y border-slate-100 tabular-nums">
+                  <div class="min-w-0">
+                    <span class="text-[11px] font-medium text-slate-500 block truncate">{{ activeFeeMonth.fullLabel }} Collected</span>
+                    <div class="flex items-baseline gap-2 flex-wrap mt-0.5">
+                      <span class="text-base sm:text-lg font-extrabold text-slate-950 tracking-tight">PKR {{ formatCurrency(activeFeeMonth.collected) }}</span>
+                      @if (activeFeeMonth.momDeltaPct !== 0) {
+                        <span class="text-[11px] font-bold" [class]="activeFeeMonth.momDeltaPct > 0 ? 'text-emerald-700' : 'text-rose-600'">
+                          {{ activeFeeMonth.momDeltaPct > 0 ? '+' : '' }}{{ activeFeeMonth.momDeltaPct }}%
+                        </span>
+                      }
                     </div>
-                    <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                      <div class="h-full rounded-full transition-all duration-500" [class]="cls.color" [style.width.%]="(cls.count / 50) * 100"></div>
-                    </div>
                   </div>
-                }
-              </div>
-            </div>
-          </div>
-
-          <!-- 4. SPLIT TABLES: TOP FEE DEFAULTERS & RECENT PAYMENTS (Exact Match to Image) -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <!-- Left Table: Top Fee Defaulters -->
-            <div class="apple-card rounded-2xl p-4 sm:p-5 scs-surface-3d space-y-3 min-w-0 overflow-hidden">
-              <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-                <div class="flex items-center gap-2">
-                  <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-                  <h3 class="font-bold text-slate-900 text-sm tracking-tight">Top Fee Defaulters</h3>
-                </div>
-                <button (click)="viewAllDefaulters()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 hover:underline cursor-pointer">
-                  View All
-                </button>
-              </div>
-
-              <div class="overflow-x-auto">
-                <table appSchoolTable="owner_overview_defaulters" tableTitle="Top Fee Defaulters" class="w-full text-left text-xs">
-                  <thead>
-                    <tr class="text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100">
-                      <th class="pb-2">STUDENT</th>
-                      <th class="pb-2">CLASS</th>
-                      <th class="pb-2">DUE</th>
-                      <th class="pb-2 text-right">ACTION</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100 font-semibold">
-                    @for (d of defaulters.slice(0, 4); track d.id) {
-                      <tr [attr.data-row-key]="d.id" class="hover:bg-slate-50/80 transition-colors">
-                        <td class="py-2.5 text-slate-900 font-bold">{{ d.name }}</td>
-                        <td class="py-2.5 text-slate-500">{{ d.grade }}</td>
-                        <td class="py-2.5 text-rose-600 tabular-nums font-bold">PKR {{ formatCurrency((d.feeAmount || d.amount)) }}</td>
-                        <td class="py-2.5 text-right">
-                          <button (click)="openQuickFeeModal(d)" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[10px] cursor-pointer inline-flex items-center gap-1 shadow-2xs active:scale-95 transition-colors">
-                            <lucide-icon [name]="'zap'" class="w-3 h-3 text-amber-200"></lucide-icon>
-                            <span>Collect</span>
-                          </button>
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- Right Table: Recent Payments -->
-            <div class="apple-card rounded-2xl p-4 sm:p-5 scs-surface-3d space-y-3 min-w-0 overflow-hidden">
-              <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-                <div class="flex items-center gap-2">
-                  <lucide-icon [name]="'clock'" class="w-4 h-4 text-slate-700"></lucide-icon>
-                  <h3 class="font-bold text-slate-900 text-sm tracking-tight">Recent Payments</h3>
-                </div>
-                <button (click)="viewAllPayments()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 hover:underline cursor-pointer">
-                  View All
-                </button>
-              </div>
-
-              <div class="overflow-x-auto">
-                <table appSchoolTable="owner_overview_recent_payments" tableTitle="Recent Payments" class="w-full text-left text-xs">
-                  <thead>
-                    <tr class="text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100">
-                      <th class="pb-2">RECEIPT</th>
-                      <th class="pb-2">STUDENT</th>
-                      <th class="pb-2 text-right">AMOUNT</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100 font-semibold">
-                    @for (p of recentPayments.slice(0, 4); track p.receiptNo) {
-                      <tr [attr.data-row-key]="p.receiptNo" class="hover:bg-slate-50/80 transition-colors">
-                        <td class="py-2.5 text-slate-600 font-mono text-[11px] flex items-center gap-1.5">
-                          <span>{{ p.receiptNo }}</span>
-                          <button (click)="viewReceipt(p)" title="View Slip" class="text-slate-400 hover:text-indigo-600 cursor-pointer">
-                            <lucide-icon [name]="'receipt'" class="w-3.5 h-3.5"></lucide-icon>
-                          </button>
-                        </td>
-                        <td class="py-2.5 text-slate-900 font-bold">{{ p.studentName }}</td>
-                        <td class="py-2.5 text-right text-emerald-600 tabular-nums font-bold">PKR {{ formatCurrency(p.amount) }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <!-- 5. LATEST NOTICES (Exact from User Image) -->
-          <div class="apple-card rounded-2xl p-4 sm:p-5 scs-surface-3d space-y-3 min-w-0 overflow-hidden">
-            <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-              <div class="flex items-center gap-2">
-                <lucide-icon [name]="'bell'" class="w-4 h-4 text-amber-500 shrink-0"></lucide-icon>
-                <h3 class="font-black text-slate-900 text-sm">Latest Notices</h3>
-              </div>
-              <button (click)="openNoticeModal()" class="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer shrink-0">
-                Manage
-              </button>
-            </div>
-
-            <div class="space-y-2">
-              @for (ann of announcements.slice(0, 3); track ann.id) {
-                <div class="p-3 rounded-xl bg-white border border-slate-100 hover:bg-slate-50/70 transition-colors min-w-0">
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
-                    <h4 class="font-black text-slate-900 text-xs">{{ ann.title }}</h4>
-                    <span class="text-[10px] text-slate-400">{{ ann.target }} • {{ ann.date }}</span>
+                  <div class="min-w-0">
+                    <span class="text-[11px] font-medium text-slate-500 block truncate">
+                      {{ feeChartMode === 'collection' ? 'Monthly Tuition Roll' : 'Operating Expense' }}
+                    </span>
+                    <span class="text-base sm:text-lg font-extrabold tracking-tight block mt-0.5"
+                      [class]="feeChartMode === 'collection' ? 'text-slate-900' : 'text-rose-700'">
+                      PKR {{ formatCurrency(feeChartMode === 'collection' ? activeFeeMonth.target : activeFeeMonth.expense) }}
+                    </span>
                   </div>
-                  <p class="text-xs text-slate-600 mt-1 pl-4 break-words">{{ ann.content }}</p>
+                  <div class="min-w-0">
+                    <span class="text-[11px] font-medium text-slate-500 block truncate">
+                      {{ feeChartMode === 'collection' ? 'Recovery Rate' : 'Net Monthly Surplus' }}
+                    </span>
+                    <span class="text-base sm:text-lg font-extrabold tracking-tight block mt-0.5"
+                      [class]="feeChartMode === 'collection' ? 'text-emerald-700' : (activeFeeMonth.netFlow >= 0 ? 'text-emerald-700' : 'text-rose-700')">
+                      @if (feeChartMode === 'collection') {
+                        {{ activeFeeMonth.collectionRatePct }}%
+                      } @else {
+                        PKR {{ formatCurrency(activeFeeMonth.netFlow) }}
+                      }
+                    </span>
+                  </div>
                 </div>
               }
-              @if (announcements.length === 0) {
-                <div class="p-4 rounded-xl bg-slate-50/70 border border-dashed border-slate-200 text-center text-xs font-semibold text-slate-500">
-                  No active notices posted yet. Click Manage to broadcast a campus circular.
+
+              <!-- Bespoke SVG Combo Chart (Bars + Smooth Bezier Trajectory + Interactive Scrubbing) -->
+              <div class="w-full overflow-x-auto custom-scrollbar">
+                <svg [attr.viewBox]="feeExec.viewBox" class="w-full h-56 min-w-[440px] select-none" role="img" aria-label="Monthly fee collection and cash flow executive chart">
+                  <defs>
+                    <linearGradient id="execFeePaidGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#10b981"></stop>
+                      <stop offset="100%" stop-color="#047857"></stop>
+                    </linearGradient>
+                    <linearGradient id="execFeePaidDimGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#34d399" stop-opacity="0.78"></stop>
+                      <stop offset="100%" stop-color="#059669" stop-opacity="0.82"></stop>
+                    </linearGradient>
+                    <linearGradient id="execFeeExpenseGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#fb7185"></stop>
+                      <stop offset="100%" stop-color="#e11d48"></stop>
+                    </linearGradient>
+                  </defs>
+
+                  <!-- Y-Axis Hairline Gridlines & Tabular Labels -->
+                  @for (tk of feeExec.yTicks; track tk.y) {
+                    <line [attr.x1]="feeExec.padL" [attr.x2]="604" [attr.y1]="tk.y" [attr.y2]="tk.y"
+                      stroke="#e2e8f0" stroke-dasharray="3 3" stroke-width="1"></line>
+                    <text [attr.x]="feeExec.padL - 8" [attr.y]="tk.y + 3.5" text-anchor="end"
+                      fill="#64748b" font-size="10" font-weight="600" style="font-variant-numeric: tabular-nums">{{ tk.label }}</text>
+                  }
+
+                  <!-- Active Month Spotlight Column & Vertical Guide -->
+                  @for (b of feeExec.bars; track b.key) {
+                    @if (activeFeeMonth && activeFeeMonth.key === b.key) {
+                      <rect [attr.x]="b.slotX" [attr.y]="feeExec.padT" [attr.width]="b.slotW" [attr.height]="feeExec.plotH"
+                        rx="8" fill="#f1f5f9"></rect>
+                      <line [attr.x1]="b.cx" [attr.x2]="b.cx" [attr.y1]="feeExec.padT" [attr.y2]="feeExec.baselineY"
+                        stroke="#cbd5e1" stroke-dasharray="2 2" stroke-width="1"></line>
+                    }
+                  }
+
+                  <!-- Monthly Columns -->
+                  @for (b of feeExec.bars; track b.key) {
+                    @let isFocused = activeFeeMonth && activeFeeMonth.key === b.key;
+                    @if (feeChartMode === 'collection') {
+                      <!-- Pending Balance Segment (stacked top) -->
+                      @if (b.secH > 0) {
+                        <rect [attr.x]="b.secBarX" [attr.y]="b.secY" [attr.width]="b.secBarW" [attr.height]="b.secH"
+                          rx="4" [attr.fill]="isFocused ? '#fbbf24' : '#fde68a'" opacity="0.9"></rect>
+                      }
+                      <!-- Verified Collected Segment -->
+                      @if (b.primaryH > 0) {
+                        <rect [attr.x]="b.barX" [attr.y]="b.primaryY" [attr.width]="b.barW" [attr.height]="b.primaryH"
+                          rx="5" [attr.fill]="isFocused ? 'url(#execFeePaidGrad)' : 'url(#execFeePaidDimGrad)'"></rect>
+                      }
+                    } @else {
+                      <!-- Grouped Inflow vs Expense Columns -->
+                      @if (b.primaryH > 0) {
+                        <rect [attr.x]="b.barX" [attr.y]="b.primaryY" [attr.width]="b.barW" [attr.height]="b.primaryH"
+                          rx="4" fill="url(#execFeePaidGrad)"></rect>
+                      }
+                      @if (b.secH > 0) {
+                        <rect [attr.x]="b.secBarX" [attr.y]="b.secY" [attr.width]="b.secBarW" [attr.height]="b.secH"
+                          rx="4" fill="url(#execFeeExpenseGrad)" opacity="0.88"></rect>
+                      }
+                    }
+
+                    <!-- Column Value Label -->
+                    <text [attr.x]="b.cx" [attr.y]="b.valueLabelY" text-anchor="middle"
+                      [attr.fill]="isFocused ? '#0f172a' : '#475569'" font-size="10.5" [attr.font-weight]="isFocused ? '800' : '600'"
+                      style="font-variant-numeric: tabular-nums">{{ b.collectedCompact }}</text>
+
+                    <!-- X-Axis Month Label -->
+                    <text [attr.x]="b.cx" [attr.y]="feeExec.baselineY + 18" text-anchor="middle"
+                      [attr.fill]="isFocused ? '#0f172a' : '#64748b'" font-size="10.5" [attr.font-weight]="isFocused ? '800' : '600'"
+                      style="font-variant-numeric: tabular-nums">{{ b.label }}</text>
+                  }
+
+                  <!-- Smooth Target / Trajectory Curve Overlay -->
+                  @if (feeExec.targetLinePath && feeChartMode === 'collection') {
+                    <path [attr.d]="feeExec.targetLinePath" fill="none" stroke="#4f46e5" stroke-width="2" stroke-dasharray="5 3" stroke-linecap="round"></path>
+                    @for (b of feeExec.bars; track b.key) {
+                      <circle [attr.cx]="b.cx" [attr.cy]="b.targetY"
+                        [attr.r]="activeFeeMonth && activeFeeMonth.key === b.key ? 4.5 : 3"
+                        fill="#ffffff" stroke="#4f46e5" stroke-width="2"></circle>
+                    }
+                  } @else if (feeExec.collectedLinePath && feeChartMode === 'cashflow') {
+                    <path [attr.d]="feeExec.collectedLinePath" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round"></path>
+                    @for (b of feeExec.bars; track b.key) {
+                      <circle [attr.cx]="b.cx" [attr.cy]="b.primaryY"
+                        [attr.r]="activeFeeMonth && activeFeeMonth.key === b.key ? 4.5 : 3"
+                        fill="#ffffff" stroke="#0f172a" stroke-width="2"></circle>
+                    }
+                  }
+
+                  <!-- Interactive Column Hit Targets -->
+                  @for (b of feeExec.bars; track b.key) {
+                    <rect [attr.x]="b.slotX" [attr.y]="feeExec.padT" [attr.width]="b.slotW" [attr.height]="feeExec.plotH + 24"
+                      fill="transparent" class="cursor-pointer"
+                      (mouseenter)="selectedFeeMonthIndex = b.idx"
+                      (click)="selectedFeeMonthIndex = b.idx"></rect>
+                  }
+                </svg>
+              </div>
+
+              <!-- Legend & Active Month Breakdown Footer -->
+              <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] tabular-nums">
+                <div class="flex items-center gap-4 flex-wrap text-slate-600 font-medium">
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block"></span>
+                    <span>Collected</span>
+                  </span>
+                  @if (feeChartMode === 'collection') {
+                    <span class="inline-flex items-center gap-1.5">
+                      <span class="w-2.5 h-2.5 rounded-xs bg-amber-300 inline-block"></span>
+                      <span>Uncollected Gap</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1.5">
+                      <span class="w-3 h-0.5 bg-indigo-600 inline-block"></span>
+                      <span>Billed Target</span>
+                    </span>
+                  } @else {
+                    <span class="inline-flex items-center gap-1.5">
+                      <span class="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block"></span>
+                      <span>Operating Outflow</span>
+                    </span>
+                  }
+                </div>
+                @if (activeFeeMonth) {
+                  <div class="text-slate-600 font-semibold flex items-center gap-2 flex-wrap">
+                    <span>Pending: <strong class="text-amber-700">PKR {{ formatCurrency(activeFeeMonth.pending) }}</strong></span>
+                    <span class="text-slate-300" aria-hidden="true">·</span>
+                    <span>Receipts: <strong class="text-slate-900">{{ activeFeeMonth.receiptCount }}</strong></span>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <!-- Right Chart (5 cols): Students by Class & Fee Clearance Matrix -->
+            <div class="xl:col-span-5 apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d flex flex-col justify-between space-y-4 min-w-0 overflow-hidden">
+              <!-- Card Header -->
+              <div class="flex items-start justify-between gap-3">
+                <div class="space-y-1 min-w-0">
+                  <div class="flex items-center gap-2">
+                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-indigo-600 shrink-0">donut_large</mat-icon>
+                    <h3 class="font-bold text-slate-950 text-base tracking-tight truncate">Students by Class</h3>
+                  </div>
+                  <div class="flex items-center gap-2 text-xs text-slate-500 flex-wrap tabular-nums">
+                    <span>Total: <strong class="text-slate-900 font-bold">{{ liveEnrolledCount }}</strong> Enrolled</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{{ classStats.gradeCount }} Active Grades</span>
+                    <span aria-hidden="true">·</span>
+                    <span class="text-emerald-700 font-semibold">{{ classStats.feeClearancePct }}% Cleared</span>
+                  </div>
+                </div>
+
+                <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 text-[11px] font-semibold shrink-0">
+                  <button type="button" (click)="classChartViewMode = 'clearance'"
+                    class="px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                    [class]="classChartViewMode === 'clearance' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+                    Clearance
+                  </button>
+                  <button type="button" (click)="classChartViewMode = 'attendance'"
+                    class="px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                    [class]="classChartViewMode === 'attendance' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+                    Attendance
+                  </button>
+                </div>
+              </div>
+
+              <!-- Dual-Ring Academic Wing Donut + Cluster Summary -->
+              <div class="flex flex-col sm:flex-row items-center gap-4 py-2 border-y border-slate-100">
+                <div class="relative w-36 h-36 shrink-0">
+                  <svg viewBox="0 0 144 144" class="w-full h-full -rotate-90" role="img" aria-label="Students distribution by academic wing donut chart">
+                    <!-- Outer Track (Wing Composition) -->
+                    <circle cx="72" cy="72" r="54" fill="none" stroke="#f1f5f9" stroke-width="14"></circle>
+                    @for (cl of classStats.clusters; track cl.key) {
+                      <circle cx="72" cy="72" r="54" fill="none"
+                        [attr.stroke]="cl.color"
+                        [attr.stroke-width]="hoveredClassClusterIndex === cl.idx ? 17 : 14"
+                        [attr.stroke-dasharray]="cl.strokeDasharray"
+                        [attr.stroke-dashoffset]="cl.strokeDashoffset"
+                        [attr.opacity]="hoveredClassClusterIndex === null || hoveredClassClusterIndex === cl.idx ? 1 : 0.45"
+                        class="transition-all duration-200 cursor-pointer"
+                        (mouseenter)="hoveredClassClusterIndex = cl.idx"
+                        (mouseleave)="hoveredClassClusterIndex = null"></circle>
+                    }
+                    <!-- Inner Ring (Campus Fee Clearance Ratio) -->
+                    <circle cx="72" cy="72" r="38" fill="none" stroke="#f1f5f9" stroke-width="6"></circle>
+                    <circle cx="72" cy="72" r="38" fill="none" stroke="#10b981" stroke-width="6" stroke-linecap="round"
+                      [attr.stroke-dasharray]="classStats.innerPaidDash"></circle>
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-3">
+                    @if (hoveredClassClusterIndex !== null && classStats.clusters[hoveredClassClusterIndex]; as hovCl) {
+                      <span class="text-lg font-black text-slate-950 tabular-nums leading-none">{{ hovCl.count }}</span>
+                      <span class="text-[10px] font-bold text-slate-600 mt-1 leading-tight truncate max-w-[72px]">{{ hovCl.label }}</span>
+                      <span class="text-[10px] font-semibold text-indigo-700 tabular-nums">{{ hovCl.pct }}%</span>
+                    } @else {
+                      <span class="text-2xl font-black text-slate-950 tabular-nums leading-none">{{ liveEnrolledCount }}</span>
+                      <span class="text-[10px] font-semibold text-slate-500 mt-1">Enrolled</span>
+                    }
+                  </div>
+                </div>
+
+                <!-- Academic Stage Breakdown (Unboxed Tabular Grid) -->
+                <div class="flex-1 w-full space-y-2 text-xs tabular-nums">
+                  @for (cl of classStats.clusters; track cl.key) {
+                    <div class="flex items-center justify-between gap-2 py-0.5 rounded-md transition-colors cursor-pointer"
+                      [class.bg-slate-50]="hoveredClassClusterIndex === cl.idx"
+                      (mouseenter)="hoveredClassClusterIndex = cl.idx"
+                      (mouseleave)="hoveredClassClusterIndex = null">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-xs shrink-0" [class]="cl.dotClass"></span>
+                        <div class="min-w-0">
+                          <span class="font-semibold text-slate-800 block leading-tight truncate">{{ cl.label }}</span>
+                          <span class="text-[10px] text-slate-400 block leading-tight">{{ cl.range }}</span>
+                        </div>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <span class="font-bold text-slate-950">{{ cl.count }}</span>
+                        <span class="text-[11px] text-slate-400 ml-1.5">{{ cl.pct }}%</span>
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+
+              <!-- Complete All-Classes Proportional Distribution Ledger (100% Sum Match) -->
+              <div class="space-y-2 max-h-56 overflow-y-auto custom-scrollbar pr-1">
+                @if (classStats.classes.length === 0) {
+                  <div class="py-6 text-center text-xs text-slate-500">
+                    No enrolled students found in the active campus filter.
+                  </div>
+                } @else {
+                  @for (cls of classStats.classes; track cls.grade) {
+                    <button type="button"
+                      (click)="selectedClassGradeKey = selectedClassGradeKey === cls.grade ? null : cls.grade"
+                      class="w-full text-left py-1.5 px-2 -mx-2 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer block"
+                      [class.bg-indigo-50/70]="selectedClassGradeKey === cls.grade">
+                      <div class="flex items-center justify-between text-xs mb-1 gap-2 tabular-nums">
+                        <div class="flex items-center gap-2 min-w-0">
+                          <span class="font-bold text-slate-800 truncate">{{ cls.grade }}</span>
+                          <span class="text-[11px] text-slate-400 truncate">
+                            @if (classChartViewMode === 'clearance') {
+                              {{ cls.paidCount }}/{{ cls.count }} Paid
+                            } @else {
+                              {{ cls.avgAttendance }}% Att
+                            }
+                          </span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                          <span class="font-extrabold text-slate-950">{{ cls.count }}</span>
+                          <span class="text-[11px] text-slate-400 w-10 text-right">{{ cls.sharePct }}%</span>
+                        </div>
+                      </div>
+
+                      <!-- Normalized Full-Scale Stacked Bar -->
+                      <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden flex">
+                        @if (classChartViewMode === 'clearance') {
+                          <div class="h-full bg-emerald-600 transition-all duration-300" [style.width.%]="cls.paidWidthPct"></div>
+                          @if (cls.pendingWidthPct > 0) {
+                            <div class="h-full bg-amber-400 transition-all duration-300" [style.width.%]="cls.pendingWidthPct"></div>
+                          }
+                        } @else {
+                          <div class="h-full transition-all duration-300 rounded-full" [class]="cls.color" [style.width.%]="cls.avgAttendance"></div>
+                        }
+                      </div>
+                    </button>
+                  }
+                }
+              </div>
+
+              <!-- Footer Summary / Selected Class Inspector -->
+              <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500 tabular-nums flex-wrap">
+                @if (selectedClassGradeKey) {
+                  @for (cls of classStats.classes; track cls.grade) {
+                    @if (cls.grade === selectedClassGradeKey) {
+                      <div class="flex items-center gap-2 flex-wrap text-slate-700 font-semibold">
+                        <span class="text-slate-950 font-bold">{{ cls.grade }}:</span>
+                        <span>{{ cls.paidCount }} Paid</span>
+                        <span aria-hidden="true">·</span>
+                        <span [class]="cls.pendingCount > 0 ? 'text-amber-700' : 'text-emerald-700'">
+                          {{ cls.pendingCount }} Pending ({{ cls.dueBakaya > 0 ? 'PKR ' + formatCurrency(cls.dueBakaya) : 'Cleared' }})
+                        </span>
+                      </div>
+                    }
+                  }
+                } @else {
+                  <div class="flex items-center gap-3">
+                    <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-xs bg-emerald-600"></span>Fee Cleared ({{ classStats.paidTotal }})</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-xs bg-amber-400"></span>Dues Pending ({{ classStats.pendingTotal }})</span>
+                  </div>
+                }
+                <button type="button" (click)="setTab('students')" class="font-bold text-indigo-700 hover:underline cursor-pointer shrink-0">
+                  Student Directory →
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. ENTERPRISE RECEIVABLES & SETTLEMENT QUEUES (Top Fee Defaulters + Recent Payments) -->
+          @let defaulterPanel = overviewDefaultersPanel;
+          @let paymentPanel = overviewRecentPaymentsPanel;
+          @let noticePanel = overviewNoticesPanel;
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <!-- Left Panel: Receivables & Fee Defaulters Queue -->
+            <div class="apple-card rounded-2xl p-5 scs-surface-3d flex flex-col justify-between gap-4 min-w-0">
+              <div class="space-y-4">
+                <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-100">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
+                      <h3 class="font-bold text-slate-900 text-sm tracking-tight">Top Fee Defaulters</h3>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Priority overdue &amp; partial tuition recovery queue</p>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
+                      <button type="button" (click)="overviewDefaulterFilter = 'ALL'"
+                              [class]="overviewDefaulterFilter === 'ALL' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-2xs cursor-pointer' : 'px-2.5 py-1 text-slate-500 hover:text-slate-800 cursor-pointer'">
+                        All ({{ defaulterPanel.totalCount }})
+                      </button>
+                      <button type="button" (click)="overviewDefaulterFilter = 'CRITICAL'"
+                              [class]="overviewDefaulterFilter === 'CRITICAL' ? 'px-2.5 py-1 rounded-md bg-white text-rose-700 shadow-2xs cursor-pointer' : 'px-2.5 py-1 text-slate-500 hover:text-slate-800 cursor-pointer'">
+                        Critical ({{ defaulterPanel.criticalCount }})
+                      </button>
+                    </div>
+                    <button type="button" (click)="viewAllDefaulters()"
+                            class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer pl-1">
+                      <span>View All</span>
+                      <mat-icon class="!w-3.5 !h-3.5 !text-[14px] !leading-[14px]">arrow_forward</mat-icon>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Unboxed 3-Column Receivables Telemetry Strip -->
+                <div class="grid grid-cols-3 gap-3 pb-3 border-b border-slate-100">
+                  <div>
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Outstanding</div>
+                    <div class="text-base sm:text-lg font-extrabold text-rose-600 tabular-nums mt-0.5">PKR {{ formatCurrency(defaulterPanel.totalOutstanding) }}</div>
+                  </div>
+                  <div class="border-l border-slate-100 pl-3">
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Accounts Due</div>
+                    <div class="text-base sm:text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">{{ defaulterPanel.totalCount }} <span class="text-[11px] font-medium text-slate-400">students</span></div>
+                  </div>
+                  <div class="border-l border-slate-100 pl-3">
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Critical 15d+</div>
+                    <div class="text-base sm:text-lg font-extrabold text-amber-600 tabular-nums mt-0.5">{{ defaulterPanel.criticalCount }} <span class="text-[11px] font-medium text-slate-400">urgent</span></div>
+                  </div>
+                </div>
+
+                <!-- Priority Defaulter Rows -->
+                <div class="divide-y divide-slate-100">
+                  @for (d of defaulterPanel.items; track d.id) {
+                    <div class="py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 -mx-2 px-2 rounded-xl transition-colors">
+                      <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-700 border border-rose-100 font-bold text-xs flex items-center justify-center shrink-0">
+                          {{ d.initials }}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-center gap-2 min-w-0">
+                            <span class="font-bold text-slate-900 text-xs truncate">{{ d.name }}</span>
+                            <span class="text-[10px] font-semibold shrink-0"
+                                  [class]="d.severity === 'Critical' ? 'text-rose-600' : (d.severity === 'Overdue' ? 'text-amber-600' : 'text-slate-500')">
+                              {{ d.daysOverdue }}d overdue
+                            </span>
+                          </div>
+                          <div class="flex items-center gap-2 mt-1">
+                            <span class="text-[11px] text-slate-500 font-medium shrink-0">{{ d.grade }}</span>
+                            <div class="flex-1 max-w-[110px] h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                              <div class="h-full rounded-full transition-all duration-300"
+                                   [class]="d.severity === 'Critical' ? 'bg-rose-500' : 'bg-amber-500'"
+                                   [style.width.%]="d.riskPct"></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="flex items-center gap-2 shrink-0">
+                        <div class="text-right mr-1">
+                          <div class="text-xs font-extrabold text-rose-600 tabular-nums">PKR {{ formatCurrency(d.dueAmount) }}</div>
+                          <div class="text-[10px] text-slate-400 tabular-nums">Roll #{{ d.rollNo || '—' }}</div>
+                        </div>
+                        <button type="button" (click)="sendOverviewDefaulterReminder(d)" title="Send SMS / WhatsApp Reminder"
+                                class="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 hover:text-indigo-600 flex items-center justify-center cursor-pointer transition-colors">
+                          <mat-icon class="!w-3.5 !h-3.5 !text-[15px] !leading-[15px]">notifications_active</mat-icon>
+                        </button>
+                        <button type="button" (click)="openQuickFeeModal(d)"
+                                class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] cursor-pointer inline-flex items-center gap-1 shadow-2xs active:scale-95 transition-colors">
+                          <mat-icon class="!w-3.5 !h-3.5 !text-[14px] !leading-[14px]">bolt</mat-icon>
+                          <span>Collect</span>
+                        </button>
+                      </div>
+                    </div>
+                  }
+                  @if (defaulterPanel.items.length === 0) {
+                    <div class="py-8 text-center">
+                      <div class="text-xs font-bold text-emerald-700">All scoped accounts are settled</div>
+                      <div class="text-[11px] text-slate-400 mt-1">Zero pending fee arrears in the current campus filter.</div>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Panel: Verified Fee Receipts & Settlement Feed -->
+            <div class="apple-card rounded-2xl p-5 scs-surface-3d flex flex-col justify-between gap-4 min-w-0">
+              <div class="space-y-4">
+                <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-100">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                      <h3 class="font-bold text-slate-900 text-sm tracking-tight">Recent Payments</h3>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Verified fee receipts &amp; digital settlement stream</p>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
+                      <button type="button" (click)="overviewPaymentFilter = 'ALL'"
+                              [class]="overviewPaymentFilter === 'ALL' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-2xs cursor-pointer' : 'px-2.5 py-1 text-slate-500 hover:text-slate-800 cursor-pointer'">
+                        All
+                      </button>
+                      <button type="button" (click)="overviewPaymentFilter = 'DIGITAL'"
+                              [class]="overviewPaymentFilter === 'DIGITAL' ? 'px-2.5 py-1 rounded-md bg-white text-indigo-700 shadow-2xs cursor-pointer' : 'px-2.5 py-1 text-slate-500 hover:text-slate-800 cursor-pointer'">
+                        Digital
+                      </button>
+                      <button type="button" (click)="overviewPaymentFilter = 'CASH'"
+                              [class]="overviewPaymentFilter === 'CASH' ? 'px-2.5 py-1 rounded-md bg-white text-emerald-700 shadow-2xs cursor-pointer' : 'px-2.5 py-1 text-slate-500 hover:text-slate-800 cursor-pointer'">
+                        Cash
+                      </button>
+                    </div>
+                    <button type="button" (click)="viewAllPayments()"
+                            class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer pl-1">
+                      <span>View All</span>
+                      <mat-icon class="!w-3.5 !h-3.5 !text-[14px] !leading-[14px]">arrow_forward</mat-icon>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Unboxed 3-Column Settlement Telemetry Strip -->
+                <div class="grid grid-cols-3 gap-3 pb-3 border-b border-slate-100">
+                  <div>
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Settled Volume</div>
+                    <div class="text-base sm:text-lg font-extrabold text-emerald-600 tabular-nums mt-0.5">PKR {{ formatCurrency(paymentPanel.totalVolume) }}</div>
+                  </div>
+                  <div class="border-l border-slate-100 pl-3">
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Verified Slips</div>
+                    <div class="text-base sm:text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">{{ paymentPanel.totalCount }} <span class="text-[11px] font-medium text-slate-400">receipts</span></div>
+                  </div>
+                  <div class="border-l border-slate-100 pl-3">
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Digital Mix</div>
+                    <div class="text-base sm:text-lg font-extrabold text-indigo-600 tabular-nums mt-0.5">{{ paymentPanel.digitalPct }}% <span class="text-[11px] font-medium text-slate-400">bank/raast</span></div>
+                  </div>
+                </div>
+
+                <!-- Verified Payment Feed Rows -->
+                <div class="divide-y divide-slate-100">
+                  @for (p of paymentPanel.items; track p.receiptNo) {
+                    <div (click)="viewReceipt(p)"
+                         class="py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50/80 -mx-2 px-2 rounded-xl transition-colors cursor-pointer group">
+                      <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <div class="w-9 h-9 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 border"
+                             [class]="p.isDigital ? 'bg-indigo-50 text-indigo-700 border-indigo-100' : 'bg-emerald-50 text-emerald-700 border-emerald-100'">
+                          {{ p.initials }}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-center gap-2 min-w-0">
+                            <span class="font-bold text-slate-900 text-xs truncate group-hover:text-indigo-700 transition-colors">{{ p.studentName }}</span>
+                            <span class="text-[10px] font-mono text-slate-400 shrink-0">{{ p.receiptNo }}</span>
+                          </div>
+                          <div class="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5 truncate">
+                            <span class="font-medium text-slate-600">{{ p.grade }}</span>
+                            <span class="text-slate-300">•</span>
+                            <span class="font-semibold" [class]="p.isDigital ? 'text-indigo-600' : 'text-emerald-700'">{{ p.channelLabel }}</span>
+                            <span class="text-slate-300">•</span>
+                            <span class="truncate">{{ p.date }}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="flex items-center gap-2 shrink-0">
+                        <div class="text-right">
+                          <div class="text-xs font-extrabold text-emerald-600 tabular-nums">+PKR {{ formatCurrency(p.amount) }}</div>
+                          <div class="text-[10px] text-slate-400">Verified</div>
+                        </div>
+                        <button type="button" (click)="viewReceipt(p); $event.stopPropagation()" title="Open Official Fee Slip"
+                                class="w-7 h-7 rounded-lg border border-slate-200 bg-white group-hover:border-indigo-200 text-slate-500 group-hover:text-indigo-600 flex items-center justify-center cursor-pointer transition-colors">
+                          <mat-icon class="!w-3.5 !h-3.5 !text-[15px] !leading-[15px]">receipt_long</mat-icon>
+                        </button>
+                      </div>
+                    </div>
+                  }
+                  @if (paymentPanel.items.length === 0) {
+                    <div class="py-8 text-center">
+                      <div class="text-xs font-bold text-slate-700">No verified payments match this channel</div>
+                      <div class="text-[11px] text-slate-400 mt-1">Switch filter to All or collect a fee challan to populate receipts.</div>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. INSTITUTIONAL GOVERNANCE CIRCULARS & LATEST NOTICES -->
+          <div class="apple-card rounded-2xl p-5 scs-surface-3d space-y-4 min-w-0 overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <mat-icon class="!w-4 !h-4 !text-[17px] !leading-[17px] text-amber-500">campaign</mat-icon>
+                  <h3 class="font-bold text-slate-900 text-sm tracking-tight">Latest Notices</h3>
+                  <span class="text-[11px] font-semibold text-slate-400 tabular-nums">· {{ noticePanel.totalCount }} active</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">Campus-wide governance circulars, council meetings &amp; portal advisories</p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
+                  <button type="button" (click)="overviewNoticeFilter = 'ALL'"
+                          [class]="overviewNoticeFilter === 'ALL' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-2xs cursor-pointer' : 'px-2.5 py-1 text-slate-500 hover:text-slate-800 cursor-pointer'">
+                    All
+                  </button>
+                  <button type="button" (click)="overviewNoticeFilter = 'Parents'"
+                          [class]="overviewNoticeFilter === 'Parents' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-2xs cursor-pointer' : 'px-2.5 py-1 text-slate-500 hover:text-slate-800 cursor-pointer'">
+                    Parents
+                  </button>
+                  <button type="button" (click)="overviewNoticeFilter = 'Students'"
+                          [class]="overviewNoticeFilter === 'Students' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-2xs cursor-pointer' : 'px-2.5 py-1 text-slate-500 hover:text-slate-800 cursor-pointer'">
+                    Students
+                  </button>
+                  <button type="button" (click)="overviewNoticeFilter = 'Faculty'"
+                          [class]="overviewNoticeFilter === 'Faculty' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-2xs cursor-pointer' : 'px-2.5 py-1 text-slate-500 hover:text-slate-800 cursor-pointer'">
+                    Faculty
+                  </button>
+                </div>
+                <button type="button" (click)="openNoticeModal()"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer transition-colors">
+                  <mat-icon class="!w-3.5 !h-3.5 !text-[14px] !leading-[14px]">add</mat-icon>
+                  <span>Broadcast Notice</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              @for (ann of noticePanel.items; track ann.id) {
+                <div (click)="openOverviewNoticeDetail(ann)"
+                     class="group rounded-xl border border-slate-200/80 bg-white hover:border-indigo-200 hover:bg-slate-50/40 transition-all cursor-pointer flex flex-col justify-between overflow-hidden min-w-0">
+                  <div>
+                    <div class="h-1 w-full"
+                         [class]="ann.priority === 'High' || ann.priority === 'Urgent' ? 'bg-rose-500' : 'bg-indigo-500'"></div>
+                    <div class="p-4 space-y-2">
+                      <div class="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider">
+                        <span class="text-slate-500">{{ ann.target }} · {{ ann.date }}</span>
+                        <span [class]="ann.priority === 'High' || ann.priority === 'Urgent' ? 'text-rose-600' : 'text-indigo-600'">
+                          {{ ann.priority === 'High' || ann.priority === 'Urgent' ? 'High Priority' : 'Official' }}
+                        </span>
+                      </div>
+                      <h4 class="font-bold text-slate-900 text-xs leading-snug group-hover:text-indigo-700 transition-colors">
+                        {{ ann.title }}
+                      </h4>
+                      <p class="text-[11px] text-slate-600 leading-relaxed line-clamp-2 break-words">
+                        {{ ann.content }}
+                      </p>
+                    </div>
+                  </div>
+                  <div class="px-4 py-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                    <span class="font-medium text-slate-500 truncate">{{ ann.author || 'Principal Office' }}</span>
+                    <span class="inline-flex items-center gap-1 font-semibold text-indigo-600 group-hover:translate-x-0.5 transition-transform shrink-0">
+                      <span>Read Circular</span>
+                      <mat-icon class="!w-3.5 !h-3.5 !text-[14px] !leading-[14px]">open_in_new</mat-icon>
+                    </span>
+                  </div>
+                </div>
+              }
+              @if (noticePanel.items.length === 0) {
+                <div class="md:col-span-3 p-6 rounded-xl bg-slate-50/70 border border-dashed border-slate-200 text-center text-xs font-semibold text-slate-500">
+                  No circulars published for this audience filter yet. Click Broadcast Notice to publish a new campus update.
                 </div>
               }
             </div>
@@ -5298,43 +5801,70 @@
                     </div>
 
                     <div class="w-full overflow-x-auto custom-scrollbar">
-                      <svg [attr.viewBox]="monChart.viewBox" class="w-full h-52 min-w-[480px]" role="img" aria-label="Daily revenue and net cash flow trend chart">
+                      <svg [attr.viewBox]="monChart.viewBox" class="w-full h-56 min-w-[480px] select-none" role="img" aria-label="Daily revenue and net cash flow trend chart">
                         <defs>
                           <linearGradient id="monRevGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stop-color="#4f46e5" stop-opacity="0.22"></stop>
+                            <stop offset="0%" stop-color="#4f46e5" stop-opacity="0.24"></stop>
                             <stop offset="100%" stop-color="#4f46e5" stop-opacity="0.01"></stop>
+                          </linearGradient>
+                          <linearGradient id="monNetGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#059669" stop-opacity="0.16"></stop>
+                            <stop offset="100%" stop-color="#059669" stop-opacity="0.0"></stop>
                           </linearGradient>
                         </defs>
 
                         @for (tk of monChart.yTicks; track tk.y) {
                           <line [attr.x1]="monChart.padL" [attr.x2]="662" [attr.y1]="tk.y" [attr.y2]="tk.y" stroke="#e2e8f0" stroke-dasharray="3 3" stroke-width="1"></line>
-                          <text [attr.x]="monChart.padL - 8" [attr.y]="tk.y + 3" text-anchor="end" fill="#64748b" font-size="10" font-weight="600">{{ tk.label }}</text>
+                          <text [attr.x]="monChart.padL - 8" [attr.y]="tk.y + 3" text-anchor="end" fill="#64748b" font-size="10" font-weight="600" style="font-variant-numeric: tabular-nums">{{ tk.label }}</text>
                         }
 
                         @if (monChart.revAreaPath) {
                           <path [attr.d]="monChart.revAreaPath" fill="url(#monRevGrad)"></path>
                         }
-                        @if (monChart.outLinePath) {
-                          <path [attr.d]="monChart.outLinePath" fill="none" stroke="#f43f5e" stroke-width="2" stroke-dasharray="4 3"></path>
-                        }
-                        @if (monChart.netLinePath) {
-                          <path [attr.d]="monChart.netLinePath" fill="none" stroke="#059669" stroke-width="2.25"></path>
-                        }
-                        @if (monChart.revLinePath) {
-                          <path [attr.d]="monChart.revLinePath" fill="none" stroke="#4f46e5" stroke-width="2.5"></path>
+                        @if (monChart.netAreaPath) {
+                          <path [attr.d]="monChart.netAreaPath" fill="url(#monNetGrad)"></path>
                         }
 
+                        <!-- Petty Outflow Baseline Bars -->
+                        @for (pt of monChart.points; track pt.date) {
+                          @if (pt.outBarH > 0) {
+                            <rect [attr.x]="pt.x - 3" [attr.y]="monChart.baselineY - pt.outBarH" width="6" [attr.height]="pt.outBarH"
+                              rx="2" fill="#fb7185" opacity="0.55"></rect>
+                          }
+                        }
+
+                        @if (monChart.outLinePath) {
+                          <path [attr.d]="monChart.outLinePath" fill="none" stroke="#f43f5e" stroke-width="1.5" stroke-dasharray="4 3"></path>
+                        }
+                        @if (monChart.netLinePath) {
+                          <path [attr.d]="monChart.netLinePath" fill="none" stroke="#059669" stroke-width="2.25" stroke-linecap="round"></path>
+                        }
+                        @if (monChart.revLinePath) {
+                          <path [attr.d]="monChart.revLinePath" fill="none" stroke="#4f46e5" stroke-width="2.5" stroke-linecap="round"></path>
+                        }
+
+                        <!-- Active Day Vertical Crosshair + Dual Data Nodes -->
                         @for (pt of monChart.points; track pt.date) {
                           @if (pt.idx % monChart.labelStep === 0 || pt.idx === monChart.points.length - 1) {
-                            <text [attr.x]="pt.x" [attr.y]="192" text-anchor="middle" fill="#64748b" font-size="9.5" font-weight="600">{{ pt.label }}</text>
+                            <text [attr.x]="pt.x" [attr.y]="monChart.baselineY + 18" text-anchor="middle"
+                              [attr.fill]="selectedDay?.date === pt.date ? '#0f172a' : '#64748b'"
+                              [attr.font-weight]="selectedDay?.date === pt.date ? '800' : '600'"
+                              font-size="9.5" style="font-variant-numeric: tabular-nums">{{ pt.label }}</text>
+                          }
+                          @if (selectedDay?.date === pt.date) {
+                            <line [attr.x1]="pt.x" [attr.x2]="pt.x" [attr.y1]="monChart.padT" [attr.y2]="monChart.baselineY"
+                              stroke="#94a3b8" stroke-dasharray="3 3" stroke-width="1"></line>
+                            <circle [attr.cx]="pt.x" [attr.cy]="pt.yNet" r="4" fill="#ffffff" stroke="#059669" stroke-width="2"></circle>
                           }
                           <circle [attr.cx]="pt.x" [attr.cy]="pt.yRev"
-                            [attr.r]="selectedDay?.date === pt.date ? 5.5 : 3.5"
+                            [attr.r]="selectedDay?.date === pt.date ? 5.5 : 3"
                             [attr.fill]="selectedDay?.date === pt.date ? '#4f46e5' : '#ffffff'"
                             stroke="#4f46e5" stroke-width="2"
-                            class="cursor-pointer"
+                            class="pointer-events-none"></circle>
+                          <rect [attr.x]="pt.x - 12" [attr.y]="monChart.padT" width="24" [attr.height]="monChart.plotH + 22"
+                            fill="transparent" class="cursor-pointer"
                             (mouseenter)="selectedMonitoringDayIndex = pt.idx"
-                            (click)="selectedMonitoringDayIndex = pt.idx"></circle>
+                            (click)="selectedMonitoringDayIndex = pt.idx"></rect>
                         }
                       </svg>
                     </div>
@@ -5348,7 +5878,7 @@
                           <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Selected Day Breakdown</span>
                           <span class="font-mono text-xs font-bold text-slate-600">{{ day.date }}</span>
                         </div>
-                        <div class="rounded-xl p-3.5 scs-tile-3d space-y-1 min-w-0 overflow-hidden">
+                        <div class="py-3 border-y border-slate-100 space-y-1 min-w-0 overflow-hidden">
                           <span class="text-[11px] font-semibold text-slate-500 block">Gross Daily Revenue ({{ day.label }})</span>
                           <span class="text-xl sm:text-2xl font-black text-slate-950 tabular-nums block leading-tight break-words">PKR {{ formatCurrency(day.totalRevenue) }}</span>
                           <div class="flex items-center justify-between gap-2 flex-wrap text-[11px] pt-1">
@@ -5371,7 +5901,7 @@
                           </div>
                         </div>
                       </div>
-                      <div class="text-[11px] text-slate-500 pt-2 border-t border-slate-200/70 flex items-center justify-between">
+                      <div class="text-[11px] text-slate-500 pt-2 border-t border-slate-100 flex items-center justify-between">
                         <span>Verified Fee Receipts</span>
                         <span class="font-mono font-bold text-slate-800">{{ day.receiptsCount }} Slips</span>
                       </div>
@@ -5398,22 +5928,34 @@
                           @for (seg of monitoringChannelDonut.segments; track seg.label) {
                             <circle cx="68" cy="68" r="52" fill="none"
                               [attr.stroke]="seg.color"
-                              stroke-width="18"
+                              [attr.stroke-width]="hoveredMonitoringChannelIndex === seg.idx ? 21 : 18"
                               [attr.stroke-dasharray]="seg.strokeDasharray"
-                              [attr.stroke-dashoffset]="seg.strokeDashoffset"></circle>
+                              [attr.stroke-dashoffset]="seg.strokeDashoffset"
+                              [attr.opacity]="hoveredMonitoringChannelIndex === null || hoveredMonitoringChannelIndex === seg.idx ? 1 : 0.45"
+                              class="transition-all duration-200 cursor-pointer"
+                              (mouseenter)="hoveredMonitoringChannelIndex = seg.idx"
+                              (mouseleave)="hoveredMonitoringChannelIndex = null"></circle>
                           }
                         </svg>
-                        <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-                          <span class="text-[10px] font-bold uppercase text-slate-400">Inflow</span>
-                          <span class="text-xs font-black text-slate-900 tabular-nums">{{ principalFeeCollections.length }} Slips</span>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
+                          @if (hoveredMonitoringChannelIndex !== null && monitoringChannelDonut.segments[hoveredMonitoringChannelIndex]; as hovSeg) {
+                            <span class="text-sm font-black text-slate-950 tabular-nums leading-none">{{ hovSeg.pct }}%</span>
+                            <span class="text-[10px] font-bold text-slate-600 mt-1 truncate max-w-[78px]">{{ hovSeg.label }}</span>
+                          } @else {
+                            <span class="text-[10px] font-bold uppercase text-slate-400">Inflow</span>
+                            <span class="text-xs font-black text-slate-900 tabular-nums">{{ scopedPrincipalFeeCollections.length }} Slips</span>
+                          }
                         </div>
                       </div>
 
-                      <div class="flex-1 w-full space-y-2.5 text-xs">
+                      <div class="flex-1 w-full space-y-2 text-xs">
                         @for (seg of monitoringChannelDonut.segments; track seg.label) {
-                          <div class="flex items-center justify-between gap-2">
+                          <div class="flex items-center justify-between gap-2 px-2 py-1 -mx-2 rounded-lg transition-colors cursor-pointer"
+                            [class.bg-slate-50]="hoveredMonitoringChannelIndex === seg.idx"
+                            (mouseenter)="hoveredMonitoringChannelIndex = seg.idx"
+                            (mouseleave)="hoveredMonitoringChannelIndex = null">
                             <div class="flex items-center gap-2 min-w-0">
-                              <span class="w-2.5 h-2.5 rounded-full shrink-0" [class]="seg.dotClass"></span>
+                              <span class="w-2.5 h-2.5 rounded-xs shrink-0" [class]="seg.dotClass"></span>
                               <span class="font-bold text-slate-700 truncate">{{ seg.label }}</span>
                             </div>
                             <div class="flex items-center gap-2 shrink-0 tabular-nums">
@@ -7733,7 +8275,7 @@
                   </div>
                 </div>
                 <div class="flex items-center gap-2">
-                  <button (click)="checkAndUpdateOverdueBooks()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-[11px] font-extrabold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer">
+                  <button (click)="checkAndUpdateOverdueBooks(true)" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-[11px] font-extrabold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer">
                     <lucide-icon [name]="'refresh-cw'" class="w-3 h-3 text-indigo-600"></lucide-icon>
                     <span>Run Manual Audit Scan Now</span>
                   </button>
@@ -12694,113 +13236,86 @@
             </div>
           </div>
 
-          <!-- 3. INTERACTIVE PRINCIPAL CHARTS ROW -->
+          <!-- 3. INTERACTIVE PRINCIPAL ACADEMIC CHARTS ROW (100% Scoped Live Data) -->
+          @let pAcademic = principalClassAcademicChart;
+          @let pPerf = principalGradePerformanceChart;
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <!-- Left Chart: Class-wise Academic Syllabus Coverage Bar Chart -->
-            <div class="apple-card rounded-2xl p-5 scs-surface-3d space-y-4">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <lucide-icon [name]="'trending-up'" class="w-4 h-4 text-emerald-600"></lucide-icon>
-                  <h3 class="font-bold text-slate-900 text-sm tracking-tight">Class-wise Academic Syllabus Coverage</h3>
+            <!-- Left Chart: Class-wise Academic Syllabus & Attendance Benchmark -->
+            <div class="apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d space-y-4 min-w-0 overflow-hidden">
+              <div class="flex items-start justify-between gap-3">
+                <div class="space-y-0.5">
+                  <div class="flex items-center gap-2">
+                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-emerald-600">trending_up</mat-icon>
+                    <h3 class="font-bold text-slate-950 text-base tracking-tight">Class-wise Academic Syllabus Coverage</h3>
+                  </div>
+                  <p class="text-xs text-slate-500">Live lesson plan velocity &amp; attendance index across active grades</p>
                 </div>
-                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Mid-Term II Session</span>
-              </div>
-
-              <!-- Bar Chart Visual for Syllabus Progress -->
-              <div class="pt-6 pb-3 px-4 flex items-end justify-around gap-4 sm:gap-6 h-52 bg-white rounded-xl border border-slate-100">
-                <div class="flex flex-col items-center gap-2 flex-1 h-full justify-end group">
-                  <span class="text-[10px] font-bold text-slate-700 bg-white border border-slate-200/80 px-2 py-0.5 rounded-md shadow-2xs tabular-nums group-hover:border-indigo-200 transition-colors">92%</span>
-                  <div class="w-10 sm:w-14 bg-gradient-to-t from-emerald-600 via-teal-500 to-indigo-500 rounded-t-lg transition-all duration-300 hover:brightness-110 shadow-xs h-[92%]"></div>
-                  <span class="text-[11px] font-semibold text-slate-500">Class 10</span>
-                </div>
-
-                <div class="flex flex-col items-center gap-2 flex-1 h-full justify-end group">
-                  <span class="text-[10px] font-bold text-slate-700 bg-white border border-slate-200/80 px-2 py-0.5 rounded-md shadow-2xs tabular-nums group-hover:border-indigo-200 transition-colors">88%</span>
-                  <div class="w-10 sm:w-14 bg-gradient-to-t from-emerald-600 via-teal-500 to-emerald-400 rounded-t-lg transition-all duration-300 hover:brightness-110 shadow-xs h-[88%]"></div>
-                  <span class="text-[11px] font-semibold text-slate-500">Class 9</span>
-                </div>
-
-                <div class="flex flex-col items-center gap-2 flex-1 h-full justify-end group">
-                  <span class="text-[10px] font-bold text-slate-700 bg-white border border-slate-200/80 px-2 py-0.5 rounded-md shadow-2xs tabular-nums group-hover:border-indigo-200 transition-colors">84%</span>
-                  <div class="w-10 sm:w-14 bg-gradient-to-t from-teal-600 via-cyan-500 to-blue-500 rounded-t-lg transition-all duration-300 hover:brightness-110 shadow-xs h-[84%]"></div>
-                  <span class="text-[11px] font-semibold text-slate-500">Class 8</span>
-                </div>
-
-                <div class="flex flex-col items-center gap-2 flex-1 h-full justify-end group">
-                  <span class="text-[10px] font-bold text-slate-700 bg-white border border-slate-200/80 px-2 py-0.5 rounded-md shadow-2xs tabular-nums group-hover:border-indigo-200 transition-colors">80%</span>
-                  <div class="w-10 sm:w-14 bg-gradient-to-t from-violet-600 via-purple-500 to-indigo-500 rounded-t-lg transition-all duration-300 hover:brightness-110 shadow-xs h-[80%]"></div>
-                  <span class="text-[11px] font-semibold text-slate-500">Class 7</span>
-                </div>
-
-                <div class="flex flex-col items-center gap-2 flex-1 h-full justify-end group">
-                  <span class="text-[10px] font-bold text-slate-700 bg-white border border-slate-200/80 px-2 py-0.5 rounded-md shadow-2xs tabular-nums group-hover:border-indigo-200 transition-colors">85%</span>
-                  <div class="w-10 sm:w-14 bg-gradient-to-t from-amber-500 via-orange-500 to-yellow-400 rounded-t-lg transition-all duration-300 hover:brightness-110 shadow-xs h-[85%]"></div>
-                  <span class="text-[11px] font-semibold text-slate-500">Junior</span>
+                <div class="text-right tabular-nums shrink-0">
+                  <span class="text-lg font-black text-emerald-700 block leading-none">{{ pAcademic.avgCompletion }}%</span>
+                  <span class="text-[10px] font-semibold text-slate-400">{{ pAcademic.totalPlans }} Lesson Plans</span>
                 </div>
               </div>
+
+              @if (pAcademic.items.length === 0) {
+                <div class="py-8 text-center text-xs text-slate-500">No active grades found in current campus filter.</div>
+              } @else {
+                <div class="space-y-3 pt-2 border-t border-slate-100 tabular-nums">
+                  @for (row of pAcademic.items; track row.grade) {
+                    <div class="space-y-1.5">
+                      <div class="flex items-center justify-between text-xs gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                          <span class="font-bold text-slate-900 truncate">{{ row.grade }}</span>
+                          <span class="text-[11px] text-slate-400">{{ row.studentCount }} Students · {{ row.avgAttendance }}% Att</span>
+                        </div>
+                        <span class="font-mono font-black text-slate-900 shrink-0">{{ row.syllabusPct }}%</span>
+                      </div>
+                      <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden relative">
+                        <div class="h-full rounded-full transition-all duration-500" [class]="row.color" [style.width.%]="row.syllabusPct"></div>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
             </div>
 
-            <!-- Right Chart: Student Examination Pass Rate & Grade Performance Distribution -->
-            <div class="apple-card rounded-2xl p-5 scs-surface-3d space-y-4">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <lucide-icon [name]="'trophy'" class="w-4 h-4 text-amber-500"></lucide-icon>
-                  <h3 class="font-bold text-slate-900 text-sm tracking-tight">Student Exam Grade & Performance Distribution</h3>
+            <!-- Right Chart: Student Examination Grade & Performance Distribution (Synced to Live Enrolled Roster) -->
+            <div class="apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d space-y-4 min-w-0 overflow-hidden">
+              <div class="flex items-start justify-between gap-3">
+                <div class="space-y-0.5">
+                  <div class="flex items-center gap-2">
+                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-amber-600">emoji_events</mat-icon>
+                    <h3 class="font-bold text-slate-950 text-base tracking-tight">Student Exam Grade &amp; Performance Distribution</h3>
+                  </div>
+                  <p class="text-xs text-slate-500">Synced with live gradebook &amp; {{ pPerf.totalStudents }} enrolled students</p>
                 </div>
-                <span class="text-xs font-semibold text-slate-500">Pass Rate: <strong class="text-emerald-700 font-bold">96.8%</strong></span>
+                <div class="text-right tabular-nums shrink-0">
+                  <span class="text-lg font-black text-emerald-700 block leading-none">{{ pPerf.passRatePct }}%</span>
+                  <span class="text-[10px] font-semibold text-slate-400">Overall Pass Rate</span>
+                </div>
               </div>
 
-              <!-- Horizontal Progress Bars -->
-              <div class="space-y-3 max-h-52 overflow-y-auto custom-scrollbar pr-1 pt-1">
-                <div>
-                  <div class="flex items-center justify-between text-xs font-semibold mb-1">
-                    <span class="text-slate-800 text-[11px] font-bold">Grade A+ (90% to 100% Marks)</span>
-                    <span class="text-indigo-700 text-[11px] font-mono font-black tabular-nums">42% (520 Students)</span>
-                  </div>
-                  <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                    <div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-600 w-[42%]"></div>
-                  </div>
-                </div>
+              <!-- Segmented Cohort Distribution Strip -->
+              <div class="w-full h-3 rounded-full bg-slate-100 overflow-hidden flex gap-0.5">
+                @for (tier of pPerf.tiers; track tier.key) {
+                  @if (tier.pct > 0) {
+                    <div class="h-full transition-all duration-500" [class]="tier.barClass" [style.width.%]="tier.pct"></div>
+                  }
+                }
+              </div>
 
-                <div>
-                  <div class="flex items-center justify-between text-xs font-semibold mb-1">
-                    <span class="text-slate-800 text-[11px] font-bold">Grade A (80% to 89% Marks)</span>
-                    <span class="text-indigo-700 text-[11px] font-mono font-black tabular-nums">35% (434 Students)</span>
+              <!-- Tier Breakdown Matrix -->
+              <div class="space-y-2.5 pt-1 border-t border-slate-100 tabular-nums">
+                @for (tier of pPerf.tiers; track tier.key) {
+                  <div>
+                    <div class="flex items-center justify-between text-xs font-semibold mb-1 gap-2">
+                      <span class="text-slate-800 text-xs font-bold truncate">{{ tier.label }}</span>
+                      <span class="font-mono font-black text-xs shrink-0" [class]="tier.textClass">{{ tier.pct }}% · {{ tier.count }} {{ tier.count === 1 ? 'Student' : 'Students' }}</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div class="h-full rounded-full transition-all duration-500" [class]="tier.barClass" [style.width.%]="tier.pct"></div>
+                    </div>
                   </div>
-                  <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                    <div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-blue-600 w-[35%]"></div>
-                  </div>
-                </div>
-
-                <div>
-                  <div class="flex items-center justify-between text-xs font-semibold mb-1">
-                    <span class="text-slate-800 text-[11px] font-bold">Grade B (70% to 79% Marks)</span>
-                    <span class="text-indigo-700 text-[11px] font-mono font-black tabular-nums">15% (186 Students)</span>
-                  </div>
-                  <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                    <div class="h-full rounded-full bg-gradient-to-r from-sky-500 to-blue-500 w-[15%]"></div>
-                  </div>
-                </div>
-
-                <div>
-                  <div class="flex items-center justify-between text-xs font-semibold mb-1">
-                    <span class="text-slate-800 text-[11px] font-bold">Grade C & Average (50% to 69%)</span>
-                    <span class="text-amber-700 text-[11px] font-mono font-black tabular-nums">5% (62 Students)</span>
-                  </div>
-                  <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                    <div class="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-500 w-[5%]"></div>
-                  </div>
-                </div>
-
-                <div>
-                  <div class="flex items-center justify-between text-xs font-semibold mb-1">
-                    <span class="text-slate-800 text-[11px] font-bold">Remedial Support Coaching Needed (<50%)</span>
-                    <span class="text-rose-700 text-[11px] font-mono font-black tabular-nums">3% (38 Students)</span>
-                  </div>
-                  <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                    <div class="h-full rounded-full bg-gradient-to-r from-rose-500 to-red-600 w-[3%]"></div>
-                  </div>
-                </div>
+                }
               </div>
             </div>
           </div>

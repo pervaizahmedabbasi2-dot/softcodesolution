@@ -1,0 +1,174 @@
+export type LiveCampusOperatingMode = 'on_campus' | 'hybrid' | 'full_remote';
+export type LiveRoomType = 'scheduled_class' | 'extra_class' | 'owner_meeting' | 'ptm' | 'assembly';
+export type LiveRoomStatus = 'scheduled' | 'live' | 'ended' | 'cancelled';
+export type LiveFeeDefaulterPolicy = 'allow' | 'banner_warn' | 'block_require_grace';
+
+export interface LivePrincipalRolePermissions {
+  enabled: boolean;
+  canHostMeetings: boolean;
+  canStartOrOverrideClass: boolean;
+  canSilentObserve: boolean;
+  canAssignLiveSubstitute: boolean;
+  canMuteOrEndRooms: boolean;
+  canApproveRecordings: boolean;
+}
+
+export interface LiveTeacherRolePermissions {
+  enabled: boolean;
+  canGoLiveTimetable: boolean;
+  canScheduleExtraClass: boolean;
+  canHostParentPtm: boolean;
+  canRecordLecture: boolean;
+  canShareScreenAndWhiteboard: boolean;
+  canCommitVirtualAttendance: boolean;
+}
+
+export interface LiveAccessGrantRecord {
+  userId: string;
+  userName: string;
+  role: 'principal' | 'teacher';
+  enabled: boolean;
+  preset: string;
+  permissions: Partial<LivePrincipalRolePermissions & LiveTeacherRolePermissions>;
+  expiresAt?: string;
+  grantedBy?: string;
+  grantedAt?: string;
+}
+
+export interface LivePolicyRecord {
+  campusOperatingMode: LiveCampusOperatingMode;
+  autoMarkAttendanceMinPct: number;
+  requireFaceCheckOnJoin: boolean;
+  allowOwnerStealthObserve: boolean;
+  allowPrincipalStealthObserve: boolean;
+  defaultAllowStudentCam: boolean;
+  defaultAllowStudentChat: boolean;
+  feeDefaulterLivePolicy: LiveFeeDefaulterPolicy;
+  teacherLateAlertMinutes: number;
+  roleAccess: {
+    principal: LivePrincipalRolePermissions;
+    teacher: LiveTeacherRolePermissions;
+  };
+  operatorOverrides: Record<string, LiveAccessGrantRecord>;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+export interface LiveEffectiveAccess {
+  role: string;
+  isOwner: boolean;
+  allowed: boolean;
+  overrideActive: boolean;
+  overrideExpired: boolean;
+  expiresAt: string;
+  permissions: Record<string, boolean>;
+}
+
+export interface LiveRoomRecord {
+  id: string;
+  tenantId: string;
+  branchId: string;
+  wingId: string;
+  roomCode: string;
+  title: string;
+  roomType: LiveRoomType;
+  hostUserId: string;
+  hostName: string;
+  hostRole: string;
+  substituteTeacherId?: string;
+  substituteTeacherName?: string;
+  targetRole: string;
+  targetGrade: string;
+  targetSection: string;
+  subject: string;
+  timetableId?: string;
+  scheduledDate: string;
+  startTime: string;
+  endTime: string;
+  status: LiveRoomStatus;
+  isLocked: boolean;
+  allowStudentMic: boolean;
+  allowStudentCam: boolean;
+  allowChat: boolean;
+  recordEnabled: boolean;
+  startedAt?: string;
+  endedAt?: string;
+  createdAt?: string;
+  activeParticipantsCount?: number;
+}
+
+export interface LiveRecordingRecord {
+  id: string;
+  roomId: string;
+  tenantId?: string;
+  branchId?: string;
+  wingId?: string;
+  title: string;
+  grade: string;
+  subject: string;
+  teacherName: string;
+  durationSeconds: number;
+  fileUrl: string;
+  storageProvider: string;
+  approvalStatus: 'pending' | 'approved' | 'archived';
+  approvedBy?: string;
+  createdAt?: string;
+}
+
+export interface LivePeerInfo {
+  peerId: string;
+  userId: string;
+  userName: string;
+  role: string;
+  canPublish: boolean;
+  handRaised: boolean;
+  audioEnabled: boolean;
+  videoEnabled: boolean;
+  screenSharing: boolean;
+  isMutedByHost: boolean;
+  joinedAt: string;
+}
+
+export interface LiveChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderRole: string;
+  message: string;
+  isPinned?: boolean;
+  createdAt: string;
+}
+
+export interface LiveWhiteboardStroke {
+  id: string;
+  points: [number, number][];
+  color: string;
+  width: number;
+  authorName?: string;
+}
+
+export interface LiveJoinTokenResponse {
+  ok: boolean;
+  participantId: string;
+  joinToken: string;
+  isStealthObserver: boolean;
+  canPublish: boolean;
+  mediaConfig: {
+    provider: string;
+    wsPath: string;
+    iceServers: RTCIceServer[];
+    livekitUrl?: string;
+  };
+  room: LiveRoomRecord;
+}
+
+export interface LiveRequestContext {
+  tenantId: string;
+  role: string;
+  userId?: string;
+  userName?: string;
+  branchId?: string;
+  wingId?: string;
+  wingLocked?: boolean;
+  studentGrade?: string;
+}

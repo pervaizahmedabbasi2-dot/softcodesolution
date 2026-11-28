@@ -2,6 +2,7 @@ import express from 'express';
 import crypto from 'node:crypto';
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { getCryptoVault } from '../auth_security/crypto_vault.js';
+import { signLiveRoomToken } from './live_signaling.js';
 
 export const SCHOOL_STUDENTS = [
   { id: 'STD-1001', rollNo: 'SCH-2026-01', fullName: 'Muhammad Daniyal', grade: 'Grade 8', section: 'A', gender: 'Male', dob: '2012-04-12', studentBForm: '35202-1122334-1', bloodGroup: 'B+', guardianName: 'Farhan Tariq', guardianRelation: 'Father', guardianCnic: '35202-9988776-1', guardianOccupation: 'Software Architect', guardianEmail: 'farhan.tariq@parent.pk', phone: '+92 300 1234567', emergencyContact: '+92 300 1234568', address: 'House 14-B, Model Town, Lahore', previousSchool: 'Beaconhouse Primary', medicalConditions: 'None', feeAmount: 18500, dueBakaya: 0, feeStatus: 'PAID', attendanceRate: '96%', admissionDate: '2025-08-15', status: 'ACTIVE' },
@@ -713,6 +714,103 @@ function ensureColumnMigrations(sqliteDb) {
         submitted_by_role TEXT DEFAULT 'owner',
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (tenant_id, table_id, row_key, col_id)
+      );
+      CREATE TABLE IF NOT EXISTS local_school_live_rooms (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT DEFAULT 'tenant-root-platform',
+        branch_id TEXT DEFAULT 'BR-LHR-01',
+        wing_id TEXT DEFAULT 'WNG-LHR-SR',
+        room_code TEXT NOT NULL,
+        title TEXT NOT NULL,
+        room_type TEXT DEFAULT 'scheduled_class',
+        host_user_id TEXT DEFAULT '',
+        host_name TEXT NOT NULL,
+        host_role TEXT DEFAULT 'owner',
+        substitute_teacher_id TEXT DEFAULT '',
+        substitute_teacher_name TEXT DEFAULT '',
+        target_role TEXT DEFAULT 'student',
+        target_grade TEXT DEFAULT '',
+        target_section TEXT DEFAULT '',
+        subject TEXT DEFAULT '',
+        timetable_id TEXT DEFAULT '',
+        scheduled_date TEXT NOT NULL,
+        start_time TEXT DEFAULT '08:00',
+        end_time TEXT DEFAULT '08:45',
+        status TEXT DEFAULT 'scheduled',
+        is_locked INTEGER DEFAULT 0,
+        allow_student_mic INTEGER DEFAULT 0,
+        allow_student_cam INTEGER DEFAULT 1,
+        allow_chat INTEGER DEFAULT 1,
+        record_enabled INTEGER DEFAULT 0,
+        started_at TEXT DEFAULT '',
+        ended_at TEXT DEFAULT '',
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS local_school_live_participants (
+        id TEXT PRIMARY KEY,
+        room_id TEXT NOT NULL,
+        tenant_id TEXT DEFAULT 'tenant-root-platform',
+        user_id TEXT NOT NULL,
+        user_name TEXT NOT NULL,
+        role TEXT DEFAULT 'student',
+        grade TEXT DEFAULT '',
+        is_stealth_observer INTEGER DEFAULT 0,
+        joined_at TEXT NOT NULL,
+        left_at TEXT DEFAULT '',
+        duration_seconds INTEGER DEFAULT 0,
+        hand_raised INTEGER DEFAULT 0,
+        is_muted_by_host INTEGER DEFAULT 0,
+        attendance_marked INTEGER DEFAULT 0,
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS local_school_live_recordings (
+        id TEXT PRIMARY KEY,
+        room_id TEXT NOT NULL,
+        tenant_id TEXT DEFAULT 'tenant-root-platform',
+        branch_id TEXT DEFAULT 'BR-LHR-01',
+        wing_id TEXT DEFAULT 'WNG-LHR-SR',
+        title TEXT NOT NULL,
+        grade TEXT DEFAULT '',
+        subject TEXT DEFAULT '',
+        teacher_name TEXT DEFAULT '',
+        duration_seconds INTEGER DEFAULT 0,
+        file_url TEXT DEFAULT '',
+        storage_provider TEXT DEFAULT 'local_vault',
+        approval_status TEXT DEFAULT 'pending',
+        approved_by TEXT DEFAULT '',
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS local_school_live_chat_logs (
+        id TEXT PRIMARY KEY,
+        room_id TEXT NOT NULL,
+        tenant_id TEXT DEFAULT 'tenant-root-platform',
+        sender_id TEXT NOT NULL,
+        sender_name TEXT NOT NULL,
+        sender_role TEXT DEFAULT 'student',
+        message TEXT NOT NULL,
+        is_pinned INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS local_school_live_policies (
+        tenant_id TEXT PRIMARY KEY,
+        campus_operating_mode TEXT DEFAULT 'hybrid',
+        auto_mark_attendance_min_pct INTEGER DEFAULT 60,
+        require_face_check_on_join INTEGER DEFAULT 0,
+        allow_owner_stealth_observe INTEGER DEFAULT 1,
+        allow_principal_stealth_observe INTEGER DEFAULT 0,
+        default_allow_student_cam INTEGER DEFAULT 1,
+        default_allow_student_chat INTEGER DEFAULT 1,
+        fee_defaulter_live_policy TEXT DEFAULT 'banner_warn',
+        teacher_late_alert_minutes INTEGER DEFAULT 5,
+        role_access_json TEXT NOT NULL,
+        operator_overrides_json TEXT NOT NULL,
+        updated_by TEXT DEFAULT 'School Owner',
+        is_synced INTEGER DEFAULT 0,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
     `);
     try {
@@ -9364,6 +9462,1200 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
         'If any challan is lost or replaced, Revoke/Void the old printout in the Print Verification Ledger so photocopies fail immediately.'
       ]
     });
+  });
+
+  // =========================================================================
+  // LIVE CLASSES, MEETINGS & DYNAMIC OWNER DELEGATION ("FILHAL ACCESS")
+  // =========================================================================
+
+  const getDefaultLiveClassPolicy = () => ({
+    campusOperatingMode: 'hybrid', // 'on_campus' | 'hybrid' | 'full_remote'
+    autoMarkAttendanceMinPct: 60,
+    requireFaceCheckOnJoin: false,
+    allowOwnerStealthObserve: true,
+    allowPrincipalStealthObserve: false,
+    defaultAllowStudentCam: true,
+    defaultAllowStudentChat: true,
+    feeDefaulterLivePolicy: 'banner_warn', // 'allow' | 'banner_warn' | 'block_require_grace'
+    teacherLateAlertMinutes: 5,
+    roleAccess: {
+      principal: {
+        enabled: true,
+        canHostMeetings: true,
+        canStartOrOverrideClass: true,
+        canSilentObserve: false,
+        canAssignLiveSubstitute: true,
+        canMuteOrEndRooms: true,
+        canApproveRecordings: true
+      },
+      teacher: {
+        enabled: true,
+        canGoLiveTimetable: true,
+        canScheduleExtraClass: true,
+        canHostParentPtm: true,
+        canRecordLecture: true,
+        canShareScreenAndWhiteboard: true,
+        canCommitVirtualAttendance: true
+      }
+    },
+    operatorOverrides: {}
+  });
+
+  const mergeLiveClassPolicy = (raw = {}) => {
+    const def = getDefaultLiveClassPolicy();
+    const src = raw && typeof raw === 'object' ? raw : {};
+    return {
+      campusOperatingMode: ['on_campus', 'hybrid', 'full_remote'].includes(String(src.campusOperatingMode || ''))
+        ? String(src.campusOperatingMode)
+        : def.campusOperatingMode,
+      autoMarkAttendanceMinPct: Number.isFinite(Number(src.autoMarkAttendanceMinPct))
+        ? Math.max(10, Math.min(100, Number(src.autoMarkAttendanceMinPct)))
+        : def.autoMarkAttendanceMinPct,
+      requireFaceCheckOnJoin: typeof src.requireFaceCheckOnJoin === 'boolean' ? src.requireFaceCheckOnJoin : def.requireFaceCheckOnJoin,
+      allowOwnerStealthObserve: typeof src.allowOwnerStealthObserve === 'boolean' ? src.allowOwnerStealthObserve : def.allowOwnerStealthObserve,
+      allowPrincipalStealthObserve: typeof src.allowPrincipalStealthObserve === 'boolean' ? src.allowPrincipalStealthObserve : def.allowPrincipalStealthObserve,
+      defaultAllowStudentCam: typeof src.defaultAllowStudentCam === 'boolean' ? src.defaultAllowStudentCam : def.defaultAllowStudentCam,
+      defaultAllowStudentChat: typeof src.defaultAllowStudentChat === 'boolean' ? src.defaultAllowStudentChat : def.defaultAllowStudentChat,
+      feeDefaulterLivePolicy: ['allow', 'banner_warn', 'block_require_grace'].includes(String(src.feeDefaulterLivePolicy || ''))
+        ? String(src.feeDefaulterLivePolicy)
+        : def.feeDefaulterLivePolicy,
+      teacherLateAlertMinutes: Number.isFinite(Number(src.teacherLateAlertMinutes))
+        ? Math.max(1, Math.min(60, Number(src.teacherLateAlertMinutes)))
+        : def.teacherLateAlertMinutes,
+      roleAccess: {
+        principal: { ...def.roleAccess.principal, ...(src.roleAccess?.principal || {}) },
+        teacher: { ...def.roleAccess.teacher, ...(src.roleAccess?.teacher || {}) }
+      },
+      operatorOverrides: src.operatorOverrides && typeof src.operatorOverrides === 'object' ? src.operatorOverrides : {}
+    };
+  };
+
+  const readLiveClassPolicy = (tid) => {
+    if (!sqliteDb) return getDefaultLiveClassPolicy();
+    try {
+      const row = sqliteDb.prepare('SELECT * FROM local_school_live_policies WHERE tenant_id = ?').get(tid);
+      if (!row) return getDefaultLiveClassPolicy();
+      const roleAccess = JSON.parse(row.role_access_json || '{}');
+      const operatorOverrides = JSON.parse(row.operator_overrides_json || '{}');
+      return {
+        ...mergeLiveClassPolicy({
+          campusOperatingMode: row.campus_operating_mode,
+          autoMarkAttendanceMinPct: row.auto_mark_attendance_min_pct,
+          requireFaceCheckOnJoin: Boolean(row.require_face_check_on_join),
+          allowOwnerStealthObserve: Boolean(row.allow_owner_stealth_observe),
+          allowPrincipalStealthObserve: Boolean(row.allow_principal_stealth_observe),
+          defaultAllowStudentCam: Boolean(row.default_allow_student_cam),
+          defaultAllowStudentChat: Boolean(row.default_allow_student_chat),
+          feeDefaulterLivePolicy: row.fee_defaulter_live_policy,
+          teacherLateAlertMinutes: row.teacher_late_alert_minutes,
+          roleAccess,
+          operatorOverrides
+        }),
+        updatedBy: row.updated_by || 'School Owner',
+        updatedAt: row.updated_at || ''
+      };
+    } catch {
+      return getDefaultLiveClassPolicy();
+    }
+  };
+
+  const saveLiveClassPolicy = (tid, policy, actorName = 'School Owner') => {
+    const merged = mergeLiveClassPolicy(policy);
+    const nowIso = new Date().toISOString();
+    sqliteDb.prepare(`
+      INSERT OR REPLACE INTO local_school_live_policies (
+        tenant_id, campus_operating_mode, auto_mark_attendance_min_pct,
+        require_face_check_on_join, allow_owner_stealth_observe, allow_principal_stealth_observe,
+        default_allow_student_cam, default_allow_student_chat, fee_defaulter_live_policy,
+        teacher_late_alert_minutes, role_access_json, operator_overrides_json,
+        updated_by, is_synced, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+    `).run(
+      tid,
+      merged.campusOperatingMode,
+      merged.autoMarkAttendanceMinPct,
+      merged.requireFaceCheckOnJoin ? 1 : 0,
+      merged.allowOwnerStealthObserve ? 1 : 0,
+      merged.allowPrincipalStealthObserve ? 1 : 0,
+      merged.defaultAllowStudentCam ? 1 : 0,
+      merged.defaultAllowStudentChat ? 1 : 0,
+      merged.feeDefaulterLivePolicy,
+      merged.teacherLateAlertMinutes,
+      JSON.stringify(merged.roleAccess),
+      JSON.stringify(merged.operatorOverrides),
+      actorName,
+      nowIso
+    );
+    if (db) {
+      setDoc(doc(db, 'school_live_policies', tid), {
+        tenant_id: tid,
+        ...merged,
+        updatedBy: actorName,
+        updatedAt: nowIso
+      }, { merge: true }).catch(() => {});
+    }
+    return { ...merged, updatedBy: actorName, updatedAt: nowIso };
+  };
+
+  const resolveEffectiveLivePermission = (tid, rawRole, userId = '', actorName = '') => {
+    const role = String(rawRole || '').trim().toLowerCase() || 'owner';
+    const policy = readLiveClassPolicy(tid);
+
+    if (OWNER_ROLES.has(role)) {
+      return {
+        role: 'owner',
+        isOwner: true,
+        allowed: true,
+        overrideActive: false,
+        overrideExpired: false,
+        expiresAt: '',
+        permissions: {
+          enabled: true,
+          canHostMeetings: true,
+          canStartOrOverrideClass: true,
+          canSilentObserve: Boolean(policy.allowOwnerStealthObserve),
+          canAssignLiveSubstitute: true,
+          canMuteOrEndRooms: true,
+          canApproveRecordings: true,
+          canGoLiveTimetable: true,
+          canScheduleExtraClass: true,
+          canHostParentPtm: true,
+          canRecordLecture: true,
+          canShareScreenAndWhiteboard: true,
+          canCommitVirtualAttendance: true
+        },
+        policy
+      };
+    }
+
+    if (role === 'student' || role === 'parent' || role === 'accountant' || role === 'staff') {
+      return {
+        role,
+        isOwner: false,
+        allowed: true,
+        overrideActive: false,
+        overrideExpired: false,
+        expiresAt: '',
+        permissions: {
+          enabled: true,
+          canHostMeetings: false,
+          canStartOrOverrideClass: false,
+          canSilentObserve: false,
+          canAssignLiveSubstitute: false,
+          canMuteOrEndRooms: false,
+          canApproveRecordings: false,
+          canGoLiveTimetable: false,
+          canScheduleExtraClass: false,
+          canHostParentPtm: false,
+          canRecordLecture: false,
+          canShareScreenAndWhiteboard: false,
+          canCommitVirtualAttendance: false
+        },
+        policy
+      };
+    }
+
+    const baseRolePerms = role === 'principal'
+      ? { ...policy.roleAccess.principal }
+      : { ...policy.roleAccess.teacher };
+
+    const overrides = policy.operatorOverrides || {};
+    const uidKey = String(userId || '').trim();
+    const nameKey = String(actorName || '').trim().toLowerCase();
+    const matchedOverride =
+      (uidKey && overrides[uidKey]) ||
+      (nameKey && Object.values(overrides).find((o) => String(o?.userName || '').trim().toLowerCase() === nameKey)) ||
+      null;
+
+    let overrideActive = false;
+    let overrideExpired = false;
+    let expiresAt = '';
+    let mergedPerms = { ...baseRolePerms };
+
+    if (matchedOverride && typeof matchedOverride === 'object') {
+      const exp = String(matchedOverride.expiresAt || '').trim();
+      const expMs = exp ? Date.parse(exp) : NaN;
+      if (exp && Number.isFinite(expMs) && expMs <= Date.now()) {
+        overrideExpired = true;
+      } else {
+        overrideActive = true;
+        expiresAt = exp;
+        mergedPerms = {
+          ...mergedPerms,
+          ...(matchedOverride.permissions || {}),
+          enabled: typeof matchedOverride.enabled === 'boolean'
+            ? matchedOverride.enabled
+            : (typeof matchedOverride.permissions?.enabled === 'boolean' ? matchedOverride.permissions.enabled : mergedPerms.enabled)
+        };
+      }
+    }
+
+    if (role === 'principal' && !policy.allowPrincipalStealthObserve) {
+      mergedPerms.canSilentObserve = false;
+    }
+
+    return {
+      role,
+      isOwner: false,
+      allowed: Boolean(mergedPerms.enabled),
+      overrideActive,
+      overrideExpired,
+      expiresAt,
+      permissions: mergedPerms,
+      policy
+    };
+  };
+
+  const mapLiveRoomRow = (r, tid) => ({
+    id: r.id,
+    tenantId: r.tenant_id || tid,
+    branchId: r.branch_id || DEFAULT_BRANCH_ID,
+    wingId: r.wing_id || DEFAULT_WING_ID,
+    roomCode: r.room_code,
+    title: r.title,
+    roomType: r.room_type || 'scheduled_class',
+    hostUserId: r.host_user_id || '',
+    hostName: r.host_name,
+    hostRole: r.host_role || 'owner',
+    substituteTeacherId: r.substitute_teacher_id || '',
+    substituteTeacherName: r.substitute_teacher_name || '',
+    targetRole: r.target_role || 'student',
+    targetGrade: r.target_grade || '',
+    targetSection: r.target_section || '',
+    subject: r.subject || '',
+    timetableId: r.timetable_id || '',
+    scheduledDate: r.scheduled_date,
+    startTime: r.start_time || '08:00',
+    endTime: r.end_time || '08:45',
+    status: r.status || 'scheduled',
+    isLocked: Boolean(r.is_locked),
+    allowStudentMic: Boolean(r.allow_student_mic),
+    allowStudentCam: Boolean(r.allow_student_cam),
+    allowChat: Boolean(r.allow_chat),
+    recordEnabled: Boolean(r.record_enabled),
+    startedAt: r.started_at || '',
+    endedAt: r.ended_at || '',
+    createdAt: r.created_at || ''
+  });
+
+  const normalizeSafeMediaUrl = (raw) => {
+    const val = String(raw || '').trim();
+    if (!val) return '';
+    if (val.startsWith('/')) return val.slice(0, 500);
+    try {
+      const parsed = new URL(val);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.toString().slice(0, 500);
+    } catch {}
+    return '';
+  };
+
+  const normalizeGradeToken = (raw) =>
+    String(raw || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^class\s+/, '')
+      .replace(/^grade\s+/, '')
+      .replace(/\s+/g, ' ');
+
+  const gradesMatchScope = (studentGradeRaw, roomGradeRaw) => {
+    const roomNorm = normalizeGradeToken(roomGradeRaw);
+    if (!roomNorm || roomNorm === 'all' || roomNorm === 'all classes' || roomNorm === 'campus-wide') return true;
+    const stuNorm = normalizeGradeToken(studentGradeRaw);
+    if (!stuNorm) return false;
+    if (stuNorm === roomNorm) return true;
+    const stuBase = stuNorm.split('-')[0].trim();
+    const roomBase = roomNorm.split('-')[0].trim();
+    if (roomNorm.includes('-')) return stuNorm === roomNorm;
+    return stuBase === roomBase;
+  };
+
+  // GET /api/school/live-classes/policy — Read policy + resolved effective permissions for caller
+  router.get('/live-classes/policy', (req, res) => {
+    const tid = resolveTenantId(req);
+    const role = resolveUserRole(req) || 'owner';
+    const userId = String(req.headers['x-user-id'] || req.query.userId || '').trim();
+    const actorName = String(req.headers['x-user-name'] || req.query.actorName || '').trim();
+    const resolved = resolveEffectiveLivePermission(tid, role, userId, actorName);
+    res.json({
+      ok: true,
+      policy: resolved.policy,
+      effectiveAccess: {
+        role: resolved.role,
+        isOwner: resolved.isOwner,
+        allowed: resolved.allowed,
+        overrideActive: resolved.overrideActive,
+        overrideExpired: resolved.overrideExpired,
+        expiresAt: resolved.expiresAt,
+        permissions: resolved.permissions
+      }
+    });
+  });
+
+  // PUT /api/school/live-classes/policy — Owner updates global Remote School & Live Class settings
+  router.put('/live-classes/policy', requireOwnerRole, (req, res) => {
+    const tid = resolveTenantId(req);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const actorName = String(req.headers['x-user-name'] || req.body?.updatedBy || 'School Owner').trim();
+    const existing = readLiveClassPolicy(tid);
+    const incoming = req.body?.policy || req.body || {};
+    const saved = saveLiveClassPolicy(tid, {
+      ...existing,
+      ...incoming,
+      roleAccess: {
+        principal: { ...existing.roleAccess.principal, ...(incoming.roleAccess?.principal || {}) },
+        teacher: { ...existing.roleAccess.teacher, ...(incoming.roleAccess?.teacher || {}) }
+      },
+      operatorOverrides: incoming.operatorOverrides && typeof incoming.operatorOverrides === 'object'
+        ? incoming.operatorOverrides
+        : existing.operatorOverrides
+    }, actorName);
+
+    recordAudit(tid, {
+      operatorName: actorName,
+      operatorRole: 'School Owner',
+      actionType: 'Live Classes Governance Policy Updated',
+      category: 'Administrative',
+      entityId: 'LIVE-CLASS-POLICY',
+      entityDescription: `Operating Mode=${saved.campusOperatingMode}, FeePolicy=${saved.feeDefaulterLivePolicy}`,
+      details: `PrincipalEnabled=${Boolean(saved.roleAccess.principal.enabled)}, TeacherEnabled=${Boolean(saved.roleAccess.teacher.enabled)}`,
+      severity: 'Authorized Override'
+    });
+
+    res.json({ ok: true, policy: saved });
+  });
+
+  // PUT /api/school/live-classes/access-control — Owner dynamic "Filhal Access" & emergency kill-switch
+  router.put('/live-classes/access-control', requireOwnerRole, (req, res) => {
+    const tid = resolveTenantId(req);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const actorName = String(req.headers['x-user-name'] || req.body?.updatedBy || 'School Owner').trim();
+    const body = req.body || {};
+    const existing = readLiveClassPolicy(tid);
+    const nextPolicy = {
+      ...existing,
+      roleAccess: {
+        principal: { ...existing.roleAccess.principal },
+        teacher: { ...existing.roleAccess.teacher }
+      },
+      operatorOverrides: { ...(existing.operatorOverrides || {}) }
+    };
+
+    if (body.revokeAllDelegated === true) {
+      nextPolicy.roleAccess.principal = {
+        ...nextPolicy.roleAccess.principal,
+        enabled: false,
+        canHostMeetings: false,
+        canStartOrOverrideClass: false,
+        canSilentObserve: false,
+        canAssignLiveSubstitute: false,
+        canMuteOrEndRooms: false,
+        canApproveRecordings: false
+      };
+      nextPolicy.roleAccess.teacher = {
+        ...nextPolicy.roleAccess.teacher,
+        enabled: false,
+        canGoLiveTimetable: false,
+        canScheduleExtraClass: false,
+        canHostParentPtm: false,
+        canRecordLecture: false,
+        canCommitVirtualAttendance: false
+      };
+      nextPolicy.operatorOverrides = {};
+      const saved = saveLiveClassPolicy(tid, nextPolicy, actorName);
+      recordAudit(tid, {
+        operatorName: actorName,
+        operatorRole: 'School Owner',
+        actionType: 'Emergency Revoke All Delegated Live Access',
+        category: 'Security',
+        entityId: 'LIVE-KILL-SWITCH',
+        entityDescription: 'All Principal & Teacher Live Classes access revoked immediately by Owner',
+        details: 'Global roleAccess disabled and per-user overrides cleared.',
+        severity: 'Critical Override'
+      });
+      return res.json({ ok: true, revokedAll: true, policy: saved });
+    }
+
+    if (body.roleAccess && typeof body.roleAccess === 'object') {
+      if (body.roleAccess.principal) {
+        nextPolicy.roleAccess.principal = { ...nextPolicy.roleAccess.principal, ...body.roleAccess.principal };
+      }
+      if (body.roleAccess.teacher) {
+        nextPolicy.roleAccess.teacher = { ...nextPolicy.roleAccess.teacher, ...body.roleAccess.teacher };
+      }
+    }
+
+    if (body.userOverride && typeof body.userOverride === 'object') {
+      const uid = String(body.userOverride.userId || '').trim();
+      if (!uid) {
+        return res.status(400).json({ ok: false, error: 'INVALID_USER_ID', message: 'userOverride.userId is required.' });
+      }
+      if (body.userOverride.remove === true) {
+        delete nextPolicy.operatorOverrides[uid];
+      } else {
+        const targetRole = String(body.userOverride.role || 'teacher').trim().toLowerCase() === 'principal' ? 'principal' : 'teacher';
+        nextPolicy.operatorOverrides[uid] = {
+          userId: uid,
+          userName: String(body.userOverride.userName || uid).trim().slice(0, 120),
+          role: targetRole,
+          enabled: body.userOverride.enabled !== false,
+          preset: String(body.userOverride.preset || 'custom').trim().slice(0, 40),
+          permissions: body.userOverride.permissions && typeof body.userOverride.permissions === 'object'
+            ? body.userOverride.permissions
+            : { ...(targetRole === 'principal' ? nextPolicy.roleAccess.principal : nextPolicy.roleAccess.teacher), enabled: body.userOverride.enabled !== false },
+          expiresAt: String(body.userOverride.expiresAt || '').trim(),
+          grantedBy: actorName,
+          grantedAt: new Date().toISOString()
+        };
+      }
+    }
+
+    const saved = saveLiveClassPolicy(tid, nextPolicy, actorName);
+    recordAudit(tid, {
+      operatorName: actorName,
+      operatorRole: 'School Owner',
+      actionType: 'Live Classes Delegation Updated',
+      category: 'Administrative',
+      entityId: body.userOverride?.userId || 'ROLE-MATRIX',
+      entityDescription: body.userOverride
+        ? `Updated Filhal Live Access override for ${body.userOverride.userName || body.userOverride.userId}`
+        : 'Updated Principal/Teacher global Live Classes permissions',
+      details: `OverridesCount=${Object.keys(saved.operatorOverrides || {}).length}`,
+      severity: 'Authorized Override'
+    });
+
+    res.json({ ok: true, policy: saved });
+  });
+
+  // GET /api/school/live-classes/rooms — Scoped list of live/scheduled classrooms & meetings
+  router.get('/live-classes/rooms', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+    const role = resolveUserRole(req) || 'owner';
+    const userId = String(req.headers['x-user-id'] || req.query.userId || '').trim();
+    const actorName = String(req.headers['x-user-name'] || req.query.actorName || '').trim();
+    const access = resolveEffectiveLivePermission(tid, role, userId, actorName);
+
+    if ((role === 'principal' || role === 'teacher') && !access.allowed) {
+      return res.status(403).json({
+        ok: false,
+        error: access.overrideExpired ? 'LIVE_ACCESS_EXPIRED' : 'LIVE_ACCESS_DISABLED',
+        message: access.overrideExpired
+          ? 'Your temporary Live Classes grant has expired. Ask the School Owner to renew it.'
+          : `Live Classes access is currently disabled for '${role}' by the School Owner.`
+      });
+    }
+
+    const scopeSql = buildScopeSql(scope);
+    const statusFilter = String(req.query.status || '').trim().toLowerCase();
+    const dateFilter = String(req.query.date || '').trim();
+    const studentGrade = String(req.headers['x-student-grade'] || req.query.grade || '').trim();
+
+    let sql = `SELECT * FROM local_school_live_rooms WHERE tenant_id = ?${scopeSql.sql}`;
+    const params = [tid, ...scopeSql.params];
+    if (statusFilter && statusFilter !== 'all') {
+      sql += ' AND LOWER(status) = ?';
+      params.push(statusFilter);
+    }
+    if (dateFilter) {
+      sql += ' AND scheduled_date = ?';
+      params.push(dateFilter);
+    }
+    sql += ' ORDER BY CASE WHEN status = \'live\' THEN 0 WHEN status = \'scheduled\' THEN 1 ELSE 2 END, scheduled_date DESC, start_time ASC LIMIT 200';
+
+    const rows = sqliteDb.prepare(sql).all(...params);
+    const participantsCountStmt = sqliteDb.prepare(
+      'SELECT COUNT(*) AS cnt FROM local_school_live_participants WHERE tenant_id = ? AND room_id = ? AND is_stealth_observer = 0 AND left_at = \'\''
+    );
+
+    const rooms = rows
+      .map((r) => {
+        const mapped = mapLiveRoomRow(r, tid);
+        const cntRow = participantsCountStmt.get(tid, mapped.id);
+        return {
+          ...mapped,
+          activeParticipantsCount: Number(cntRow?.cnt || 0)
+        };
+      })
+      .filter((room) => {
+        if (role === 'student') {
+          const tRole = String(room.targetRole || 'student').toLowerCase();
+          if (tRole !== 'student' && tRole !== 'all') return false;
+          if (room.targetGrade && studentGrade && !gradesMatchScope(studentGrade, room.targetGrade)) return false;
+        }
+        if (role === 'parent') {
+          const tRole = String(room.targetRole || '').toLowerCase();
+          if (tRole !== 'parent' && tRole !== 'all' && room.roomType !== 'ptm') return false;
+        }
+        return true;
+      });
+
+    res.json({
+      ok: true,
+      rooms,
+      summary: {
+        liveNow: rooms.filter((r) => r.status === 'live').length,
+        scheduled: rooms.filter((r) => r.status === 'scheduled').length,
+        ended: rooms.filter((r) => r.status === 'ended').length,
+        totalParticipantsOnline: rooms.reduce((sum, r) => sum + r.activeParticipantsCount, 0)
+      }
+    });
+  });
+
+  // POST /api/school/live-classes/rooms — Create scheduled/instant live class or executive meeting
+  router.post('/live-classes/rooms', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+    const role = resolveUserRole(req) || 'owner';
+    const userId = String(req.headers['x-user-id'] || req.body?.hostUserId || '').trim();
+    const actorName = String(req.headers['x-user-name'] || req.body?.hostName || (OWNER_ROLES.has(role) ? 'School Owner' : role)).trim();
+    const access = resolveEffectiveLivePermission(tid, role, userId, actorName);
+
+    if (!access.isOwner) {
+      if (role !== 'principal' && role !== 'teacher') {
+        return res.status(403).json({ ok: false, error: 'ROLE_FORBIDDEN', message: `Role '${role}' cannot create live rooms.` });
+      }
+      if (!access.allowed) {
+        return res.status(403).json({ ok: false, error: 'LIVE_ACCESS_DISABLED', message: `Live Classes access disabled for ${role}.` });
+      }
+    }
+
+    const body = req.body || {};
+    const roomType = ['scheduled_class', 'extra_class', 'owner_meeting', 'ptm', 'assembly'].includes(String(body.roomType || ''))
+      ? String(body.roomType)
+      : 'scheduled_class';
+
+    if (!access.isOwner) {
+      if (role === 'teacher') {
+        if (roomType === 'owner_meeting' || roomType === 'assembly') {
+          return res.status(403).json({ ok: false, error: 'TEACHER_MEETING_FORBIDDEN', message: 'Teachers cannot launch Owner/Assembly executive rooms.' });
+        }
+        if (roomType === 'ptm' && !access.permissions.canHostParentPtm) {
+          return res.status(403).json({ ok: false, error: 'PTM_PERMISSION_DENIED', message: 'Parent PTM hosting is not enabled for your account.' });
+        }
+        if (roomType === 'extra_class' && !access.permissions.canScheduleExtraClass) {
+          return res.status(403).json({ ok: false, error: 'EXTRA_CLASS_PERMISSION_DENIED', message: 'Extra live class creation is disabled by School Owner.' });
+        }
+        if (roomType === 'scheduled_class' && !access.permissions.canGoLiveTimetable) {
+          return res.status(403).json({ ok: false, error: 'TIMETABLE_LIVE_DENIED', message: 'Timetable live permission is currently disabled by School Owner.' });
+        }
+      }
+      if (role === 'principal') {
+        if ((roomType === 'owner_meeting' || roomType === 'ptm' || roomType === 'assembly') && !access.permissions.canHostMeetings) {
+          return res.status(403).json({ ok: false, error: 'PRINCIPAL_MEETING_DENIED', message: 'Meeting hosting permission is currently disabled by School Owner.' });
+        }
+        if ((roomType === 'scheduled_class' || roomType === 'extra_class') && !access.permissions.canStartOrOverrideClass) {
+          return res.status(403).json({ ok: false, error: 'PRINCIPAL_CLASS_DENIED', message: 'Class room override permission is disabled by School Owner.' });
+        }
+      }
+    }
+
+    const title = String(body.title || '').trim().slice(0, 140);
+    if (!title) {
+      return res.status(400).json({ ok: false, error: 'TITLE_REQUIRED', message: 'Room title is required.' });
+    }
+
+    const id = `LIVE-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const roomCode = `SCS-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const scheduledDate = String(body.scheduledDate || new Date().toISOString().slice(0, 10)).trim().slice(0, 20);
+    const startNow = Boolean(body.startImmediately);
+    const status = startNow ? 'live' : 'scheduled';
+    const nowIso = new Date().toISOString();
+
+    sqliteDb.prepare(`
+      INSERT INTO local_school_live_rooms (
+        id, tenant_id, branch_id, wing_id, room_code, title, room_type,
+        host_user_id, host_name, host_role, target_role, target_grade, target_section,
+        subject, timetable_id, scheduled_date, start_time, end_time, status,
+        is_locked, allow_student_mic, allow_student_cam, allow_chat, record_enabled,
+        started_at, is_synced, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 0, ?)
+    `).run(
+      id,
+      tid,
+      scope.writeBranchId,
+      scope.writeWingId,
+      roomCode,
+      title,
+      roomType,
+      userId || role,
+      actorName,
+      access.isOwner ? 'owner' : role,
+      String(body.targetRole || (roomType === 'ptm' ? 'parent' : 'student')).trim().toLowerCase().slice(0, 40),
+      String(body.targetGrade || '').trim().slice(0, 40),
+      String(body.targetSection || '').trim().slice(0, 40),
+      String(body.subject || '').trim().slice(0, 80),
+      String(body.timetableId || '').trim().slice(0, 80),
+      scheduledDate,
+      String(body.startTime || '08:00').trim().slice(0, 20),
+      String(body.endTime || '08:45').trim().slice(0, 20),
+      status,
+      body.allowStudentMic ? 1 : 0,
+      body.allowStudentCam !== undefined ? (body.allowStudentCam ? 1 : 0) : (access.policy.defaultAllowStudentCam ? 1 : 0),
+      body.allowChat !== undefined ? (body.allowChat ? 1 : 0) : (access.policy.defaultAllowStudentChat ? 1 : 0),
+      body.recordEnabled ? 1 : 0,
+      startNow ? nowIso : '',
+      nowIso
+    );
+
+    const created = mapLiveRoomRow(sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ?').get(id), tid);
+    if (db) {
+      setDoc(doc(db, 'school_live_rooms', id), { ...created, tenant_id: tid }, { merge: true }).catch(() => {});
+    }
+    res.status(201).json({ ok: true, room: created });
+  });
+
+  // POST /api/school/live-classes/rooms/sync-timetable — Generate today's class-wise live rooms from timetable slots
+  router.post('/live-classes/rooms/sync-timetable', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+    const role = resolveUserRole(req) || 'owner';
+    const userId = String(req.headers['x-user-id'] || '').trim();
+    const actorName = String(req.headers['x-user-name'] || '').trim();
+    const access = resolveEffectiveLivePermission(tid, role, userId, actorName);
+    if (!access.isOwner && !(role === 'principal' && access.allowed && access.permissions.canStartOrOverrideClass)) {
+      return res.status(403).json({ ok: false, error: 'SYNC_TIMETABLE_FORBIDDEN', message: 'Only Owner or permitted Principal can sync timetable live rooms.' });
+    }
+
+    const body = req.body || {};
+    const scheduledDate = String(body.scheduledDate || new Date().toISOString().slice(0, 10)).trim().slice(0, 20);
+    const periods = Array.isArray(body.timetables) ? body.timetables : [];
+    const createdRooms = [];
+    const nowIso = new Date().toISOString();
+
+    for (const tt of periods.slice(0, 80)) {
+      const ttId = String(tt?.id || '').trim();
+      if (!ttId) continue;
+      const exists = sqliteDb.prepare(
+        'SELECT id FROM local_school_live_rooms WHERE tenant_id = ? AND timetable_id = ? AND scheduled_date = ?'
+      ).get(tid, ttId, scheduledDate);
+      if (exists) continue;
+
+      const id = `LIVE-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+      const roomCode = `CLS-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+      const timeParts = String(tt.time || '08:00 AM - 08:45 AM').split('-').map((s) => s.trim());
+      const startTime = (timeParts[0] || '08:00 AM').slice(0, 20);
+      const endTime = (timeParts[1] || '08:45 AM').slice(0, 20);
+      const title = `${tt.subject || 'Subject'} (${tt.period || 'Period'}) — ${tt.grade || 'Class'}`.slice(0, 140);
+
+      sqliteDb.prepare(`
+        INSERT INTO local_school_live_rooms (
+          id, tenant_id, branch_id, wing_id, room_code, title, room_type,
+          host_user_id, host_name, host_role, target_role, target_grade, target_section,
+          subject, timetable_id, scheduled_date, start_time, end_time, status,
+          allow_student_cam, allow_chat, is_synced, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'scheduled_class', ?, ?, 'teacher', 'student', ?, ?, ?, ?, ?, ?, ?, 'scheduled', ?, ?, 0, ?)
+      `).run(
+        id,
+        tid,
+        normalizeScopeVal(tt.branchId) || scope.writeBranchId,
+        normalizeScopeVal(tt.wingId) || scope.writeWingId,
+        roomCode,
+        title,
+        String(tt.teacherId || tt.teacher || 'teacher').slice(0, 80),
+        String(tt.teacher || 'Assigned Teacher').slice(0, 100),
+        String(tt.grade || 'Class 10').slice(0, 40),
+        String(tt.section || '').slice(0, 40),
+        String(tt.subject || 'Class Session').slice(0, 80),
+        ttId,
+        scheduledDate,
+        startTime,
+        endTime,
+        access.policy.defaultAllowStudentCam ? 1 : 0,
+        access.policy.defaultAllowStudentChat ? 1 : 0,
+        nowIso
+      );
+      createdRooms.push(mapLiveRoomRow(sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ?').get(id), tid));
+    }
+
+    res.status(201).json({ ok: true, createdCount: createdRooms.length, rooms: createdRooms });
+  });
+
+  // POST /api/school/live-classes/rooms/:id/start — Host starts scheduled classroom or meeting
+  router.post('/live-classes/rooms/:id/start', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+    const roomId = String(req.params.id || '').trim();
+    const row = sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ? AND tenant_id = ?').get(roomId, tid);
+    if (!row) return res.status(404).json({ ok: false, error: 'ROOM_NOT_FOUND', message: 'Live room not found.' });
+    const scopeErr = assertRecordScopeAllowed(scope, row);
+    if (scopeErr) return res.status(scopeErr.status).json({ ok: false, error: scopeErr.error, message: scopeErr.message });
+
+    const role = resolveUserRole(req) || 'owner';
+    const userId = String(req.headers['x-user-id'] || req.body?.userId || '').trim();
+    const actorName = String(req.headers['x-user-name'] || req.body?.actorName || '').trim();
+    const access = resolveEffectiveLivePermission(tid, role, userId, actorName);
+
+    if (!access.isOwner) {
+      if (!access.allowed) {
+        return res.status(403).json({ ok: false, error: 'LIVE_ACCESS_DISABLED', message: `Live Classes access disabled for ${role}.` });
+      }
+      if (role === 'teacher' && !access.permissions.canGoLiveTimetable && row.room_type === 'scheduled_class') {
+        return res.status(403).json({ ok: false, error: 'TIMETABLE_LIVE_DENIED', message: 'Timetable Go-Live access disabled by School Owner.' });
+      }
+      if (role === 'principal' && !access.permissions.canStartOrOverrideClass && !access.permissions.canHostMeetings) {
+        return res.status(403).json({ ok: false, error: 'PRINCIPAL_START_DENIED', message: 'Starting live rooms is disabled by School Owner.' });
+      }
+      if (role !== 'teacher' && role !== 'principal') {
+        return res.status(403).json({ ok: false, error: 'ROLE_FORBIDDEN', message: `Role '${role}' cannot start live rooms.` });
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    sqliteDb.prepare(
+      'UPDATE local_school_live_rooms SET status = \'live\', started_at = CASE WHEN started_at = \'\' THEN ? ELSE started_at END, updated_at = ?, is_synced = 0 WHERE id = ? AND tenant_id = ?'
+    ).run(nowIso, nowIso, roomId, tid);
+
+    const updated = mapLiveRoomRow(sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ?').get(roomId), tid);
+    res.json({ ok: true, room: updated });
+  });
+
+  // POST /api/school/live-classes/rooms/:id/join-token — Validates RBAC, class scope, stealth observe & signs join token
+  router.post('/live-classes/rooms/:id/join-token', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+    const roomId = String(req.params.id || '').trim();
+    const row = sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ? AND tenant_id = ?').get(roomId, tid);
+    if (!row) return res.status(404).json({ ok: false, error: 'ROOM_NOT_FOUND', message: 'Live room not found.' });
+    const scopeErr = assertRecordScopeAllowed(scope, row);
+    if (scopeErr) return res.status(scopeErr.status).json({ ok: false, error: scopeErr.error, message: scopeErr.message });
+
+    if (row.status === 'ended' || row.status === 'cancelled') {
+      return res.status(409).json({ ok: false, error: 'ROOM_ENDED', message: 'This live session has already ended.' });
+    }
+
+    const role = resolveUserRole(req) || 'owner';
+    const body = req.body || {};
+    const userId = String(req.headers['x-user-id'] || body.userId || `${role}-${crypto.randomBytes(2).toString('hex')}`).trim();
+    const actorName = String(req.headers['x-user-name'] || body.userName || role).trim().slice(0, 120);
+    const observeMode = String(body.observeMode || 'visible').trim().toLowerCase();
+    const isSilentObserve = observeMode === 'silent';
+
+    const access = resolveEffectiveLivePermission(tid, role, userId, actorName);
+    if ((role === 'principal' || role === 'teacher') && !access.allowed) {
+      return res.status(403).json({
+        ok: false,
+        error: access.overrideExpired ? 'LIVE_ACCESS_EXPIRED' : 'LIVE_ACCESS_DISABLED',
+        message: 'Your Live Classes access is disabled or expired.'
+      });
+    }
+
+    if (row.is_locked && !access.isOwner) {
+      return res.status(423).json({ ok: false, error: 'ROOM_LOCKED', message: 'Room is currently locked by Host/Owner.' });
+    }
+
+    if (isSilentObserve) {
+      const ownerCanStealth = access.isOwner && Boolean(access.policy.allowOwnerStealthObserve);
+      const principalCanStealth = role === 'principal' && Boolean(access.policy.allowPrincipalStealthObserve) && Boolean(access.permissions.canSilentObserve);
+      if (!ownerCanStealth && !principalCanStealth) {
+        return res.status(403).json({
+          ok: false,
+          error: 'STEALTH_OBSERVE_FORBIDDEN',
+          message: 'Silent Observe mode is strictly restricted by School Owner policy.'
+        });
+      }
+    }
+
+    const callerGrade = String(req.headers['x-student-grade'] || body.grade || '').trim();
+    if (role === 'student') {
+      const tRole = String(row.target_role || 'student').toLowerCase();
+      if (tRole !== 'student' && tRole !== 'all') {
+        return res.status(403).json({ ok: false, error: 'STUDENT_ROOM_FORBIDDEN', message: 'This room is restricted to faculty/parents/staff.' });
+      }
+      if (row.target_grade && !gradesMatchScope(callerGrade, row.target_grade)) {
+        return res.status(403).json({
+          ok: false,
+          error: 'CLASS_SCOPE_FORBIDDEN',
+          message: `This live classroom belongs to ${row.target_grade}. Students cannot join other classes.`
+        });
+      }
+    }
+
+    if (role === 'parent') {
+      const tRole = String(row.target_role || '').toLowerCase();
+      if (tRole !== 'parent' && tRole !== 'all' && row.room_type !== 'ptm') {
+        return res.status(403).json({ ok: false, error: 'PARENT_ROOM_FORBIDDEN', message: 'Parents can only join Parent Briefings, Townhalls, or PTMs.' });
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const partId = `LP-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    sqliteDb.prepare(`
+      INSERT INTO local_school_live_participants (
+        id, room_id, tenant_id, user_id, user_name, role, grade,
+        is_stealth_observer, joined_at, left_at, duration_seconds, hand_raised, is_muted_by_host, attendance_marked, is_synced
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, 0, 0, 0, 0)
+    `).run(partId, roomId, tid, userId, actorName, role, callerGrade, isSilentObserve ? 1 : 0, nowIso);
+
+    if (isSilentObserve) {
+      recordAudit(tid, {
+        branchId: row.branch_id,
+        wingId: row.wing_id,
+        operatorName: actorName,
+        operatorRole: access.isOwner ? 'School Owner' : 'Principal',
+        actionType: 'Silent Classroom Audit Join',
+        category: 'Administrative',
+        entityId: roomId,
+        entityDescription: `Stealth observe joined ${row.title} (${row.target_grade || 'Meeting'})`,
+        details: `Observer=${actorName}, Role=${role}`,
+        severity: 'Routine Inspection'
+      });
+    }
+
+    const canPublish = !isSilentObserve && (access.isOwner || role === 'principal' || role === 'teacher' || Boolean(row.allow_student_cam));
+    const token = signLiveRoomToken({
+      roomId,
+      roomCode: row.room_code,
+      tenantId: tid,
+      userId,
+      userName: actorName,
+      role,
+      isStealthObserver: isSilentObserve,
+      canPublish
+    });
+
+    res.json({
+      ok: true,
+      participantId: partId,
+      joinToken: token,
+      isStealthObserver: isSilentObserve,
+      canPublish,
+      mediaConfig: {
+        provider: process.env.LIVE_MEDIA_PROVIDER || 'webrtc_ws',
+        wsPath: '/ws/live-room',
+        iceServers: [
+          { urls: process.env.LIVE_STUN_URL || 'stun:stun.l.google.com:19302' },
+          ...(process.env.LIVE_TURN_URL
+            ? [{ urls: process.env.LIVE_TURN_URL, username: process.env.LIVE_TURN_USER || '', credential: process.env.LIVE_TURN_PASS || '' }]
+            : [])
+        ],
+        livekitUrl: process.env.LIVEKIT_URL || ''
+      },
+      room: mapLiveRoomRow(row, tid)
+    });
+  });
+
+  // POST /api/school/live-classes/rooms/:id/substitute — Owner or permitted Principal reassigns live host
+  router.post('/live-classes/rooms/:id/substitute', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+    const role = resolveUserRole(req) || 'owner';
+    const userId = String(req.headers['x-user-id'] || '').trim();
+    const actorName = String(req.headers['x-user-name'] || 'Owner/Principal').trim();
+    const access = resolveEffectiveLivePermission(tid, role, userId, actorName);
+    if (!access.isOwner && !(role === 'principal' && access.allowed && access.permissions.canAssignLiveSubstitute)) {
+      return res.status(403).json({ ok: false, error: 'SUBSTITUTE_FORBIDDEN', message: 'Live teacher substitution is restricted by School Owner.' });
+    }
+
+    const roomId = String(req.params.id || '').trim();
+    const row = sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ? AND tenant_id = ?').get(roomId, tid);
+    if (!row) return res.status(404).json({ ok: false, error: 'ROOM_NOT_FOUND', message: 'Live room not found.' });
+    const scopeErr = assertRecordScopeAllowed(scope, row);
+    if (scopeErr) return res.status(scopeErr.status).json({ ok: false, error: scopeErr.error, message: scopeErr.message });
+
+    const subId = String(req.body?.substituteTeacherId || '').trim().slice(0, 80);
+    const subName = String(req.body?.substituteTeacherName || '').trim().slice(0, 120);
+    if (!subName) return res.status(400).json({ ok: false, error: 'SUBSTITUTE_REQUIRED', message: 'substituteTeacherName is required.' });
+
+    const nowIso = new Date().toISOString();
+    sqliteDb.prepare(`
+      UPDATE local_school_live_rooms
+      SET substitute_teacher_id = ?, substitute_teacher_name = ?, host_user_id = ?, host_name = ?, updated_at = ?, is_synced = 0
+      WHERE id = ? AND tenant_id = ?
+    `).run(subId || subName, subName, subId || subName, subName, nowIso, roomId, tid);
+
+    recordAudit(tid, {
+      branchId: row.branch_id,
+      wingId: row.wing_id,
+      operatorName: actorName,
+      operatorRole: access.isOwner ? 'School Owner' : 'Principal',
+      actionType: 'Live Classroom Substitute Assigned',
+      category: 'Academic',
+      entityId: roomId,
+      entityDescription: `${row.title} transferred to substitute ${subName}`,
+      details: `Previous host: ${row.host_name}`,
+      severity: 'Authorized Override'
+    });
+
+    res.json({ ok: true, room: mapLiveRoomRow(sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ?').get(roomId), tid) });
+  });
+
+  // POST /api/school/live-classes/rooms/:id/controls — Lock, unlock, mute_all, toggle_chat, end_room
+  router.post('/live-classes/rooms/:id/controls', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+    const roomId = String(req.params.id || '').trim();
+    const row = sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ? AND tenant_id = ?').get(roomId, tid);
+    if (!row) return res.status(404).json({ ok: false, error: 'ROOM_NOT_FOUND', message: 'Live room not found.' });
+    const scopeErr = assertRecordScopeAllowed(scope, row);
+    if (scopeErr) return res.status(scopeErr.status).json({ ok: false, error: scopeErr.error, message: scopeErr.message });
+
+    const role = resolveUserRole(req) || 'owner';
+    const userId = String(req.headers['x-user-id'] || '').trim();
+    const actorName = String(req.headers['x-user-name'] || '').trim();
+    const access = resolveEffectiveLivePermission(tid, role, userId, actorName);
+
+    if (!access.isOwner) {
+      if (role === 'principal' && (!access.allowed || !access.permissions.canMuteOrEndRooms)) {
+        return res.status(403).json({ ok: false, error: 'CONTROLS_FORBIDDEN', message: 'Room governance controls are disabled by School Owner.' });
+      }
+      if (role === 'teacher') {
+        if (!access.allowed) {
+          return res.status(403).json({ ok: false, error: 'CONTROLS_FORBIDDEN', message: 'Teacher Live access disabled.' });
+        }
+        const isRoomHost =
+          (userId && row.host_user_id === userId) ||
+          (actorName && String(row.host_name || '').toLowerCase() === actorName.toLowerCase());
+        if (!isRoomHost) {
+          return res.status(403).json({ ok: false, error: 'ROOM_HOST_FORBIDDEN', message: 'Teachers can only moderate their own assigned live rooms.' });
+        }
+      }
+      if (role !== 'principal' && role !== 'teacher') {
+        return res.status(403).json({ ok: false, error: 'ROLE_FORBIDDEN', message: 'Students/parents cannot issue host controls.' });
+      }
+    }
+
+    const action = String(req.body?.action || '').trim().toLowerCase();
+    const nowIso = new Date().toISOString();
+
+    if (action === 'lock') {
+      sqliteDb.prepare('UPDATE local_school_live_rooms SET is_locked = 1, updated_at = ?, is_synced = 0 WHERE id = ? AND tenant_id = ?').run(nowIso, roomId, tid);
+    } else if (action === 'unlock') {
+      sqliteDb.prepare('UPDATE local_school_live_rooms SET is_locked = 0, updated_at = ?, is_synced = 0 WHERE id = ? AND tenant_id = ?').run(nowIso, roomId, tid);
+    } else if (action === 'mute_all') {
+      sqliteDb.prepare('UPDATE local_school_live_rooms SET allow_student_mic = 0, updated_at = ?, is_synced = 0 WHERE id = ? AND tenant_id = ?').run(nowIso, roomId, tid);
+      sqliteDb.prepare('UPDATE local_school_live_participants SET is_muted_by_host = 1 WHERE room_id = ? AND tenant_id = ? AND role = \'student\'').run(roomId, tid);
+    } else if (action === 'toggle_chat') {
+      const nextChat = row.allow_chat ? 0 : 1;
+      sqliteDb.prepare('UPDATE local_school_live_rooms SET allow_chat = ?, updated_at = ?, is_synced = 0 WHERE id = ? AND tenant_id = ?').run(nextChat, nowIso, roomId, tid);
+    } else if (action === 'end_room') {
+      sqliteDb.prepare('UPDATE local_school_live_rooms SET status = \'ended\', ended_at = ?, updated_at = ?, is_synced = 0 WHERE id = ? AND tenant_id = ?').run(nowIso, nowIso, roomId, tid);
+      sqliteDb.prepare('UPDATE local_school_live_participants SET left_at = ? WHERE room_id = ? AND tenant_id = ? AND left_at = \'\'').run(nowIso, roomId, tid);
+    } else {
+      return res.status(400).json({ ok: false, error: 'INVALID_ACTION', message: 'Unsupported control action.' });
+    }
+
+    const updated = mapLiveRoomRow(sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ?').get(roomId), tid);
+    res.json({ ok: true, action, room: updated });
+  });
+
+  // POST /api/school/live-classes/rooms/:id/attendance-commit — Commit live session participants to attendance ledger
+  router.post('/live-classes/rooms/:id/attendance-commit', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+    const role = resolveUserRole(req) || 'owner';
+    const userId = String(req.headers['x-user-id'] || '').trim();
+    const actorName = String(req.headers['x-user-name'] || 'Teacher').trim();
+    const access = resolveEffectiveLivePermission(tid, role, userId, actorName);
+    if (!access.isOwner && !(role === 'principal' && access.allowed) && !(role === 'teacher' && access.allowed && access.permissions.canCommitVirtualAttendance)) {
+      return res.status(403).json({ ok: false, error: 'ATTENDANCE_COMMIT_FORBIDDEN', message: 'Virtual attendance submission is restricted by School Owner.' });
+    }
+
+    const roomId = String(req.params.id || '').trim();
+    const row = sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ? AND tenant_id = ?').get(roomId, tid);
+    if (!row) return res.status(404).json({ ok: false, error: 'ROOM_NOT_FOUND', message: 'Live room not found.' });
+
+    const participants = sqliteDb.prepare(
+      'SELECT * FROM local_school_live_participants WHERE room_id = ? AND tenant_id = ? AND role = \'student\' AND is_stealth_observer = 0'
+    ).all(roomId, tid);
+
+    const today = row.scheduled_date || new Date().toISOString().slice(0, 10);
+    const seenStudents = new Set();
+    let committedCount = 0;
+
+    const insAtt = sqliteDb.prepare(`
+      INSERT OR REPLACE INTO local_school_attendance (
+        id, tenant_id, branch_id, wing_id, student_id, roll_no, student_name, grade,
+        member_category, status, date, check_in_time, scheduled_start_time, late_minutes,
+        punch_type, gate_name, verification_mode, confidence_score, verified_by, marked_by_role, remarks, is_synced
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'student', 'Present', ?, ?, ?, 0, 'IN', 'Online Live Classroom', 'live_room_auto', 100, ?, ?, ?, 0)
+    `);
+
+    for (const p of participants) {
+      const stuKey = String(p.user_id || p.user_name);
+      if (seenStudents.has(stuKey)) continue;
+      seenStudents.add(stuKey);
+      const attId = `ATT-LIVE-${roomId}-${stuKey}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 96);
+      const checkTime = String(p.joined_at || '').slice(11, 16) || row.start_time || '08:00';
+      insAtt.run(
+        attId,
+        tid,
+        row.branch_id,
+        row.wing_id,
+        p.user_id,
+        p.user_id,
+        enc(tid, p.user_name),
+        p.grade || row.target_grade || 'Class 10',
+        today,
+        checkTime,
+        row.start_time || '08:00',
+        `Live Class (${row.room_code})`,
+        role,
+        `Attended ${row.title}`
+      );
+      sqliteDb.prepare('UPDATE local_school_live_participants SET attendance_marked = 1 WHERE id = ?').run(p.id);
+      committedCount++;
+    }
+
+    res.json({ ok: true, roomId, committedCount, date: today });
+  });
+
+  // GET /api/school/live-classes/recordings — Scoped class recordings vault
+  router.get('/live-classes/recordings', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+    const role = resolveUserRole(req) || 'owner';
+    const scopeSql = buildScopeSql(scope);
+    const rows = sqliteDb.prepare(
+      `SELECT * FROM local_school_live_recordings WHERE tenant_id = ?${scopeSql.sql} ORDER BY created_at DESC LIMIT 200`
+    ).all(tid, ...scopeSql.params);
+
+    const recordings = rows
+      .map((r) => ({
+        id: r.id,
+        roomId: r.room_id,
+        tenantId: r.tenant_id || tid,
+        branchId: r.branch_id,
+        wingId: r.wing_id,
+        title: r.title,
+        grade: r.grade || '',
+        subject: r.subject || '',
+        teacherName: r.teacher_name || '',
+        durationSeconds: Number(r.duration_seconds || 0),
+        fileUrl: r.file_url || '',
+        storageProvider: r.storage_provider || 'local_vault',
+        approvalStatus: r.approval_status || 'pending',
+        approvedBy: r.approved_by || '',
+        createdAt: r.created_at || ''
+      }))
+      .filter((rec) => {
+        if (role === 'student' || role === 'parent') {
+          return rec.approvalStatus === 'approved';
+        }
+        return true;
+      });
+
+    res.json({ ok: true, recordings });
+  });
+
+  // POST /api/school/live-classes/recordings — Save recorded lecture metadata
+  router.post('/live-classes/recordings', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+    const role = resolveUserRole(req) || 'owner';
+    const userId = String(req.headers['x-user-id'] || '').trim();
+    const actorName = String(req.headers['x-user-name'] || req.body?.teacherName || 'Teacher').trim();
+    const access = resolveEffectiveLivePermission(tid, role, userId, actorName);
+
+    if (!access.isOwner && !(role === 'principal' && access.allowed) && !(role === 'teacher' && access.allowed && access.permissions.canRecordLecture)) {
+      return res.status(403).json({ ok: false, error: 'RECORDING_FORBIDDEN', message: 'Lecture recording upload is disabled by School Owner.' });
+    }
+
+    const body = req.body || {};
+    const title = String(body.title || '').trim().slice(0, 140);
+    if (!title) return res.status(400).json({ ok: false, error: 'TITLE_REQUIRED', message: 'Recording title is required.' });
+
+    const id = `REC-VID-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const approvalStatus = access.isOwner ? 'approved' : 'pending';
+    const approvedBy = access.isOwner ? actorName : '';
+    const safeUrl = normalizeSafeMediaUrl(body.fileUrl);
+
+    sqliteDb.prepare(`
+      INSERT INTO local_school_live_recordings (
+        id, room_id, tenant_id, branch_id, wing_id, title, grade, subject,
+        teacher_name, duration_seconds, file_url, storage_provider, approval_status, approved_by, is_synced
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+    `).run(
+      id,
+      String(body.roomId || '').trim().slice(0, 80),
+      tid,
+      scope.writeBranchId,
+      scope.writeWingId,
+      title,
+      String(body.grade || '').trim().slice(0, 40),
+      String(body.subject || '').trim().slice(0, 80),
+      String(body.teacherName || actorName).trim().slice(0, 100),
+      Math.max(0, Number(body.durationSeconds || 0) || 0),
+      safeUrl,
+      String(body.storageProvider || 'local_vault').trim().slice(0, 40),
+      approvalStatus,
+      approvedBy
+    );
+
+    const saved = sqliteDb.prepare('SELECT * FROM local_school_live_recordings WHERE id = ?').get(id);
+    res.status(201).json({
+      ok: true,
+      recording: {
+        id: saved.id,
+        roomId: saved.room_id,
+        title: saved.title,
+        grade: saved.grade,
+        subject: saved.subject,
+        teacherName: saved.teacher_name,
+        durationSeconds: Number(saved.duration_seconds || 0),
+        fileUrl: saved.file_url,
+        approvalStatus: saved.approval_status,
+        approvedBy: saved.approved_by
+      }
+    });
+  });
+
+  // PATCH /api/school/live-classes/recordings/:id — Owner or permitted Principal approves/archives recording
+  router.patch('/live-classes/recordings/:id', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+    const role = resolveUserRole(req) || 'owner';
+    const userId = String(req.headers['x-user-id'] || '').trim();
+    const actorName = String(req.headers['x-user-name'] || 'School Owner').trim();
+    const access = resolveEffectiveLivePermission(tid, role, userId, actorName);
+    if (!access.isOwner && !(role === 'principal' && access.allowed && access.permissions.canApproveRecordings)) {
+      return res.status(403).json({ ok: false, error: 'APPROVE_RECORDING_FORBIDDEN', message: 'Only Owner or permitted Principal can approve recordings.' });
+    }
+
+    const recId = String(req.params.id || '').trim();
+    const existing = sqliteDb.prepare('SELECT * FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?').get(recId, tid);
+    if (!existing) return res.status(404).json({ ok: false, error: 'RECORDING_NOT_FOUND', message: 'Recording not found.' });
+
+    const nextStatus = ['approved', 'pending', 'archived'].includes(String(req.body?.approvalStatus || ''))
+      ? String(req.body.approvalStatus)
+      : 'approved';
+    sqliteDb.prepare(
+      'UPDATE local_school_live_recordings SET approval_status = ?, approved_by = ?, is_synced = 0 WHERE id = ? AND tenant_id = ?'
+    ).run(nextStatus, actorName, recId, tid);
+
+    res.json({ ok: true, id: recId, approvalStatus: nextStatus, approvedBy: actorName });
   });
 
   return router;

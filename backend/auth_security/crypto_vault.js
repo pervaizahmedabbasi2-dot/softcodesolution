@@ -535,11 +535,12 @@ export class SoftCodeCryptoVault {
       const originalJson = res.json.bind(res);
       res.json = (body) => {
         try {
+          const isLiveClassesRoute = String(req?.path || '').startsWith('/live-classes');
           if (body && typeof body === 'object' && body.ok === true) {
             const method = String(req.method || 'GET').toUpperCase();
             const locked = vault.isTenantLocked(tid);
 
-            if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
+            if (!isLiveClassesRoute && (method === 'POST' || method === 'PUT' || method === 'PATCH')) {
               for (const [k, v] of Object.entries(body)) {
                 if (SKIP_OBJECT_KEYS.has(k)) continue;
                 if (v && typeof v === 'object' && !Array.isArray(v) && v.id) {
@@ -562,7 +563,7 @@ export class SoftCodeCryptoVault {
                     .run(tid, domainKey, `${tid}::${domainKey}::%::${deletedId}`);
                 } catch {}
               }
-            } else if (method === 'GET') {
+            } else if (!isLiveClassesRoute && method === 'GET') {
               const queryCategory = String(req?.query?.category || '').trim().toLowerCase();
               const hasFilterQuery = Object.keys(req?.query || {}).some((qk) => qk !== 'tenantId');
               const roleHeader = String(req?.headers?.['x-user-role'] || '').trim().toLowerCase();

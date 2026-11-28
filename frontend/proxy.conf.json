@@ -22,5 +22,11 @@
     "cookieDomainRewrite": "",
     "cookiePathRewrite": "/",
     "logLevel": "debug"
+  },
+  "/ws": {
+    "target": "http://127.0.0.1:3001",
+    "secure": false,
+    "ws": true,
+    "changeOrigin": true
   }
 }

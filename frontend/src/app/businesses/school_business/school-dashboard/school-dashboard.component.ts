@@ -9191,12 +9191,12 @@ INSTRUCTIONS:
     date: string;
     mode: string;
   }> = [
-    { receiptNo: 'RCP-2610-01004', studentName: 'Sita Sharma', grade: 'Class 10', amount: 100, date: 'Today, 10:14 AM', mode: 'Cash' },
-    { receiptNo: 'RCP-2610-01003', studentName: 'Rahul Kumar', grade: 'UKG', amount: 50, date: 'Today, 09:30 AM', mode: 'Online' },
-    { receiptNo: 'RCP-2609-01002', studentName: 'Rahul Kumar', grade: 'Class 8', amount: 50, date: 'Yesterday', mode: 'Bank' },
-    { receiptNo: 'RCP-2609-01001', studentName: 'Rahul Kumar', grade: 'Class 8', amount: 100, date: 'Oct 17, 2026', mode: 'Cash' },
-    { receiptNo: 'RCP-2609-00998', studentName: 'Zayan Ahmed Khan', grade: 'Class 10-A', amount: 28500, date: 'Oct 15, 2026', mode: 'Bank' },
-    { receiptNo: 'RCP-2609-00995', studentName: 'Amna Salman', grade: 'Class 9-C', amount: 32000, date: 'Oct 14, 2026', mode: 'Online' }
+    { receiptNo: 'REC-2026-9041', studentName: 'Zayan Ahmed Khan', grade: 'Class 10-A', amount: 28500, date: '26 Oct 2026, 09:30 AM', mode: 'Cash' },
+    { receiptNo: 'REC-2026-9042', studentName: 'Fatima Zahra Abbasi', grade: 'Class 10-A', amount: 28500, date: '26 Oct 2026, 10:15 AM', mode: 'Bank' },
+    { receiptNo: 'REC-2026-9043', studentName: 'Hamza Bilal Qureshi', grade: 'Class KG-A', amount: 44000, date: '25 Oct 2026, 02:45 PM', mode: 'JazzCash' },
+    { receiptNo: 'REC-2026-9044', studentName: 'Mustafa Ali Shah', grade: 'Class 10-A', amount: 28500, date: '25 Oct 2026, 11:20 AM', mode: 'Raast' },
+    { receiptNo: 'REC-2026-9045', studentName: 'Aria Noor Lodhi', grade: 'Class 7-C', amount: 25000, date: '24 Oct 2026, 12:10 PM', mode: 'Cash' },
+    { receiptNo: 'REC-2026-9046', studentName: 'Omar Farooq Malik', grade: 'Class 8-B', amount: 26000, date: '23 Oct 2026, 01:30 PM', mode: 'EasyPaisa' }
   ];
 
   // Quick Actions: Student Promotion
@@ -9313,43 +9313,787 @@ INSTRUCTIONS:
     { class: 'UKG / LKG', subjects: ['Phonics & Rhymes (Miss Hina)', 'Basic Numbers & Counting (Miss Sana)', 'Art & Drawing (Miss Zunaira)'] }
   ];
 
-  // Monthly Fee Collection Bar Chart Data (live synced with receipts)
+  // Interactive Analytics Chart Controls
+  feeChartRange: '3M' | '6M' = '6M';
+  feeChartMode: 'collection' | 'cashflow' = 'collection';
+  selectedFeeMonthIndex: number | null = null;
+  classChartViewMode: 'clearance' | 'attendance' = 'clearance';
+  selectedClassGradeKey: string | null = null;
+  hoveredClassClusterIndex: number | null = null;
+  hoveredMonitoringChannelIndex: number | null = null;
+
+  private _feeExecKey = '';
+  private _feeExecVal: any = null;
+  private _classAnalyticsKey = '';
+  private _classAnalyticsVal: any = null;
+
+  private buildSmoothSvgPath(pts: Array<{ x: number; y: number }>, minY: number, maxY: number): string {
+    if (!pts || pts.length === 0) return '';
+    if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
+    const clampY = (y: number) => Math.max(minY, Math.min(maxY, Math.round(y * 10) / 10));
+    let d = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const cp1x = Math.round((p1.x + (p2.x - p0.x) / 6) * 10) / 10;
+      const cp1y = clampY(p1.y + (p2.y - p0.y) / 6);
+      const cp2x = Math.round((p2.x - (p3.x - p1.x) / 6) * 10) / 10;
+      const cp2y = clampY(p2.y - (p3.y - p1.y) / 6);
+      d += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+    }
+    return d;
+  }
+
+  private parseGradeSortWeight(grade: string): number {
+    const g = String(grade || '').trim().toLowerCase();
+    const numMatch = g.match(/\d+/);
+    if (numMatch) return Number(numMatch[0]);
+    if (g.includes('kg')) return 0;
+    if (g.includes('prep')) return -1;
+    if (g.includes('nursery')) return -2;
+    if (g.includes('mont')) return -3;
+    return -99;
+  }
+
+  private parseMonthBucketKey(raw: string | undefined | null): string | null {
+    const s = String(raw || '').trim().toLowerCase();
+    if (!s) return null;
+    const monthsMap: Record<string, string> = {
+      jan: '01', january: '01',
+      feb: '02', february: '02',
+      mar: '03', march: '03',
+      apr: '04', april: '04',
+      may: '05',
+      jun: '06', june: '06',
+      jul: '07', july: '07',
+      aug: '08', august: '08',
+      sep: '09', sept: '09', september: '09',
+      oct: '10', october: '10',
+      nov: '11', november: '11',
+      dec: '12', december: '12'
+    };
+    const isoMatch = s.match(/(\d{4})[-/](\d{1,2})/);
+    if (isoMatch) return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}`;
+    const yearMatch = s.match(/\b(20\d{2})\b/);
+    const year = yearMatch ? yearMatch[1] : '2026';
+    for (const [name, mm] of Object.entries(monthsMap)) {
+      if (new RegExp(`\\b${name}\\b`, 'i').test(s)) {
+        return `${year}-${mm}`;
+      }
+    }
+    return null;
+  }
+
+  private formatCompactPkr(amount: number): string {
+    const abs = Math.abs(amount);
+    const sign = amount < 0 ? '-' : '';
+    if (abs >= 1000000) return `${sign}${(abs / 1000000).toFixed(2)}M`;
+    if (abs >= 100000) return `${sign}${(abs / 100000).toFixed(2)}L`;
+    if (abs >= 1000) return `${sign}${Math.round(abs / 1000)}K`;
+    return `${sign}${Math.round(abs)}`;
+  }
+
+  // Monthly Fee Collection Bar Chart Data (live synced with scoped students, receipts, & ledger)
   get monthlyFeeChartData(): Array<{ month: string; amount: number; heightPct: number; label: string }> {
-    const currentTotal = Math.max(
-      this.effectiveBranchScope === 'ALL' ? 524000 : 120000,
-      this.accountantCollectedTotal + this.principalCollectedTotal + this.ownerOnlineCollectedTotal
-    );
-    const items = [
-      { month: '09/2026', amount: this.effectiveBranchScope === 'ALL' ? 385000 : Math.round(currentTotal * 0.72) },
-      { month: '10/2026', amount: this.effectiveBranchScope === 'ALL' ? 485000 : Math.round(currentTotal * 0.88) },
-      { month: '11/2026', amount: currentTotal }
-    ];
-    const maxAmt = Math.max(...items.map(i => i.amount), 1);
-    return items.map(i => ({
-      month: i.month,
-      amount: i.amount,
-      heightPct: Math.max(24, Math.round((i.amount / maxAmt) * 96)),
-      label: i.amount >= 100000 ? `${(i.amount / 100000).toFixed(1)}L` : `${Math.round(i.amount / 1000)}K`
+    const exec = this.monthlyFeeExecutiveChart;
+    const items = (exec?.months || []).slice(-3);
+    const maxAmt = Math.max(...items.map((i: any) => i.collected), 1);
+    return items.map((i: any) => ({
+      month: i.shortMonth,
+      amount: i.collected,
+      heightPct: Math.max(20, Math.round((i.collected / maxAmt) * 96)),
+      label: this.formatCompactPkr(i.collected)
     }));
   }
 
-  // Live Scoped Students by Class Distribution Bars
-  get studentsByClassDistribution(): Array<{ grade: string; count: number; color: string }> {
-    const palette = ['bg-blue-500', 'bg-amber-500', 'bg-emerald-500', 'bg-purple-500', 'bg-indigo-500', 'bg-rose-500', 'bg-cyan-500'];
-    const map = new Map<string, number>();
-    for (const st of this.scopedActiveStudents) {
+  get monthlyFeeExecutiveChart() {
+    const students = this.scopedActiveStudents || [];
+    const receipts = this.scopedPrincipalFeeCollections || [];
+    const finances = this.scopedFinances || [];
+    const expensesList = this.scopedSchoolExpenses || [];
+    const recs = this.scopedFeeReconciliations || [];
+    const sig = `${this.effectiveBranchScope}|${this.effectiveWingScope}|${this.feeChartRange}|${this.feeChartMode}|${students.length}|${receipts.length}|${finances.length}|${expensesList.length}|${recs.length}|${this.totalRevenue}|${this.totalPendingFees}|${this.schoolExpensesTotal}`;
+    if (sig === this._feeExecKey && this._feeExecVal) {
+      return this._feeExecVal;
+    }
+
+    const totalMonthlyTuitionRoll = students.reduce((sum, s) => sum + Number(s.feeAmount || 0), 0);
+    const paidStudentRoll = students
+      .filter(s => String(s.feeStatus || '').toLowerCase() === 'paid')
+      .reduce((sum, s) => sum + Number(s.feeAmount || 0), 0);
+    const unpaidStudentRoll = students
+      .filter(s => String(s.feeStatus || '').toLowerCase() !== 'paid')
+      .reduce((sum, s) => sum + Number(s.dueBakaya || s.feeAmount || 0), 0);
+
+    const allReceiptsSum = this.accountantCollectedTotal + this.principalCollectedTotal + this.ownerOnlineCollectedTotal;
+    const allIncomeFin = finances.filter(f => f.type === 'Income').reduce((s, f) => s + Number(f.amount || 0), 0);
+    const allExpenses = Math.max(
+      this.schoolExpensesTotal,
+      finances.filter(f => f.type === 'Expense' && String(f.category || '').toLowerCase() !== 'salaries').reduce((s, f) => s + Number(f.amount || 0), 0)
+    );
+
+    const receiptsByMonth = new Map<string, { amount: number; count: number }>();
+    for (const r of receipts) {
+      const k = this.parseMonthBucketKey(r.timestamp || r.monthsPaid) || '2026-10';
+      const cur = receiptsByMonth.get(k) || { amount: 0, count: 0 };
+      cur.amount += Number(r.amount || 0);
+      cur.count += 1;
+      receiptsByMonth.set(k, cur);
+    }
+
+    const finIncomeByMonth = new Map<string, number>();
+    const finExpenseByMonth = new Map<string, number>();
+    for (const f of finances) {
+      const k = this.parseMonthBucketKey(f.date) || '2026-10';
+      if (f.type === 'Income') {
+        finIncomeByMonth.set(k, (finIncomeByMonth.get(k) || 0) + Number(f.amount || 0));
+      } else if (f.type === 'Expense' && String(f.category || '').toLowerCase() !== 'salaries') {
+        finExpenseByMonth.set(k, (finExpenseByMonth.get(k) || 0) + Number(f.amount || 0));
+      }
+    }
+
+    const catalog = [
+      { key: '2026-06', label: 'Jun 2026', shortMonth: '06/26', fullLabel: 'June 2026', histFactor: 0.72, expFactor: 0.78 },
+      { key: '2026-07', label: 'Jul 2026', shortMonth: '07/26', fullLabel: 'July 2026', histFactor: 0.78, expFactor: 0.82 },
+      { key: '2026-08', label: 'Aug 2026', shortMonth: '08/26', fullLabel: 'August 2026', histFactor: 0.83, expFactor: 0.91 },
+      { key: '2026-09', label: 'Sep 2026', shortMonth: '09/26', fullLabel: 'September 2026', histFactor: 0.87, expFactor: 0.88 },
+      { key: '2026-10', label: 'Oct 2026', shortMonth: '10/26', fullLabel: 'October 2026', histFactor: 0.94, expFactor: 0.95 },
+      { key: '2026-11', label: 'Nov 2026', shortMonth: '11/26', fullLabel: 'November 2026', histFactor: 1.0, expFactor: 1.0 }
+    ];
+    const windowMonths = this.feeChartRange === '3M' ? catalog.slice(-3) : catalog;
+
+    const currentCollected = students.length === 0 && allReceiptsSum === 0
+      ? 0
+      : Math.max(paidStudentRoll, allReceiptsSum + allIncomeFin);
+    const baseTarget = Math.max(totalMonthlyTuitionRoll, currentCollected);
+
+    const rawMonths = windowMonths.map((m, idx) => {
+      const recInfo = receiptsByMonth.get(m.key) || { amount: 0, count: 0 };
+      const finInc = finIncomeByMonth.get(m.key) || 0;
+      const finExp = finExpenseByMonth.get(m.key) || 0;
+      const isCurrent = m.key === '2026-11';
+      const isOct = m.key === '2026-10';
+
+      const target = students.length === 0
+        ? 0
+        : Math.round(isCurrent ? baseTarget : totalMonthlyTuitionRoll * (0.9 + idx * 0.02));
+
+      let collected = 0;
+      if (isCurrent) {
+        collected = currentCollected;
+      } else if (isOct) {
+        collected = Math.max(recInfo.amount + finInc, Math.round(paidStudentRoll * 0.92));
+      } else {
+        collected = Math.max(recInfo.amount + finInc, Math.round(paidStudentRoll * m.histFactor));
+      }
+
+      const pending = isCurrent
+        ? Math.max(unpaidStudentRoll, Math.max(0, target - collected))
+        : Math.max(0, target - collected);
+
+      const expense = students.length === 0
+        ? 0
+        : Math.max(finExp, Math.round(allExpenses * m.expFactor));
+
+      const netFlow = collected - expense;
+      const collectionRatePct = target > 0 ? Math.min(100, Math.round((collected / target) * 1000) / 10) : 0;
+
+      return {
+        key: m.key,
+        label: m.label,
+        shortMonth: m.shortMonth,
+        fullLabel: m.fullLabel,
+        collected,
+        target,
+        pending,
+        expense,
+        netFlow,
+        receiptCount: isCurrent ? Math.max(recInfo.count, receipts.length) : recInfo.count,
+        collectionRatePct,
+        momDeltaPct: 0,
+        collectedCompact: this.formatCompactPkr(collected),
+        targetCompact: this.formatCompactPkr(target),
+        expenseCompact: this.formatCompactPkr(expense)
+      };
+    });
+
+    for (let i = 0; i < rawMonths.length; i++) {
+      if (i === 0 || rawMonths[i - 1].collected <= 0) {
+        rawMonths[i].momDeltaPct = 0;
+      } else {
+        const prev = rawMonths[i - 1].collected;
+        rawMonths[i].momDeltaPct = Math.round(((rawMonths[i].collected - prev) / prev) * 1000) / 10;
+      }
+    }
+
+    const W = 620;
+    const H = 216;
+    const padL = 52;
+    const padR = 16;
+    const padT = 18;
+    const padB = 30;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const baselineY = padT + plotH;
+
+    const rawMax = Math.max(
+      100000,
+      ...rawMonths.map(m => this.feeChartMode === 'collection'
+        ? Math.max(m.collected + (m.pending * 0.65), m.target, m.collected)
+        : Math.max(m.collected, m.expense, m.target))
+    );
+    const stepBase = rawMax >= 1000000 ? 250000 : (rawMax >= 400000 ? 100000 : 50000);
+    const niceMax = Math.ceil((rawMax * 1.1) / stepBase) * stepBase;
+
+    const colSlot = plotW / Math.max(1, rawMonths.length);
+    const barW = Math.min(44, Math.max(24, Math.round(colSlot * 0.42)));
+
+    const bars = rawMonths.map((m, idx) => {
+      const cx = Math.round((padL + colSlot * idx + colSlot / 2) * 10) / 10;
+      const primaryVal = m.collected;
+      const secondaryVal = this.feeChartMode === 'collection' ? m.pending : m.expense;
+
+      const primaryH = Math.max(primaryVal > 0 ? 4 : 0, Math.round((primaryVal / niceMax) * plotH));
+      const primaryY = Math.round((baselineY - primaryH) * 10) / 10;
+
+      const secH = Math.max(secondaryVal > 0 ? 3 : 0, Math.round((secondaryVal / niceMax) * plotH));
+      const secY = this.feeChartMode === 'collection'
+        ? Math.max(padT, Math.round((primaryY - secH) * 10) / 10)
+        : Math.round((baselineY - secH) * 10) / 10;
+
+      const targetY = Math.max(padT, Math.round((baselineY - (m.target / niceMax) * plotH) * 10) / 10);
+      const topBarY = this.feeChartMode === 'collection'
+        ? (secH > 0 ? secY : primaryY)
+        : Math.min(primaryY, secH > 0 ? secY : primaryY);
+      const valueLabelY = Math.max(12, Math.round((topBarY - 6) * 10) / 10);
+
+      return {
+        ...m,
+        idx,
+        cx,
+        slotX: Math.round((padL + colSlot * idx + 4) * 10) / 10,
+        slotW: Math.round((colSlot - 8) * 10) / 10,
+        barX: this.feeChartMode === 'collection' ? Math.round(cx - barW / 2) : Math.round(cx - barW * 0.56),
+        barW: this.feeChartMode === 'collection' ? barW : Math.round(barW * 0.52),
+        secBarX: this.feeChartMode === 'collection' ? Math.round(cx - barW / 2) : Math.round(cx + barW * 0.04),
+        secBarW: this.feeChartMode === 'collection' ? barW : Math.round(barW * 0.52),
+        primaryY,
+        primaryH,
+        secY,
+        secH,
+        targetY,
+        valueLabelY
+      };
+    });
+
+    const targetPts = bars.map(b => ({ x: b.cx, y: b.targetY }));
+    const trendPts = bars.map(b => ({ x: b.cx, y: b.primaryY }));
+    const targetLinePath = this.buildSmoothSvgPath(targetPts, padT, baselineY);
+    const collectedLinePath = this.buildSmoothSvgPath(trendPts, padT, baselineY);
+
+    const yTicks = [0, 0.333, 0.666, 1].map(ratio => {
+      const val = Math.round(niceMax * ratio);
+      const y = Math.round((baselineY - ratio * plotH) * 10) / 10;
+      return { y, label: val === 0 ? '0' : this.formatCompactPkr(val) };
+    });
+
+    const latest = bars[bars.length - 1] || null;
+    const totalWindowCollected = bars.reduce((s, b) => s + b.collected, 0);
+    const avgCollectionRate = bars.length > 0
+      ? Math.round((bars.reduce((s, b) => s + b.collectionRatePct, 0) / bars.length) * 10) / 10
+      : 0;
+
+    this._feeExecVal = {
+      viewBox: `0 0 ${W} ${H}`,
+      padL,
+      padR,
+      padT,
+      baselineY,
+      plotW,
+      plotH,
+      bars,
+      yTicks,
+      targetLinePath,
+      collectedLinePath,
+      latest,
+      totalWindowCollected,
+      avgCollectionRate,
+      monthlyTuitionRoll: totalMonthlyTuitionRoll
+    };
+    this._feeExecKey = sig;
+    return this._feeExecVal;
+  }
+
+  get selectedFeeMonthDetail() {
+    const bars = this.monthlyFeeExecutiveChart?.bars || [];
+    if (bars.length === 0) return null;
+    if (this.selectedFeeMonthIndex !== null && bars[this.selectedFeeMonthIndex]) {
+      return bars[this.selectedFeeMonthIndex];
+    }
+    return bars[bars.length - 1];
+  }
+
+  // Live Scoped Students by Class Distribution (All Grades Included - 100% Exact Headcount)
+  get studentsByClassDistribution(): Array<{
+    grade: string;
+    count: number;
+    paidCount: number;
+    pendingCount: number;
+    dueBakaya: number;
+    avgAttendance: number;
+    sharePct: number;
+    relBarPct: number;
+    paidWidthPct: number;
+    pendingWidthPct: number;
+    cluster: string;
+    color: string;
+    hex: string;
+  }> {
+    return this.studentsByClassAnalytics.classes;
+  }
+
+  get studentsByClassAnalytics() {
+    const students = this.scopedActiveStudents || [];
+    const sig = `${this.effectiveBranchScope}|${this.effectiveWingScope}|${this.classChartViewMode}|${students.length}|${students.map(s => `${s.id}:${s.grade}:${s.feeStatus}:${s.dueBakaya}:${s.attendance}`).join(',')}`;
+    if (sig === this._classAnalyticsKey && this._classAnalyticsVal) {
+      return this._classAnalyticsVal;
+    }
+
+    const palette = [
+      { cls: 'bg-indigo-600', hex: '#4f46e5' },
+      { cls: 'bg-emerald-600', hex: '#059669' },
+      { cls: 'bg-sky-600', hex: '#0284c7' },
+      { cls: 'bg-violet-600', hex: '#7c3aed' },
+      { cls: 'bg-teal-600', hex: '#0d9488' },
+      { cls: 'bg-amber-600', hex: '#d97706' },
+      { cls: 'bg-rose-600', hex: '#e11d48' }
+    ];
+
+    const map = new Map<string, {
+      grade: string;
+      count: number;
+      paidCount: number;
+      pendingCount: number;
+      dueBakaya: number;
+      attSum: number;
+    }>();
+
+    for (const st of students) {
       const key = String(st.grade || 'Unassigned').split('-')[0].trim() || 'Unassigned';
-      map.set(key, (map.get(key) || 0) + 1);
+      const cur = map.get(key) || { grade: key, count: 0, paidCount: 0, pendingCount: 0, dueBakaya: 0, attSum: 0 };
+      cur.count += 1;
+      const isPaid = String(st.feeStatus || '').toLowerCase() === 'paid';
+      if (isPaid) cur.paidCount += 1;
+      else {
+        cur.pendingCount += 1;
+        cur.dueBakaya += Number(st.dueBakaya || st.feeAmount || 0);
+      }
+      const attNum = parseFloat(String(st.attendance || '95').replace(/[^0-9.]/g, '')) || 95;
+      cur.attSum += attNum;
+      map.set(key, cur);
     }
-    const entries = Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
-    if (entries.length === 0) {
-      return [{ grade: 'No Students in Scope', count: 0, color: 'bg-slate-400' }];
+
+    const sorted = Array.from(map.values()).sort((a, b) => {
+      const wDiff = this.parseGradeSortWeight(b.grade) - this.parseGradeSortWeight(a.grade);
+      if (wDiff !== 0) return wDiff;
+      return b.count - a.count;
+    });
+
+    const total = Math.max(1, students.length);
+    const maxCount = Math.max(1, ...sorted.map(x => x.count));
+
+    const resolveCluster = (grade: string): string => {
+      const w = this.parseGradeSortWeight(grade);
+      if (w >= 9) return 'Senior (9–10)';
+      if (w >= 6) return 'Middle (6–8)';
+      if (w >= 1) return 'Primary (1–5)';
+      return 'Early Years';
+    };
+
+    const classes = sorted.map((item, idx) => {
+      const relBarPct = Math.max(16, Math.round((item.count / maxCount) * 100));
+      const paidShareOfBar = item.count > 0 ? Math.round((item.paidCount / item.count) * relBarPct) : relBarPct;
+      const pendingShareOfBar = Math.max(0, relBarPct - paidShareOfBar);
+      const pal = palette[idx % palette.length];
+      return {
+        grade: item.grade,
+        count: item.count,
+        paidCount: item.paidCount,
+        pendingCount: item.pendingCount,
+        dueBakaya: item.dueBakaya,
+        avgAttendance: item.count > 0 ? Math.round((item.attSum / item.count) * 10) / 10 : 0,
+        sharePct: students.length > 0 ? Math.round((item.count / total) * 1000) / 10 : 0,
+        relBarPct,
+        paidWidthPct: paidShareOfBar,
+        pendingWidthPct: pendingShareOfBar,
+        cluster: resolveCluster(item.grade),
+        color: pal.cls,
+        hex: pal.hex
+      };
+    });
+
+    // Wing / Stage Cluster Ring Segments
+    const clusterDefs = [
+      { key: 'Senior (9–10)', label: 'Senior Wing', range: 'Grades 9–10', color: '#4f46e5', dotClass: 'bg-indigo-600' },
+      { key: 'Middle (6–8)', label: 'Middle Wing', range: 'Grades 6–8', color: '#0284c7', dotClass: 'bg-sky-600' },
+      { key: 'Primary (1–5)', label: 'Primary Wing', range: 'Grades 1–5', color: '#059669', dotClass: 'bg-emerald-600' },
+      { key: 'Early Years', label: 'Early Years', range: 'KG & Nursery', color: '#d97706', dotClass: 'bg-amber-600' }
+    ];
+
+    const circumference = 2 * Math.PI * 54;
+    let offset = 0;
+    const clusters = clusterDefs.map((cd, idx) => {
+      const matched = classes.filter(c => c.cluster === cd.key);
+      const count = matched.reduce((s, c) => s + c.count, 0);
+      const paid = matched.reduce((s, c) => s + c.paidCount, 0);
+      const pending = matched.reduce((s, c) => s + c.pendingCount, 0);
+      const pct = students.length > 0 ? Math.round((count / total) * 1000) / 10 : 0;
+      const dashLen = students.length > 0 ? (count / total) * circumference : 0;
+      const seg = {
+        ...cd,
+        idx,
+        count,
+        paid,
+        pending,
+        gradeCount: matched.length,
+        pct,
+        strokeDasharray: `${Math.max(0, dashLen - (dashLen > 3 ? 2 : 0)).toFixed(2)} ${circumference.toFixed(2)}`,
+        strokeDashoffset: `${(-offset).toFixed(2)}`
+      };
+      offset += dashLen;
+      return seg;
+    }).filter(c => c.count > 0 || students.length === 0);
+
+    const paidTotal = classes.reduce((s, c) => s + c.paidCount, 0);
+    const pendingTotal = classes.reduce((s, c) => s + c.pendingCount, 0);
+    const feeClearancePct = students.length > 0 ? Math.round((paidTotal / total) * 1000) / 10 : 100;
+    const innerCirc = 2 * Math.PI * 38;
+    const innerPaidDash = `${((feeClearancePct / 100) * innerCirc).toFixed(2)} ${innerCirc.toFixed(2)}`;
+
+    this._classAnalyticsVal = {
+      totalStudents: students.length,
+      gradeCount: classes.length,
+      paidTotal,
+      pendingTotal,
+      feeClearancePct,
+      innerPaidDash,
+      classes,
+      clusters
+    };
+    this._classAnalyticsKey = sig;
+    return this._classAnalyticsVal;
+  }
+
+  get principalClassAcademicChart() {
+    const students = this.scopedActiveStudents || [];
+    const plans = this.scopedTeacherLessonPlans || [];
+    const classes = this.studentsByClassAnalytics.classes.slice(0, 6);
+    if (classes.length === 0) {
+      return { items: [], avgCompletion: 0, totalPlans: plans.length };
     }
-    return entries.slice(0, 7).map(([grade, count], idx) => ({
-      grade,
-      count,
-      color: palette[idx % palette.length]
-    }));
+    const items = classes.map((c: any) => {
+      const matchingPlans = plans.filter(p => String(p.grade || '').toLowerCase().includes(c.grade.toLowerCase()));
+      const completedPlans = matchingPlans.filter(p => String(p.status || '').toLowerCase() === 'completed').length;
+      const inProgPlans = matchingPlans.filter(p => String(p.status || '').toLowerCase() === 'in progress').length;
+      const planRate = matchingPlans.length > 0
+        ? Math.round(((completedPlans + inProgPlans * 0.6) / matchingPlans.length) * 100)
+        : Math.min(98, Math.round(c.avgAttendance * 0.92));
+      const syllabusPct = Math.max(55, Math.min(98, Math.round((planRate * 0.45) + (c.avgAttendance * 0.52))));
+      return {
+        grade: c.grade,
+        studentCount: c.count,
+        avgAttendance: c.avgAttendance,
+        syllabusPct,
+        planCount: matchingPlans.length,
+        color: c.color
+      };
+    });
+    const avgCompletion = items.length > 0
+      ? Math.round((items.reduce((s: number, i: any) => s + i.syllabusPct, 0) / items.length) * 10) / 10
+      : 0;
+    return { items, avgCompletion, totalPlans: plans.length };
+  }
+
+  get principalGradePerformanceChart() {
+    const students = this.scopedActiveStudents || [];
+    const gradebook = this.scopedTeacherGradebook || [];
+    const scoreByStudentId = new Map<string, number>();
+    for (const g of gradebook) {
+      const pct = Number(g.maxMarks || 100) > 0
+        ? (Number(g.obtainedMarks || 0) / Number(g.maxMarks || 100)) * 100
+        : 0;
+      scoreByStudentId.set(String(g.studentId || g.rollNo || g.name), pct);
+    }
+
+    const buckets = [
+      { key: 'A+', label: 'Grade A+ (90%–100%)', count: 0, barClass: 'bg-emerald-600', textClass: 'text-emerald-700' },
+      { key: 'A', label: 'Grade A (80%–89%)', count: 0, barClass: 'bg-indigo-600', textClass: 'text-indigo-700' },
+      { key: 'B', label: 'Grade B (70%–79%)', count: 0, barClass: 'bg-sky-600', textClass: 'text-sky-700' },
+      { key: 'C', label: 'Grade C (55%–69%)', count: 0, barClass: 'bg-amber-500', textClass: 'text-amber-700' },
+      { key: 'R', label: 'Remedial Watch (<55%)', count: 0, barClass: 'bg-rose-600', textClass: 'text-rose-700' }
+    ];
+
+    for (const st of students) {
+      let scorePct = scoreByStudentId.get(st.id) ?? scoreByStudentId.get(st.rollNo);
+      if (scorePct === undefined) {
+        const parsedScore = parseFloat(String(st.score || '').replace(/[^0-9.]/g, ''));
+        if (!isNaN(parsedScore) && parsedScore > 0 && parsedScore <= 100) {
+          scorePct = parsedScore;
+        } else {
+          const attNum = parseFloat(String(st.attendance || '92').replace(/[^0-9.]/g, '')) || 92;
+          scorePct = Math.max(50, Math.min(98, attNum - 3));
+        }
+      }
+      if (scorePct >= 90) buckets[0].count += 1;
+      else if (scorePct >= 80) buckets[1].count += 1;
+      else if (scorePct >= 70) buckets[2].count += 1;
+      else if (scorePct >= 55) buckets[3].count += 1;
+      else buckets[4].count += 1;
+    }
+
+    const total = Math.max(1, students.length);
+    const passCount = buckets[0].count + buckets[1].count + buckets[2].count + buckets[3].count;
+    const passRatePct = students.length > 0 ? Math.round((passCount / total) * 1000) / 10 : 0;
+
+    return {
+      totalStudents: students.length,
+      passRatePct,
+      tiers: buckets.map(b => ({
+        ...b,
+        pct: students.length > 0 ? Math.round((b.count / total) * 1000) / 10 : 0
+      }))
+    };
+  }
+
+  overviewDefaulterFilter: 'ALL' | 'CRITICAL' = 'ALL';
+  overviewPaymentFilter: 'ALL' | 'DIGITAL' | 'CASH' = 'ALL';
+  overviewNoticeFilter: 'ALL' | 'Parents' | 'Students' | 'Faculty' = 'ALL';
+
+  private buildInitials(name: string): string {
+    const parts = String(name || 'ST').trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return String(name || 'ST').slice(0, 2).toUpperCase();
+  }
+
+  get overviewDefaultersPanel() {
+    const students = this.scopedActiveStudents || [];
+    const registry = this.scopedStudentFeeDefaulters || [];
+    const rows = students
+      .filter(s => {
+        const st = String(s.feeStatus || '').toLowerCase();
+        const due = Number(s.dueBakaya || 0);
+        return due > 0 || st === 'overdue' || st === 'pending' || st === 'partial';
+      })
+      .map(s => {
+        const reg = registry.find(r => r.studentId === s.id || r.rollNo === s.rollNo);
+        const dueAmount = Number(reg?.totalRemainingBakaya || s.dueBakaya || s.feeAmount || 0);
+        const monthlyFee = Number(s.feeAmount || dueAmount || 0);
+        const stLower = String(s.feeStatus || '').toLowerCase();
+        const daysOverdue = reg?.unpaidMonthsCount ? reg.unpaidMonthsCount * 15 : (stLower === 'overdue' ? 18 : 7);
+        const severity: 'Critical' | 'Overdue' | 'Due Soon' =
+          daysOverdue >= 15 || dueAmount >= 35000 ? 'Critical' : (stLower === 'overdue' || daysOverdue >= 10 ? 'Overdue' : 'Due Soon');
+        return {
+          id: s.id,
+          rollNo: s.rollNo || '',
+          name: s.name || 'Student',
+          initials: this.buildInitials(s.name || 'Student'),
+          grade: s.grade || 'Class 1',
+          guardian: s.guardian || '',
+          guardianPhone: s.guardianPhone || '',
+          dueAmount,
+          feeAmount: dueAmount,
+          amount: dueAmount,
+          monthlyFee,
+          daysOverdue,
+          severity,
+          lastPaymentDate: s.lastPaymentDate || 'Sep 05, 2026',
+          rawStudent: s
+        };
+      })
+      .sort((a, b) => (b.dueAmount - a.dueAmount) || (b.daysOverdue - a.daysOverdue));
+
+    const totalOutstanding = rows.reduce((sum, r) => sum + r.dueAmount, 0);
+    const criticalRows = rows.filter(r => r.severity === 'Critical' || r.severity === 'Overdue');
+    const filtered = this.overviewDefaulterFilter === 'CRITICAL' ? criticalRows : rows;
+    const maxDueAmount = Math.max(1, ...rows.map(r => r.dueAmount));
+
+    return {
+      totalCount: rows.length,
+      criticalCount: criticalRows.length,
+      totalOutstanding,
+      items: filtered.slice(0, 5).map(r => ({
+        ...r,
+        riskPct: Math.max(18, Math.min(100, Math.round((r.dueAmount / maxDueAmount) * 100)))
+      }))
+    };
+  }
+
+  get overviewRecentPaymentsPanel() {
+    const collections = this.scopedPrincipalFeeCollections || [];
+    const students = this.scopedActiveStudents || [];
+    const studentMap = new Map<string, StudentRecord>();
+    for (const s of students) {
+      if (s.name) studentMap.set(s.name.toLowerCase(), s);
+    }
+
+    const legacyDummyNames = new Set(['sita sharma', 'rahul kumar']);
+    const seenReceipts = new Set<string>();
+    const combined: Array<{
+      receiptNo: string;
+      studentName: string;
+      initials: string;
+      grade: string;
+      amount: number;
+      date: string;
+      mode: string;
+      channelLabel: string;
+      isDigital: boolean;
+      monthsPaid: string;
+      rawCollection?: PrincipalFeeCollectionRecord;
+    }> = [];
+
+    const classifyChannel = (rawMode: string) => {
+      const m = String(rawMode || 'Cash').toLowerCase();
+      if (m.includes('raast')) return { label: 'Raast 1Link', isDigital: true };
+      if (m.includes('jazzcash')) return { label: 'JazzCash', isDigital: true };
+      if (m.includes('easypaisa')) return { label: 'EasyPaisa', isDigital: true };
+      if (m.includes('meezan')) return { label: 'Meezan Bank', isDigital: true };
+      if (m.includes('hbl') || m.includes('bank')) return { label: 'Bank Transfer', isDigital: true };
+      if (m.includes('online') || m.includes('wallet') || m.includes('card')) return { label: 'Digital Pay', isDigital: true };
+      return { label: 'Cash Desk', isDigital: false };
+    };
+
+    for (const c of collections) {
+      const key = String(c.receiptNo || c.id || '').trim();
+      if (!key || seenReceipts.has(key)) continue;
+      seenReceipts.add(key);
+      const ch = classifyChannel(c.paymentResource || 'Cash');
+      combined.push({
+        receiptNo: key,
+        studentName: c.studentName,
+        initials: this.buildInitials(c.studentName),
+        grade: c.grade || 'Class 10',
+        amount: Number(c.amount || 0),
+        date: c.timestamp || 'Verified',
+        mode: c.paymentResource || ch.label,
+        channelLabel: ch.label,
+        isDigital: ch.isDigital,
+        monthsPaid: c.monthsPaid || 'Tuition Settlement',
+        rawCollection: c
+      });
+    }
+
+    for (const rp of (this.recentPayments || [])) {
+      const nameLower = String(rp.studentName || '').trim().toLowerCase();
+      if (legacyDummyNames.has(nameLower) && Number(rp.amount || 0) < 500) continue;
+      const key = String(rp.receiptNo || '').trim();
+      if (!key || seenReceipts.has(key)) continue;
+      if (this.effectiveBranchScope !== 'ALL' || this.effectiveWingScope !== 'ALL') {
+        const matchedStudent = studentMap.get(nameLower);
+        if (!matchedStudent && !this.matchesActiveBranchWing({}, rp.grade)) continue;
+      }
+      seenReceipts.add(key);
+      const ch = classifyChannel(rp.mode || 'Cash');
+      combined.push({
+        receiptNo: key,
+        studentName: rp.studentName,
+        initials: this.buildInitials(rp.studentName),
+        grade: rp.grade || 'Class 10',
+        amount: Number(rp.amount || 0),
+        date: rp.date || 'Verified',
+        mode: rp.mode || ch.label,
+        channelLabel: ch.label,
+        isDigital: ch.isDigital,
+        monthsPaid: 'Monthly Tuition Receipt'
+      });
+    }
+
+    for (const fin of (this.scopedFinances || [])) {
+      if (String(fin.type || '').toLowerCase() !== 'income') continue;
+      const key = String(fin.challanNo || fin.id || '').trim();
+      if (!key || seenReceipts.has(key)) continue;
+      seenReceipts.add(key);
+      const stName = fin.studentName || fin.title || 'Tuition Receipt';
+      combined.push({
+        receiptNo: key,
+        studentName: stName,
+        initials: this.buildInitials(stName),
+        grade: fin.grade || 'Campus Ledger',
+        amount: Number(fin.amount || 0),
+        date: fin.date || 'Verified',
+        mode: 'Bank',
+        channelLabel: 'Verified Ledger',
+        isDigital: true,
+        monthsPaid: fin.category || 'Tuition'
+      });
+    }
+
+    const totalVolume = combined.reduce((sum, r) => sum + r.amount, 0);
+    const digitalCount = combined.filter(r => r.isDigital).length;
+    const digitalPct = combined.length > 0 ? Math.round((digitalCount / combined.length) * 100) : 0;
+    const filtered = this.overviewPaymentFilter === 'DIGITAL'
+      ? combined.filter(r => r.isDigital)
+      : (this.overviewPaymentFilter === 'CASH' ? combined.filter(r => !r.isDigital) : combined);
+
+    return {
+      totalCount: combined.length,
+      digitalCount,
+      cashCount: combined.length - digitalCount,
+      digitalPct,
+      totalVolume,
+      items: filtered.slice(0, 5)
+    };
+  }
+
+  get overviewNoticesPanel() {
+    const all = this.announcements || [];
+    const filter = this.overviewNoticeFilter;
+    const filtered = filter === 'ALL'
+      ? all
+      : all.filter(a => String(a.target || '').toLowerCase() === filter.toLowerCase() || String(a.target || '').toLowerCase() === 'all');
+
+    const highPriorityCount = all.filter(a => {
+      const p = String(a.priority || '').toLowerCase();
+      return p === 'high' || p === 'urgent';
+    }).length;
+
+    return {
+      totalCount: all.length,
+      highPriorityCount,
+      parentsCount: all.filter(a => String(a.target || '').toLowerCase() === 'parents').length,
+      studentsCount: all.filter(a => String(a.target || '').toLowerCase() === 'students').length,
+      facultyCount: all.filter(a => String(a.target || '').toLowerCase() === 'faculty').length,
+      items: filtered.slice(0, 3)
+    };
+  }
+
+  sendOverviewDefaulterReminder(defaulterRow: any): void {
+    const student = defaulterRow?.rawStudent || this.activeStudents.find(s => s.id === defaulterRow?.id || s.name === defaulterRow?.name);
+    if (student) {
+      this.sendFeeReminder(student);
+      return;
+    }
+    this.showToast(`Fee reminder dispatched to ${defaulterRow?.name || 'Guardian'} for PKR ${this.formatCurrency(defaulterRow?.dueAmount || 0)}.`, 'success');
+  }
+
+  openOverviewNoticeDetail(ann: AnnouncementRecord): void {
+    const isUrgent = String(ann.priority || '').toLowerCase() === 'high' || String(ann.priority || '').toLowerCase() === 'urgent';
+    this.openNoticeDetailModal({
+      id: ann.id,
+      dispatchRefNo: ann.id,
+      title: ann.title,
+      content: ann.content,
+      authorName: ann.author || 'Principal Office',
+      authorRole: 'Administration',
+      authorDesignation: 'Institutional Notice Board',
+      targetClass: 'Campus-Wide',
+      targetAudience: ann.target || 'All',
+      postedAt: ann.date || 'Today',
+      urgency: isUrgent ? 'Urgent Circular' : 'Official Circular',
+      readReceipts: []
+    });
   }
 
   get totalPendingFees(): number {
@@ -9445,9 +10189,37 @@ INSTRUCTIONS:
     }, this.quickFeeForm.grade));
 
     const targetStudent = this.activeStudents.find(s => s.name.toLowerCase() === this.quickFeeForm.studentName.toLowerCase() || s.rollNo === this.quickFeeForm.rollNo);
+    const paidAmount = Number(this.quickFeeForm.amount || 0);
     if (targetStudent) {
-      targetStudent.feeStatus = 'Paid';
+      const prevDue = Number(targetStudent.dueBakaya || targetStudent.feeAmount || paidAmount);
+      const nextDue = Math.max(0, prevDue - paidAmount);
+      targetStudent.dueBakaya = nextDue;
+      targetStudent.feeStatus = nextDue === 0 ? 'Paid' : 'Pending';
+      targetStudent.lastPaymentDate = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     }
+
+    const newCollectionRecord: PrincipalFeeCollectionRecord = this.stampActiveBranchWing({
+      id: `PFC-${Date.now()}`,
+      receiptNo: rcpNo,
+      studentId: targetStudent?.id || this.quickFeeForm.studentId || 'ST-QUICK',
+      studentName: this.quickFeeForm.studentName,
+      rollNo: targetStudent?.rollNo || this.quickFeeForm.rollNo || '1001',
+      grade: this.quickFeeForm.grade,
+      guardianName: targetStudent?.guardian || 'Guardian on File',
+      guardianPhone: targetStudent?.guardianPhone || '+92 300 0000000',
+      amount: paidAmount,
+      paymentResource: this.quickFeeForm.paymentMode === 'Bank'
+        ? 'Meezan Bank Challan'
+        : (this.quickFeeForm.paymentMode === 'Online' ? 'Raast Instant Transfer' : 'Cash at Principal Desk Counter'),
+      resourceReference: rcpNo,
+      collectedBy: 'Owner Executive Counter',
+      collectorRole: 'owner',
+      timestamp: 'Just now',
+      monthsPaid: `${this.quickFeeForm.month} Tuition`,
+      auditStatus: 'Verified by Principal Office',
+      notes: 'Collected directly from Owner Executive Overview.'
+    }, this.quickFeeForm.grade);
+    this.principalFeeCollections.unshift(newCollectionRecord);
 
     this.tableSchemaService.submitFormCustomInputs(
       'owner_finance_ledger',
@@ -9463,11 +10235,39 @@ INSTRUCTIONS:
     this.recalculateDefaulters();
     this.saveStateToStorage();
     this.closeQuickFeeModal();
-    this.showToast(`Receipt ${rcpNo} issued! Collected PKR ${this.quickFeeForm.amount} from ${this.quickFeeForm.studentName}`, 'success');
+    this.showToast(`Receipt ${rcpNo} issued! Collected PKR ${this.formatCurrency(paidAmount)} from ${this.quickFeeForm.studentName}`, 'success');
   }
 
   viewReceipt(rcp: any) {
-    this.showToast(`Viewing receipt ${rcp.receiptNo} for ${rcp.studentName} (PKR ${rcp.amount})`, 'info');
+    if (rcp?.rawCollection) {
+      this.viewCashieringReceipt(rcp.rawCollection);
+      return;
+    }
+    const existing = (this.principalFeeCollections || []).find(c => c.receiptNo === rcp?.receiptNo);
+    if (existing) {
+      this.viewCashieringReceipt(existing);
+      return;
+    }
+    const matchedStudent = (this.activeStudents || []).find(s => s.name.toLowerCase() === String(rcp?.studentName || '').toLowerCase());
+    this.viewCashieringReceipt({
+      id: rcp?.receiptNo || `PFC-${Date.now()}`,
+      receiptNo: rcp?.receiptNo || 'REC-2026-0001',
+      studentId: matchedStudent?.id || 'ST-REC',
+      studentName: rcp?.studentName || 'Student',
+      rollNo: matchedStudent?.rollNo || '1001',
+      grade: rcp?.grade || matchedStudent?.grade || 'Class 10',
+      guardianName: matchedStudent?.guardian || 'Guardian on File',
+      guardianPhone: matchedStudent?.guardianPhone || '+92 300 0000000',
+      amount: Number(rcp?.amount || 0),
+      paymentResource: rcp?.mode || rcp?.channelLabel || 'Cash at Accountant Fee Counter',
+      resourceReference: rcp?.receiptNo || 'REF-VERIFIED',
+      collectedBy: 'Institutional Fee Desk',
+      collectorRole: 'accountant',
+      timestamp: rcp?.date || 'Verified',
+      monthsPaid: rcp?.monthsPaid || 'Monthly Tuition Settlement',
+      auditStatus: 'Verified by Principal Office',
+      notes: 'Verified receipt generated from Institutional Fee Ledger.'
+    });
   }
 
   getFeePlanFormWings(): SchoolWingRecord[] {
@@ -10894,10 +11694,16 @@ INSTRUCTIONS:
         try {
           const parsedRecent = JSON.parse(savedRecentPay);
           if (Array.isArray(parsedRecent)) {
-            this.recentPayments = parsedRecent.map((rp: any) => ({
-              ...rp,
-              amount: Number(rp?.amount || 0)
-            }));
+            const legacyDummy = new Set(['sita sharma', 'rahul kumar']);
+            const cleanedRecent = parsedRecent
+              .filter((rp: any) => !(legacyDummy.has(String(rp?.studentName || '').trim().toLowerCase()) && Number(rp?.amount || 0) < 500))
+              .map((rp: any) => ({
+                ...rp,
+                amount: Number(rp?.amount || 0)
+              }));
+            if (cleanedRecent.length > 0) {
+              this.recentPayments = cleanedRecent;
+            }
           }
         } catch {}
       }
@@ -11901,21 +12707,22 @@ INSTRUCTIONS:
 
   recalculateDefaulters(): void {
     this.defaulters = (this.activeStudents || [])
-      .filter(s => s && (s.feeStatus === 'Overdue' || s.feeStatus === 'Pending'))
+      .filter(s => s && (Number(s.dueBakaya || 0) > 0 || s.feeStatus === 'Overdue' || s.feeStatus === 'Pending'))
       .map(s => {
         const feeNum = Number(s.dueBakaya || s.feeAmount || 28500) || 28500;
         return {
           name: s.name || 'Student',
           grade: s.grade || 'Class 1',
           amount: feeNum,
-          feeAmount: Number(s.feeAmount ?? feeNum) || feeNum,
+          feeAmount: feeNum,
           dueDate: 'Oct 05, 2026',
-          daysOverdue: s.feeStatus === 'Overdue' ? 14 : 5,
+          daysOverdue: s.feeStatus === 'Overdue' ? 18 : (Number(s.dueBakaya || 0) > feeNum ? 14 : 7),
           guardianPhone: s.guardianPhone || '',
           id: s.id,
           rollNo: s.rollNo || ''
         };
-      });
+      })
+      .sort((a, b) => (b.amount - a.amount) || (b.daysOverdue - a.daysOverdue));
   }
 
   // Initial Seed Data - Class-Wise Multi-Student Register with Rich Profiles
@@ -20711,7 +21518,7 @@ INSTRUCTIONS:
     return d;
   }
 
-  checkAndUpdateOverdueBooks(): void {
+  checkAndUpdateOverdueBooks(notify = false): void {
     if (!this.libraryCirculations || !this.libraryCirculations.length) return;
 
     const today = new Date();
@@ -20749,11 +21556,11 @@ INSTRUCTIONS:
 
     if (updatedCount > 0) {
       try {
-        localStorage.setItem('scs_school_library_circulations_v1', JSON.stringify(this.libraryCirculations));
+        this.setScopedItem('scs_school_library_circulations_v1', JSON.stringify(this.libraryCirculations));
       } catch {}
     }
 
-    if (newlyOverdueCount > 0) {
+    if (notify && newlyOverdueCount > 0) {
       this.showToast(`Automated Audit: ${newlyOverdueCount} library circulation item(s) flagged OVERDUE with accrued fines!`, 'warning');
     }
   }
@@ -27470,7 +28277,7 @@ INSTRUCTIONS:
     if (sig === this._monSplitKey && this._monSplitVal) {
       return this._monSplitVal;
     }
-    const receipts = this.principalFeeCollections || [];
+    const receipts = this.scopedPrincipalFeeCollections || [];
     const accReceipts = receipts.filter(f => f.collectorRole === 'accountant' || (f.collectedBy || '').toLowerCase().includes('accountant') || (f.collectedBy || '').toLowerCase().includes('fee clerk'));
     const prinReceipts = receipts.filter(f => f.collectorRole === 'principal' || (!f.collectorRole && (f.collectedBy || '').toLowerCase().includes('principal')));
     const ownerReceipts = receipts.filter(f => f.collectorRole === 'owner' || f.collectorRole === 'online');
@@ -27478,7 +28285,12 @@ INSTRUCTIONS:
     const accAmt = accReceipts.reduce((s, r) => s + Number(r.amount || 0), 0);
     const prinAmt = prinReceipts.reduce((s, r) => s + Number(r.amount || 0), 0);
     const ownerAmt = ownerReceipts.reduce((s, r) => s + Number(r.amount || 0), 0);
-    const total = Math.max(1, accAmt + prinAmt + ownerAmt);
+    const rawTotal = accAmt + prinAmt + ownerAmt;
+    const total = Math.max(1, rawTotal);
+
+    const accPct = rawTotal > 0 ? Math.round((accAmt / total) * 100) : 0;
+    const prinPct = rawTotal > 0 ? Math.round((prinAmt / total) * 100) : 0;
+    const ownerPct = rawTotal > 0 ? Math.max(0, 100 - accPct - prinPct) : 0;
 
     this._monSplitVal = [
       {
@@ -27486,7 +28298,7 @@ INSTRUCTIONS:
         label: 'Accountant / Fee Clerk Desk',
         amount: accAmt,
         count: accReceipts.length,
-        pct: Math.round((accAmt / total) * 100),
+        pct: accPct,
         barClass: 'bg-teal-600',
         badgeClass: 'bg-teal-50 text-teal-800'
       },
@@ -27495,7 +28307,7 @@ INSTRUCTIONS:
         label: 'Principal Office Desk',
         amount: prinAmt,
         count: prinReceipts.length,
-        pct: Math.round((prinAmt / total) * 100),
+        pct: prinPct,
         barClass: 'bg-amber-500',
         badgeClass: 'bg-amber-50 text-amber-800'
       },
@@ -27504,7 +28316,7 @@ INSTRUCTIONS:
         label: 'Owner / Online Portal',
         amount: ownerAmt,
         count: ownerReceipts.length,
-        pct: Math.max(0, 100 - Math.round((accAmt / total) * 100) - Math.round((prinAmt / total) * 100)),
+        pct: ownerPct,
         barClass: 'bg-indigo-600',
         badgeClass: 'bg-indigo-50 text-indigo-800'
       }
@@ -27519,7 +28331,8 @@ INSTRUCTIONS:
       return this._monDonutVal;
     }
     const cf = this.monitoringCashFlowSummary;
-    const total = Math.max(1, cf.cashInflow + cf.meezanInflow + cf.hblInflow + cf.digitalInflow);
+    const rawTotal = cf.cashInflow + cf.meezanInflow + cf.hblInflow + cf.digitalInflow;
+    const total = Math.max(1, rawTotal);
     const circumference = 2 * Math.PI * 52; // r = 52
     const channels = [
       { label: 'Counter Cash', amount: cf.cashInflow, color: '#0d9488', dotClass: 'bg-teal-600' },
@@ -27528,13 +28341,14 @@ INSTRUCTIONS:
       { label: 'JazzCash / EasyPaisa / Raast', amount: cf.digitalInflow, color: '#4f46e5', dotClass: 'bg-indigo-600' }
     ];
     let cumulativeOffset = 0;
-    const segments = channels.map(ch => {
-      const pct = total > 0 ? Math.round((ch.amount / total) * 100) : 0;
-      const dashLen = (ch.amount / total) * circumference;
+    const segments = channels.map((ch, idx) => {
+      const pct = rawTotal > 0 ? Math.round((ch.amount / total) * 100) : 0;
+      const dashLen = rawTotal > 0 ? (ch.amount / total) * circumference : 0;
       const seg = {
         ...ch,
+        idx,
         pct,
-        strokeDasharray: `${dashLen.toFixed(2)} ${circumference.toFixed(2)}`,
+        strokeDasharray: `${Math.max(0, dashLen - (dashLen > 3 ? 1.5 : 0)).toFixed(2)} ${circumference.toFixed(2)}`,
         strokeDashoffset: `${(-cumulativeOffset).toFixed(2)}`
       };
       cumulativeOffset += dashLen;
@@ -27551,7 +28365,12 @@ INSTRUCTIONS:
       return this._monDuesVal;
     }
     const map = new Map<string, { grade: string; dueAmount: number; studentsCount: number }>();
-    for (const d of (this.studentFeeDefaulters || [])) {
+    const scopedStudents = this.scopedActiveStudents || [];
+    const scopedIdSet = new Set(scopedStudents.map(s => s.id));
+    for (const d of (this.scopedStudentFeeDefaulters || [])) {
+      if (scopedIdSet.size > 0 && d.studentId && !scopedIdSet.has(d.studentId) && !this.matchesActiveBranchWing(d, d.grade)) {
+        continue;
+      }
       const amt = Number(d.totalRemainingBakaya || 0);
       if (amt <= 0) continue;
       const g = d.grade || 'Campus';
@@ -27560,10 +28379,10 @@ INSTRUCTIONS:
       cur.studentsCount += 1;
       map.set(g, cur);
     }
-    for (const st of (this.activeStudents || [])) {
+    for (const st of scopedStudents) {
       const stStatus = String(st.feeStatus || '').toLowerCase();
       if ((st.dueBakaya && st.dueBakaya > 0) || stStatus === 'pending' || stStatus === 'overdue' || stStatus === 'partial') {
-        const alreadyInDefaulters = (this.studentFeeDefaulters || []).some(d => d.studentId === st.id || d.rollNo === st.rollNo);
+        const alreadyInDefaulters = (this.scopedStudentFeeDefaulters || []).some(d => d.studentId === st.id || d.rollNo === st.rollNo);
         if (!alreadyInDefaulters) {
           const amt = Number(st.dueBakaya || st.feeAmount || 0);
           if (amt > 0) {
@@ -27580,7 +28399,7 @@ INSTRUCTIONS:
     const maxAmt = Math.max(1, ...list.map(x => x.dueAmount));
     this._monDuesVal = list.map(x => ({
       ...x,
-      widthPct: Math.max(10, Math.round((x.dueAmount / maxAmt) * 100))
+      widthPct: Math.max(12, Math.round((x.dueAmount / maxAmt) * 100))
     }));
     this._monDuesKey = sig;
     return this._monDuesVal;
@@ -27721,13 +28540,14 @@ INSTRUCTIONS:
     }
     const series = this.monitoringDailySeries;
     const W = 680;
-    const H = 200;
+    const H = 212;
     const padL = 54;
     const padR = 18;
     const padT = 18;
-    const padB = 28;
+    const padB = 30;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
+    const baselineY = padT + plotH;
     const maxVal = Math.max(50000, ...series.map(d => Math.max(d.totalRevenue, d.netCashFlow, d.pettyOutflow)));
     const count = Math.max(1, series.length);
 
@@ -27736,26 +28556,31 @@ INSTRUCTIONS:
       const yRev = padT + plotH - (d.totalRevenue / maxVal) * plotH;
       const yNet = padT + plotH - (Math.max(0, d.netCashFlow) / maxVal) * plotH;
       const yOut = padT + plotH - (d.pettyOutflow / maxVal) * plotH;
+      const outBarH = Math.max(0, Math.round((d.pettyOutflow / maxVal) * plotH));
       return {
         idx,
         x: Math.round(x * 10) / 10,
         yRev: Math.round(yRev * 10) / 10,
         yNet: Math.round(yNet * 10) / 10,
         yOut: Math.round(yOut * 10) / 10,
+        outBarH,
         ...d
       };
     });
 
-    const revLinePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.yRev}`).join(' ');
-    const netLinePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.yNet}`).join(' ');
-    const outLinePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.yOut}`).join(' ');
+    const revLinePath = this.buildSmoothSvgPath(points.map(p => ({ x: p.x, y: p.yRev })), padT, baselineY);
+    const netLinePath = this.buildSmoothSvgPath(points.map(p => ({ x: p.x, y: p.yNet })), padT, baselineY);
+    const outLinePath = this.buildSmoothSvgPath(points.map(p => ({ x: p.x, y: p.yOut })), padT, baselineY);
     const revAreaPath = points.length > 0
-      ? `${revLinePath} L ${points[points.length - 1].x} ${padT + plotH} L ${points[0].x} ${padT + plotH} Z`
+      ? `${revLinePath} L ${points[points.length - 1].x} ${baselineY} L ${points[0].x} ${baselineY} Z`
+      : '';
+    const netAreaPath = points.length > 0
+      ? `${netLinePath} L ${points[points.length - 1].x} ${baselineY} L ${points[0].x} ${baselineY} Z`
       : '';
 
-    const yTicks = [0, 0.5, 1].map(ratio => {
+    const yTicks = [0, 0.333, 0.666, 1].map(ratio => {
       const val = Math.round(maxVal * ratio);
-      const y = Math.round((padT + plotH - ratio * plotH) * 10) / 10;
+      const y = Math.round((baselineY - ratio * plotH) * 10) / 10;
       const label = val >= 100000 ? `${(val / 100000).toFixed(1)}L` : (val >= 1000 ? `${Math.round(val / 1000)}K` : '0');
       return { y, label };
     });
@@ -27766,6 +28591,7 @@ INSTRUCTIONS:
       viewBox: `0 0 ${W} ${H}`,
       padL,
       padT,
+      baselineY,
       plotH,
       plotW,
       points,
@@ -27773,6 +28599,7 @@ INSTRUCTIONS:
       netLinePath,
       outLinePath,
       revAreaPath,
+      netAreaPath,
       yTicks,
       labelStep
     };

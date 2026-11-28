@@ -841,4 +841,114 @@ CREATE INDEX IF NOT EXISTS idx_school_print_verif_tenant_pid ON local_school_pri
 CREATE INDEX IF NOT EXISTS idx_school_print_verif_tenant_type ON local_school_print_verifications (tenant_id, doc_type, created_at);
 CREATE INDEX IF NOT EXISTS idx_school_qr_scans_tenant ON local_school_qr_scan_logs (tenant_id, created_at);
 
+-- ===========================================================================
+-- LIVE CLASSES, EXECUTIVE MEETINGS & REMOTE SCHOOL GOVERNANCE
+-- ===========================================================================
 
+CREATE TABLE IF NOT EXISTS local_school_live_rooms (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT DEFAULT 'tenant-root-platform',
+  branch_id TEXT DEFAULT 'BR-LHR-01',
+  wing_id TEXT DEFAULT 'WNG-LHR-SR',
+  room_code TEXT NOT NULL,
+  title TEXT NOT NULL,
+  room_type TEXT DEFAULT 'scheduled_class',
+  host_user_id TEXT DEFAULT '',
+  host_name TEXT NOT NULL,
+  host_role TEXT DEFAULT 'owner',
+  substitute_teacher_id TEXT DEFAULT '',
+  substitute_teacher_name TEXT DEFAULT '',
+  target_role TEXT DEFAULT 'student',
+  target_grade TEXT DEFAULT '',
+  target_section TEXT DEFAULT '',
+  subject TEXT DEFAULT '',
+  timetable_id TEXT DEFAULT '',
+  scheduled_date TEXT NOT NULL,
+  start_time TEXT DEFAULT '08:00',
+  end_time TEXT DEFAULT '08:45',
+  status TEXT DEFAULT 'scheduled',
+  is_locked INTEGER DEFAULT 0,
+  allow_student_mic INTEGER DEFAULT 0,
+  allow_student_cam INTEGER DEFAULT 1,
+  allow_chat INTEGER DEFAULT 1,
+  record_enabled INTEGER DEFAULT 0,
+  started_at TEXT DEFAULT '',
+  ended_at TEXT DEFAULT '',
+  is_synced INTEGER DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_live_participants (
+  id TEXT PRIMARY KEY,
+  room_id TEXT NOT NULL,
+  tenant_id TEXT DEFAULT 'tenant-root-platform',
+  user_id TEXT NOT NULL,
+  user_name TEXT NOT NULL,
+  role TEXT DEFAULT 'student',
+  grade TEXT DEFAULT '',
+  is_stealth_observer INTEGER DEFAULT 0,
+  joined_at TEXT NOT NULL,
+  left_at TEXT DEFAULT '',
+  duration_seconds INTEGER DEFAULT 0,
+  hand_raised INTEGER DEFAULT 0,
+  is_muted_by_host INTEGER DEFAULT 0,
+  attendance_marked INTEGER DEFAULT 0,
+  is_synced INTEGER DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_live_recordings (
+  id TEXT PRIMARY KEY,
+  room_id TEXT NOT NULL,
+  tenant_id TEXT DEFAULT 'tenant-root-platform',
+  branch_id TEXT DEFAULT 'BR-LHR-01',
+  wing_id TEXT DEFAULT 'WNG-LHR-SR',
+  title TEXT NOT NULL,
+  grade TEXT DEFAULT '',
+  subject TEXT DEFAULT '',
+  teacher_name TEXT DEFAULT '',
+  duration_seconds INTEGER DEFAULT 0,
+  file_url TEXT DEFAULT '',
+  storage_provider TEXT DEFAULT 'local_vault',
+  approval_status TEXT DEFAULT 'pending',
+  approved_by TEXT DEFAULT '',
+  is_synced INTEGER DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_live_chat_logs (
+  id TEXT PRIMARY KEY,
+  room_id TEXT NOT NULL,
+  tenant_id TEXT DEFAULT 'tenant-root-platform',
+  sender_id TEXT NOT NULL,
+  sender_name TEXT NOT NULL,
+  sender_role TEXT DEFAULT 'student',
+  message TEXT NOT NULL,
+  is_pinned INTEGER DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_live_policies (
+  tenant_id TEXT PRIMARY KEY,
+  campus_operating_mode TEXT DEFAULT 'hybrid',
+  auto_mark_attendance_min_pct INTEGER DEFAULT 60,
+  require_face_check_on_join INTEGER DEFAULT 0,
+  allow_owner_stealth_observe INTEGER DEFAULT 1,
+  allow_principal_stealth_observe INTEGER DEFAULT 0,
+  default_allow_student_cam INTEGER DEFAULT 1,
+  default_allow_student_chat INTEGER DEFAULT 1,
+  fee_defaulter_live_policy TEXT DEFAULT 'banner_warn',
+  teacher_late_alert_minutes INTEGER DEFAULT 5,
+  role_access_json TEXT NOT NULL,
+  operator_overrides_json TEXT NOT NULL,
+  updated_by TEXT DEFAULT 'School Owner',
+  is_synced INTEGER DEFAULT 0,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_school_live_rooms_tenant_date ON local_school_live_rooms (tenant_id, scheduled_date, status);
+CREATE INDEX IF NOT EXISTS idx_school_live_rooms_branch_wing ON local_school_live_rooms (tenant_id, branch_id, wing_id);
+CREATE INDEX IF NOT EXISTS idx_school_live_part_room ON local_school_live_participants (tenant_id, room_id, role);
+CREATE INDEX IF NOT EXISTS idx_school_live_rec_tenant ON local_school_live_recordings (tenant_id, approval_status, created_at);
+CREATE INDEX IF NOT EXISTS idx_school_live_chat_room ON local_school_live_chat_logs (tenant_id, room_id, created_at);

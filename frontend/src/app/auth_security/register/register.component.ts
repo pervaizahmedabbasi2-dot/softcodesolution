@@ -176,8 +176,8 @@ export class RegisterComponent implements OnInit {
 
   pwCheckList = [
     { label: '8+ Chars', valid: false },
-    { label: 'Bara (A-Z)', valid: false },
-    { label: 'Choti (a-z)', valid: false },
+    { label: 'Uppercase (A-Z)', valid: false },
+    { label: 'Lowercase (a-z)', valid: false },
     { label: 'Number (0-9)', valid: false },
     { label: 'Symbol (!@#$%^&*)', valid: false }
   ];

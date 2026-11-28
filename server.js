@@ -1,4 +1,5 @@
 import fs from 'fs';
+import http from 'http';
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -48,6 +49,7 @@ import { createRealEstateRouter } from './backend/real_estate/realestate.routes.
 import { createRestaurantRouter } from './backend/restaurant_cafe/restaurant.routes.js';
 import { createRetailRouter } from './backend/retail_pos/retail.routes.js';
 import { createSchoolRouter } from './backend/school_business/school.routes.js';
+import { attachLiveRoomSignaling } from './backend/school_business/live_signaling.js';
 import { createSolarRouter } from './backend/solar_energy/solar.routes.js';
 import { createSupermarketRouter } from './backend/supermarket_grocery/supermarket.routes.js';
 import { createTravelRouter } from './backend/travel_agency/travel.routes.js';
@@ -824,12 +826,21 @@ app.use((req, res, next) => {
 // Global Express Error Tracking & Alerting Boundary
 app.use(observability.errorMiddleware());
 
+  let liveSignalingHub = null;
+
   return {
     app,
     sqliteDb,
     db,
     observability,
+    attachLiveSignaling: (httpServer) => {
+      liveSignalingHub = attachLiveRoomSignaling({ httpServer, sqliteDb });
+      return liveSignalingHub;
+    },
     close: () => {
+      if (liveSignalingHub && typeof liveSignalingHub.close === 'function') {
+        try { liveSignalingHub.close(); } catch {}
+      }
       if (syncIntervalId) clearInterval(syncIntervalId);
       if (syncTimeoutId) clearTimeout(syncTimeoutId);
       if (ratePruneIntervalId) clearInterval(ratePruneIntervalId);
@@ -846,7 +857,7 @@ app.use(observability.errorMiddleware());
 const isMainModule = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isMainModule) {
-  const { app, observability, close } = createApp();
+  const { app, observability, attachLiveSignaling, close } = createApp();
 
   process.on('uncaughtException', (err) => {
     observability.captureError(err);
@@ -868,8 +879,11 @@ if (isMainModule) {
       : process.env.PORT;
   const PORT = parseInt(portFromArg || envPort || process.env.DEFAULT_APP_PORT || '3000', 10);
 
-  const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Enterprise Platform Backend running on 0.0.0.0:${PORT}`);
+  const server = http.createServer(app);
+  attachLiveSignaling(server);
+
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Enterprise Platform Backend + Live Signaling running on 0.0.0.0:${PORT}`);
   });
 
   server.on('error', (err) => {
