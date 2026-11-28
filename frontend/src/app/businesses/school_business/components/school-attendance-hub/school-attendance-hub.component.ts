@@ -53,7 +53,7 @@ import { SchoolTableSchemaService } from '../../services/school-table-schema.ser
 import { buildSchoolStatementA4Html } from '../../utils/school-statement-print.util';
 import { printHtmlInHiddenFrame } from '../../utils/thermal-print.util';
 
-export type AttendanceSubTab = 'terminal' | 'history' | 'students' | 'teachers' | 'staff' | 'principals' | 'enrollment' | 'setup';
+export type AttendanceSubTab = 'terminal' | 'students' | 'teachers' | 'staff' | 'principals' | 'enrollment' | 'setup';
 export type ScannerCategoryFilter = 'all' | AttendanceMemberCategory;
 
 @Component({
@@ -1190,10 +1190,13 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
           : cat === 'principal'
             ? this.principalMembers()
             : this.studentMembers();
-    const q = this.quickEnrollSearch().trim().toLowerCase();
+    const q = this.quickEnrollSearch().trim();
     if (!q) return base;
-    return base.filter(
-      (m) => m.name.toLowerCase().includes(q) || m.code.toLowerCase().includes(q) || m.subLabel.toLowerCase().includes(q)
+    return base.filter((m) =>
+      this.matchesHubSearchTokens(
+        [m.name, m.code, m.id, m.subLabel, m.sectionOrDept, m.fatherName, m.phone, m.cnicBForm],
+        q
+      )
     );
   });
 
@@ -1236,23 +1239,32 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   readonly filteredRosterMembers = computed<AttendanceMemberView[]>(() => {
     const tab = this.activeSubTab();
     const list = this.currentTabMembersUnfiltered();
-    const q = this.searchQuery().trim().toLowerCase();
+    const q = this.searchQuery().trim();
     const grade = this.selectedGradeFilter();
     const pf = this.punchFilter();
 
     return list.filter((m) => {
       const matchesQ =
         !q ||
-        m.name.toLowerCase().includes(q) ||
-        m.code.toLowerCase().includes(q) ||
-        m.subLabel.toLowerCase().includes(q) ||
-        m.sectionOrDept.toLowerCase().includes(q) ||
-        m.fatherName.toLowerCase().includes(q) ||
-        m.cnicBForm.toLowerCase().includes(q) ||
-        m.guardianCnic.toLowerCase().includes(q) ||
-        m.passportNo.toLowerCase().includes(q) ||
-        m.phone.toLowerCase().includes(q) ||
-        m.email.toLowerCase().includes(q);
+        this.matchesHubSearchTokens(
+          [
+            m.name,
+            m.code,
+            m.id,
+            m.subLabel,
+            m.sectionOrDept,
+            m.fatherName,
+            m.cnicBForm,
+            m.guardianCnic,
+            m.passportNo,
+            m.phone,
+            m.emergencyContact,
+            m.email,
+            m.status,
+            m.punchState
+          ],
+          q
+        );
       const matchesGrade = tab !== 'students' || grade === 'All' || m.sectionOrDept.toLowerCase().includes(grade.toLowerCase());
       const matchesPunch =
         pf === 'all' ||
@@ -1306,105 +1318,6 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     return logs.slice(0, 16);
   });
 
-  readonly markedAttendanceTableRows = computed(() => {
-    this.punchRevision();
-    const cat = this.activeCategory();
-    const allowed = this.allowedCategories();
-    const q = this.searchQuery().trim().toLowerCase();
-    const membersMap = new Map<string, AttendanceMemberView>();
-    for (const m of this.allCampusMembers()) {
-      membersMap.set(`${m.category}:${m.id}`, m);
-    }
-    const profileMap = this.profileByMemberKey();
-    const lookup = this.rawMemberLookup();
-
-    const rowsMap = new Map<
-      string,
-      {
-        key: string;
-        date: string;
-        memberId: string;
-        category: AttendanceMemberCategory;
-        code: string;
-        name: string;
-        subLabel: string;
-        fatherName: string;
-        phone: string;
-        photo: string;
-        checkInTime: string;
-        checkOutTime: string;
-        lateByLabel: string;
-        lateSeverity: LateSeverityKind;
-        status: string;
-        confidenceScore: number;
-        verifiedBy: string;
-      }
-    >();
-
-    for (const l of this.verificationLogs() || []) {
-      if (l.status === 'Rejected') continue;
-      if (!this.isOwner() && !allowed.includes(l.memberCategory)) continue;
-      if (cat !== 'all' && l.memberCategory !== cat) continue;
-      const memberKey = `${l.memberCategory}:${l.memberId}`;
-      const member = membersMap.get(memberKey);
-      const raw = lookup.get(memberKey);
-      const fp = profileMap.get(memberKey);
-      const rowKey = `${l.date}:${memberKey}`;
-      const isOut = l.punchType === 'OUT' || String(l.verifiedBy || '').includes('· OUT');
-      const ts = this.formatTimeShort(l.timestamp) || l.timestamp || '—';
-
-      const cleanName = !this.isMaskedValue(l.memberName)
-        ? l.memberName
-        : (member?.name || raw?.name || l.memberCode || 'Campus Member');
-      const cleanCode = member?.code || raw?.code || l.memberCode || l.memberId;
-      const cleanSub = member?.subLabel || raw?.subLabel || (!this.isMaskedValue(l.gradeOrDept) ? l.gradeOrDept : 'Campus');
-
-      const existing = rowsMap.get(rowKey);
-      if (!existing) {
-        rowsMap.set(rowKey, {
-          key: rowKey,
-          date: l.date,
-          memberId: l.memberId,
-          category: l.memberCategory,
-          code: cleanCode,
-          name: cleanName,
-          subLabel: cleanSub,
-          fatherName: member?.fatherName || raw?.fatherName || '—',
-          phone: member?.phone || raw?.phone || '—',
-          photo: fp?.facePhotoData || l.snapshotData || member?.image || '',
-          checkInTime: isOut ? '—' : ts,
-          checkOutTime: isOut ? ts : '—',
-          lateByLabel: l.lateByLabel || (l.status === 'Late' ? 'Late Arrival' : 'On Time'),
-          lateSeverity: l.status === 'Late' ? 'late' : 'on_time',
-          status: l.status,
-          confidenceScore: Math.round(Number(l.confidenceScore || 0)),
-          verifiedBy: l.verifiedBy || 'Face Camera'
-        });
-      } else {
-        if (isOut && existing.checkOutTime === '—') {
-          existing.checkOutTime = ts;
-        } else if (!isOut && existing.checkInTime === '—') {
-          existing.checkInTime = ts;
-        }
-        if (l.lateByLabel) existing.lateByLabel = l.lateByLabel;
-        if (Number(l.confidenceScore || 0) > existing.confidenceScore) {
-          existing.confidenceScore = Math.round(Number(l.confidenceScore || 0));
-        }
-      }
-    }
-
-    const list = Array.from(rowsMap.values());
-    if (!q) return list;
-    return list.filter(
-      (r) =>
-        r.name.toLowerCase().includes(q) ||
-        r.code.toLowerCase().includes(q) ||
-        r.subLabel.toLowerCase().includes(q) ||
-        r.fatherName.toLowerCase().includes(q) ||
-        r.phone.toLowerCase().includes(q)
-    );
-  });
-
   readonly fillLightFrameClass = computed(() => {
     if (!this.fillLightBoost()) return 'ring-1 ring-slate-800';
     const color = this.policy().fillLightColor;
@@ -1436,7 +1349,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       return;
     }
     const allowed = this.allowedCategories();
-    if (!this.isOwner() && tab !== 'history') {
+    if (!this.isOwner()) {
       if (
         (tab === 'students' && !allowed.includes('student')) ||
         (tab === 'teachers' && !allowed.includes('teacher')) ||
@@ -1530,6 +1443,9 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
         this.emitToast(`School Owner has restricted ${this.categoryLabel(cat)} attendance for this portal.`, 'warning');
         return;
       }
+    }
+    if (this.activeCategory() === cat) {
+      return;
     }
     this.activeCategory.set(cat);
     this.selectedTargetMemberId.set('');
@@ -4214,6 +4130,20 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
 
   private clonePolicy(p: OwnerAttendancePolicy): OwnerAttendancePolicy {
     return JSON.parse(JSON.stringify(p));
+  }
+
+  private matchesHubSearchTokens(fields: Array<unknown>, query: string): boolean {
+    const q = String(query || '').trim().toLowerCase();
+    if (!q) return true;
+    const tokens = q.split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) return true;
+    const rawText = fields.map((f) => String(f ?? '')).join(' ').toLowerCase();
+    const compactText = rawText.replace(/[^a-z0-9]/g, '');
+    return tokens.every((tok) => {
+      if (rawText.includes(tok)) return true;
+      const compactTok = tok.replace(/[^a-z0-9]/g, '');
+      return Boolean(compactTok) && compactText.includes(compactTok);
+    });
   }
 
   private emitToast(message: string, type: 'success' | 'info' | 'warning'): void {

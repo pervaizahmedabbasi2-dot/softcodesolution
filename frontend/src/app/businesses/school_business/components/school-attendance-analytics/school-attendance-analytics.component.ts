@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -13,6 +14,7 @@ import { LucideAngularModule } from 'lucide-angular';
 import {
   AttendanceMemberCategory,
   AttendancePortalContext,
+  FaceProfileRecord,
   FaceVerificationLogRecord,
   OwnerAttendancePolicy,
   PrincipalMemberRecord,
@@ -39,7 +41,7 @@ import { buildSchoolStatementA4Html } from '../../utils/school-statement-print.u
 import { printHtmlInHiddenFrame } from '../../utils/thermal-print.util';
 
 export type AttendanceAnalyticsPortalContext = AttendancePortalContext | 'parent';
-export type AttendanceAnalyticsViewTab = 'daily' | 'monthly' | 'six_months' | 'yearly' | 'members';
+export type AttendanceAnalyticsViewTab = 'daily' | 'monthly' | 'yearly' | 'members';
 export type AnalyticsCategoryFilter = 'all' | AttendanceMemberCategory;
 export type VerificationMethodFilter = 'ALL' | AttendanceVerificationChannelKind;
 export type RangePresetKind = 'all' | 'this_month' | 'last_6m' | 'this_year' | 'last_year' | 'prev_2_year' | 'custom';
@@ -63,6 +65,7 @@ export class SchoolAttendanceAnalyticsComponent {
   principals = input<PrincipalMemberRecord[]>([]);
   policy = input<OwnerAttendancePolicy>(createDefaultOwnerAttendancePolicy());
   verificationLogs = input<FaceVerificationLogRecord[]>([]);
+  faceProfiles = input<FaceProfileRecord[]>([]);
   extraDailyLogs = input<ExtraDailyGateLogInput[]>([]);
   focusedStudentId = input<string>('');
   focusedStudentSummary = input<any>(null);
@@ -70,6 +73,8 @@ export class SchoolAttendanceAnalyticsComponent {
   currentActorName = input<string>('Campus Member');
   activeBranchLabel = input<string>('All Branches (Group HQ)');
   titleOverride = input<string>('');
+  syncedCategory = input<AnalyticsCategoryFilter | null>(null);
+  categoryChanged = output<AnalyticsCategoryFilter>();
 
   readonly currentYearNum = new Date().getFullYear();
   readonly lastYearNum = this.currentYearNum - 1;
@@ -78,15 +83,15 @@ export class SchoolAttendanceAnalyticsComponent {
   readonly latestSelectableDate = new Date().toISOString().split('T')[0];
 
   // Local filter & navigation signals
-  activeView = signal<AttendanceAnalyticsViewTab>('monthly');
+  activeView = signal<AttendanceAnalyticsViewTab>('daily');
   categoryFilter = signal<AnalyticsCategoryFilter>('all');
   selectedMemberKey = signal<string>('aggregate');
-  selectedYearFilter = signal<string>('ALL');
   dateFrom = signal<string>('');
   dateTo = signal<string>('');
   rangePreset = signal<RangePresetKind>('all');
   dailyStatusFilter = signal<'ALL' | 'Present' | 'Late' | 'Absent' | 'On Leave'>('ALL');
   methodFilter = signal<VerificationMethodFilter>('ALL');
+  liveOnlyFilter = signal<boolean>(false);
   searchQuery = signal<string>('');
   gradeFilter = signal<string>('All');
   pageSize = signal<number>(10);
@@ -110,9 +115,18 @@ export class SchoolAttendanceAnalyticsComponent {
       } else {
         // Owner or Principal
         const allowed = this.allowedCategories();
-        const curCat = this.categoryFilter();
-        if (ctx !== 'owner' && curCat !== 'all' && !allowed.includes(curCat)) {
-          this.categoryFilter.set(allowed.length === 1 ? allowed[0] : 'all');
+        const ext = this.syncedCategory();
+        if (ext !== null && (ctx === 'owner' || ext === 'all' || allowed.includes(ext))) {
+          if (this.categoryFilter() !== ext) {
+            this.categoryFilter.set(ext);
+            this.selectedMemberKey.set('aggregate');
+            this.currentPage.set(1);
+          }
+        } else {
+          const curCat = this.categoryFilter();
+          if (ctx !== 'owner' && curCat !== 'all' && !allowed.includes(curCat)) {
+            this.categoryFilter.set(allowed.length === 1 ? allowed[0] : 'all');
+          }
         }
       }
     });
@@ -154,10 +168,22 @@ export class SchoolAttendanceAnalyticsComponent {
     return false;
   });
 
+  readonly facePhotoByMemberKey = computed<Map<string, string>>(() => {
+    const map = new Map<string, string>();
+    for (const fp of this.faceProfiles() || []) {
+      const photo = String(fp.facePhotoData || '').trim();
+      if (!photo) continue;
+      if (fp.memberId) map.set(`${fp.memberCategory}:${fp.memberId}`, photo);
+      if (fp.memberCode) map.set(`${fp.memberCategory}:code:${fp.memberCode}`, photo);
+    }
+    return map;
+  });
+
   // Normalize all accessible members strictly according to portal role
   readonly normalizedMembers = computed<AttendanceNormalizedMember[]>(() => {
     const ctx = this.portalContext();
     const allowed = this.allowedCategories();
+    const faceMap = this.facePhotoByMemberKey();
     const out: AttendanceNormalizedMember[] = [];
 
     if (ctx === 'parent' || ctx === 'student') {
@@ -173,9 +199,11 @@ export class SchoolAttendanceAnalyticsComponent {
       if (src) {
         const logs = this.extraDailyLogs() || [];
         const latestExtra = logs[0];
+        const sId = String(src.id || targetId || 'ST-1001');
+        const sCode = String(src.rollNo || src.id || '1001');
         out.push({
-          id: String(src.id || targetId || 'ST-1001'),
-          code: String(src.rollNo || src.id || '1001'),
+          id: sId,
+          code: sCode,
           name: String(src.name || summary?.name || this.currentActorName() || 'Student'),
           category: 'student',
           subLabel: String(src.grade || summary?.grade || 'Class 10-A'),
@@ -185,7 +213,12 @@ export class SchoolAttendanceAnalyticsComponent {
           todayStatus: this.mapRawStatus(latestExtra?.status || src.status || summary?.status),
           todayCheckIn: String(summary?.checkInTime || latestExtra?.checkIn || '07:48 AM'),
           todayCheckOut: String(latestExtra?.checkOut || ''),
-          todayGate: String(latestExtra?.gate || 'Main North Gate (RFID-01)')
+          todayGate: String(latestExtra?.gate || 'Main North Gate (RFID-01)'),
+          fatherName: String(src.guardian || src.guardianName || src.fatherName || '—'),
+          phone: String(src.guardianPhone || src.phone || '—'),
+          cnic: String(src.bForm || src.cnic || src.guardianCnic || ''),
+          email: String(src.email || ''),
+          photo: faceMap.get(`student:${sId}`) || faceMap.get(`student:code:${sCode}`) || String(src.image || '')
         });
       }
       return out;
@@ -200,16 +233,23 @@ export class SchoolAttendanceAnalyticsComponent {
         if (filterByTeacherClass && !g.toLowerCase().includes(teacherGrade)) {
           continue;
         }
+        const sId = String(s.id);
+        const sCode = String(s.rollNo || s.id);
         out.push({
-          id: String(s.id),
-          code: String(s.rollNo || s.id),
+          id: sId,
+          code: sCode,
           name: String(s.name || 'Student'),
           category: 'student',
           subLabel: g,
           sectionOrDept: String(s.section || 'General'),
           rfidOrTag: String(s.rfidCard || `RFID-${s.rollNo || s.id}`),
           baselineRatePct: parsePercentageValue(s.attendance, 95.4),
-          todayStatus: this.mapRawStatus(s.status)
+          todayStatus: this.mapRawStatus(s.status),
+          fatherName: String(s.guardian || s.guardianName || s.fatherName || '—'),
+          phone: String(s.guardianPhone || s.phone || '—'),
+          cnic: String(s.bForm || s.cnic || s.guardianCnic || ''),
+          email: String(s.email || ''),
+          photo: faceMap.get(`student:${sId}`) || faceMap.get(`student:code:${sCode}`) || String(s.image || '')
         });
       }
     }
@@ -221,48 +261,69 @@ export class SchoolAttendanceAnalyticsComponent {
           // Teachers only see their own teacher attendance record, not other faculty private logs
           continue;
         }
+        const tId = String(t.id);
+        const tCode = String(t.empCode || t.id);
         out.push({
-          id: String(t.id),
-          code: String(t.empCode || t.id),
+          id: tId,
+          code: tCode,
           name: String(t.name || 'Faculty'),
           category: 'teacher',
           subLabel: String(t.designation || t.subject || 'Faculty'),
           sectionOrDept: String(t.assignedGrade && t.assignedGrade !== 'All' ? t.assignedGrade : 'Academic Faculty'),
           rfidOrTag: String(t.empCode || t.id),
           baselineRatePct: parsePercentageValue(t.attendanceRate, 96.8),
-          todayStatus: this.mapRawStatus(t.attendanceStatus)
+          todayStatus: this.mapRawStatus(t.attendanceStatus),
+          fatherName: String(t.fatherName || '—'),
+          phone: String(t.phone || '—'),
+          cnic: String(t.cnic || ''),
+          email: String(t.email || ''),
+          photo: faceMap.get(`teacher:${tId}`) || faceMap.get(`teacher:code:${tCode}`) || String(t.image || '')
         });
       }
     }
 
     if (allowed.includes('staff') && (ctx === 'owner' || ctx === 'principal')) {
       for (const sf of this.staff() || []) {
+        const stId = String(sf.id);
+        const stCode = String(sf.empCode || sf.id);
         out.push({
-          id: String(sf.id),
-          code: String(sf.empCode || sf.id),
+          id: stId,
+          code: stCode,
           name: String(sf.name || 'Staff Member'),
           category: 'staff',
           subLabel: String(sf.roleTitle || 'Staff'),
           sectionOrDept: String(sf.department || 'Campus Operations'),
           rfidOrTag: String(sf.empCode || sf.id),
           baselineRatePct: 95.8,
-          todayStatus: this.mapRawStatus(sf.attendanceStatus)
+          todayStatus: this.mapRawStatus(sf.attendanceStatus),
+          fatherName: String(sf.fatherName || '—'),
+          phone: String(sf.phone || '—'),
+          cnic: String(sf.cnic || ''),
+          email: String(sf.email || ''),
+          photo: faceMap.get(`staff:${stId}`) || faceMap.get(`staff:code:${stCode}`) || ''
         });
       }
     }
 
     if (allowed.includes('principal') && (ctx === 'owner' || ctx === 'principal')) {
       for (const pr of this.principals() || []) {
+        const prId = String(pr.id);
+        const prCode = String(pr.empCode || pr.id);
         out.push({
-          id: String(pr.id),
-          code: String(pr.empCode || pr.id),
+          id: prId,
+          code: prCode,
           name: String(pr.name || 'Principal'),
           category: 'principal',
           subLabel: String(pr.roleTitle || 'Principal'),
           sectionOrDept: String(pr.department || 'Executive Directorate'),
           rfidOrTag: String(pr.empCode || pr.id),
           baselineRatePct: 98.4,
-          todayStatus: this.mapRawStatus(pr.attendanceStatus)
+          todayStatus: this.mapRawStatus(pr.attendanceStatus),
+          fatherName: String(pr.fatherName || '—'),
+          phone: String(pr.phone || '—'),
+          cnic: String(pr.cnic || ''),
+          email: String(pr.email || ''),
+          photo: faceMap.get(`principal:${prId}`) || faceMap.get(`principal:code:${prCode}`) || ''
         });
       }
     }
@@ -312,6 +373,46 @@ export class SchoolAttendanceAnalyticsComponent {
     return list.find((a) => `${a.member.category}:${a.member.id}` === key) || null;
   });
 
+  // Members matching search query by identity (name, roll no, code, father, phone, CNIC, email, RFID, class/dept)
+  readonly searchMatchedMembers = computed<AttendanceMemberAnalytics[]>(() => {
+    if (this.selectedMemberAnalytics()) return [];
+    const q = this.searchQuery().trim();
+    if (!q) return [];
+    return this.memberAnalyticsList().filter((a) =>
+      this.matchesSearchTokens(
+        [
+          a.member.name,
+          a.member.code,
+          a.member.id,
+          this.singleCategoryBadge(a.member.category),
+          a.member.category,
+          a.member.subLabel,
+          a.member.sectionOrDept,
+          a.member.rfidOrTag,
+          a.member.fatherName,
+          a.member.phone,
+          a.member.cnic,
+          a.member.email
+        ],
+        q
+      )
+    );
+  });
+
+  // Effective analytics scope: explicit dropdown single member, OR unique search-matched member
+  readonly scopedSingleAnalytics = computed<AttendanceMemberAnalytics | null>(() => {
+    const explicit = this.selectedMemberAnalytics();
+    if (explicit) return explicit;
+    const matched = this.searchMatchedMembers();
+    return matched.length === 1 ? matched[0] : null;
+  });
+
+  readonly scopedAggregateList = computed<AttendanceMemberAnalytics[]>(() => {
+    const matched = this.searchMatchedMembers();
+    if (matched.length > 0) return matched;
+    return this.memberAnalyticsList();
+  });
+
   readonly effectiveFromIso = computed<string>(() => {
     const a = this.dateFrom().trim();
     const b = this.dateTo().trim();
@@ -336,17 +437,7 @@ export class SchoolAttendanceAnalyticsComponent {
     if (from && to) return `${formatDisplayDate(from)} → ${formatDisplayDate(to)}`;
     if (from) return `${formatDisplayDate(from)} → Today`;
     if (to) return `Start → ${formatDisplayDate(to)}`;
-    const yr = this.selectedYearFilter();
-    if (yr !== 'ALL') return `Year ${yr} Full Record`;
     return 'All 3 Academic Years';
-  });
-
-  readonly availableYears = computed<string[]>(() => {
-    const years = new Set<number>();
-    for (const a of this.memberAnalyticsList()) {
-      for (const y of a.yearlySummaries) years.add(y.year);
-    }
-    return ['ALL', ...Array.from(years).sort((a, b) => b - a).map(String)];
   });
 
   readonly memberRangeBreakdownMap = computed<Map<string, AttendanceRangeBreakdown>>(() => {
@@ -364,41 +455,28 @@ export class SchoolAttendanceAnalyticsComponent {
   // Unified summary KPIs (works for single child/student, selected member, or campus/class aggregate)
   // Automatically scopes Total / Selected Period / Min / Max when Start-to-End Date Range is active
   readonly activeSummary = computed(() => {
-    const single = this.selectedMemberAnalytics();
-    const yearFilter = this.selectedYearFilter();
+    const single = this.scopedSingleAnalytics();
     const customRange = this.hasCustomDateRange();
     const rangeMap = this.memberRangeBreakdownMap();
 
     if (single) {
       const rb = customRange ? rangeMap.get(`${single.member.category}:${single.member.id}`) || null : null;
       const baseMonths = rb ? rb.monthlySummaries : single.monthlySummaries;
-      const yearMonths = yearFilter === 'ALL'
-        ? baseMonths
-        : baseMonths.filter((m) => String(m.year) === yearFilter);
 
       let minM: AttendanceMonthSummary | null = null;
       let maxM: AttendanceMonthSummary | null = null;
-      for (const m of yearMonths) {
+      for (const m of baseMonths) {
         if (!minM || m.attendancePct < minM.attendancePct) minM = m;
         if (!maxM || m.attendancePct > maxM.attendancePct) maxM = m;
       }
 
-      const yearWorking = yearMonths.reduce((s, m) => s + m.workingDays, 0);
-      const yearAttended = yearMonths.reduce((s, m) => s + m.attendedDays, 0);
-      const yearPresent = yearMonths.reduce((s, m) => s + m.presentDays, 0);
-      const yearLate = yearMonths.reduce((s, m) => s + m.lateDays, 0);
-      const yearAbsent = yearMonths.reduce((s, m) => s + m.absentDays, 0);
-      const yearLeave = yearMonths.reduce((s, m) => s + m.leaveDays, 0);
-      const yearPct = yearWorking > 0 ? Number(((yearAttended / yearWorking) * 100).toFixed(1)) : 0;
-
-      const useYearFiltered = !customRange && yearFilter !== 'ALL';
-      const totalWorkingDays = rb ? rb.workingDays : (useYearFiltered ? yearWorking : single.totalWorkingDays);
-      const totalPresent = rb ? rb.presentDays : (useYearFiltered ? yearPresent : single.totalPresent);
-      const totalLate = rb ? rb.lateDays : (useYearFiltered ? yearLate : single.totalLate);
-      const totalAbsent = rb ? rb.absentDays : (useYearFiltered ? yearAbsent : single.totalAbsent);
-      const totalLeave = rb ? rb.leaveDays : (useYearFiltered ? yearLeave : single.totalLeave);
-      const totalAttended = rb ? rb.attendedDays : (useYearFiltered ? yearAttended : single.totalAttended);
-      const overallPct = rb ? rb.attendancePct : (useYearFiltered ? yearPct : single.overallPct);
+      const totalWorkingDays = rb ? rb.workingDays : single.totalWorkingDays;
+      const totalPresent = rb ? rb.presentDays : single.totalPresent;
+      const totalLate = rb ? rb.lateDays : single.totalLate;
+      const totalAbsent = rb ? rb.absentDays : single.totalAbsent;
+      const totalLeave = rb ? rb.leaveDays : single.totalLeave;
+      const totalAttended = rb ? rb.attendedDays : single.totalAttended;
+      const overallPct = rb ? rb.attendancePct : single.overallPct;
       const presentPct = totalWorkingDays > 0 ? Number(((totalAttended / totalWorkingDays) * 100).toFixed(1)) : 0;
       const absentPct = totalWorkingDays > 0 ? Number(((totalAbsent / totalWorkingDays) * 100).toFixed(1)) : 0;
       const leavePct = totalWorkingDays > 0 ? Number(((totalLeave / totalWorkingDays) * 100).toFixed(1)) : 0;
@@ -430,13 +508,6 @@ export class SchoolAttendanceAnalyticsComponent {
         sixMonthLeave: single.sixMonthLeave,
         sixMonthPct: single.sixMonthPct,
         sixMonthTrendDelta: single.sixMonthTrendDelta,
-        yearWorking,
-        yearAttended,
-        yearPresent,
-        yearLate,
-        yearAbsent,
-        yearLeave,
-        yearPct,
         minMonth: minM || (rb ? rb.minMonth : single.minMonth),
         maxMonth: maxM || (rb ? rb.maxMonth : single.maxMonth),
         longestStreakDays: rb ? rb.longestStreakDays : single.longestStreakDays,
@@ -445,8 +516,8 @@ export class SchoolAttendanceAnalyticsComponent {
       };
     }
 
-    // Aggregate across all filtered members (Owner / Principal / Teacher)
-    const list = this.memberAnalyticsList();
+    // Aggregate across all filtered (or search-matched) members (Owner / Principal / Teacher)
+    const list = this.scopedAggregateList();
     if (list.length === 0) {
       return null;
     }
@@ -530,13 +601,9 @@ export class SchoolAttendanceAnalyticsComponent {
       })
       .sort((a, b) => b.monthKey.localeCompare(a.monthKey));
 
-    const yearMonths = yearFilter === 'ALL'
-      ? allAggMonths
-      : allAggMonths.filter((m) => String(m.year) === yearFilter);
-
     let minM: AttendanceMonthSummary | null = null;
     let maxM: AttendanceMonthSummary | null = null;
-    for (const m of yearMonths) {
+    for (const m of allAggMonths) {
       if (!minM || m.attendancePct < minM.attendancePct) minM = m;
       if (!maxM || m.attendancePct > maxM.attendancePct) maxM = m;
     }
@@ -569,21 +636,12 @@ export class SchoolAttendanceAnalyticsComponent {
     const prevSixA = prevSixKeys.reduce((s, k) => s + (fullBucket.get(k)?.attendedDays || 0), 0);
     const prevSixPct = prevSixW > 0 ? (prevSixA / prevSixW) * 100 : sixMonthPct;
 
-    const yearWorking = yearMonths.reduce((s, m) => s + m.workingDays, 0);
-    const yearAttended = yearMonths.reduce((s, m) => s + m.attendedDays, 0);
-    const yearPresent = yearMonths.reduce((s, m) => s + m.presentDays, 0);
-    const yearLate = yearMonths.reduce((s, m) => s + m.lateDays, 0);
-    const yearAbsent = yearMonths.reduce((s, m) => s + m.absentDays, 0);
-    const yearLeave = yearMonths.reduce((s, m) => s + m.leaveDays, 0);
-    const yearPct = yearWorking > 0 ? Number(((yearAttended / yearWorking) * 100).toFixed(1)) : 0;
-
-    const useYearFiltered = !customRange && yearFilter !== 'ALL';
-    const totalWorkingDays = customRange ? aggWorkingRange : (useYearFiltered ? yearWorking : allAggMonths.reduce((s, m) => s + m.workingDays, 0));
-    const totalAttended = customRange ? aggAttendedRange : (useYearFiltered ? yearAttended : allAggMonths.reduce((s, m) => s + m.attendedDays, 0));
-    const totalPresent = customRange ? aggPresentRange : (useYearFiltered ? yearPresent : allAggMonths.reduce((s, m) => s + m.presentDays, 0));
-    const totalLate = customRange ? aggLateRange : (useYearFiltered ? yearLate : allAggMonths.reduce((s, m) => s + m.lateDays, 0));
-    const totalAbsent = customRange ? aggAbsentRange : (useYearFiltered ? yearAbsent : allAggMonths.reduce((s, m) => s + m.absentDays, 0));
-    const totalLeave = customRange ? aggLeaveRange : (useYearFiltered ? yearLeave : allAggMonths.reduce((s, m) => s + m.leaveDays, 0));
+    const totalWorkingDays = customRange ? aggWorkingRange : allAggMonths.reduce((s, m) => s + m.workingDays, 0);
+    const totalAttended = customRange ? aggAttendedRange : allAggMonths.reduce((s, m) => s + m.attendedDays, 0);
+    const totalPresent = customRange ? aggPresentRange : allAggMonths.reduce((s, m) => s + m.presentDays, 0);
+    const totalLate = customRange ? aggLateRange : allAggMonths.reduce((s, m) => s + m.lateDays, 0);
+    const totalAbsent = customRange ? aggAbsentRange : allAggMonths.reduce((s, m) => s + m.absentDays, 0);
+    const totalLeave = customRange ? aggLeaveRange : allAggMonths.reduce((s, m) => s + m.leaveDays, 0);
     const overallPct = totalWorkingDays > 0 ? Number(((totalAttended / totalWorkingDays) * 100).toFixed(1)) : 0;
     const presentPct = totalWorkingDays > 0 ? Number(((totalAttended / totalWorkingDays) * 100).toFixed(1)) : 0;
     const absentPct = totalWorkingDays > 0 ? Number(((totalAbsent / totalWorkingDays) * 100).toFixed(1)) : 0;
@@ -618,13 +676,6 @@ export class SchoolAttendanceAnalyticsComponent {
       sixMonthLeave,
       sixMonthPct,
       sixMonthTrendDelta: Number((sixMonthPct - prevSixPct).toFixed(1)),
-      yearWorking,
-      yearAttended,
-      yearPresent,
-      yearLate,
-      yearAbsent,
-      yearLeave,
-      yearPct,
       minMonth: minM,
       maxMonth: maxM,
       longestStreakDays: customRange ? maxRangeStreak : Math.max(...list.map((a) => a.longestStreakDays), 0),
@@ -634,7 +685,7 @@ export class SchoolAttendanceAnalyticsComponent {
   });
 
   readonly monthlyRowsAllYears = computed<AttendanceMonthSummary[]>(() => {
-    const single = this.selectedMemberAnalytics();
+    const single = this.scopedSingleAnalytics();
     const customRange = this.hasCustomDateRange();
     const rangeMap = this.memberRangeBreakdownMap();
 
@@ -644,7 +695,7 @@ export class SchoolAttendanceAnalyticsComponent {
     }
 
     const bucket = new Map<string, AttendanceMonthSummary>();
-    for (const a of this.memberAnalyticsList()) {
+    for (const a of this.scopedAggregateList()) {
       const rb = customRange ? rangeMap.get(`${a.member.category}:${a.member.id}`) || null : null;
       const sourceMonths = rb ? rb.monthlySummaries : a.monthlySummaries;
       for (const m of sourceMonths) {
@@ -672,27 +723,16 @@ export class SchoolAttendanceAnalyticsComponent {
   });
 
   readonly monthlyRows = computed<AttendanceMonthSummary[]>(() => {
-    const yearFilter = this.selectedYearFilter();
-    let list = this.monthlyRowsAllYears();
-
-    if (this.activeView() === 'six_months') {
-      list = list.slice(0, 6);
-    } else if (yearFilter !== 'ALL') {
-      list = list.filter((m) => String(m.year) === yearFilter);
-    }
-
-    const q = this.searchQuery().trim().toLowerCase();
-    if (!q) return list;
-    return list.filter(
-      (m) =>
-        m.monthLabel.toLowerCase().includes(q) ||
-        m.statusBand.toLowerCase().includes(q) ||
-        String(m.year).includes(q)
+    const list = this.monthlyRowsAllYears();
+    const q = this.searchQuery().trim();
+    if (!q || this.searchMatchedMembers().length > 0) return list;
+    return list.filter((m) =>
+      this.matchesSearchTokens([m.monthLabel, m.shortLabel, m.monthKey, m.statusBand, m.year], q)
     );
   });
 
   readonly yearlyRows = computed<AttendanceYearSummary[]>(() => {
-    const single = this.selectedMemberAnalytics();
+    const single = this.scopedSingleAnalytics();
     const customRange = this.hasCustomDateRange();
     if (single && !customRange) return single.yearlySummaries;
 
@@ -741,28 +781,47 @@ export class SchoolAttendanceAnalyticsComponent {
   });
 
   readonly dailyLogBaseRows = computed<AttendanceDailyLogEntry[]>(() => {
-    const single = this.selectedMemberAnalytics();
+    const single = this.scopedSingleAnalytics();
     const statusFilter = this.dailyStatusFilter();
-    const yearFilter = this.selectedYearFilter();
     const from = this.effectiveFromIso();
     const to = this.effectiveToIso();
-    const q = this.searchQuery().trim().toLowerCase();
+    const liveOnly = this.liveOnlyFilter();
+    const q = this.searchQuery().trim();
 
     const matchesQueryAndStatus = (r: AttendanceDailyLogEntry) => {
-      if (yearFilter !== 'ALL' && String(r.year) !== yearFilter) return false;
+      if (liveOnly && !r.isLiveLog) return false;
       if (from && r.dateIso < from) return false;
       if (to && r.dateIso > to) return false;
       if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
       if (!q) return true;
-      return (
-        r.displayDate.toLowerCase().includes(q) ||
-        r.dayName.toLowerCase().includes(q) ||
-        r.memberName.toLowerCase().includes(q) ||
-        r.memberCode.toLowerCase().includes(q) ||
-        r.gateTerminal.toLowerCase().includes(q) ||
-        r.verificationMethod.toLowerCase().includes(q) ||
-        r.verifiedBy.toLowerCase().includes(q) ||
-        r.status.toLowerCase().includes(q)
+      return this.matchesSearchTokens(
+        [
+          r.displayDate,
+          r.dateIso,
+          r.dayName,
+          r.monthLabel,
+          r.memberName,
+          r.memberCode,
+          r.memberId,
+          this.singleCategoryBadge(r.memberCategory),
+          r.memberCategory,
+          r.gradeOrDept,
+          r.sectionOrDept,
+          r.rfidOrTag,
+          r.fatherName,
+          r.phone,
+          r.cnic,
+          r.email,
+          r.checkInTime,
+          r.checkOutTime,
+          r.durationLabel,
+          r.lateByLabel,
+          r.gateTerminal,
+          r.verificationMethod,
+          r.verifiedBy,
+          r.status
+        ],
+        q
       );
     };
 
@@ -772,14 +831,15 @@ export class SchoolAttendanceAnalyticsComponent {
     }
 
     // Aggregate mode: filter by date range & criteria BEFORE slicing per member so past years / custom ranges never return empty!
+    const perMemberCap = q ? 120 : 25;
     const combined: AttendanceDailyLogEntry[] = [];
-    for (const a of this.memberAnalyticsList()) {
+    for (const a of this.scopedAggregateList()) {
       let addedForMember = 0;
       for (const r of a.dailyLogs) {
         if (!matchesQueryAndStatus(r)) continue;
         combined.push(r);
         addedForMember++;
-        if (addedForMember >= 25) break;
+        if (!liveOnly && addedForMember >= perMemberCap) break;
       }
     }
     return combined
@@ -816,14 +876,28 @@ export class SchoolAttendanceAnalyticsComponent {
   });
 
   readonly filteredMemberMatrix = computed<AttendanceMemberAnalytics[]>(() => {
-    const q = this.searchQuery().trim().toLowerCase();
+    const q = this.searchQuery().trim();
     return this.memberAnalyticsList().filter((a) => {
       if (!q) return true;
-      return (
-        a.member.name.toLowerCase().includes(q) ||
-        a.member.code.toLowerCase().includes(q) ||
-        a.member.subLabel.toLowerCase().includes(q) ||
-        a.member.category.toLowerCase().includes(q)
+      return this.matchesSearchTokens(
+        [
+          a.member.name,
+          a.member.code,
+          a.member.id,
+          this.singleCategoryBadge(a.member.category),
+          a.member.category,
+          a.member.subLabel,
+          a.member.sectionOrDept,
+          a.member.rfidOrTag,
+          a.member.fatherName,
+          a.member.phone,
+          a.member.cnic,
+          a.member.email,
+          a.member.todayStatus,
+          a.todayLiveEntry?.gateTerminal,
+          a.todayLiveEntry?.verificationMethod
+        ],
+        q
       );
     });
   });
@@ -909,26 +983,14 @@ export class SchoolAttendanceAnalyticsComponent {
     this.currentPage.set(1);
   }
 
-  setYearFilter(year: string): void {
-    this.selectedYearFilter.set(year);
-    if (year !== 'ALL') {
-      this.dateFrom.set('');
-      this.dateTo.set('');
-      this.rangePreset.set('all');
-    }
-    this.currentPage.set(1);
-  }
-
   setDateFrom(val: string): void {
     this.dateFrom.set(String(val || '').trim());
-    this.selectedYearFilter.set('ALL');
     this.rangePreset.set(this.dateFrom() || this.dateTo() ? 'custom' : 'all');
     this.currentPage.set(1);
   }
 
   setDateTo(val: string): void {
     this.dateTo.set(String(val || '').trim());
-    this.selectedYearFilter.set('ALL');
     this.rangePreset.set(this.dateFrom() || this.dateTo() ? 'custom' : 'all');
     this.currentPage.set(1);
   }
@@ -937,7 +999,6 @@ export class SchoolAttendanceAnalyticsComponent {
     const now = new Date();
     const todayIso = now.toISOString().split('T')[0];
     this.rangePreset.set(preset);
-    this.selectedYearFilter.set('ALL');
 
     if (preset === 'all') {
       this.dateFrom.set('');
@@ -1005,6 +1066,11 @@ export class SchoolAttendanceAnalyticsComponent {
     this.currentPage.set(1);
   }
 
+  toggleLiveOnlyFilter(): void {
+    this.liveOnlyFilter.update((v) => !v);
+    this.currentPage.set(1);
+  }
+
   setSearchQuery(query: string): void {
     this.searchQuery.set(query);
     this.currentPage.set(1);
@@ -1037,23 +1103,28 @@ export class SchoolAttendanceAnalyticsComponent {
 
   resetTableFilters(): void {
     this.searchQuery.set('');
-    this.selectedYearFilter.set('ALL');
     this.dateFrom.set('');
     this.dateTo.set('');
     this.rangePreset.set('all');
     this.dailyStatusFilter.set('ALL');
     this.methodFilter.set('ALL');
+    this.liveOnlyFilter.set(false);
     this.currentPage.set(1);
   }
 
   setCategory(cat: AnalyticsCategoryFilter): void {
     this.categoryFilter.set(cat);
+    if (cat !== 'student') {
+      this.gradeFilter.set('All');
+    }
     this.selectedMemberKey.set('aggregate');
     this.currentPage.set(1);
+    this.categoryChanged.emit(cat);
   }
 
   setGradeFilter(grade: string): void {
     this.gradeFilter.set(grade);
+    this.selectedMemberKey.set('aggregate');
     this.currentPage.set(1);
   }
 
@@ -1068,8 +1139,17 @@ export class SchoolAttendanceAnalyticsComponent {
     this.currentPage.set(1);
   }
 
+  focusMemberFromSearch(a: AttendanceMemberAnalytics): void {
+    this.selectedMemberKey.set(`${a.member.category}:${a.member.id}`);
+    this.searchQuery.set('');
+    this.currentPage.set(1);
+  }
+
   clearSelectedMember(): void {
     if (!this.isSinglePersonPortal()) {
+      if (this.selectedMemberKey() === 'aggregate') {
+        this.searchQuery.set('');
+      }
       this.selectedMemberKey.set('aggregate');
       this.currentPage.set(1);
     }
@@ -1112,9 +1192,10 @@ export class SchoolAttendanceAnalyticsComponent {
     let rows: string[][] = [];
 
     if (view === 'daily') {
-      headers = ['Date', 'Day', 'Member', 'ID / Roll', 'Class / Dept', 'Check-In', 'Check-Out', 'Late Audit', 'Verification Method', 'Gate & Verified By', 'Status'];
+      headers = ['Date', 'Day', 'Member', 'ID / Roll', 'Class / Dept', 'Father / Guardian', 'Phone', 'Check-In', 'Check-Out', 'Late Audit', 'Verification Method', 'Gate & Verified By', 'Status'];
       rows = this.dailyLogRows().map((r) => [
         r.displayDate, r.dayName, r.memberName, r.memberCode, r.gradeOrDept,
+        r.fatherName || '—', r.phone || '—',
         r.checkInTime, r.checkOutTime, r.lateByLabel, `${r.verificationMethod} (${r.confidenceScore}%)`, `${r.gateTerminal} · ${r.verifiedBy}`, r.status
       ]);
     } else if (view === 'yearly') {
@@ -1152,7 +1233,7 @@ export class SchoolAttendanceAnalyticsComponent {
     a.href = url;
     const suffix = this.hasCustomDateRange()
       ? `${this.effectiveFromIso() || 'start'}_to_${this.effectiveToIso() || 'today'}`
-      : this.selectedYearFilter().toLowerCase();
+      : 'all_history';
     a.download = `attendance_record_${view}_${suffix}.csv`;
     a.click();
     URL.revokeObjectURL(url);
@@ -1180,10 +1261,12 @@ export class SchoolAttendanceAnalyticsComponent {
 
     if (view === 'daily') {
       title = `Daily Attendance Statement (${rangeLabel}) — ${summary?.title || this.schoolName()}`;
-      headers = ['Date', 'Member', 'Check-In', 'Check-Out', 'Punctuality', 'Method & Source', 'Gate Terminal', 'Status'];
+      headers = ['Date', 'Member', 'Father / Guardian', 'Phone', 'Check-In', 'Check-Out', 'Punctuality', 'Method & Source', 'Gate Terminal', 'Status'];
       rows = this.dailyLogRows().slice(0, 120).map((r) => [
         `${r.displayDate} (${r.dayName.slice(0, 3)})`,
         `${r.memberName} (${r.memberCode})`,
+        r.fatherName || '—',
+        r.phone || '—',
         r.checkInTime,
         r.checkOutTime,
         r.lateByLabel,
@@ -1213,7 +1296,7 @@ export class SchoolAttendanceAnalyticsComponent {
         ];
       });
     } else {
-      title = `${view === 'six_months' ? '6-Month' : 'Attendance Record'} Statement (${rangeLabel}) — ${summary?.title || this.schoolName()}`;
+      title = `Monthly Attendance Statement (${rangeLabel}) — ${summary?.title || this.schoolName()}`;
       headers = ['Month & Year', 'Working', 'Present', 'Late', 'Absent', 'Leave', 'Avg In', 'Rate %', 'Standing'];
       rows = this.monthlyRows().map((m) => [
         m.monthLabel, String(m.workingDays), String(m.presentDays), String(m.lateDays),
@@ -1232,7 +1315,7 @@ export class SchoolAttendanceAnalyticsComponent {
       totalUnfilteredCount: rows.length,
       criteria: {
         searchQuery: this.searchQuery(),
-        fromDate: this.effectiveFromIso() || this.selectedYearFilter(),
+        fromDate: this.effectiveFromIso() || 'ALL',
         toDate: this.effectiveToIso() || undefined
       },
       branding,
@@ -1240,6 +1323,27 @@ export class SchoolAttendanceAnalyticsComponent {
     });
 
     await printHtmlInHiddenFrame(html);
+  }
+
+  memberInitials(name: string): string {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return 'CM';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  private matchesSearchTokens(fields: Array<unknown>, query: string): boolean {
+    const q = String(query || '').trim().toLowerCase();
+    if (!q) return true;
+    const tokens = q.split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) return true;
+    const rawText = fields.map((f) => String(f ?? '')).join(' ').toLowerCase();
+    const compactText = rawText.replace(/[^a-z0-9]/g, '');
+    return tokens.every((tok) => {
+      if (rawText.includes(tok)) return true;
+      const compactTok = tok.replace(/[^a-z0-9]/g, '');
+      return Boolean(compactTok) && compactText.includes(compactTok);
+    });
   }
 
   private mapRawStatus(raw: unknown): 'Present' | 'Late' | 'Absent' | 'On Leave' {

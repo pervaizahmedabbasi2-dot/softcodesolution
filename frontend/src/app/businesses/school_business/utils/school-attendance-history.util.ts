@@ -31,6 +31,13 @@ export interface AttendanceDailyLogEntry {
   confidenceScore: number;
   status: 'Present' | 'Late' | 'Absent' | 'On Leave';
   isLiveLog: boolean;
+  fatherName?: string;
+  phone?: string;
+  cnic?: string;
+  email?: string;
+  rfidOrTag?: string;
+  sectionOrDept?: string;
+  photo?: string;
 }
 
 export interface AttendanceMonthSummary {
@@ -81,6 +88,11 @@ export interface AttendanceNormalizedMember {
   todayCheckIn?: string;
   todayCheckOut?: string;
   todayGate?: string;
+  fatherName?: string;
+  phone?: string;
+  cnic?: string;
+  email?: string;
+  photo?: string;
 }
 
 export interface AttendanceMemberAnalytics {
@@ -377,7 +389,14 @@ export function buildMemberAttendanceAnalytics(
         verifiedBy: verifiedByText,
         confidenceScore: Math.round(Number(log.confidenceScore || 98)),
         status: logStatus,
-        isLiveLog: true
+        isLiveLog: true,
+        fatherName: member.fatherName || '—',
+        phone: member.phone || '—',
+        cnic: member.cnic || '',
+        email: member.email || '',
+        rfidOrTag: member.rfidOrTag || '',
+        sectionOrDept: member.sectionOrDept || '',
+        photo: log.snapshotData || member.photo || ''
       });
     } else {
       // verificationLogs is newest-first: preserve newest method & status while keeping earliest checkIn/latest checkOut
@@ -394,6 +413,9 @@ export function buildMemberAttendanceAnalytics(
           existing.checkInTime = timeFormatted;
           if (log.lateByLabel) existing.lateByLabel = log.lateByLabel;
         }
+      }
+      if (log.snapshotData && !existing.photo) {
+        existing.photo = log.snapshotData;
       }
       if (Number(log.confidenceScore || 0) > existing.confidenceScore) {
         existing.confidenceScore = Math.round(Number(log.confidenceScore || 0));
@@ -444,7 +466,14 @@ export function buildMemberAttendanceAnalytics(
       verifiedBy: ex.verifiedBy || gateTerminal,
       confidenceScore: Math.round(Number(ex.confidenceScore || 99)),
       status,
-      isLiveLog: true
+      isLiveLog: true,
+      fatherName: member.fatherName || '—',
+      phone: member.phone || '—',
+      cnic: member.cnic || '',
+      email: member.email || '',
+      rfidOrTag: member.rfidOrTag || '',
+      sectionOrDept: member.sectionOrDept || '',
+      photo: member.photo || ''
     });
   }
 
@@ -590,7 +619,14 @@ export function buildMemberAttendanceAnalytics(
             verifiedBy: hasPunch ? pickedTerminal.verifiedBy : 'Class Teacher Register',
             confidenceScore: hasPunch ? (pickedTerminal.channel === 'manual' ? 100 : 97 + Math.floor(seededUnit(seed, globalDaySeq * 3) * 3)) : 100,
             status,
-            isLiveLog: isToday && Boolean(member.todayCheckIn)
+            isLiveLog: isToday && Boolean(member.todayCheckIn),
+            fatherName: member.fatherName || '—',
+            phone: member.phone || '—',
+            cnic: member.cnic || '',
+            email: member.email || '',
+            rfidOrTag: member.rfidOrTag || '',
+            sectionOrDept: member.sectionOrDept || '',
+            photo: member.photo || ''
           };
           dailyMap.set(key, entry);
         }
