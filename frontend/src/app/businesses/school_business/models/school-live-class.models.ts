@@ -147,6 +147,19 @@ export interface LiveWhiteboardStroke {
   authorName?: string;
 }
 
+export interface LivePollOption {
+  id: string;
+  label: string;
+  voterIds: string[];
+}
+
+export interface LiveClassroomPoll {
+  id: string;
+  question: string;
+  launchedBy: string;
+  options: LivePollOption[];
+}
+
 export interface LiveJoinTokenResponse {
   ok: boolean;
   participantId: string;
@@ -162,6 +175,23 @@ export interface LiveJoinTokenResponse {
   room: LiveRoomRecord;
 }
 
+export interface LiveChildClassStatus {
+  roomId: string;
+  roomCode: string;
+  title: string;
+  subject: string;
+  grade: string;
+  section: string;
+  teacherName: string;
+  scheduledDate: string;
+  startTime: string;
+  endTime: string;
+  roomStatus: LiveRoomStatus;
+  childJoined: boolean;
+  childJoinedAt?: string;
+  attendanceMarked?: boolean;
+}
+
 export interface LiveRequestContext {
   tenantId: string;
   role: string;
@@ -171,4 +201,6 @@ export interface LiveRequestContext {
   wingId?: string;
   wingLocked?: boolean;
   studentGrade?: string;
+  childId?: string;
+  childName?: string;
 }

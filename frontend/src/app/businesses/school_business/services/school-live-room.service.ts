@@ -1,6 +1,8 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import {
   LiveChatMessage,
+  LiveChildClassStatus,
+  LiveClassroomPoll,
   LiveEffectiveAccess,
   LiveJoinTokenResponse,
   LivePeerInfo,
@@ -12,19 +14,60 @@ import {
 } from '../models/school-live-class.models';
 
 export type LiveConnectionState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'ended' | 'error';
+export type LiveQualityKey = '360p' | '480p' | '720p' | '1080p' | '1440p' | '2160p';
+export type LiveQualityPreset = 'auto' | LiveQualityKey;
+
+export interface LiveQualitySpec {
+  key: LiveQualityKey;
+  label: string;
+  shortLabel: string;
+  width: number;
+  height: number;
+  fps: number;
+  maxBitrate: number;
+}
+
+export const LIVE_QUALITY_SPECS: Record<LiveQualityKey, LiveQualitySpec> = {
+  '360p': { key: '360p', label: '360p Low Data (Slow Net)', shortLabel: '360p', width: 640, height: 360, fps: 15, maxBitrate: 450_000 },
+  '480p': { key: '480p', label: '480p Standard (Mobile)', shortLabel: '480p', width: 854, height: 480, fps: 24, maxBitrate: 900_000 },
+  '720p': { key: '720p', label: '720p HD (Recommended)', shortLabel: '720p HD', width: 1280, height: 720, fps: 30, maxBitrate: 2_200_000 },
+  '1080p': { key: '1080p', label: '1080p Full HD', shortLabel: '1080p FHD', width: 1920, height: 1080, fps: 30, maxBitrate: 4_500_000 },
+  '1440p': { key: '1440p', label: '1440p 2K QHD', shortLabel: '2K 1440p', width: 2560, height: 1440, fps: 30, maxBitrate: 8_000_000 },
+  '2160p': { key: '2160p', label: '2160p 4K Ultra HD', shortLabel: '4K UHD', width: 3840, height: 2160, fps: 30, maxBitrate: 14_000_000 }
+};
+
+export const LIVE_QUALITY_OPTIONS: Array<{ value: LiveQualityPreset; label: string }> = [
+  { value: 'auto', label: 'Auto (Network)' },
+  { value: '360p', label: '360p (Slow Net)' },
+  { value: '480p', label: '480p SD' },
+  { value: '720p', label: '720p HD' },
+  { value: '1080p', label: '1080p Full HD' },
+  { value: '1440p', label: '1440p 2K' },
+  { value: '2160p', label: '2160p 4K UHD' }
+];
 
 @Injectable({ providedIn: 'root' })
 export class SchoolLiveRoomService {
   readonly activeRoom = signal<LiveRoomRecord | null>(null);
   readonly connectionState = signal<LiveConnectionState>('idle');
   readonly connectionError = signal<string>('');
+  readonly mediaNotice = signal<string>('');
+  readonly cameraFacing = signal<'user' | 'environment'>('user');
   readonly selfPeerId = signal<string>('');
   readonly isStealthObserver = signal<boolean>(false);
   readonly canPublish = signal<boolean>(false);
 
+  readonly streamQuality = signal<LiveQualityPreset>('auto');
+  readonly downloadQuality = signal<LiveQualityPreset>('auto');
+  readonly autoResolvedQuality = signal<LiveQualityKey>('720p');
+  readonly networkSummary = signal<string>('Auto Network');
+  readonly effectiveStreamSpec = computed<LiveQualitySpec>(() => this.resolveQualitySpec(this.streamQuality()));
+  readonly effectiveDownloadSpec = computed<LiveQualitySpec>(() => this.resolveQualitySpec(this.downloadQuality()));
+
   readonly roster = signal<LivePeerInfo[]>([]);
   readonly chatMessages = signal<LiveChatMessage[]>([]);
   readonly whiteboardStrokes = signal<LiveWhiteboardStroke[]>([]);
+  readonly activePoll = signal<LiveClassroomPoll | null>(null);
   readonly localStream = signal<MediaStream | null>(null);
   readonly screenStream = signal<MediaStream | null>(null);
   readonly remoteStreams = signal<Record<string, MediaStream>>({});
@@ -37,11 +80,161 @@ export class SchoolLiveRoomService {
 
   private ws: WebSocket | null = null;
   private peerConnections = new Map<string, RTCPeerConnection>();
-  private currentCtx: LiveRequestContext | null = null;
   private currentJoinToken = '';
   private currentIceServers: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private intentionalLeave = false;
+  private readonly outboxKey = 'scs_live_offline_outbox_v1';
+
+  constructor() {
+    this.loadSavedQualityPreferences();
+    this.initNetworkQualityMonitor();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => {
+        void this.flushOfflineOutbox();
+      });
+    }
+  }
+
+  private loadSavedQualityPreferences(): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      const savedStream = localStorage.getItem('scs_live_stream_quality') as LiveQualityPreset | null;
+      const savedDownload = localStorage.getItem('scs_live_download_quality') as LiveQualityPreset | null;
+      const validSet = new Set<string>(['auto', '360p', '480p', '720p', '1080p', '1440p', '2160p']);
+      if (savedStream && validSet.has(savedStream)) this.streamQuality.set(savedStream);
+      if (savedDownload && validSet.has(savedDownload)) this.downloadQuality.set(savedDownload);
+    } catch {}
+  }
+
+  private initNetworkQualityMonitor(): void {
+    this.detectNetworkQuality();
+    if (typeof navigator !== 'undefined') {
+      const conn = (navigator as unknown as { connection?: EventTarget & { effectiveType?: string; downlink?: number; saveData?: boolean } }).connection;
+      if (conn && typeof conn.addEventListener === 'function') {
+        conn.addEventListener('change', () => {
+          this.detectNetworkQuality();
+          if (this.streamQuality() === 'auto') {
+            void this.applyActiveStreamQuality();
+          }
+        });
+      }
+    }
+  }
+
+  detectNetworkQuality(): void {
+    if (typeof navigator === 'undefined') {
+      this.autoResolvedQuality.set('720p');
+      this.networkSummary.set('720p HD');
+      return;
+    }
+    const conn = (navigator as unknown as { connection?: { effectiveType?: string; downlink?: number; saveData?: boolean } }).connection;
+    if (!conn) {
+      this.autoResolvedQuality.set('720p');
+      this.networkSummary.set('Auto -> 720p HD');
+      return;
+    }
+    const eff = String(conn.effectiveType || '4g').toLowerCase();
+    const downlink = Number(conn.downlink || 5);
+    const saveData = Boolean(conn.saveData);
+
+    let chosen: LiveQualityKey = '720p';
+    if (saveData || eff === 'slow-2g' || eff === '2g' || downlink < 1) {
+      chosen = '360p';
+    } else if (eff === '3g' || downlink < 2.2) {
+      chosen = '480p';
+    } else if (downlink >= 8) {
+      chosen = '1080p';
+    } else {
+      chosen = '720p';
+    }
+    this.autoResolvedQuality.set(chosen);
+    this.networkSummary.set(
+      `${eff.toUpperCase()}${downlink ? ` ${downlink.toFixed(1)}Mbps` : ''} -> ${LIVE_QUALITY_SPECS[chosen].shortLabel}`
+    );
+  }
+
+  resolveQualitySpec(preset: LiveQualityPreset): LiveQualitySpec {
+    const key: LiveQualityKey = preset === 'auto' ? this.autoResolvedQuality() : preset;
+    return LIVE_QUALITY_SPECS[key] || LIVE_QUALITY_SPECS['720p'];
+  }
+
+  async setStreamQuality(preset: LiveQualityPreset): Promise<void> {
+    this.streamQuality.set(preset);
+    if (typeof localStorage !== 'undefined') {
+      try { localStorage.setItem('scs_live_stream_quality', preset); } catch {}
+    }
+    await this.applyActiveStreamQuality();
+  }
+
+  setDownloadQuality(preset: LiveQualityPreset): void {
+    this.downloadQuality.set(preset);
+    if (typeof localStorage !== 'undefined') {
+      try { localStorage.setItem('scs_live_download_quality', preset); } catch {}
+    }
+  }
+
+  private buildCameraVideoConstraints(facing: 'user' | 'environment'): MediaTrackConstraints {
+    const spec = this.resolveQualitySpec(this.streamQuality());
+    return {
+      facingMode: facing,
+      width: { ideal: spec.width },
+      height: { ideal: spec.height },
+      frameRate: { ideal: spec.fps, max: spec.fps }
+    };
+  }
+
+  private async acquireCameraStreamWithQuality(facing: 'user' | 'environment', includeAudio: boolean): Promise<MediaStream> {
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        video: this.buildCameraVideoConstraints(facing),
+        audio: includeAudio
+      });
+    } catch (err) {
+      const name = err && typeof err === 'object' && 'name' in err ? String((err as { name?: unknown }).name || '') : '';
+      if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+        return await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: includeAudio });
+      }
+      throw err;
+    }
+  }
+
+  private async applyActiveStreamQuality(): Promise<void> {
+    const spec = this.resolveQualitySpec(this.streamQuality());
+    const localVideoTrack = this.localStream()?.getVideoTracks()[0];
+    if (localVideoTrack && typeof localVideoTrack.applyConstraints === 'function') {
+      try {
+        await localVideoTrack.applyConstraints({
+          facingMode: this.cameraFacing(),
+          width: { ideal: spec.width },
+          height: { ideal: spec.height },
+          frameRate: { ideal: spec.fps, max: spec.fps }
+        });
+      } catch {
+        // Ignore if hardware cannot step to ultra-high constraint; sender bitrate still adjusts cleanly
+      }
+    }
+    for (const pc of this.peerConnections.values()) {
+      await this.applySenderVideoBitrate(pc);
+    }
+  }
+
+  private async applySenderVideoBitrate(pc: RTCPeerConnection): Promise<void> {
+    const spec = this.resolveQualitySpec(this.streamQuality());
+    const videoSenders = pc.getSenders().filter((s) => s.track?.kind === 'video');
+    for (const sender of videoSenders) {
+      if (typeof sender.getParameters !== 'function' || typeof sender.setParameters !== 'function') continue;
+      try {
+        const params = sender.getParameters();
+        if (!params.encodings || params.encodings.length === 0) {
+          params.encodings = [{}];
+        }
+        params.encodings[0].maxBitrate = spec.maxBitrate;
+        params.encodings[0].maxFramerate = spec.fps;
+        await sender.setParameters(params);
+      } catch {}
+    }
+  }
 
   private buildHeaders(ctx: LiveRequestContext, json = true): Record<string, string> {
     const h: Record<string, string> = {
@@ -55,14 +248,98 @@ export class SchoolLiveRoomService {
     if (ctx.wingId && ctx.wingId !== 'ALL') h['x-wing-id'] = ctx.wingId;
     if (ctx.wingLocked) h['x-wing-scope-locked'] = 'true';
     if (ctx.studentGrade) h['x-student-grade'] = ctx.studentGrade;
+    if (ctx.childId) h['x-child-id'] = ctx.childId;
+    if (ctx.childName) h['x-child-name'] = ctx.childName;
     return h;
   }
 
+  private cacheKeyFor(ctx: LiveRequestContext, slot: string): string {
+    return `scs_live_cache_v1:${ctx.tenantId || 'root'}:${ctx.role || 'owner'}:${slot}`;
+  }
+
+  private readCache<T>(ctx: LiveRequestContext, slot: string): T | null {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem(this.cacheKeyFor(ctx, slot));
+      return raw ? (JSON.parse(raw) as T) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private writeCache(ctx: LiveRequestContext, slot: string, value: unknown): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(this.cacheKeyFor(ctx, slot), JSON.stringify(value));
+    } catch {}
+  }
+
+  private enqueueOfflineMutation(url: string, headers: Record<string, string>, body: unknown): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      const existing = JSON.parse(localStorage.getItem(this.outboxKey) || '[]') as Array<{
+        url: string;
+        headers: Record<string, string>;
+        body: unknown;
+      }>;
+      existing.push({ url, headers, body });
+      localStorage.setItem(this.outboxKey, JSON.stringify(existing.slice(-30)));
+    } catch {}
+  }
+
+  async flushOfflineOutbox(): Promise<void> {
+    if (typeof localStorage === 'undefined' || typeof fetch === 'undefined') return;
+    try {
+      const queue = JSON.parse(localStorage.getItem(this.outboxKey) || '[]') as Array<{
+        url: string;
+        headers: Record<string, string>;
+        body: unknown;
+      }>;
+      if (!Array.isArray(queue) || queue.length === 0) return;
+      const remaining: typeof queue = [];
+      for (let i = 0; i < queue.length; i++) {
+        const job = queue[i];
+        try {
+          const res = await this.fetchWithTimeout(job.url, {
+            method: 'POST',
+            headers: job.headers,
+            body: JSON.stringify(job.body)
+          }, 4000);
+          if (!res.ok) remaining.push(job);
+        } catch {
+          remaining.push(...queue.slice(i));
+          break;
+        }
+      }
+      localStorage.setItem(this.outboxKey, JSON.stringify(remaining));
+    } catch {}
+  }
+
+  private async fetchWithTimeout(input: string, init: RequestInit, timeoutMs = 4500): Promise<Response> {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      return await fetch(input, { ...init, signal: ctrl.signal });
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
   async fetchPolicy(ctx: LiveRequestContext): Promise<{ ok: boolean; policy?: LivePolicyRecord; effectiveAccess?: LiveEffectiveAccess }> {
-    const res = await fetch('/api/school/live-classes/policy', {
-      headers: this.buildHeaders(ctx, false)
-    });
-    return res.json();
+    try {
+      const res = await this.fetchWithTimeout('/api/school/live-classes/policy', {
+        headers: this.buildHeaders(ctx, false)
+      });
+      const json = await res.json();
+      if (json?.ok) {
+        this.writeCache(ctx, 'policy', json);
+        void this.flushOfflineOutbox();
+      }
+      return json;
+    } catch {
+      const cached = this.readCache<{ ok: boolean; policy?: LivePolicyRecord; effectiveAccess?: LiveEffectiveAccess }>(ctx, 'policy');
+      return cached || { ok: false };
+    }
   }
 
   async updatePolicy(ctx: LiveRequestContext, patch: Partial<LivePolicyRecord>): Promise<{ ok: boolean; policy?: LivePolicyRecord; message?: string }> {
@@ -96,16 +373,29 @@ export class SchoolLiveRoomService {
     error?: string;
     message?: string;
     rooms?: LiveRoomRecord[];
+    childClassStatuses?: LiveChildClassStatus[];
     summary?: { liveNow: number; scheduled: number; ended: number; totalParticipantsOnline: number };
   }> {
     const params = new URLSearchParams();
     if (filters?.status) params.set('status', filters.status);
     if (filters?.date) params.set('date', filters.date);
     const qs = params.toString() ? `?${params.toString()}` : '';
-    const res = await fetch(`/api/school/live-classes/rooms${qs}`, {
-      headers: this.buildHeaders(ctx, false)
-    });
-    return res.json();
+    try {
+      const res = await this.fetchWithTimeout(`/api/school/live-classes/rooms${qs}`, {
+        headers: this.buildHeaders(ctx, false)
+      });
+      const json = await res.json();
+      if (json?.ok && !qs) this.writeCache(ctx, 'rooms', json);
+      return json;
+    } catch {
+      const cached = this.readCache<{
+        ok: boolean;
+        rooms?: LiveRoomRecord[];
+        childClassStatuses?: LiveChildClassStatus[];
+        summary?: { liveNow: number; scheduled: number; ended: number; totalParticipantsOnline: number };
+      }>(ctx, 'rooms');
+      return cached || { ok: true, rooms: [], childClassStatuses: [] };
+    }
   }
 
   async createRoom(ctx: LiveRequestContext, payload: Record<string, unknown>): Promise<{ ok: boolean; room?: LiveRoomRecord; error?: string; message?: string }> {
@@ -181,19 +471,51 @@ export class SchoolLiveRoomService {
   }
 
   async fetchRecordings(ctx: LiveRequestContext): Promise<{ ok: boolean; recordings?: LiveRecordingRecord[] }> {
-    const res = await fetch('/api/school/live-classes/recordings', {
-      headers: this.buildHeaders(ctx, false)
-    });
-    return res.json();
+    try {
+      const res = await this.fetchWithTimeout('/api/school/live-classes/recordings', {
+        headers: this.buildHeaders(ctx, false)
+      });
+      const json = await res.json();
+      if (json?.ok) this.writeCache(ctx, 'recordings', json);
+      return json;
+    } catch {
+      const cached = this.readCache<{ ok: boolean; recordings?: LiveRecordingRecord[] }>(ctx, 'recordings');
+      return cached || { ok: true, recordings: [] };
+    }
   }
 
   async createRecording(ctx: LiveRequestContext, payload: Record<string, unknown>): Promise<{ ok: boolean; recording?: LiveRecordingRecord; message?: string }> {
-    const res = await fetch('/api/school/live-classes/recordings', {
-      method: 'POST',
-      headers: this.buildHeaders(ctx),
-      body: JSON.stringify(payload)
-    });
-    return res.json();
+    const hdrs = this.buildHeaders(ctx);
+    try {
+      const res = await this.fetchWithTimeout('/api/school/live-classes/recordings', {
+        method: 'POST',
+        headers: hdrs,
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    } catch {
+      this.enqueueOfflineMutation('/api/school/live-classes/recordings', hdrs, payload);
+      const localRec: LiveRecordingRecord = {
+        id: `REC-OFF-${Date.now()}`,
+        roomId: String(payload['roomId'] || ''),
+        tenantId: ctx.tenantId || 'tenant-root-platform',
+        branchId: ctx.branchId || 'BR-LHR-01',
+        wingId: ctx.wingId || 'WNG-LHR-SR',
+        title: String(payload['title'] || 'Offline Archived Lecture'),
+        grade: String(payload['grade'] || ''),
+        subject: String(payload['subject'] || ''),
+        teacherName: String(payload['teacherName'] || ctx.userName || 'Teacher'),
+        durationSeconds: Number(payload['durationSeconds'] || 0),
+        fileUrl: String(payload['fileUrl'] || ''),
+        storageProvider: 'local_vault',
+        approvalStatus: ctx.role === 'owner' ? 'approved' : 'pending',
+        approvedBy: ctx.role === 'owner' ? (ctx.userName || 'School Owner') : '',
+        createdAt: new Date().toISOString()
+      };
+      const prev = this.readCache<{ ok: boolean; recordings?: LiveRecordingRecord[] }>(ctx, 'recordings')?.recordings || [];
+      this.writeCache(ctx, 'recordings', { ok: true, recordings: [localRec, ...prev] });
+      return { ok: true, recording: localRec };
+    }
   }
 
   async updateRecordingStatus(ctx: LiveRequestContext, recordingId: string, approvalStatus: 'approved' | 'pending' | 'archived'): Promise<{ ok: boolean; id?: string; approvalStatus?: string }> {
@@ -208,13 +530,14 @@ export class SchoolLiveRoomService {
   async joinRoom(
     ctx: LiveRequestContext,
     roomId: string,
-    observeMode: 'visible' | 'silent' = 'visible'
+    observeMode: 'visible' | 'silent' = 'visible',
+    options?: { skipLocalMedia?: boolean }
   ): Promise<{ ok: boolean; message?: string }> {
     this.leaveRoom();
     this.intentionalLeave = false;
-    this.currentCtx = ctx;
     this.connectionState.set('connecting');
     this.connectionError.set('');
+    this.mediaNotice.set('');
     this.mutedAllNotice.set('');
 
     try {
@@ -233,23 +556,8 @@ export class SchoolLiveRoomService {
         ? joinRes.mediaConfig.iceServers
         : [{ urls: 'stun:stun.l.google.com:19302' }];
 
-      if (!joinRes.isStealthObserver && joinRes.canPublish && typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-          this.localStream.set(stream);
-          this.audioEnabled.set(true);
-          this.videoEnabled.set(true);
-        } catch {
-          try {
-            const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true });
-            this.localStream.set(audioOnly);
-            this.audioEnabled.set(true);
-            this.videoEnabled.set(false);
-          } catch {
-            this.audioEnabled.set(false);
-            this.videoEnabled.set(false);
-          }
-        }
+      if (!options?.skipLocalMedia && !joinRes.isStealthObserver && joinRes.canPublish) {
+        await this.acquireInitialMedia();
       }
 
       this.openSignalingSocket(joinRes.mediaConfig?.wsPath || '/ws/live-room');
@@ -260,6 +568,88 @@ export class SchoolLiveRoomService {
       this.connectionError.set(msg);
       return { ok: false, message: msg };
     }
+  }
+
+  private formatMediaError(err: unknown): string {
+    const name = err && typeof err === 'object' && 'name' in err ? String((err as { name?: unknown }).name || '') : '';
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+      return 'Camera/Mic access blocked by browser or embedded frame. Allow Camera & Mic in browser permissions, or open the Shared App URL in Chrome/Safari and tap Start Video.';
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      return 'No camera or microphone found on this device. Whiteboard, Screen Share, Chat & watching Teacher video still work live.';
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError') {
+      return 'Camera is currently busy in another app/tab. Close other camera apps and tap Start Video to retry.';
+    }
+    return 'Camera/Mic unavailable in this browser context. Tap Start Video or open the Shared App URL in Chrome/Safari.';
+  }
+
+  private async acquireInitialMedia(): Promise<void> {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      this.mediaNotice.set('Browser does not expose camera access here (use HTTPS or open Shared App URL in Chrome/Safari).');
+      this.audioEnabled.set(false);
+      this.videoEnabled.set(false);
+      return;
+    }
+
+    const facing = this.cameraFacing();
+    let lastError: unknown = null;
+
+    // 1. Try combined video + audio at user's chosen/auto quality
+    try {
+      const stream = await this.acquireCameraStreamWithQuality(facing, true);
+      this.setLocalMediaStream(stream, true, true);
+      this.mediaNotice.set('');
+      return;
+    } catch (err) {
+      lastError = err;
+    }
+
+    // 2. Fallback: Camera-only (covers cases where microphone is blocked or absent)
+    try {
+      const videoOnly = await this.acquireCameraStreamWithQuality(facing, false);
+      this.setLocalMediaStream(videoOnly, false, true);
+      this.mediaNotice.set('Camera opened without microphone. Tap Unmute Mic if your device has a mic.');
+      return;
+    } catch (err) {
+      lastError = err;
+    }
+
+    // 3. Fallback: Mic-only
+    try {
+      const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true });
+      this.setLocalMediaStream(audioOnly, true, false);
+      this.mediaNotice.set('Microphone opened, camera unavailable. Tap Start Video to retry camera.');
+      return;
+    } catch (err) {
+      lastError = err;
+    }
+
+    this.audioEnabled.set(false);
+    this.videoEnabled.set(false);
+    this.mediaNotice.set(this.formatMediaError(lastError));
+  }
+
+  private setLocalMediaStream(stream: MediaStream, hasAudio: boolean, hasVideo: boolean): void {
+    const prev = this.localStream();
+    if (prev && prev !== stream) {
+      prev.getTracks().forEach((t) => t.stop());
+    }
+    this.localStream.set(stream);
+    this.audioEnabled.set(hasAudio);
+    this.videoEnabled.set(hasVideo);
+  }
+
+  async retryMediaCapture(): Promise<void> {
+    if (this.isStealthObserver() || !this.canPublish()) return;
+    await this.acquireInitialMedia();
+    const local = this.localStream();
+    if (local) {
+      for (const track of local.getTracks()) {
+        await this.attachOutboundTrack(track, local);
+      }
+    }
+    this.emitMediaState();
   }
 
   private openSignalingSocket(wsPath = '/ws/live-room'): void {
@@ -313,6 +703,7 @@ export class SchoolLiveRoomService {
       this.roster.set(Array.isArray(msg.roster) ? msg.roster : []);
       this.chatMessages.set(Array.isArray(msg.chatHistory) ? msg.chatHistory : []);
       this.whiteboardStrokes.set(Array.isArray(msg.whiteboardStrokes) ? msg.whiteboardStrokes : []);
+      this.activePoll.set(msg.activePoll || null);
       const peers: LivePeerInfo[] = Array.isArray(msg.roster) ? msg.roster : [];
       for (const p of peers) {
         if (p.peerId !== msg.selfPeerId) {
@@ -366,6 +757,23 @@ export class SchoolLiveRoomService {
       return;
     }
 
+    if (type === 'poll:updated') {
+      this.activePoll.set(msg.poll || null);
+      return;
+    }
+
+    if (type === 'room:policy_sync') {
+      const current = this.activeRoom();
+      if (current) {
+        this.activeRoom.set({
+          ...current,
+          isLocked: typeof msg.isLocked === 'boolean' ? msg.isLocked : current.isLocked,
+          allowChat: typeof msg.allowChat === 'boolean' ? msg.allowChat : current.allowChat
+        });
+      }
+      return;
+    }
+
     if (type === 'room:muted_all' || type === 'peer:force_muted') {
       if (!this.isStealthObserver()) {
         const local = this.localStream();
@@ -392,7 +800,7 @@ export class SchoolLiveRoomService {
 
     if (type === 'signal:answer' && msg.fromPeerId && msg.sdp) {
       const pc = this.peerConnections.get(String(msg.fromPeerId));
-      if (pc) {
+      if (pc && pc.signalingState !== 'stable') {
         void pc.setRemoteDescription(new RTCSessionDescription(msg.sdp)).catch(() => {});
       }
       return;
@@ -415,11 +823,22 @@ export class SchoolLiveRoomService {
     this.peerConnections.set(remotePeerId, pc);
 
     const activeMedia = this.screenStream() || this.localStream();
-    if (activeMedia && !this.isStealthObserver()) {
-      for (const track of activeMedia.getTracks()) {
-        pc.addTrack(track, activeMedia);
+    const audioTrack = activeMedia?.getAudioTracks()[0] || null;
+    const videoTrack = activeMedia?.getVideoTracks()[0] || null;
+
+    if (!this.isStealthObserver() && this.canPublish()) {
+      if (audioTrack && activeMedia) {
+        pc.addTrack(audioTrack, activeMedia);
+      } else {
+        try { pc.addTransceiver('audio', { direction: 'sendrecv' }); } catch {}
       }
-    } else if (this.isStealthObserver()) {
+      if (videoTrack && activeMedia) {
+        pc.addTrack(videoTrack, activeMedia);
+        void this.applySenderVideoBitrate(pc);
+      } else {
+        try { pc.addTransceiver('video', { direction: 'sendrecv' }); } catch {}
+      }
+    } else {
       try {
         pc.addTransceiver('video', { direction: 'recvonly' });
         pc.addTransceiver('audio', { direction: 'recvonly' });
@@ -433,8 +852,9 @@ export class SchoolLiveRoomService {
     };
 
     pc.ontrack = (evt) => {
-      const stream = evt.streams?.[0] || new MediaStream([evt.track]);
-      this.remoteStreams.update((map) => ({ ...map, [remotePeerId]: stream }));
+      const source = evt.streams?.[0] || new MediaStream([evt.track]);
+      const freshStream = new MediaStream(source.getTracks());
+      this.remoteStreams.update((map) => ({ ...map, [remotePeerId]: freshStream }));
     };
 
     pc.onconnectionstatechange = () => {
@@ -460,6 +880,9 @@ export class SchoolLiveRoomService {
     const pc = this.getOrCreatePeerConnection(remotePeerId);
     if (!pc) return;
     try {
+      if (pc.signalingState !== 'stable') {
+        try { await pc.setLocalDescription({ type: 'rollback' } as RTCSessionDescriptionInit); } catch {}
+      }
       await pc.setRemoteDescription(new RTCSessionDescription(sdp));
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
@@ -481,27 +904,153 @@ export class SchoolLiveRoomService {
     });
   }
 
-  toggleAudio(): void {
+  private async attachOutboundTrack(track: MediaStreamTrack, stream: MediaStream): Promise<void> {
+    for (const [peerId, pc] of this.peerConnections.entries()) {
+      const transceiver = pc.getTransceivers().find(
+        (t) => t.sender?.track?.kind === track.kind || t.receiver?.track?.kind === track.kind
+      );
+      if (transceiver?.sender) {
+        try {
+          if (transceiver.direction === 'recvonly') {
+            transceiver.direction = 'sendrecv';
+          }
+          await transceiver.sender.replaceTrack(track);
+          continue;
+        } catch {}
+      }
+      const sender = pc.getSenders().find((s) => s.track?.kind === track.kind);
+      if (sender) {
+        try {
+          await sender.replaceTrack(track);
+          continue;
+        } catch {}
+      }
+      try {
+        pc.addTrack(track, stream);
+        if (track.kind === 'video') {
+          await this.applySenderVideoBitrate(pc);
+        }
+        await this.initiateOfferToPeer(peerId);
+      } catch {}
+    }
+  }
+
+  async toggleAudio(): Promise<void> {
     if (this.isStealthObserver()) return;
     const local = this.localStream();
     const next = !this.audioEnabled();
-    if (local) {
-      local.getAudioTracks().forEach((t) => { t.enabled = next; });
+    if (!next) {
+      if (local) {
+        local.getAudioTracks().forEach((t) => { t.enabled = false; });
+      }
+      this.audioEnabled.set(false);
+      this.mutedAllNotice.set('');
+      this.emitMediaState();
+      return;
     }
-    this.audioEnabled.set(next);
-    this.mutedAllNotice.set('');
-    this.emitMediaState();
+
+    const existingTrack = local?.getAudioTracks().find((t) => t.readyState === 'live');
+    if (existingTrack) {
+      existingTrack.enabled = true;
+      this.audioEnabled.set(true);
+      this.mutedAllNotice.set('');
+      this.emitMediaState();
+      return;
+    }
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      this.mediaNotice.set('Microphone cannot be opened in this preview frame. Open Shared App URL in Chrome/Safari.');
+      return;
+    }
+
+    try {
+      const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const micTrack = micStream.getAudioTracks()[0];
+      if (micTrack) {
+        const merged = new MediaStream([...(local ? local.getVideoTracks() : []), micTrack]);
+        this.localStream.set(merged);
+        await this.attachOutboundTrack(micTrack, merged);
+        this.mediaNotice.set('');
+        this.audioEnabled.set(true);
+        this.mutedAllNotice.set('');
+        this.emitMediaState();
+      }
+    } catch (err) {
+      this.mediaNotice.set(this.formatMediaError(err));
+    }
   }
 
-  toggleVideo(): void {
+  async toggleVideo(): Promise<void> {
     if (this.isStealthObserver() || !this.canPublish()) return;
     const local = this.localStream();
     const next = !this.videoEnabled();
-    if (local) {
-      local.getVideoTracks().forEach((t) => { t.enabled = next; });
+
+    if (!next) {
+      if (local) {
+        local.getVideoTracks().forEach((t) => { t.enabled = false; });
+      }
+      this.videoEnabled.set(false);
+      this.emitMediaState();
+      return;
     }
-    this.videoEnabled.set(next);
-    this.emitMediaState();
+
+    const existingTrack = local?.getVideoTracks().find((t) => t.readyState === 'live');
+    if (existingTrack) {
+      existingTrack.enabled = true;
+      this.videoEnabled.set(true);
+      this.emitMediaState();
+      return;
+    }
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      this.mediaNotice.set('Camera cannot be opened in this preview frame. Open Shared App URL in Chrome/Safari.');
+      return;
+    }
+
+    try {
+      const camStream = await this.acquireCameraStreamWithQuality(this.cameraFacing(), false);
+      const camTrack = camStream.getVideoTracks()[0];
+      if (camTrack) {
+        const merged = new MediaStream([...(local ? local.getAudioTracks() : []), camTrack]);
+        this.localStream.set(merged);
+        if (!this.screenSharing()) {
+          await this.attachOutboundTrack(camTrack, merged);
+        }
+        this.mediaNotice.set('');
+        this.videoEnabled.set(true);
+        this.emitMediaState();
+      }
+    } catch (err) {
+      this.videoEnabled.set(false);
+      this.mediaNotice.set(this.formatMediaError(err));
+    }
+  }
+
+  async switchCamera(): Promise<void> {
+    if (this.isStealthObserver() || !this.canPublish()) return;
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return;
+    const nextFacing = this.cameraFacing() === 'user' ? 'environment' : 'user';
+    const prev = this.localStream();
+    if (prev) {
+      prev.getVideoTracks().forEach((t) => t.stop());
+    }
+    try {
+      const camStream = await this.acquireCameraStreamWithQuality(nextFacing, false);
+      const camTrack = camStream.getVideoTracks()[0];
+      if (camTrack) {
+        this.cameraFacing.set(nextFacing);
+        const merged = new MediaStream([...(prev ? prev.getAudioTracks() : []), camTrack]);
+        this.localStream.set(merged);
+        if (!this.screenSharing()) {
+          await this.attachOutboundTrack(camTrack, merged);
+        }
+        this.mediaNotice.set('');
+        this.videoEnabled.set(true);
+        this.emitMediaState();
+      }
+    } catch (err) {
+      this.mediaNotice.set(this.formatMediaError(err));
+    }
   }
 
   async toggleScreenShare(): Promise<void> {
@@ -518,7 +1067,10 @@ export class SchoolLiveRoomService {
       return;
     }
 
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getDisplayMedia) return;
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getDisplayMedia) {
+      this.mediaNotice.set('Screen Share is supported on desktop browsers (use Whiteboard on mobile).');
+      return;
+    }
     try {
       const display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
       const screenTrack = display.getVideoTracks()[0];
@@ -537,8 +1089,11 @@ export class SchoolLiveRoomService {
   private async replaceOutboundVideoTrack(newTrack: MediaStreamTrack | null): Promise<void> {
     for (const pc of this.peerConnections.values()) {
       const sender = pc.getSenders().find((s) => s.track?.kind === 'video');
-      if (sender && newTrack) {
-        try { await sender.replaceTrack(newTrack); } catch {}
+      if (sender) {
+        try {
+          await sender.replaceTrack(newTrack);
+          await this.applySenderVideoBitrate(pc);
+        } catch {}
       }
     }
   }
@@ -571,6 +1126,35 @@ export class SchoolLiveRoomService {
     if (this.isStealthObserver()) return;
     this.whiteboardStrokes.set([]);
     this.sendWs({ type: 'wb:clear' });
+  }
+
+  launchPoll(question: string, options: string[]): void {
+    if (this.isStealthObserver()) return;
+    this.sendWs({ type: 'poll:launch', question, options });
+  }
+
+  votePoll(optionId: string): void {
+    if (this.isStealthObserver()) return;
+    this.sendWs({ type: 'poll:vote', optionId });
+  }
+
+  closePoll(): void {
+    if (this.isStealthObserver()) return;
+    this.activePoll.set(null);
+    this.sendWs({ type: 'poll:close' });
+  }
+
+  syncRoomFlags(flags: { isLocked?: boolean; allowChat?: boolean }): void {
+    if (this.isStealthObserver()) return;
+    const current = this.activeRoom();
+    if (current) {
+      this.activeRoom.set({
+        ...current,
+        isLocked: typeof flags.isLocked === 'boolean' ? flags.isLocked : current.isLocked,
+        allowChat: typeof flags.allowChat === 'boolean' ? flags.allowChat : current.allowChat
+      });
+    }
+    this.sendWs({ type: 'room:policy_sync', ...flags });
   }
 
   issueHostWsControl(action: 'mute_all' | 'mute_peer' | 'kick_peer' | 'end_room', targetPeerId = ''): void {
@@ -627,10 +1211,12 @@ export class SchoolLiveRoomService {
     this.activeRoom.set(null);
     this.connectionState.set('idle');
     this.connectionError.set('');
+    this.mediaNotice.set('');
     this.selfPeerId.set('');
     this.roster.set([]);
     this.chatMessages.set([]);
     this.whiteboardStrokes.set([]);
+    this.activePoll.set(null);
     this.audioEnabled.set(false);
     this.videoEnabled.set(false);
     this.screenSharing.set(false);

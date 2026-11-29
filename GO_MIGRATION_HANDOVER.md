@@ -62,15 +62,17 @@
 - Audit and generate PostgreSQL-compatible business migration scripts (or dual-dialect SQL runner) for `school_schema.sql` and the other 32 `*_schema.sql` files (`INTEGER`/`BOOLEAN`, `DATETIME` -> `TIMESTAMPTZ`, `INSERT OR REPLACE` -> `ON CONFLICT DO UPDATE`).
 - Verify startup schema application + WebAuthn Passkey & Support routes in Go (`backend/desktop_wails/`).
 
-### ⏳ Step 4 — Flagship Business Port: `school_business` in Go (REMAINING)
-- Port `/backend/school_business/school.routes.js` endpoints into modular Go handlers under `/backend/school_business/`:
+### ⏳ Step 4 — Flagship Business Port: `school_business` in Go (Live Classes + Payments Completed, Core Admissions Pending)
+- ✅ **Live Classes & Remote School-From-Home (`backend/desktop_wails/web_school_live_api.go`, `backend/desktop_wails/web_school_live_ws.go`, `backend/school_business/live_classes.go`, `backend/school_business/school_postgres_schema.sql`, `backend/auth/database/cloud_schema.sql`)**:
+  - Full Go Dual-DB (`SQLite` + `PostgreSQL` with `RebindSQL` `?` -> `$1..$N`, `ON CONFLICT` upserts, and Zero-Trust `ROW LEVEL SECURITY`) covering all Live Classes policies, Filhal dynamic access grants, timetable room sync, join-token HS256 minting, Stealth Observer isolation, host controls, live substitution, virtual attendance commits, recording approvals, and `/ws/live-room` WebSocket signaling (`gorilla/websocket`).
+  - Covered by `/backend/desktop_wails/web_school_live_test.go` (`TestPostgresSQLRebindAndSchemaDDL`, `TestSchoolLiveClassesParityAndDualDB`, `TestSchoolLiveRoomWebSocketSignaling`).
+- ⏳ Remaining `/backend/school_business/school.routes.js` endpoints to port into modular Go handlers:
   - Branches & Wings registry CRUD (`/api/school/branches`, `/api/school/wings`)
   - Students, Admissions (inquiry -> approve -> roll-over), Promotions, Leaving Certificates
   - Fees, Bulk Challans, Fee Plans, Daily Closing (`Reconciliation`), Petty Vouchers, `/api/school/finance/monitoring`
   - Teachers, Executive Staff, Principals, Biometric Face & Fingerprint profiles + attendance logs + policy
   - Exams, Results, Homework/Submissions, Study Materials, Messages, Leaves, Concessions, Complaints, Lesson Plans, Substitutions, Audit Logs, Workspaces & Custom Schemas
-- Wire `/api/school/*` mux in `/backend/desktop_wails/web_register_api.go` (`registerHTTPRoutes`).
-- Port multi-tenant & multi-branch tests to Go (`backend/school_business/routes_test.go`) and add `./backend/school_business/...` to `.github/workflows/ci-cd.yml`.
+- Port multi-tenant & multi-branch core school tests to Go and expand `.github/workflows/ci-cd.yml`.
 
 ### ⏳ Step 5 — Remaining 32 Businesses Port, Angular Cutover & Node.js Retirement (REMAINING)
 - Port the remaining 32 business modules from `backend/<domain>/*.routes.js` into Go HTTP routers (using a shared Go Domain CRUD + Encrypted Domain Vault base package to keep the 32 modules clean and DRY).

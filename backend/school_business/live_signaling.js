@@ -61,6 +61,7 @@ export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 512 * 1024 });
   const rooms = new Map(); // roomId -> Map<peerId, peerEntry>
   const roomStrokes = new Map(); // roomId -> Array<stroke>
+  const roomPolls = new Map(); // roomId -> { id, question, launchedBy, options: Array<{ id, label, voterIds }> }
 
   const sendSafe = (ws, payload) => {
     if (!ws || ws.readyState !== 1) return;
@@ -156,6 +157,7 @@ export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
     }
 
     const strokes = roomStrokes.get(roomId) || [];
+    const activePoll = roomPolls.get(roomId) || null;
 
     sendSafe(ws, {
       type: 'room:state',
@@ -165,7 +167,8 @@ export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
       canPublish: peer.canPublish,
       roster: getVisibleRoster(roomId),
       chatHistory,
-      whiteboardStrokes: strokes
+      whiteboardStrokes: strokes,
+      activePoll
     });
 
     // Notify room peers ONLY if this peer is NOT a stealth observer
@@ -302,6 +305,63 @@ export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
         return;
       }
 
+      if (type === 'poll:launch') {
+        if (!isModerator) return;
+        const question = String(msg.question || '').trim().slice(0, 240);
+        const rawOptions = Array.isArray(msg.options) ? msg.options.slice(0, 6) : [];
+        const options = rawOptions
+          .map((label, idx) => ({
+            id: `opt-${idx + 1}`,
+            label: String(label || '').trim().slice(0, 80),
+            voterIds: []
+          }))
+          .filter((o) => o.label);
+        if (!question || options.length < 2) return;
+        const poll = {
+          id: `POLL-${Date.now()}`,
+          question,
+          launchedBy: activePeer.userName,
+          options
+        };
+        roomPolls.set(roomId, poll);
+        broadcastRoom(roomId, { type: 'poll:updated', poll });
+        return;
+      }
+
+      if (type === 'poll:vote') {
+        if (activePeer.isStealthObserver) return;
+        const poll = roomPolls.get(roomId);
+        const optId = String(msg.optionId || '').trim();
+        if (!poll || !optId) return;
+        const voterKey = String(activePeer.userId || activePeer.peerId);
+        for (const opt of poll.options) {
+          opt.voterIds = opt.voterIds.filter((v) => v !== voterKey);
+          if (opt.id === optId) {
+            opt.voterIds.push(voterKey);
+          }
+        }
+        broadcastRoom(roomId, { type: 'poll:updated', poll });
+        return;
+      }
+
+      if (type === 'poll:close') {
+        if (!isModerator) return;
+        roomPolls.delete(roomId);
+        broadcastRoom(roomId, { type: 'poll:updated', poll: null });
+        return;
+      }
+
+      if (type === 'room:policy_sync') {
+        if (!isModerator) return;
+        broadcastRoom(roomId, {
+          type: 'room:policy_sync',
+          isLocked: typeof msg.isLocked === 'boolean' ? msg.isLocked : undefined,
+          allowChat: typeof msg.allowChat === 'boolean' ? msg.allowChat : undefined,
+          by: activePeer.userName
+        });
+        return;
+      }
+
       if (type === 'host:control') {
         const canControl = ['owner', 'super_admin', 'client_admin', 'admin', 'principal', 'teacher'].includes(activePeer.role);
         if (!canControl) return;
@@ -338,6 +398,7 @@ export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
           }
           rooms.delete(roomId);
           roomStrokes.delete(roomId);
+          roomPolls.delete(roomId);
         }
       }
     });

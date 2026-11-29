@@ -153,6 +153,11 @@
               else
                 echo "Warning: backend/auth/database/cloud_schema.sql not found."
               fi
+              if [ -f backend/school_business/school_postgres_schema.sql ]; then
+                echo "Applying backend/school_business/school_postgres_schema.sql..."
+                psql -h 127.0.0.1 -p 5432 -U "$(whoami)" -d softcodesolution \
+                  -f backend/school_business/school_postgres_schema.sql || true
+              fi
 
               # =====================================================
               # 4. SQLITE LOCAL DB & DOMAIN SCHEMAS AUTO APPLY
@@ -222,6 +227,12 @@
     "cookieDomainRewrite": "",
     "cookiePathRewrite": "/",
     "logLevel": "debug"
+  },
+  "/ws": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false,
+    "ws": true,
+    "changeOrigin": true
   }
 }
 EOF

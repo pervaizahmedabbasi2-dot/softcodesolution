@@ -230,6 +230,32 @@ test('School Live Classes: Timetable sync, Filhal Access delegation & expiry, cl
   assert.equal(studentStealthAttempt.status, 403);
   assert.equal((await studentStealthAttempt.json()).error, 'STEALTH_OBSERVE_FORBIDDEN');
 
+  // Parent gets read-only childClassStatuses for ward's grade, but cannot join scheduled_class directly
+  const parentRoomsRes = await fetch(`${baseUrl}/api/school/live-classes/rooms`, {
+    headers: {
+      'x-tenant-id': tid,
+      'x-user-role': 'parent',
+      'x-user-id': 'PAR-1001',
+      'x-student-grade': 'Class 10',
+      'x-child-id': 'STU-1001',
+      'x-child-name': 'Zayan Ahmed'
+    }
+  });
+  assert.equal(parentRoomsRes.status, 200);
+  const parentRoomsJson = await parentRoomsRes.json();
+  assert.ok(Array.isArray(parentRoomsJson.childClassStatuses));
+  const wardStatus = parentRoomsJson.childClassStatuses.find((s) => s.roomId === physicsRoom.id);
+  assert.ok(wardStatus);
+  assert.equal(wardStatus.childJoined, true);
+
+  const parentClassJoinForbidden = await fetch(`${baseUrl}/api/school/live-classes/rooms/${physicsRoom.id}/join-token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-tenant-id': tid, 'x-user-role': 'parent', 'x-user-id': 'PAR-1001' },
+    body: JSON.stringify({})
+  });
+  assert.equal(parentClassJoinForbidden.status, 403);
+  assert.equal((await parentClassJoinForbidden.json()).error, 'PARENT_ROOM_FORBIDDEN');
+
   // 5. Owner Silent Observe succeeds cleanly; Principal blocked until Owner explicitly enables allowPrincipalStealthObserve + canSilentObserve
   const ownerStealthRes = await fetch(`${baseUrl}/api/school/live-classes/rooms/${physicsRoom.id}/join-token`, {
     method: 'POST',
@@ -428,4 +454,46 @@ test('School Live Room WebSocket (/ws/live-room): Token auth, hidden Stealth Obs
   teacherClient.ws.close();
   studentClient.ws.close();
   stealthClient.ws.close();
+});
+
+test('School Live Stream-Download (/api/school/live-classes/stream-download): SSRF protection & recording access guard', async () => {
+  const tid = 'tenant-stream-sec-test';
+
+  // 1. Missing/invalid URL -> 400
+  const missingRes = await fetch(`${baseUrl}/api/school/live-classes/stream-download`, {
+    headers: { 'x-tenant-id': tid, 'x-user-role': 'owner' }
+  });
+  assert.equal(missingRes.status, 400);
+
+  // 2. SSRF Targets (loopback, metadata, private RFC1918, local scheme) -> 403
+  const blockedTargets = [
+    'http://127.0.0.1:3000/api/health',
+    'http://localhost/secret',
+    'http://169.254.169.254/latest/meta-data/',
+    'http://10.0.0.5/internal.mp4',
+    'http://192.168.1.10/router.bin',
+    'http://172.16.0.4/internal',
+    'file:///etc/passwd'
+  ];
+  for (const target of blockedTargets) {
+    const res = await fetch(`${baseUrl}/api/school/live-classes/stream-download?url=${encodeURIComponent(target)}`, {
+      headers: { 'x-tenant-id': tid, 'x-user-role': 'owner' }
+    });
+    assert.equal(res.status, 403, `Expected 403 SSRF block for ${target}`);
+  }
+
+  // 3. Student blocked from streaming unapproved recording via recordingId
+  const recCreate = await fetch(`${baseUrl}/api/school/live-classes/recordings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-tenant-id': tid, 'x-user-role': 'teacher', 'x-user-id': 'TCH-STR-1', 'x-user-name': 'Sir Imran' },
+    body: JSON.stringify({ title: 'Pending Math Lecture', grade: 'Class 10', subject: 'Math', durationSeconds: 900, fileUrl: 'https://cdn.example.com/lec.mp4' })
+  });
+  assert.equal(recCreate.status, 201);
+  const recId = (await recCreate.json()).recording.id;
+
+  const stuUnapproved = await fetch(`${baseUrl}/api/school/live-classes/stream-download?recordingId=${encodeURIComponent(recId)}`, {
+    headers: { 'x-tenant-id': tid, 'x-user-role': 'student' }
+  });
+  assert.equal(stuUnapproved.status, 403);
+  assert.equal((await stuUnapproved.json()).error, 'RECORDING_NOT_APPROVED');
 });

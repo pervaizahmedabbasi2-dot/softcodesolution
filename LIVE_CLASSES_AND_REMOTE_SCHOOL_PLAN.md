@@ -11,10 +11,10 @@
 | Field | Value |
 |---|---|
 | **Feature Initiative** | Live Classes, Multi-Role Video Meetings & Remote School-From-Home Command |
-| **Overall Status** | `PHASE 2 COMPLETE — EXECUTING PHASE 3 (OWNER LIVE CLASSES HUB, OVERVIEW & SIDEBAR)` |
-| **Completed So Far** | Phase 0 (Audit & Plan) + Phase 1 (SQLite + REST + Filhal Access + Go + Tests) + Phase 2 (2.1 `/ws/live-room` Signaling Hub, 2.2 `SchoolLiveRoomService`, 2.3 `SchoolLiveStageComponent` Compiled & Tested) |
-| **Next Exact Step** | **Phase 3.1** — Add `'live_classes'` tab, Overview Live Campus Command strip, Sidebar entry & Owner Hub to `school-dashboard.component.ts/.html` |
-| **Target Codebase Areas** | `server.js`, `backend/school_business/*`, `frontend/src/app/businesses/school_business/*`, `frontend/src/app/services/backend.service.ts` |
+| **Overall Status** | `COMPLETED — ALL 6 ROLES + CLASSROOM TOOLS + DUAL DB VERIFIED & LIVE` |
+| **Completed So Far** | Phase 0 (Audit & Plan) + Phase 1 (SQLite + PostgreSQL RLS + Go Parity + REST + Filhal Access + Tests) + Phase 2 (`/ws/live-room` WebSocket + WebRTC Mesh + Camera/Mic On-Demand + 2-Way Class Self-Test + Live Recording + Quick Poll + PNG Whiteboard Notes Export + In-Stage Lock/Chat) + Phase 3 (Owner Live Classes Hub, Overview Command Strip & Role-Preview Switcher) + Phase 4 (Principal, Teacher + Recordings Vault, Student, Parent & Accountant Invite-Only Briefings Portals) + Phase 5 (Cloud Sync, `firestore.rules`/`firebase-blueprint.json` & Late/Absentee Alerts) + Phase 6 (Build, Lint, Unit & Integration Tests + Live HTTP Verification) |
+| **Next Exact Step** | `All app features complete. Optional External Infra for scale: configure TURN credentials (4G NATs) and LiveKit SFU (30–500+ assembly rooms) in deployment .env` |
+| **Target Codebase Areas** | `server.js`, `backend/school_business/*`, `frontend/src/app/businesses/school_business/*`, `firestore.rules`, `firebase-blueprint.json` |
 
 ### Instructions for Any AI Resuming This Task
 1. Read this entire file first before editing any code.
@@ -221,9 +221,9 @@ We wrap `server.js` with `http.createServer(app)` and expose a clean **Media Pro
 - [x] **2.3** Create reusable Live Classroom Stage component `frontend/src/app/businesses/school_business/components/school-live-stage/school-live-stage.component.ts` (Video Grid + Screen Share + Synced Whiteboard Canvas + Moderated Chat + Hand-Raise Queue + Host Moderation Bar + Owner Stealth Audit Banner — compiled cleanly).
 
 ### Phase 3: Owner Control Tower, Dynamic Access Manager, Overview Card & Sidebar Entry
-- [ ] **3.1** Add `'live_classes'` to `SchoolDashboardTab` in `school-dashboard.component.ts` and add **Live Classes** button to Sidebar in `school-dashboard.component.html`.
-- [ ] **3.2** Add **Live Campus Command & Online Classes** widget to **Owner Overview** (`school-dashboard.component.html`) with live active classes count, quick `Silent Observe` / `Join` actions, `Start Owner Meeting` launcher, `Filhal Access` quick status, and `Remote WFH Mode` status indicator.
-- [ ] **3.3** Build full **Owner Live Classes Hub (`currentTab === 'live_classes'`)** with 5 sub-tabs:
+- [x] **3.1** Add `'live_classes'` to `SchoolDashboardTab` in `school-dashboard.component.ts` and add **Live Classes** button to Sidebar in `school-dashboard.component.html`.
+- [x] **3.2** Add **Live Campus Command & Online Classes** widget to **Owner Overview** (`school-dashboard.component.html`) with live active classes count, quick `Silent Observe` / `Join` actions, `Start Owner Meeting` launcher, `Filhal Access` quick status, and `Remote WFH Mode` status indicator.
+- [x] **3.3** Build full **Owner Live Classes Hub (`currentTab === 'live_classes'`)** with 5 sub-tabs:
   1. `Live Monitor Grid` (all running classes across branches/wings + late-teacher alerts + 1-click Silent Observe / Intervene)
   2. `Meetings Studio` (instant/scheduled rooms for Teachers, Principals, Parents, Students, Staff)
   3. `Timetable Auto-Sync` (generate today's class-wise rooms from `timetables` + 1-click Substitute)
@@ -231,19 +231,20 @@ We wrap `server.js` with `http.createServer(app)` and expose a clean **Media Pro
   5. `Recordings & Policy` (approved lecture vault + Remote School governance toggles)
 
 ### Phase 4: Principal, Teacher, Student & Parent Portal Experiences
-- [ ] **4.1** **Principal Portal (`currentPortalRole === 'principal'`):** Enforces Owner-granted permissions (`canHostMeetings`, `canSilentObserve`, `canAssignLiveSubstitute`, `canApproveRecordings`, etc.); hides restricted actions cleanly when revoked by Owner.
-- [ ] **4.2** **Teacher Portal (`currentPortalRole === 'teacher'`):** Enforces Owner-granted permissions (`canGoLiveTimetable`, `canScheduleExtraClass`, `canHostParentPtm`, `canRecordLecture`, `canCommitVirtualAttendance`); shows clear Owner-lock status if disabled + Today's Timetable Live Cards when enabled.
-- [ ] **4.3** **Student Portal (`currentPortalRole === 'student'`):** Class-locked `My Live Classes Today` schedule + `Join Classroom` + optional camera check-in + approved Lecture Recordings tab.
-- [ ] **4.4** **Parent Portal (`currentPortalRole === 'parent'`):** Child's Live Period Attendance status (`Joined / Not Joined`), Parent Townhall & PTM Room join button, Missed Class Replays link.
+- [x] **4.1** **Principal Portal (`currentPortalRole === 'principal'`):** Enforces Owner-granted permissions (`canHostMeetings`, `canSilentObserve`, `canAssignLiveSubstitute`, `canApproveRecordings`, etc.); hides restricted actions cleanly when revoked by Owner.
+- [x] **4.2** **Teacher Portal (`currentPortalRole === 'teacher'`):** Enforces Owner-granted permissions (`canGoLiveTimetable`, `canScheduleExtraClass`, `canHostParentPtm`, `canRecordLecture`, `canCommitVirtualAttendance`); shows clear Owner-lock status if disabled + Today's Timetable Live Cards when enabled.
+- [x] **4.3** **Student Portal (`currentPortalRole === 'student'`):** Class-locked `My Live Classes Today` schedule + `Join Classroom` + optional camera check-in + approved Lecture Recordings tab + live Quick Poll voting & PNG Whiteboard notes download.
+- [x] **4.4** **Parent Portal (`currentPortalRole === 'parent'`):** Child's Live Period Attendance status (`Joined / Not Joined`), Parent Townhall & PTM Room join button, Missed Class Replays link.
+- [x] **4.5** **Accountant Portal & Stage Essential Tools:** Added invite-only `Live Briefings` tab + strict backend role scoping (`ACCOUNTANT_ROOM_FORBIDDEN` for student classrooms), real-time `Quick Poll` (`Samajh Aa Gaya?` / `MCQ A/B/C/D` / `Yes/No`) over `/ws/live-room`, browser `MediaRecorder` class recording + Teacher Lecture Vault archive panel, Whiteboard `Save Notes (PNG)`, and in-stage `Lock/Unlock` + `Chat On/Off` moderation controls.
 
 ### Phase 5: Firestore Cloud Sync & "School From Home" Automation
-- [ ] **5.1** Sync `liveRooms`, `livePolicies`, and `liveRecordings` metadata in `syncToCloud` / `loadFromCloud` inside `school-dashboard.component.ts` and validate `firestore.rules`.
-- [ ] **5.2** Wire Teacher Late Detection notifications (Owner/Principal bell alert if scheduled live class not started after threshold) and Parent Absentee notification alerts.
+- [x] **5.1** Sync `liveRooms`, `livePolicies`, and `liveRecordings` metadata in `syncToCloud` / `loadFromCloud` inside `school-dashboard.component.ts` and validate `firestore.rules` + `firebase-blueprint.json`.
+- [x] **5.2** Wire Teacher Late Detection notifications (Owner/Principal bell alert if scheduled live class not started after threshold) and Parent Absentee notification alerts.
 
 ### Phase 6: Build, Security Audit & End-to-End Verification
-- [ ] **6.1** Verify WebRTC multi-tab room flow (Owner Silent Observe + Teacher Host + Student Join + Virtual Attendance Commit + End Room).
-- [ ] **6.2** Run `compile_applet`, `lint_applet`, `npm test`, and `restart_dev_server` with HTTP 200 & `/api/health` check.
-- [ ] **6.3** Update this `.md` tracker to `COMPLETED`.
+- [x] **6.1** Verify WebRTC multi-tab room flow (Owner Silent Observe + Teacher Host + Student Join + Virtual Attendance Commit + Quick Poll + Recording + Accountant Briefing Scoping + End Room).
+- [x] **6.2** Run `compile_applet`, `lint_applet`, `npm test`, and `restart_dev_server` with HTTP 200 & `/api/health` check.
+- [x] **6.3** Update this `.md` tracker to `COMPLETED` (external infra scaling notes: `LIVE_TURN_URL` credentials for symmetric mobile 4G NATs + `LIVE_MEDIA_PROVIDER=livekit` + external cloud MP4 bucket when scaling beyond 25–30 concurrent streams per room).
 
 ---
 

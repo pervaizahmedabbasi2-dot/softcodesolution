@@ -21,6 +21,7 @@ func registerPhase3SchoolHTTPRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/school/payment-transactions", handleSchoolPaymentTransactionsCollection)
 	mux.HandleFunc("/api/school/payment-transactions/", handleSchoolPaymentTransactionItem)
 	mux.HandleFunc("/api/school/barcode-lookup", handleSchoolBarcodeLookup)
+	registerSchoolLiveClassesHTTPRoutes(mux)
 }
 
 var schoolOwnerRoles = map[string]bool{

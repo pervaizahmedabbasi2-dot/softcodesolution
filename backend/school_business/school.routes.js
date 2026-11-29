@@ -1,8 +1,92 @@
 import express from 'express';
 import crypto from 'node:crypto';
+import http from 'node:http';
+import https from 'node:https';
+import dns from 'node:dns/promises';
+import net from 'node:net';
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { getCryptoVault } from '../auth_security/crypto_vault.js';
 import { signLiveRoomToken } from './live_signaling.js';
+
+const streamHttpAgent = new http.Agent({ keepAlive: true, maxSockets: 64, keepAliveMsecs: 30000 });
+const streamHttpsAgent = new https.Agent({ keepAlive: true, maxSockets: 64, keepAliveMsecs: 30000 });
+
+function isDisallowedIpAddress(ipRaw) {
+  const ip = String(ipRaw || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!ip) return true;
+  if (ip === '::1' || ip === '::') return true;
+  if (ip.startsWith('::ffff:')) {
+    return isDisallowedIpAddress(ip.slice(7));
+  }
+  const ipType = net.isIP(ip);
+  if (ipType === 4) {
+    const parts = ip.split('.').map(Number);
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
+    if (a >= 224) return true; // Multicast / reserved
+    return false;
+  }
+  if (ipType === 6) {
+    if (ip.startsWith('fe80:') || ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('ff')) {
+      return true;
+    }
+    return false;
+  }
+  return true;
+}
+
+async function assertSafePublicMediaUrl(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) throw new Error('STREAM_URL_REQUIRED');
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error('STREAM_URL_INVALID');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('STREAM_PROTOCOL_FORBIDDEN');
+  }
+  if (parsed.username || parsed.password) {
+    parsed.username = '';
+    parsed.password = '';
+  }
+  const host = String(parsed.hostname || '').trim().toLowerCase();
+  if (
+    !host ||
+    host === 'localhost' ||
+    host === 'metadata.google.internal' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.localhost')
+  ) {
+    throw new Error('STREAM_HOST_FORBIDDEN');
+  }
+  if (net.isIP(host)) {
+    if (isDisallowedIpAddress(host)) throw new Error('STREAM_IP_FORBIDDEN');
+    return parsed;
+  }
+  let records;
+  try {
+    records = await dns.lookup(host, { all: true, verbatim: true });
+  } catch {
+    throw new Error('STREAM_DNS_UNREACHABLE');
+  }
+  if (!Array.isArray(records) || records.length === 0) {
+    throw new Error('STREAM_DNS_UNREACHABLE');
+  }
+  for (const rec of records) {
+    if (isDisallowedIpAddress(rec.address)) {
+      throw new Error('STREAM_IP_FORBIDDEN');
+    }
+  }
+  return parsed;
+}
 
 export const SCHOOL_STUDENTS = [
   { id: 'STD-1001', rollNo: 'SCH-2026-01', fullName: 'Muhammad Daniyal', grade: 'Grade 8', section: 'A', gender: 'Male', dob: '2012-04-12', studentBForm: '35202-1122334-1', bloodGroup: 'B+', guardianName: 'Farhan Tariq', guardianRelation: 'Father', guardianCnic: '35202-9988776-1', guardianOccupation: 'Software Architect', guardianEmail: 'farhan.tariq@parent.pk', phone: '+92 300 1234567', emergencyContact: '+92 300 1234568', address: 'House 14-B, Model Town, Lahore', previousSchool: 'Beaconhouse Primary', medicalConditions: 'None', feeAmount: 18500, dueBakaya: 0, feeStatus: 'PAID', attendanceRate: '96%', admissionDate: '2025-08-15', status: 'ACTIVE' },
@@ -9970,31 +10054,78 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       'SELECT COUNT(*) AS cnt FROM local_school_live_participants WHERE tenant_id = ? AND room_id = ? AND is_stealth_observer = 0 AND left_at = \'\''
     );
 
-    const rooms = rows
-      .map((r) => {
-        const mapped = mapLiveRoomRow(r, tid);
-        const cntRow = participantsCountStmt.get(tid, mapped.id);
-        return {
-          ...mapped,
-          activeParticipantsCount: Number(cntRow?.cnt || 0)
-        };
-      })
-      .filter((room) => {
-        if (role === 'student') {
-          const tRole = String(room.targetRole || 'student').toLowerCase();
-          if (tRole !== 'student' && tRole !== 'all') return false;
-          if (room.targetGrade && studentGrade && !gradesMatchScope(studentGrade, room.targetGrade)) return false;
-        }
-        if (role === 'parent') {
-          const tRole = String(room.targetRole || '').toLowerCase();
-          if (tRole !== 'parent' && tRole !== 'all' && room.roomType !== 'ptm') return false;
-        }
-        return true;
-      });
+    const mappedRows = rows.map((r) => {
+      const mapped = mapLiveRoomRow(r, tid);
+      const cntRow = participantsCountStmt.get(tid, mapped.id);
+      return {
+        ...mapped,
+        activeParticipantsCount: Number(cntRow?.cnt || 0)
+      };
+    });
+
+    const rooms = mappedRows.filter((room) => {
+      if (role === 'student') {
+        const tRole = String(room.targetRole || 'student').toLowerCase();
+        if (tRole !== 'student' && tRole !== 'all') return false;
+        if (room.targetGrade && studentGrade && !gradesMatchScope(studentGrade, room.targetGrade)) return false;
+      }
+      if (role === 'parent') {
+        const tRole = String(room.targetRole || '').toLowerCase();
+        if (tRole !== 'parent' && tRole !== 'all' && room.roomType !== 'ptm') return false;
+      }
+      if (role === 'accountant' || role === 'fee_clerk' || role === 'bursar') {
+        const tRole = String(room.targetRole || '').toLowerCase();
+        if (tRole !== 'accountant' && tRole !== 'all') return false;
+      }
+      return true;
+    });
+
+    let childClassStatuses = [];
+    if (role === 'parent') {
+      const childId = String(req.headers['x-child-id'] || '').trim();
+      const childName = String(req.headers['x-child-name'] || '').trim().toLowerCase();
+      const partCheckStmt = sqliteDb.prepare(
+        'SELECT joined_at, attendance_marked FROM local_school_live_participants WHERE tenant_id = ? AND room_id = ? AND role = \'student\' AND is_stealth_observer = 0 ORDER BY joined_at ASC'
+      );
+      childClassStatuses = mappedRows
+        .filter((room) => {
+          if (room.roomType !== 'scheduled_class' && room.roomType !== 'extra_class') return false;
+          if (studentGrade && room.targetGrade && !gradesMatchScope(studentGrade, room.targetGrade)) return false;
+          return true;
+        })
+        .slice(0, 20)
+        .map((room) => {
+          const studentParts = sqliteDb
+            .prepare('SELECT user_id, user_name, joined_at, attendance_marked FROM local_school_live_participants WHERE tenant_id = ? AND room_id = ? AND role = \'student\' AND is_stealth_observer = 0')
+            .all(tid, room.id);
+          const match = studentParts.find((p) =>
+            (childId && String(p.user_id || '').trim() === childId) ||
+            (childName && String(p.user_name || '').trim().toLowerCase() === childName)
+          );
+          void partCheckStmt;
+          return {
+            roomId: room.id,
+            roomCode: room.roomCode,
+            title: room.title,
+            subject: room.subject || 'Class Session',
+            grade: room.targetGrade || studentGrade || '',
+            section: room.targetSection || '',
+            teacherName: room.substituteTeacherName || room.hostName || 'Assigned Teacher',
+            scheduledDate: room.scheduledDate,
+            startTime: room.startTime,
+            endTime: room.endTime,
+            roomStatus: room.status,
+            childJoined: Boolean(match),
+            childJoinedAt: match?.joined_at || '',
+            attendanceMarked: Boolean(match?.attendance_marked)
+          };
+        });
+    }
 
     res.json({
       ok: true,
       rooms,
+      childClassStatuses,
       summary: {
         liveNow: rooms.filter((r) => r.status === 'live').length,
         scheduled: rooms.filter((r) => r.status === 'scheduled').length,
@@ -10218,6 +10349,9 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     ).run(nowIso, nowIso, roomId, tid);
 
     const updated = mapLiveRoomRow(sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ?').get(roomId), tid);
+    if (db) {
+      setDoc(doc(db, 'school_live_rooms', roomId), { ...updated, tenant_id: tid }, { merge: true }).catch(() => {});
+    }
     res.json({ ok: true, room: updated });
   });
 
@@ -10289,6 +10423,13 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       const tRole = String(row.target_role || '').toLowerCase();
       if (tRole !== 'parent' && tRole !== 'all' && row.room_type !== 'ptm') {
         return res.status(403).json({ ok: false, error: 'PARENT_ROOM_FORBIDDEN', message: 'Parents can only join Parent Briefings, Townhalls, or PTMs.' });
+      }
+    }
+
+    if (role === 'accountant' || role === 'fee_clerk' || role === 'bursar') {
+      const tRole = String(row.target_role || '').toLowerCase();
+      if (tRole !== 'accountant' && tRole !== 'all') {
+        return res.status(403).json({ ok: false, error: 'ACCOUNTANT_ROOM_FORBIDDEN', message: 'Accountants can only join Staff/Finance Briefings or All-Portal Townhalls.' });
       }
     }
 
@@ -10394,7 +10535,11 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       severity: 'Authorized Override'
     });
 
-    res.json({ ok: true, room: mapLiveRoomRow(sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ?').get(roomId), tid) });
+    const updatedSubRoom = mapLiveRoomRow(sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ?').get(roomId), tid);
+    if (db) {
+      setDoc(doc(db, 'school_live_rooms', roomId), { ...updatedSubRoom, tenant_id: tid }, { merge: true }).catch(() => {});
+    }
+    res.json({ ok: true, room: updatedSubRoom });
   });
 
   // POST /api/school/live-classes/rooms/:id/controls — Lock, unlock, mute_all, toggle_chat, end_room
@@ -10456,6 +10601,9 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     }
 
     const updated = mapLiveRoomRow(sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ?').get(roomId), tid);
+    if (db) {
+      setDoc(doc(db, 'school_live_rooms', roomId), { ...updated, tenant_id: tid }, { merge: true }).catch(() => {});
+    }
     res.json({ ok: true, action, room: updated });
   });
 
@@ -10612,20 +10760,24 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     );
 
     const saved = sqliteDb.prepare('SELECT * FROM local_school_live_recordings WHERE id = ?').get(id);
+    const recordingPayload = {
+      id: saved.id,
+      roomId: saved.room_id,
+      title: saved.title,
+      grade: saved.grade,
+      subject: saved.subject,
+      teacherName: saved.teacher_name,
+      durationSeconds: Number(saved.duration_seconds || 0),
+      fileUrl: saved.file_url,
+      approvalStatus: saved.approval_status,
+      approvedBy: saved.approved_by
+    };
+    if (db) {
+      setDoc(doc(db, 'school_live_recordings', id), { ...recordingPayload, tenant_id: tid, updatedAt: new Date().toISOString() }, { merge: true }).catch(() => {});
+    }
     res.status(201).json({
       ok: true,
-      recording: {
-        id: saved.id,
-        roomId: saved.room_id,
-        title: saved.title,
-        grade: saved.grade,
-        subject: saved.subject,
-        teacherName: saved.teacher_name,
-        durationSeconds: Number(saved.duration_seconds || 0),
-        fileUrl: saved.file_url,
-        approvalStatus: saved.approval_status,
-        approvedBy: saved.approved_by
-      }
+      recording: recordingPayload
     });
   });
 
@@ -10655,8 +10807,137 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       'UPDATE local_school_live_recordings SET approval_status = ?, approved_by = ?, is_synced = 0 WHERE id = ? AND tenant_id = ?'
     ).run(nextStatus, actorName, recId, tid);
 
+    if (db) {
+      setDoc(doc(db, 'school_live_recordings', recId), { id: recId, tenant_id: tid, approvalStatus: nextStatus, approvedBy: actorName, updatedAt: new Date().toISOString() }, { merge: true }).catch(() => {});
+    }
     res.json({ ok: true, id: recId, approvalStatus: nextStatus, approvedBy: actorName });
   });
+
+  // GET / HEAD /api/school/live-classes/stream-download — IDM-style high-speed Range streaming with SSRF guard
+  const handleStreamDownload = async (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+
+    let targetUrl = String(req.query?.url || '').trim();
+    const recordingId = String(req.query?.recordingId || '').trim();
+    let defaultFilename = String(req.query?.filename || '').trim();
+
+    if (!targetUrl && recordingId && sqliteDb) {
+      const rec = sqliteDb
+        .prepare('SELECT id, title, file_url, approval_status, branch_id, wing_id FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?')
+        .get(recordingId, tid);
+      if (!rec) {
+        return res.status(404).json({ ok: false, error: 'RECORDING_NOT_FOUND', message: 'Recording not found.' });
+      }
+      const scopeErr = assertRecordScopeAllowed(scope, rec);
+      if (scopeErr) return res.status(scopeErr.status).json({ ok: false, error: scopeErr.error, message: scopeErr.message });
+      const role = resolveUserRole(req) || 'owner';
+      if ((role === 'student' || role === 'parent') && rec.approval_status !== 'approved') {
+        return res.status(403).json({ ok: false, error: 'RECORDING_NOT_APPROVED', message: 'Recording requires approval first.' });
+      }
+      targetUrl = String(rec.file_url || '').trim();
+      if (!defaultFilename) defaultFilename = `${rec.title || rec.id}.mp4`;
+    }
+
+    if (!targetUrl) {
+      return res.status(400).json({ ok: false, error: 'STREAM_URL_REQUIRED', message: 'Valid remote file URL or recordingId is required.' });
+    }
+
+    const safeFilename = (defaultFilename || 'lecture-download.bin')
+      .replace(/[\r\n"\\/:*?<>|]+/g, '_')
+      .slice(0, 120) || 'lecture-download.bin';
+
+    const openUpstream = async (urlObj, redirectsLeft = 3) =>
+      new Promise((resolve, reject) => {
+        const isHttps = urlObj.protocol === 'https:';
+        const client = isHttps ? https : http;
+        const reqHeaders = {
+          'User-Agent': 'SoftCode-TurboStream/2.0',
+          'Accept-Encoding': 'identity'
+        };
+        if (req.headers.range && /^bytes=\d*-\d*$/i.test(String(req.headers.range).trim())) {
+          reqHeaders['Range'] = String(req.headers.range).trim();
+        }
+        const upstreamReq = client.request(
+          urlObj,
+          {
+            method: req.method === 'HEAD' ? 'HEAD' : 'GET',
+            headers: reqHeaders,
+            agent: isHttps ? streamHttpsAgent : streamHttpAgent,
+            timeout: 15000
+          },
+          async (upstreamRes) => {
+            const code = upstreamRes.statusCode || 502;
+            if (code >= 300 && code < 400 && upstreamRes.headers.location && redirectsLeft > 0) {
+              upstreamRes.resume();
+              try {
+                const nextUrl = new URL(upstreamRes.headers.location, urlObj);
+                const checkedNext = await assertSafePublicMediaUrl(nextUrl.toString());
+                const redirected = await openUpstream(checkedNext, redirectsLeft - 1);
+                resolve(redirected);
+              } catch (redirErr) {
+                reject(redirErr);
+              }
+              return;
+            }
+            resolve(upstreamRes);
+          }
+        );
+        upstreamReq.on('timeout', () => {
+          upstreamReq.destroy(new Error('STREAM_UPSTREAM_TIMEOUT'));
+        });
+        upstreamReq.on('error', reject);
+        req.on('close', () => {
+          if (!upstreamReq.destroyed) upstreamReq.destroy();
+        });
+        upstreamReq.end();
+      });
+
+    try {
+      const safeParsedUrl = await assertSafePublicMediaUrl(targetUrl);
+      const upstreamRes = await openUpstream(safeParsedUrl, 3);
+      const status = upstreamRes.statusCode || 200;
+      res.status(status);
+      const passHeaders = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified'];
+      for (const h of passHeaders) {
+        if (upstreamRes.headers[h]) res.setHeader(h, upstreamRes.headers[h]);
+      }
+      if (!upstreamRes.headers['accept-ranges']) {
+        res.setHeader('Accept-Ranges', 'bytes');
+      }
+      res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+      res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges, ETag, Content-Disposition');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+
+      if (req.method === 'HEAD') {
+        upstreamRes.resume();
+        return res.end();
+      }
+      upstreamRes.pipe(res);
+    } catch (err) {
+      const code = String(err?.message || 'STREAM_FAILED');
+      const status =
+        code === 'STREAM_URL_REQUIRED' || code === 'STREAM_URL_INVALID'
+          ? 400
+          : code.includes('FORBIDDEN')
+            ? 403
+            : 502;
+      if (!res.headersSent) {
+        res.status(status).json({
+          ok: false,
+          error: code,
+          message: status === 403 ? 'Target download host is blocked by security policy.' : 'Upstream download source unreachable.'
+        });
+      } else {
+        res.end();
+      }
+    }
+  };
+
+  router.head('/live-classes/stream-download', handleStreamDownload);
+  router.get('/live-classes/stream-download', handleStreamDownload);
 
   return router;
 }

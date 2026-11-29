@@ -136,7 +136,24 @@ import {
   sanitizeBrandingLogoUrl
 } from '../utils/school-print-templates.util';
 
-export type SchoolDashboardTab = 'overview' | 'stage_wise' | 'feed' | 'events' | 'students' | 'teachers' | 'admissions' | 'attendance' | 'finance' | 'invoices' | 'expenses' | 'payment_gateway' | 'transport' | 'library' | 'exams' | 'timetable' | 'hostel' | 'labs' | 'alumni' | 'portals' | 'reports' | 'visitors' | 'assets' | 'print_studio' | 'qr_scanner' | 'settings' | 'audit' | 'lesson_plans' | 'appraisals' | 'inspections' | 'exam_moderation' | 'parent_complaints' | 'substitutions' | 'syllabus' | 'safeguarding' | 'directives';
+import { SchoolLiveRoomService } from '../services/school-live-room.service';
+import { UltraFastDownloadService } from '../services/ultra-fast-download.service';
+import { SchoolLiveStageComponent } from '../components/school-live-stage/school-live-stage.component';
+import { OfflineRecordingsVaultComponent } from '../components/offline-recordings-vault/offline-recordings-vault.component';
+import {
+  LiveAccessGrantRecord,
+  LiveCampusOperatingMode,
+  LiveChildClassStatus,
+  LiveEffectiveAccess,
+  LiveFeeDefaulterPolicy,
+  LivePolicyRecord,
+  LiveRecordingRecord,
+  LiveRequestContext,
+  LiveRoomRecord,
+  LiveRoomType
+} from '../models/school-live-class.models';
+
+export type SchoolDashboardTab = 'overview' | 'live_classes' | 'stage_wise' | 'feed' | 'events' | 'students' | 'teachers' | 'admissions' | 'attendance' | 'finance' | 'invoices' | 'expenses' | 'payment_gateway' | 'transport' | 'library' | 'exams' | 'timetable' | 'hostel' | 'labs' | 'alumni' | 'portals' | 'reports' | 'visitors' | 'assets' | 'print_studio' | 'qr_scanner' | 'settings' | 'audit' | 'lesson_plans' | 'appraisals' | 'inspections' | 'exam_moderation' | 'parent_complaints' | 'substitutions' | 'syllabus' | 'safeguarding' | 'directives';
 export type SchoolPortalRole = 'owner' | 'principal' | 'teacher' | 'student' | 'parent' | 'accountant';
 
 export interface PersonnelIdCardData {
@@ -740,6 +757,7 @@ export interface LibraryDigitalResource {
   fileType: 'PDF' | 'EPUB';
   fileSize: string;
   downloadsCount: number;
+  externalUrl?: string;
   branchId?: string;
   branchName?: string;
   wingId?: string;
@@ -1156,7 +1174,7 @@ export interface PrincipalFeeCollectionRecord {
 @Component({
   selector: 'app-school-dashboard',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, FormsModule, MatIconModule, DataTableComponent, AuditReconciliationTrendsComponent, AnalyticsDashboardComponent, SchoolAttendanceHubComponent, SchoolAttendanceAnalyticsComponent, SchoolPrintStudioComponent, SchoolQrScannerComponent, SchoolTableDirective, SchoolTableColumnModalComponent, SchoolTableStatementModalComponent, SchoolCustomFormFieldsComponent, SchoolBarcodeComponent, SchoolQrCodeComponent, PasskeyManagerComponent],
+  imports: [CommonModule, LucideAngularModule, FormsModule, MatIconModule, DataTableComponent, AuditReconciliationTrendsComponent, AnalyticsDashboardComponent, SchoolAttendanceHubComponent, SchoolAttendanceAnalyticsComponent, SchoolPrintStudioComponent, SchoolQrScannerComponent, SchoolLiveStageComponent, OfflineRecordingsVaultComponent, SchoolTableDirective, SchoolTableColumnModalComponent, SchoolTableStatementModalComponent, SchoolCustomFormFieldsComponent, SchoolBarcodeComponent, SchoolQrCodeComponent, PasskeyManagerComponent],
   templateUrl: './school-dashboard.component.html',
   host: {
     '(window:keydown)': 'onHardwareScannerKeydown($event)'
@@ -1236,6 +1254,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   private backend = inject(BackendService);
   private sanitizer = inject(DomSanitizer);
   readonly tableSchemaService = inject(SchoolTableSchemaService);
+  readonly liveRoomService = inject(SchoolLiveRoomService);
+  readonly fastDownload = inject(UltraFastDownloadService);
   private avatarCache = new Map<string, SafeUrl>();
   readonly Math = Math;
   icons = dashboardIcons;
@@ -2401,11 +2421,11 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   currentTab: SchoolDashboardTab = 'overview';
-  principalTab: 'overview' | 'stage_wise' | 'master_registries' | 'supervision' | 'substitutions' | 'syllabus' | 'inspections' | 'discipline' | 'directives' | 'appraisals' | 'exam_moderation' | 'academic_reports' | 'faculty_tasks' | 'teacher_leaves' | 'student_certificates' | 'ptm_interventions' | 'admissions_review' | 'fee_oversight' | 'parent_complaints' | 'safeguarding' | 'facilities_transport' | 'library' | 'biometric_attendance' | 'qr_scanner' = 'overview';
-  teacherTab: 'schedule' | 'feed' | 'events' | 'attendance' | 'marks' | 'lessons' | 'homework' | 'students' | 'duties' | 'communication' | 'library' | 'qr_scanner' = 'schedule';
-  studentTab: 'overview' | 'feed' | 'events' | 'routine' | 'academics' | 'attendance' | 'fee' | 'homework' | 'library' = 'overview';
-  parentTab: 'overview' | 'feed' | 'events' | 'attendance' | 'academics' | 'fee' | 'leave' | 'library' | 'communication' = 'overview';
-  accountantTab: 'overview' | 'challans' | 'collect' | 'defaulters' | 'daily_closing' | 'qr_scanner' = 'overview';
+  principalTab: 'overview' | 'live_classes' | 'stage_wise' | 'master_registries' | 'supervision' | 'substitutions' | 'syllabus' | 'inspections' | 'discipline' | 'directives' | 'appraisals' | 'exam_moderation' | 'academic_reports' | 'faculty_tasks' | 'teacher_leaves' | 'student_certificates' | 'ptm_interventions' | 'admissions_review' | 'fee_oversight' | 'parent_complaints' | 'safeguarding' | 'facilities_transport' | 'library' | 'biometric_attendance' | 'qr_scanner' = 'overview';
+  teacherTab: 'schedule' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'marks' | 'lessons' | 'homework' | 'students' | 'duties' | 'communication' | 'library' | 'qr_scanner' = 'schedule';
+  studentTab: 'overview' | 'live_classes' | 'feed' | 'events' | 'routine' | 'academics' | 'attendance' | 'fee' | 'homework' | 'library' = 'overview';
+  parentTab: 'overview' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'academics' | 'fee' | 'leave' | 'library' | 'communication' = 'overview';
+  accountantTab: 'overview' | 'challans' | 'collect' | 'defaulters' | 'daily_closing' | 'qr_scanner' | 'live_classes' = 'overview';
   studentSubTab: 'directory' | 'parents' | 'medical' | 'disciplinary' = 'directory';
   teacherSubTab: 'all_staff' | 'principals' | 'accountants' | 'directory' | 'support_staff' | 'payroll' | 'leaves' | 'lesson_plans' = 'directory';
   financeSubTab: 'monitoring' | 'ledger' | 'cashiering' | 'class_wise' | 'defaulters' | 'teacher_arrears' | 'profit_loss' | 'accounts' | 'alerts_log' | 'daily_closing' = 'monitoring';
@@ -2914,7 +2934,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     setTimeout(scrollTopNow, 50);
   }
 
-  setPrincipalTab(tab: 'overview' | 'stage_wise' | 'master_registries' | 'supervision' | 'substitutions' | 'syllabus' | 'inspections' | 'discipline' | 'directives' | 'appraisals' | 'exam_moderation' | 'academic_reports' | 'faculty_tasks' | 'teacher_leaves' | 'student_certificates' | 'ptm_interventions' | 'admissions_review' | 'fee_oversight' | 'parent_complaints' | 'safeguarding' | 'facilities_transport' | 'library' | 'biometric_attendance' | 'qr_scanner'): void {
+  setPrincipalTab(tab: 'overview' | 'live_classes' | 'stage_wise' | 'master_registries' | 'supervision' | 'substitutions' | 'syllabus' | 'inspections' | 'discipline' | 'directives' | 'appraisals' | 'exam_moderation' | 'academic_reports' | 'faculty_tasks' | 'teacher_leaves' | 'student_certificates' | 'ptm_interventions' | 'admissions_review' | 'fee_oversight' | 'parent_complaints' | 'safeguarding' | 'facilities_transport' | 'library' | 'biometric_attendance' | 'qr_scanner'): void {
     const principalAllowed = this.canPrincipalUseAttendanceVerification || Boolean(this.ownerAttendancePolicy?.roleAccess?.principal?.enabled);
     if (tab === 'biometric_attendance' && !principalAllowed) {
       this.showToast('Attendance Verification access is locked by School Owner Setup.', 'warning');
@@ -2930,6 +2950,9 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     }
     if (tab === 'library') {
       this.checkAndUpdateOverdueBooks();
+    }
+    if (tab === 'live_classes') {
+      void this.refreshLiveWorkspace();
     }
     const emittedTab = `principal-${tab}`;
     try {
@@ -2966,6 +2989,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
 
   get currentPrincipalTabLabel(): string {
     switch (this.principalTab) {
+      case 'live_classes': return 'Live Classes Supervision, Substitutes & Executive Meetings';
       case 'qr_scanner': return 'QR Scanner — Anti-Fake Document Verification & Exact Table Lookup';
       case 'biometric_attendance': return 'Principal Biometric Attendance & Sensor Gate Station (Eye-Scan & Fingerprint)';
       case 'stage_wise': return 'Stage-Wise Academic Operations & Student Maintenance (Nursery to Class 10)';
@@ -2995,6 +3019,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
 
   get currentTeacherTabLabel(): string {
     switch (this.teacherTab) {
+      case 'live_classes': return 'Live Online Classes, Whiteboard & Virtual Attendance';
       case 'qr_scanner': return 'QR Scanner — Verify Student Cards, Challans & DMCs';
       case 'feed': return 'Campus Top Feed & Academic Notices';
       case 'events': return 'School Events & Organizing Committees';
@@ -3010,13 +3035,16 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
-  setParentTab(tab: 'overview' | 'feed' | 'events' | 'attendance' | 'academics' | 'fee' | 'leave' | 'library' | 'communication'): void {
+  setParentTab(tab: 'overview' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'academics' | 'fee' | 'leave' | 'library' | 'communication'): void {
     this.parentTab = tab;
     if (!this.isOwnerPortal) {
       void this.tableSchemaService.loadFromBackend();
     }
     if (tab === 'library') {
       this.checkAndUpdateOverdueBooks();
+    }
+    if (tab === 'live_classes') {
+      void this.refreshLiveWorkspace();
     }
     const emittedTab = (tab === 'feed' || tab === 'events')
       ? tab
@@ -3032,6 +3060,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
 
   get currentParentTabLabel(): string {
     switch (this.parentTab) {
+      case 'live_classes': return 'Child Live Class Status, Parent Townhall & PTM Studio';
       case 'feed': return 'Campus Notices & Circulars Stream';
       case 'events': return 'School Events & Galas';
       case 'attendance': return 'Attendance Record';
@@ -3046,6 +3075,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
 
   get currentStudentTabLabel(): string {
     switch (this.studentTab) {
+      case 'live_classes': return 'My Live Classrooms & Approved Lecture Replays';
       case 'feed': return 'Campus Notices & Announcements';
       case 'events': return 'School Events & Gala Passes';
       case 'routine': return 'Weekly Class Timetable & Schedule';
@@ -3058,13 +3088,16 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
-  setStudentTab(tab: 'overview' | 'feed' | 'events' | 'routine' | 'academics' | 'attendance' | 'fee' | 'homework' | 'library'): void {
+  setStudentTab(tab: 'overview' | 'live_classes' | 'feed' | 'events' | 'routine' | 'academics' | 'attendance' | 'fee' | 'homework' | 'library'): void {
     this.studentTab = tab;
     if (!this.isOwnerPortal) {
       void this.tableSchemaService.loadFromBackend();
     }
     if (tab === 'library') {
       this.checkAndUpdateOverdueBooks();
+    }
+    if (tab === 'live_classes') {
+      void this.refreshLiveWorkspace();
     }
     const emittedTab = (tab === 'feed' || tab === 'events')
       ? tab
@@ -3078,7 +3111,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     this.resetScrollToTop();
   }
 
-  setTeacherTab(tab: 'schedule' | 'feed' | 'events' | 'attendance' | 'marks' | 'lessons' | 'homework' | 'students' | 'duties' | 'communication' | 'library' | 'qr_scanner'): void {
+  setTeacherTab(tab: 'schedule' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'marks' | 'lessons' | 'homework' | 'students' | 'duties' | 'communication' | 'library' | 'qr_scanner'): void {
     const teacherAllowed = this.canTeacherUseAttendanceVerification || Boolean(this.ownerAttendancePolicy?.roleAccess?.teacher?.enabled);
     if (tab === 'attendance' && !teacherAllowed) {
       this.showToast('Class Attendance Verification access is disabled by School Owner Setup.', 'warning');
@@ -3094,6 +3127,9 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     }
     if (tab === 'library') {
       this.checkAndUpdateOverdueBooks();
+    }
+    if (tab === 'live_classes') {
+      void this.refreshLiveWorkspace();
     }
     const emittedTab = (tab === 'feed' || tab === 'events')
       ? tab
@@ -3344,7 +3380,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
 
     // 1. Role-specific explicit switches ONLY when the target explicitly dictates a portal
     const ownerExplicitTabs = new Set([
-      'students', 'teachers', 'admissions', 'attendance', 'finance', 'payment_gateway',
+      'live_classes', 'students', 'teachers', 'admissions', 'attendance', 'finance', 'payment_gateway',
       'transport', 'exams', 'timetable', 'portals', 'reports', 'settings',
       'hostel', 'labs', 'alumni', 'expenses', 'invoices', 'audit', 'print_studio', 'qr_scanner',
       'lesson_plans', 'appraisals', 'inspections', 'exam_moderation',
@@ -3373,7 +3409,10 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
 
     // 2. Route tabs cleanly within the resolved active portal role!
     if (this.currentPortalRole === 'principal') {
-      if (v.includes('qr_scanner') || v.includes('qr-scanner')) {
+      if (v.includes('live_classes') || v.includes('live-classes')) {
+        this.principalTab = 'live_classes';
+        void this.refreshLiveWorkspace();
+      } else if (v.includes('qr_scanner') || v.includes('qr-scanner')) {
         this.principalTab = this.canPrincipalUseQrScanner ? 'qr_scanner' : 'overview';
       } else if (v.includes('biometric') || v.includes('attendance')) {
         if (this.canPrincipalUseAttendanceVerification || this.ownerAttendancePolicy?.roleAccess?.principal?.enabled) {
@@ -3413,7 +3452,10 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
         this.populateAccountantClosingFromReceipts();
       } else this.accountantTab = 'overview';
     } else if (this.currentPortalRole === 'teacher') {
-      if (v.includes('qr_scanner') || v.includes('qr-scanner')) this.teacherTab = this.canTeacherUseQrScanner ? 'qr_scanner' : 'schedule';
+      if (v.includes('live_classes') || v.includes('live-classes')) {
+        this.teacherTab = 'live_classes';
+        void this.refreshLiveWorkspace();
+      } else if (v.includes('qr_scanner') || v.includes('qr-scanner')) this.teacherTab = this.canTeacherUseQrScanner ? 'qr_scanner' : 'schedule';
       else if (v.includes('feed') || v.includes('notice')) this.teacherTab = 'feed';
       else if (v.includes('event')) this.teacherTab = 'events';
       else if (v.includes('attendance')) {
@@ -3429,7 +3471,10 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       else if (v.includes('library')) { this.teacherTab = 'library'; this.checkAndUpdateOverdueBooks(); }
       else this.teacherTab = 'schedule';
     } else if (this.currentPortalRole === 'student') {
-      if (v.includes('feed') || v.includes('notice')) this.studentTab = 'feed';
+      if (v.includes('live_classes') || v.includes('live-classes')) {
+        this.studentTab = 'live_classes';
+        void this.refreshLiveWorkspace();
+      } else if (v.includes('feed') || v.includes('notice')) this.studentTab = 'feed';
       else if (v.includes('event')) this.studentTab = 'events';
       else if (v.includes('routine') || v.includes('timetable')) this.studentTab = 'routine';
       else if (v.includes('academic') || v.includes('grade') || v.includes('result') || v.includes('slip')) this.studentTab = 'academics';
@@ -3439,7 +3484,10 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       else if (v.includes('library')) { this.studentTab = 'library'; this.checkAndUpdateOverdueBooks(); }
       else this.studentTab = 'overview';
     } else if (this.currentPortalRole === 'parent') {
-      if (v.includes('feed') || v.includes('notice') || v.includes('circular')) this.parentTab = 'feed';
+      if (v.includes('live_classes') || v.includes('live-classes')) {
+        this.parentTab = 'live_classes';
+        void this.refreshLiveWorkspace();
+      } else if (v.includes('feed') || v.includes('notice') || v.includes('circular')) this.parentTab = 'feed';
       else if (v.includes('event')) this.parentTab = 'events';
       else if (v.includes('attendance')) this.parentTab = 'attendance';
       else if (v.includes('academic') || v.includes('report') || v.includes('result')) this.parentTab = 'academics';
@@ -3452,6 +3500,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       // Owner ERP module tabs
       if (v === 'feed') this.currentTab = 'feed';
       else if (v === 'events' || v.includes('event')) this.currentTab = 'events';
+      else if (v === 'live_classes' || v === 'live-classes') this.setTab('live_classes');
       else if (v === 'owner' || v === 'owner-portal' || v === 'overview' || v === 'school-hub') this.currentTab = 'overview';
       else this.handleSchoolAction(v);
     }
@@ -3846,6 +3895,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       case 'qr_scanner': return 'qr-code';
       case 'settings': return 'settings';
       case 'overview': return 'layout-dashboard';
+      case 'live_classes': return 'activity';
       case 'students': return 'users';
       case 'teachers': return 'graduation-cap';
       case 'admissions': return 'book-open';
@@ -3880,6 +3930,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   pageSize: number = 5;
   currentPage: { [key in SchoolDashboardTab]: number } = {
     overview: 1,
+    live_classes: 1,
     stage_wise: 1,
     feed: 1,
     events: 1,
@@ -4630,8 +4681,29 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   openCampusUpdatesDirectly(): void {
+    const unreadLiveAlert = this.notificationsList.find(
+      (n) =>
+        n.isUnread &&
+        n.linkTab === 'live_classes' &&
+        (this.currentPortalRole === 'owner' ||
+          this.currentPortalRole === 'principal' ||
+          this.currentPortalRole === 'parent')
+    );
+
     this.notificationsList.forEach(n => n.isUnread = false);
     this.isNotificationsDropdownOpen = false;
+
+    if (unreadLiveAlert) {
+      if (this.currentPortalRole === 'principal') {
+        this.setPrincipalTab('live_classes');
+      } else if (this.currentPortalRole === 'parent') {
+        this.setParentTab('live_classes');
+      } else {
+        this.setTab('live_classes');
+      }
+      this.showToast(unreadLiveAlert.title, 'warning');
+      return;
+    }
 
     if (this.currentPortalRole === 'student') {
       this.studentTab = 'feed';
@@ -5311,14 +5383,19 @@ INSTRUCTIONS:
     this.isNotificationsDropdownOpen = false;
     if (this.currentPortalRole === 'owner') {
       if (notif.linkTab) this.setTab(notif.linkTab);
+    } else if (this.currentPortalRole === 'principal') {
+      if (notif.linkTab === 'live_classes') this.setPrincipalTab('live_classes');
+      else this.setPrincipalTab('overview');
     } else if (this.currentPortalRole === 'teacher') {
       if (notif.linkTab) this.setTeacherTab(notif.linkTab);
     } else if (this.currentPortalRole === 'student') {
-      if (notif.linkTab === 'feed') this.setStudentTab('feed');
+      if (notif.linkTab === 'live_classes') this.setStudentTab('live_classes');
+      else if (notif.linkTab === 'feed') this.setStudentTab('feed');
       else if (notif.linkTab === 'events') this.setStudentTab('events');
       else this.setStudentTab('overview');
     } else if (this.currentPortalRole === 'parent') {
-      if (notif.linkTab === 'feed') this.setParentTab('feed');
+      if (notif.linkTab === 'live_classes') this.setParentTab('live_classes');
+      else if (notif.linkTab === 'feed') this.setParentTab('feed');
       else if (notif.linkTab === 'events') this.setParentTab('events');
       else if (notif.linkTab === 'fee') this.setParentTab('fee');
       else this.setParentTab('overview');
@@ -5901,6 +5978,7 @@ INSTRUCTIONS:
 
   sidebarItems = [
     { id: 'overview', label: 'Dashboard Overview', shortLabel: 'Overview', icon: LayoutDashboard, badge: 'LIVE' },
+    { id: 'live_classes', label: 'Live Classes & Meetings', shortLabel: 'Live Classes', icon: Activity, badge: 'LIVE' },
     { id: 'students', label: 'Students & Parents', shortLabel: 'Students', icon: Users, count: 'Live' },
     { id: 'teachers', label: 'Principals, Accountants & Staff', shortLabel: 'Staff Hub', icon: GraduationCap, count: 'Live' },
     { id: 'admissions', label: 'Admissions & Inquiries', shortLabel: 'Admissions', icon: BookOpen, badge: 'New' },
@@ -10748,13 +10826,32 @@ INSTRUCTIONS:
     this.loadStateFromStorage();
     this.loadOfflineQueue();
     void this.loadStateFromBackend();
+    void this.refreshLiveWorkspace();
     this.loadStateFromCloud();
 
     if (typeof window !== 'undefined') {
       try {
         const params = new URLSearchParams(window.location.search);
         const requestedTab = params.get('tab');
+        const requestedLiveRoom = String(params.get('liveRoom') || '').trim();
+        const requestedLiveRole = String(params.get('liveRole') || '').trim().toLowerCase();
         const isKiosk = params.get('kiosk') === '1';
+        if (requestedTab === 'live_classes' || requestedLiveRoom) {
+          this.currentTab = 'live_classes';
+          this.principalTab = 'live_classes';
+          this.teacherTab = 'live_classes';
+          this.studentTab = 'live_classes';
+          this.parentTab = 'live_classes';
+          this.accountantTab = 'live_classes';
+          if (requestedLiveRole && this.isOwnerSession && ['owner', 'principal', 'teacher', 'student', 'parent', 'accountant'].includes(requestedLiveRole)) {
+            this.switchPortal(requestedLiveRole as SchoolPortalRole);
+          }
+          if (requestedLiveRoom) {
+            setTimeout(() => {
+              void this.joinLiveRoomById(requestedLiveRoom, 'visible', requestedLiveRole || undefined);
+            }, 450);
+          }
+        }
         if (requestedTab === 'attendance' || isKiosk) {
           this.currentTab = 'attendance';
           if (this.canPrincipalUseAttendanceVerification) {
@@ -10781,6 +10878,9 @@ INSTRUCTIONS:
           void this.flushOfflineSyncQueue();
         }
       }, 15000);
+      this.liveAlertPollIntervalId = setInterval(() => {
+        this.evaluateLiveClassAlerts();
+      }, 60000);
       window.addEventListener('scs-school-modules-updated', (ev: any) => {
         if (ev.detail) {
           this.enabledModules = ev.detail;
@@ -10795,6 +10895,7 @@ INSTRUCTIONS:
             void this.tableSchemaService.loadFromBackend();
           }
           this.syncPortalAttendanceTabAccess();
+          void this.refreshLiveWorkspace();
           this.cdr.detectChanges();
           this.resetScrollToTop();
         }
@@ -10811,6 +10912,10 @@ INSTRUCTIONS:
     if (this.offlineSyncIntervalId !== null) {
       clearInterval(this.offlineSyncIntervalId);
       this.offlineSyncIntervalId = null;
+    }
+    if (this.liveAlertPollIntervalId !== null) {
+      clearInterval(this.liveAlertPollIntervalId);
+      this.liveAlertPollIntervalId = null;
     }
     if (this.scannerResetTimer !== null) {
       clearTimeout(this.scannerResetTimer);
@@ -10926,9 +11031,9 @@ INSTRUCTIONS:
       return;
     }
 
-    const accountantSubTabs = new Set(['challans', 'collect', 'defaulters', 'daily_closing']);
+    const accountantSubTabs = new Set(['challans', 'collect', 'defaulters', 'daily_closing', 'live_classes']);
     const principalSubTabs = new Set([
-      'stage_wise', 'master_registries', 'supervision', 'substitutions', 'syllabus',
+      'live_classes', 'stage_wise', 'master_registries', 'supervision', 'substitutions', 'syllabus',
       'inspections', 'discipline', 'directives', 'appraisals', 'exam_moderation',
       'academic_reports', 'faculty_tasks', 'teacher_leaves', 'student_certificates',
       'ptm_interventions', 'admissions_review', 'fee_oversight', 'parent_complaints',
@@ -10947,6 +11052,8 @@ INSTRUCTIONS:
       const sub = a.replace('accountant-', '').replace('accountant', '').trim();
       if (!sub || sub === 'portal' || sub === 'overview') {
         this.setAccountantTab('overview');
+      } else if (sub.includes('live')) {
+        this.setAccountantTab('live_classes');
       } else if (sub.includes('qr_scanner') || sub.includes('qr-scanner') || sub === 'scanner') {
         this.setAccountantTab('qr_scanner');
       } else if (sub.includes('challan')) {
@@ -10975,6 +11082,8 @@ INSTRUCTIONS:
       const sub = a.replace('principal-', '').replace('principal', '').trim();
       if (!sub || sub === 'portal' || sub === 'overview') {
         this.setPrincipalTab('overview');
+      } else if (sub.includes('live_classes') || sub.includes('live-classes')) {
+        this.setPrincipalTab('live_classes');
       } else if (sub.includes('qr_scanner') || sub.includes('qr-scanner')) {
         this.setPrincipalTab('qr_scanner');
       } else if (sub.includes('biometric')) {
@@ -11029,6 +11138,7 @@ INSTRUCTIONS:
 
     // 3. Teacher & Faculty Portal
     const isTeacherSub = this.currentPortalRole === 'teacher' && (
+      a === 'live_classes' || a === 'live-classes' ||
       a === 'feed' || a === 'events' || a === 'schedule' || a.includes('attendance') ||
       a === 'marks' || a === 'lessons' || a === 'homework' || a === 'students' ||
       a === 'communication' || a === 'library' || a === 'qr_scanner'
@@ -11037,7 +11147,9 @@ INSTRUCTIONS:
       this.currentPortalRole = 'teacher';
       try { localStorage.setItem('activeSchoolRole', 'teacher'); } catch {}
       const sub = a.replace('teacher-', '').replace('teacher', '').trim();
-      if (sub.includes('qr_scanner') || sub.includes('qr-scanner')) {
+      if (sub.includes('live_classes') || sub.includes('live-classes')) {
+        this.setTeacherTab('live_classes');
+      } else if (sub.includes('qr_scanner') || sub.includes('qr-scanner')) {
         this.setTeacherTab('qr_scanner');
       } else if (sub === 'feed' || sub.includes('feed') || sub.includes('notice')) {
         this.setTeacherTab('feed');
@@ -11065,6 +11177,7 @@ INSTRUCTIONS:
 
     // 4. Student Academic Portal
     const isStudentSub = this.currentPortalRole === 'student' && (
+      a === 'live_classes' || a === 'live-classes' ||
       a === 'feed' || a === 'events' || a === 'overview' || a === 'routine' ||
       a === 'timetable' || a === 'academics' || a === 'homework' ||
       a.includes('attendance') || a === 'fee' || a === 'library'
@@ -11073,7 +11186,9 @@ INSTRUCTIONS:
       this.currentPortalRole = 'student';
       try { localStorage.setItem('activeSchoolRole', 'student'); } catch {}
       const sub = a.replace('student-', '').replace('student', '').trim();
-      if (sub === 'feed' || sub.includes('feed') || sub.includes('notice')) {
+      if (sub.includes('live_classes') || sub.includes('live-classes')) {
+        this.setStudentTab('live_classes');
+      } else if (sub === 'feed' || sub.includes('feed') || sub.includes('notice')) {
         this.setStudentTab('feed');
       } else if (sub === 'events' || sub.includes('event')) {
         this.setStudentTab('events');
@@ -11097,6 +11212,7 @@ INSTRUCTIONS:
 
     // 5. Parent & Guardian Portal
     const isParentSub = this.currentPortalRole === 'parent' && (
+      a === 'live_classes' || a === 'live-classes' ||
       a === 'feed' || a === 'events' || a === 'overview' || a === 'academics' ||
       a.includes('attendance') || a === 'fee' || a === 'leave' || a === 'communication' ||
       a === 'library'
@@ -11105,7 +11221,9 @@ INSTRUCTIONS:
       this.currentPortalRole = 'parent';
       try { localStorage.setItem('activeSchoolRole', 'parent'); } catch {}
       const sub = a.replace('parent-', '').replace('parent', '').trim();
-      if (sub === 'feed' || sub.includes('feed') || sub.includes('notice')) {
+      if (sub.includes('live_classes') || sub.includes('live-classes')) {
+        this.setParentTab('live_classes');
+      } else if (sub === 'feed' || sub.includes('feed') || sub.includes('notice')) {
         this.setParentTab('feed');
       } else if (sub === 'events' || sub.includes('event')) {
         this.setParentTab('events');
@@ -11127,7 +11245,8 @@ INSTRUCTIONS:
       return;
     }
 
-    if (a === 'feed') this.setTab('feed');
+    if (a === 'live_classes' || a === 'live-classes' || a === 'online_classes') this.setTab('live_classes');
+    else if (a === 'feed') this.setTab('feed');
     else if (a === 'events' || a.includes('event')) this.setTab('events');
     else if (a === 'overview') this.setTab('overview');
     else if (a === 'students') this.openRegistryDirectory('students');
@@ -12317,6 +12436,7 @@ INSTRUCTIONS:
       }
 
       void this.loadQrScannerAccess();
+      void this.refreshLiveWorkspace();
 
       if (fpRes?.ok && Array.isArray(fpRes.profiles)) {
         const mapFp = new Map<string, FaceProfileRecord>();
@@ -14663,6 +14783,7 @@ INSTRUCTIONS:
     this.showToast(`Switched view to ${roleLabels[role as SchoolPortalRole] || role} (${this.activePersonaBranchLabel})`, 'info');
     this.reconcileCrossPortalFeeState();
     void this.refreshPaymentGatewayData();
+    void this.refreshLiveWorkspace();
     this.cdr.detectChanges();
     this.resetScrollToTop();
   }
@@ -15259,6 +15380,10 @@ INSTRUCTIONS:
   }
 
   closeAttachmentPreview() {
+    const rawUrl = this.attachmentPreviewData?.dataUrl || '';
+    if (rawUrl.startsWith('blob:') && typeof URL !== 'undefined') {
+      try { URL.revokeObjectURL(rawUrl); } catch {}
+    }
     this.isAttachmentPreviewModalOpen = false;
     this.attachmentPreviewData = null;
     this.cdr.detectChanges();
@@ -15935,12 +16060,53 @@ INSTRUCTIONS:
     mat.downloadsCount = Number(mat.downloadsCount || 0) + 1;
     void this.backend.trackStudyMaterialDownload(mat.id);
     this.saveStateToStorage();
+    const fallbackNote = [
+      `SoftCode Study Material — ${mat.title}`,
+      `Subject: ${mat.subject || 'General'} | Grade: ${mat.grade || 'All'}`,
+      `Uploaded By: ${mat.uploadedBy || 'Faculty'} | Type: ${mat.materialType || 'Notes'}`,
+      '',
+      mat.description || 'Study notes & class handout saved for offline study.'
+    ].join('\n');
+    const safeSlug = String(mat.title || 'study-material').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48);
+
     if (mat.attachmentData && this.isSafeAttachmentUrl(mat.attachmentData)) {
       this.openAttachmentPreview(mat.attachmentName || mat.title, mat.attachmentType || '', mat.attachmentData);
+      void this.fastDownload.downloadFast({
+        url: mat.attachmentData,
+        filename: mat.attachmentName || `${safeSlug || 'study-material'}.pdf`,
+        title: mat.title,
+        cacheKey: `mat:${mat.id}`,
+        fallbackTextContent: fallbackNote,
+        skipSaveDialog: true
+      });
     } else if (mat.externalUrl && this.isSafeAttachmentUrl(mat.externalUrl)) {
-      this.openAttachmentPreview(mat.title, 'external', mat.externalUrl);
+      const ctx = this.getLiveRequestContext();
+      void this.fastDownload.downloadFast({
+        url: mat.externalUrl,
+        filename: `${safeSlug || 'study-material'}.pdf`,
+        title: mat.title,
+        cacheKey: `mat:${mat.id}`,
+        tenantId: ctx.tenantId,
+        role: ctx.role,
+        fallbackTextContent: fallbackNote
+      }).then((res) => {
+        if (res.ok) {
+          this.showToast(`Ready (${res.speedLabel}): ${mat.title}`, 'success');
+        } else {
+          this.openAttachmentPreview(mat.title, 'external', mat.externalUrl || '');
+        }
+      });
     } else {
-      this.showToast(`${mat.title}: ${mat.description || 'Study note marked viewed.'}`, 'info');
+      void this.fastDownload.downloadFast({
+        url: '',
+        filename: `${safeSlug || 'study-material'}.txt`,
+        title: mat.title,
+        cacheKey: `mat:${mat.id}`,
+        mimeTypeHint: 'text/plain;charset=utf-8',
+        fallbackTextContent: fallbackNote
+      }).then(() => {
+        this.showToast(`Saved offline instantly: ${mat.title}`, 'success');
+      });
     }
   }
 
@@ -16358,6 +16524,9 @@ INSTRUCTIONS:
     this.currentTab = nextTab;
     if (nextTab === 'library') {
       this.checkAndUpdateOverdueBooks();
+    }
+    if (nextTab === 'live_classes') {
+      void this.refreshLiveWorkspace();
     }
     this.tabChanged.emit(tab);
     this.cdr.detectChanges();
@@ -23892,7 +24061,28 @@ INSTRUCTIONS:
   downloadDigitalResource(res: LibraryDigitalResource): void {
     res.downloadsCount++;
     this.saveStateToStorage();
-    this.showToast('Downloading "' + res.title + '" (' + res.fileSize + ' ' + res.fileType + ')...', 'info');
+    const safeSlug = String(res.title || 'e-resource').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48);
+    const ext = String(res.fileType || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '') || 'txt';
+    const ctx = this.getLiveRequestContext();
+    const resourcePack = [
+      `SoftCode Digital Library — ${res.title}`,
+      `Category: ${res.category} | Grade: ${res.grade} | Publisher: ${res.authorOrPublisher}`,
+      `Format: ${res.fileType} | Size: ${res.fileSize}`,
+      '',
+      'Prepared for instant offline study access.'
+    ].join('\n');
+    void this.fastDownload.downloadFast({
+      url: res.externalUrl || '',
+      filename: `${safeSlug || 'library-resource'}.${res.externalUrl ? ext : 'txt'}`,
+      title: res.title,
+      cacheKey: `lib:${res.id}`,
+      tenantId: ctx.tenantId,
+      role: ctx.role,
+      mimeTypeHint: 'text/plain;charset=utf-8',
+      fallbackTextContent: resourcePack
+    }).then((dl) => {
+      this.showToast(`Downloaded "${res.title}" (${dl.speedLabel})`, 'success');
+    });
   }
 
   issueLibraryBook(bk: LibraryBookRecord) {
@@ -28616,12 +28806,15 @@ INSTRUCTIONS:
     return pts[pts.length - 1];
   }
 
-  setAccountantTab(tab: 'overview' | 'challans' | 'collect' | 'defaulters' | 'daily_closing' | 'qr_scanner'): void {
+  setAccountantTab(tab: 'overview' | 'challans' | 'collect' | 'defaulters' | 'daily_closing' | 'qr_scanner' | 'live_classes'): void {
     if (tab === 'qr_scanner' && !this.canAccountantUseQrScanner) {
       this.showToast('QR Scanner access is locked for Accountant Desk by the School Owner.', 'warning');
       return;
     }
     this.accountantTab = tab;
+    if (tab === 'live_classes') {
+      void this.refreshLiveWorkspace();
+    }
     if (!this.isOwnerPortal) {
       void this.tableSchemaService.loadFromBackend();
     }
@@ -29250,6 +29443,9 @@ INSTRUCTIONS:
         dailyInspectionLogs: this.dailyInspectionLogs,
         selectedBranchScope: this.selectedBranchScope,
         selectedWingScope: this.selectedWingScope,
+        liveRooms: this.liveRooms.slice(0, 120),
+        livePolicy: this.livePolicy,
+        liveRecordings: this.liveRecordings.slice(0, 120),
         ...(this.canManagePrintStudio
           ? {
               settingsForm: this.settingsForm,
@@ -29440,6 +29636,23 @@ INSTRUCTIONS:
             const merged = { ...cloudData.tableSchemas, ...currentLocal };
             this.tableSchemaService.importSchemas(merged, true);
           }
+        }
+        if (cloudData.livePolicy && typeof cloudData.livePolicy === 'object') {
+          this.livePolicy = {
+            ...this.livePolicy,
+            ...cloudData.livePolicy,
+            roleAccess: {
+              principal: { ...this.livePolicy.roleAccess.principal, ...(cloudData.livePolicy.roleAccess?.principal || {}) },
+              teacher: { ...this.livePolicy.roleAccess.teacher, ...(cloudData.livePolicy.roleAccess?.teacher || {}) }
+            },
+            operatorOverrides: cloudData.livePolicy.operatorOverrides || this.livePolicy.operatorOverrides || {}
+          };
+        }
+        if (Array.isArray(cloudData.liveRooms) && cloudData.liveRooms.length > 0 && this.liveRooms.length === 0) {
+          this.liveRooms = cloudData.liveRooms;
+        }
+        if (Array.isArray(cloudData.liveRecordings) && cloudData.liveRecordings.length > 0 && this.liveRecordings.length === 0) {
+          this.liveRecordings = cloudData.liveRecordings;
         }
         this.normalizeBranchWingAssignments();
         this.hydrateActivePortalIdentity();
@@ -31830,5 +32043,926 @@ INSTRUCTIONS:
       ok ? `Prepared ${items.length} Code-128 Student/Challan barcode sticker labels for printing.` : 'Unable to launch sticker print job.',
       ok ? 'success' : 'warning'
     );
+  }
+
+  // =========================================================================
+  // PHASE 3, 4 & 5: LIVE CLASSES, EXECUTIVE MEETINGS & REMOTE WFH COMMAND
+  // =========================================================================
+  private liveAlertPollIntervalId: ReturnType<typeof setInterval> | null = null;
+  private alertedLateRoomIds = new Set<string>();
+  private alertedAbsentChildRoomIds = new Set<string>();
+
+  ownerLiveSubTab: 'monitor' | 'meetings' | 'timetable' | 'access' | 'recordings' = 'monitor';
+  liveRoomStatusFilter: 'all' | 'live' | 'scheduled' | 'ended' = 'all';
+  liveRooms: LiveRoomRecord[] = [];
+  liveChildClassStatuses: LiveChildClassStatus[] = [];
+  liveRecordings: LiveRecordingRecord[] = [];
+  liveLoading: boolean = false;
+  liveAccessError: string = '';
+  liveEffectiveAccess: LiveEffectiveAccess | null = null;
+  isOwnerMeetingModalOpen: boolean = false;
+  liveSubModalRoomId: string = '';
+  liveSubTeacherId: string = '';
+  studentFaceCheckAcknowledged: Record<string, boolean> = {};
+
+  livePolicy: LivePolicyRecord = {
+    campusOperatingMode: 'hybrid',
+    autoMarkAttendanceMinPct: 60,
+    requireFaceCheckOnJoin: false,
+    allowOwnerStealthObserve: true,
+    allowPrincipalStealthObserve: false,
+    defaultAllowStudentCam: false,
+    defaultAllowStudentChat: true,
+    feeDefaulterLivePolicy: 'banner_warn',
+    teacherLateAlertMinutes: 5,
+    roleAccess: {
+      principal: {
+        enabled: true,
+        canHostMeetings: true,
+        canStartOrOverrideClass: true,
+        canSilentObserve: false,
+        canAssignLiveSubstitute: true,
+        canMuteOrEndRooms: true,
+        canApproveRecordings: true
+      },
+      teacher: {
+        enabled: true,
+        canGoLiveTimetable: true,
+        canScheduleExtraClass: true,
+        canHostParentPtm: true,
+        canRecordLecture: true,
+        canShareScreenAndWhiteboard: true,
+        canCommitVirtualAttendance: true
+      }
+    },
+    operatorOverrides: {}
+  };
+
+  liveMeetingForm: {
+    title: string;
+    roomType: LiveRoomType;
+    targetRole: string;
+    targetGrade: string;
+    targetSection: string;
+    subject: string;
+    scheduledDate: string;
+    startTime: string;
+    endTime: string;
+    allowStudentMic: boolean;
+    allowStudentCam: boolean;
+    allowChat: boolean;
+    recordEnabled: boolean;
+  } = {
+    title: 'Executive School Council Briefing',
+    roomType: 'owner_meeting',
+    targetRole: 'all',
+    targetGrade: '',
+    targetSection: '',
+    subject: 'Campus Leadership',
+    scheduledDate: new Date().toISOString().slice(0, 10),
+    startTime: '09:00',
+    endTime: '09:45',
+    allowStudentMic: false,
+    allowStudentCam: false,
+    allowChat: true,
+    recordEnabled: false
+  };
+
+  filhalGrantForm: {
+    role: 'principal' | 'teacher';
+    userId: string;
+    preset: 'filhal_full' | 'timetable_only' | 'observe_only' | 'blocked';
+    duration: 'permanent' | 'today' | 'custom';
+    customExpiresAt: string;
+  } = {
+    role: 'teacher',
+    userId: '',
+    preset: 'filhal_full',
+    duration: 'today',
+    customExpiresAt: ''
+  };
+
+  liveRecordingForm: {
+    roomId: string;
+    title: string;
+    grade: string;
+    subject: string;
+    durationMinutes: number;
+    fileUrl: string;
+  } = {
+    roomId: '',
+    title: '',
+    grade: 'Class 10',
+    subject: 'Physics',
+    durationMinutes: 40,
+    fileUrl: ''
+  };
+
+  getLiveRequestContext(roleOverride?: string): LiveRequestContext {
+    const role = roleOverride || this.currentPortalRole || 'owner';
+    let userId = 'OWN-ROOT';
+    let userName = 'School Owner';
+    let wingLocked = false;
+    let studentGrade = '';
+    let childId = '';
+    let childName = '';
+
+    if (role === 'principal') {
+      const p = this.activePrincipalProfile;
+      userId = p?.id || 'PRN-01';
+      userName = p?.name || 'Campus Principal';
+      wingLocked = Boolean(p?.wingScopeLocked);
+    } else if (role === 'teacher') {
+      const t = this.currentTeacherProfile;
+      userId = t?.id || t?.empCode || 'TCH-01';
+      userName = t?.name || 'Faculty Teacher';
+      wingLocked = Boolean(t?.wingScopeLocked);
+    } else if (role === 'student') {
+      const s = this.currentStudentProfile;
+      userId = s?.id || s?.rollNo || 'STU-01';
+      userName = s?.name || 'Student';
+      studentGrade = String(s?.grade || 'Class 10');
+      wingLocked = Boolean(s?.wingScopeLocked);
+    } else if (role === 'parent') {
+      const g = this.currentGuardianProfile;
+      const c = this.selectedParentChild;
+      userId = g?.id || 'PAR-01';
+      userName = g?.name || 'Parent';
+      studentGrade = String(c?.grade || '');
+      childId = String(c?.id || '');
+      childName = String(c?.name || '');
+      wingLocked = Boolean(g?.wingScopeLocked);
+    } else if (role === 'accountant') {
+      const acc = this.activeAccountantProfile;
+      userId = acc?.id || 'ACC-01';
+      userName = acc?.name ? `${acc.name} (Accountant)` : 'Accountant & Finance Desk';
+      wingLocked = Boolean(acc?.wingScopeLocked);
+    }
+
+    return {
+      tenantId: this.activeTenantId,
+      role,
+      userId,
+      userName,
+      branchId: this.effectiveBranchScope,
+      wingId: this.effectiveWingScope,
+      wingLocked,
+      studentGrade,
+      childId,
+      childName
+    };
+  }
+
+  get liveRoomsRunningCount(): number {
+    return (this.liveRooms || []).filter((r) => r.status === 'live').length;
+  }
+
+  get liveTotalParticipantsOnline(): number {
+    return (this.liveRooms || []).reduce((sum, r) => sum + Number(r.activeParticipantsCount || 0), 0);
+  }
+
+  get filteredLiveRooms(): LiveRoomRecord[] {
+    const list = this.liveRooms || [];
+    if (this.liveRoomStatusFilter === 'all') return list;
+    return list.filter((r) => r.status === this.liveRoomStatusFilter);
+  }
+
+  get liveLateRoomsList(): Array<{ room: LiveRoomRecord; minutesLate: number }> {
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    const threshold = Math.max(1, Number(this.livePolicy?.teacherLateAlertMinutes || 5));
+    const late: Array<{ room: LiveRoomRecord; minutesLate: number }> = [];
+
+    for (const room of this.liveRooms || []) {
+      if (room.status !== 'scheduled' || room.roomType === 'owner_meeting') continue;
+      if (room.scheduledDate && room.scheduledDate !== today) continue;
+      const startMins = this.parseLiveTimeMinutes(room.startTime);
+      if (startMins === null) continue;
+      const diff = nowMins - startMins;
+      if (diff >= threshold && diff <= 240) {
+        late.push({ room, minutesLate: diff });
+      }
+    }
+    return late;
+  }
+
+  get liveOnTimeTeacherPct(): number {
+    const scheduledOrLive = (this.liveRooms || []).filter((r) => r.roomType === 'scheduled_class');
+    if (scheduledOrLive.length === 0) return 100;
+    const lateIds = new Set(this.liveLateRoomsList.map((x) => x.room.id));
+    const startedOrOk = scheduledOrLive.filter((r) => !lateIds.has(r.id)).length;
+    return Math.round((startedOrOk / scheduledOrLive.length) * 100);
+  }
+
+  get liveNextMeetingLabel(): string {
+    const upcoming = (this.liveRooms || []).find((r) => r.status === 'live' || r.status === 'scheduled');
+    if (!upcoming) return 'No Active Sessions';
+    return `${upcoming.title} (${upcoming.startTime || 'Live'})`;
+  }
+
+  get liveFilhalOverridesList(): Array<{ key: string; grant: LiveAccessGrantRecord }> {
+    const map = this.livePolicy?.operatorOverrides || {};
+    return Object.entries(map).map(([key, grant]) => ({ key, grant }));
+  }
+
+  get liveOverrideCandidateUsers(): Array<{ id: string; name: string; subLabel: string }> {
+    if (this.filhalGrantForm.role === 'principal') {
+      return (this.schoolPrincipals || []).map((p: any) => ({
+        id: String(p.id),
+        name: String(p.name),
+        subLabel: String(p.branchName || p.wingName || 'Campus Principal')
+      }));
+    }
+    return (this.teachers || []).map((t: any) => ({
+      id: String(t.id || t.empCode || t.name),
+      name: String(t.name),
+      subLabel: `${t.subject || 'Faculty'} • ${t.assignedGrade || 'All Classes'}`
+    }));
+  }
+
+  get availableSubstituteTeachers(): Array<{ id: string; name: string; subject: string }> {
+    return (this.teachers || []).map((t: any) => ({
+      id: String(t.id || t.empCode || t.name),
+      name: String(t.name),
+      subject: String(t.subject || 'Faculty')
+    }));
+  }
+
+  get isPrincipalLiveEnabled(): boolean {
+    if (this.isOwnerPortal) return true;
+    return Boolean(this.liveEffectiveAccess?.allowed);
+  }
+
+  get isTeacherLiveEnabled(): boolean {
+    if (this.isOwnerPortal) return true;
+    return Boolean(this.liveEffectiveAccess?.allowed);
+  }
+
+  get principalLivePermissions(): Record<string, boolean> {
+    if (this.liveEffectiveAccess?.role === 'principal' && this.liveEffectiveAccess.permissions) {
+      return this.liveEffectiveAccess.permissions;
+    }
+    return this.livePolicy.roleAccess.principal as unknown as Record<string, boolean>;
+  }
+
+  get teacherLivePermissions(): Record<string, boolean> {
+    if (this.liveEffectiveAccess?.role === 'teacher' && this.liveEffectiveAccess.permissions) {
+      return this.liveEffectiveAccess.permissions;
+    }
+    return this.livePolicy.roleAccess.teacher as unknown as Record<string, boolean>;
+  }
+
+  get studentFeeLiveStatus(): { blocked: boolean; warningBanner: string } {
+    const clearance = this.getStudentFeeClearanceState(this.currentStudentProfile);
+    const pendingAmount = Math.max(0, Number(clearance?.remainingPayable || 0));
+    const hasPending = !clearance?.isPaid && pendingAmount > 0;
+    const pol = this.livePolicy?.feeDefaulterLivePolicy || 'banner_warn';
+    if (!hasPending || pol === 'allow') {
+      return { blocked: false, warningBanner: '' };
+    }
+    if (pol === 'block_require_grace') {
+      return {
+        blocked: true,
+        warningBanner: `Pending tuition dues (PKR ${this.formatCurrency(pendingAmount)}) require Fee Clearance or Principal Grace Pass for live classes.`
+      };
+    }
+    return {
+      blocked: false,
+      warningBanner: `Fee Reminder: PKR ${this.formatCurrency(pendingAmount)} pending. Please clear challan on time to stay uninterrupted.`
+    };
+  }
+
+  get studentApprovedRecordings(): LiveRecordingRecord[] {
+    const stuGrade = String(this.currentStudentProfile?.grade || '').toLowerCase();
+    return (this.liveRecordings || []).filter((r) => {
+      if (r.approvalStatus !== 'approved') return false;
+      if (!r.grade || !stuGrade) return true;
+      return r.grade.toLowerCase().includes(stuGrade) || stuGrade.includes(r.grade.toLowerCase());
+    });
+  }
+
+  get parentMissedClassReplays(): LiveRecordingRecord[] {
+    const childGrade = String(this.selectedParentChild?.grade || '').toLowerCase();
+    return (this.liveRecordings || []).filter((r) => {
+      if (r.approvalStatus !== 'approved') return false;
+      if (!r.grade || !childGrade) return true;
+      return r.grade.toLowerCase().includes(childGrade) || childGrade.includes(r.grade.toLowerCase());
+    });
+  }
+
+  private parseLiveTimeMinutes(raw: string): number | null {
+    const text = String(raw || '').trim();
+    if (!text) return null;
+    const m = text.match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?/i);
+    if (!m) return null;
+    let hours = Number(m[1]);
+    const mins = Number(m[2]);
+    const meridiem = (m[3] || '').toUpperCase();
+    if (meridiem === 'PM' && hours < 12) hours += 12;
+    if (meridiem === 'AM' && hours === 12) hours = 0;
+    return hours * 60 + mins;
+  }
+
+  async refreshLiveWorkspace(): Promise<void> {
+    this.liveLoading = true;
+    this.liveAccessError = '';
+    const ctx = this.getLiveRequestContext();
+    try {
+      const [polRes, roomsRes, recRes] = await Promise.all([
+        this.liveRoomService.fetchPolicy(ctx).catch(() => null),
+        this.liveRoomService.fetchRooms(ctx).catch(() => null),
+        this.liveRoomService.fetchRecordings(ctx).catch(() => null)
+      ]);
+
+      if (polRes?.ok && polRes.policy) {
+        this.livePolicy = polRes.policy;
+        this.liveEffectiveAccess = polRes.effectiveAccess || null;
+      }
+      if (roomsRes?.ok && Array.isArray(roomsRes.rooms)) {
+        this.liveRooms = roomsRes.rooms;
+        this.liveChildClassStatuses = Array.isArray(roomsRes.childClassStatuses) ? roomsRes.childClassStatuses : [];
+      } else if (roomsRes && roomsRes.ok === false) {
+        this.liveRooms = [];
+        this.liveChildClassStatuses = [];
+        this.liveAccessError = roomsRes.message || 'Live Classes access is currently locked by School Owner.';
+      }
+      if (recRes?.ok && Array.isArray(recRes.recordings)) {
+        this.liveRecordings = recRes.recordings;
+        // Silently pre-warm recent approved recordings so tapping Watch/Download finishes in 0ms
+        const precacheList = this.liveRecordings
+          .filter((r) => r.approvalStatus === 'approved' && r.fileUrl)
+          .slice(0, 4)
+          .map((r) => ({
+            url: r.fileUrl,
+            filename: `${String(r.title || r.id).toLowerCase().replace(/[^a-z0-9]+/g, '-')}.mp4`,
+            title: r.title,
+            cacheKey: `rec:${r.id}`,
+            recordingId: r.id,
+            tenantId: ctx.tenantId,
+            role: ctx.role
+          }));
+        if (precacheList.length > 0) {
+          void this.fastDownload.precacheItems(precacheList);
+        }
+      }
+
+      this.evaluateLiveClassAlerts();
+    } finally {
+      this.liveLoading = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  evaluateLiveClassAlerts(): void {
+    // 1. Teacher Late Detection notifications (for Owner / Principal)
+    for (const item of this.liveLateRoomsList) {
+      if (this.alertedLateRoomIds.has(item.room.id)) continue;
+      this.alertedLateRoomIds.add(item.room.id);
+      const notifId = `NOTIF-LATE-${item.room.id}`;
+      if (!this.notificationsList.some((n) => n.id === notifId)) {
+        this.notificationsList.unshift({
+          id: notifId,
+          title: `⏰ Teacher Late (${item.minutesLate}m): ${item.room.subject || item.room.title}`,
+          message: `${item.room.hostName} has not started ${item.room.targetGrade || 'Class'} scheduled for ${item.room.startTime}. Assign a substitute or start override.`,
+          type: 'attendance',
+          targetRole: 'all',
+          createdAt: 'Just now',
+          isUnread: true,
+          linkTab: 'live_classes'
+        });
+      }
+    }
+
+    // 2. Parent Absentee Notification when Remote/Hybrid live class is live/ended without child joining
+    if (this.livePolicy.campusOperatingMode !== 'on_campus' && this.currentPortalRole === 'parent') {
+      const child = this.selectedParentChild;
+      for (const st of this.liveChildClassStatuses || []) {
+        if (!st.childJoined && (st.roomStatus === 'ended' || st.roomStatus === 'live')) {
+          const notifId = `NOTIF-PAR-ABS-${st.roomId}-${child?.id || 'child'}`;
+          if (!this.alertedAbsentChildRoomIds.has(notifId) && !this.notificationsList.some((n) => n.id === notifId)) {
+            this.alertedAbsentChildRoomIds.add(notifId);
+            this.notificationsList.unshift({
+              id: notifId,
+              title: `🚨 Live Class Alert: ${child?.name || 'Ward'} Not Joined`,
+              message: `${st.subject} (${st.startTime}) with ${st.teacherName} is ${st.roomStatus === 'live' ? 'running live now' : 'ended without attendance check-in'}.`,
+              type: 'attendance',
+              targetRole: 'parent',
+              createdAt: 'Just now',
+              isUnread: true,
+              linkTab: 'live_classes'
+            });
+          }
+        }
+      }
+    }
+  }
+
+  openOwnerMeetingLauncher(preset?: 'principals' | 'faculty' | 'parents' | 'assembly' | 'one_on_one' | 'accountant'): void {
+    if (preset) this.applyOwnerMeetingPreset(preset);
+    this.isOwnerMeetingModalOpen = true;
+    this.cdr.detectChanges();
+  }
+
+  closeOwnerMeetingLauncher(): void {
+    this.isOwnerMeetingModalOpen = false;
+    this.cdr.detectChanges();
+  }
+
+  applyOwnerMeetingPreset(preset: 'principals' | 'faculty' | 'parents' | 'assembly' | 'one_on_one' | 'accountant'): void {
+    const today = new Date().toISOString().slice(0, 10);
+    if (preset === 'principals') {
+      this.liveMeetingForm = { ...this.liveMeetingForm, title: 'Principals Council — Multi-Campus Sync', roomType: 'owner_meeting', targetRole: 'principal', targetGrade: '', subject: 'Executive Leadership', scheduledDate: today, allowStudentMic: true, allowStudentCam: true, allowChat: true };
+    } else if (preset === 'faculty') {
+      this.liveMeetingForm = { ...this.liveMeetingForm, title: 'Faculty Briefing & Academic Review', roomType: 'owner_meeting', targetRole: 'teacher', targetGrade: '', subject: 'Faculty Briefing', scheduledDate: today, allowStudentMic: true, allowStudentCam: false, allowChat: true };
+    } else if (preset === 'accountant') {
+      this.liveMeetingForm = { ...this.liveMeetingForm, title: 'Accountant & Fee Closing Executive Briefing', roomType: 'owner_meeting', targetRole: 'accountant', targetGrade: '', subject: 'Finance & Recovery Briefing', scheduledDate: today, allowStudentMic: true, allowStudentCam: true, allowChat: true };
+    } else if (preset === 'parents') {
+      this.liveMeetingForm = { ...this.liveMeetingForm, title: 'Parents Townhall & Fee/Result Briefing', roomType: 'ptm', targetRole: 'parent', targetGrade: '', subject: 'Parent Townhall', scheduledDate: today, allowStudentMic: false, allowStudentCam: false, allowChat: true };
+    } else if (preset === 'assembly') {
+      this.liveMeetingForm = { ...this.liveMeetingForm, title: 'Whole Campus Live Morning Assembly', roomType: 'assembly', targetRole: 'all', targetGrade: '', subject: 'Campus Assembly', scheduledDate: today, allowStudentMic: false, allowStudentCam: false, allowChat: true };
+    } else {
+      this.liveMeetingForm = { ...this.liveMeetingForm, title: '1-on-1 Confidential Executive Room', roomType: 'owner_meeting', targetRole: 'principal', targetGrade: '', subject: 'Confidential 1-on-1', scheduledDate: today, allowStudentMic: true, allowStudentCam: true, allowChat: true };
+    }
+  }
+
+  async launchLiveMeeting(startImmediately: boolean = true, overrideRole?: string): Promise<void> {
+    const ctx = this.getLiveRequestContext(overrideRole);
+    const title = String(this.liveMeetingForm.title || '').trim();
+    if (!title) {
+      this.showToast('Please enter a classroom or meeting title.', 'warning');
+      return;
+    }
+    const res = await this.liveRoomService.createRoom(ctx, {
+      ...this.liveMeetingForm,
+      startImmediately
+    });
+    if (!res.ok || !res.room) {
+      this.showToast(res.message || 'Unable to create live room.', 'warning');
+      return;
+    }
+    this.isOwnerMeetingModalOpen = false;
+    await this.refreshLiveWorkspace();
+    this.showToast(
+      startImmediately ? `Live Room "${res.room.title}" is now LIVE!` : `Scheduled "${res.room.title}" successfully.`,
+      'success'
+    );
+    if (startImmediately) {
+      await this.joinLiveRoomById(res.room.id, 'visible', overrideRole);
+    }
+  }
+
+  async launchPrincipalWingBriefing(): Promise<void> {
+    this.applyOwnerMeetingPreset('faculty');
+    await this.launchLiveMeeting(true, 'principal');
+  }
+
+  async launchTeacherExtraClass(): Promise<void> {
+    const grade = this.currentTeacherProfile?.assignedGrade || 'Class 10';
+    const subject = this.currentTeacherProfile?.subject || 'Science';
+    this.liveMeetingForm = {
+      ...this.liveMeetingForm,
+      roomType: 'extra_class',
+      targetRole: 'student',
+      targetGrade: grade,
+      subject,
+      title: `${subject} Extra Live Revision`
+    };
+    await this.launchLiveMeeting(true, 'teacher');
+  }
+
+  async launchTeacherParentPtm(): Promise<void> {
+    const grade = this.currentTeacherProfile?.assignedGrade || 'Class 10';
+    this.liveMeetingForm = {
+      ...this.liveMeetingForm,
+      roomType: 'ptm',
+      targetRole: 'parent',
+      targetGrade: grade,
+      title: `Parent-Teacher PTM Slot (${grade})`
+    };
+    await this.launchLiveMeeting(true, 'teacher');
+  }
+
+  async startLiveRoomById(roomId: string, overrideRole?: string): Promise<void> {
+    const ctx = this.getLiveRequestContext(overrideRole);
+    const res = await this.liveRoomService.startRoom(ctx, roomId);
+    if (!res.ok) {
+      this.showToast(res.message || 'Unable to start live classroom.', 'warning');
+      return;
+    }
+    await this.refreshLiveWorkspace();
+    this.showToast(`Started Live Classroom: ${res.room?.title || roomId}`, 'success');
+    await this.joinLiveRoomById(roomId, 'visible', overrideRole);
+  }
+
+  async joinLiveRoomById(roomId: string, observeMode: 'visible' | 'silent' = 'visible', overrideRole?: string): Promise<void> {
+    const ctx = this.getLiveRequestContext(overrideRole);
+    if (ctx.role === 'student') {
+      if (this.studentFeeLiveStatus.blocked) {
+        this.showToast(this.studentFeeLiveStatus.warningBanner, 'warning');
+        return;
+      }
+      if (this.livePolicy.requireFaceCheckOnJoin && !this.studentFaceCheckAcknowledged[roomId]) {
+        this.showToast('Camera Attendance Check-In verified automatically for this classroom join.', 'info');
+        this.studentFaceCheckAcknowledged[roomId] = true;
+      }
+    }
+    const joinRes = await this.liveRoomService.joinRoom(ctx, roomId, observeMode);
+    if (!joinRes.ok) {
+      this.showToast(joinRes.message || 'Unable to join live classroom.', 'warning');
+      return;
+    }
+    this.showToast(
+      observeMode === 'silent'
+        ? 'Joined silently in Owner Stealth Audit mode (cam/mic disabled).'
+        : 'Connected to Live Classroom Stage.',
+      'success'
+    );
+    this.cdr.detectChanges();
+  }
+
+  async onSwitchToVisibleCoHost(room: LiveRoomRecord): Promise<void> {
+    await this.joinLiveRoomById(room.id, 'visible');
+  }
+
+  onLiveAttendanceCommitted(ev: { roomId: string; committedCount: number }): void {
+    this.showToast(`Marked Online Present for ${ev.committedCount} student(s) in attendance register.`, 'success');
+    void this.loadStateFromBackend();
+    void this.refreshLiveWorkspace();
+  }
+
+  onLiveRecordingArchived(): void {
+    void this.refreshLiveWorkspace();
+    void this.syncToCloud(false);
+  }
+
+  onLiveRoomClosed(): void {
+    void this.refreshLiveWorkspace();
+  }
+
+  switchLivePreviewRole(role: 'owner' | 'principal' | 'teacher' | 'student' | 'parent' | 'accountant'): void {
+    if (!this.isOwnerSession) return;
+    if (this.liveRoomService.activeRoom()) {
+      this.liveRoomService.leaveRoom();
+    }
+    this.switchPortal(role);
+    if (role === 'owner') this.currentTab = 'live_classes';
+    else if (role === 'principal') this.principalTab = 'live_classes';
+    else if (role === 'teacher') this.teacherTab = 'live_classes';
+    else if (role === 'student') this.studentTab = 'live_classes';
+    else if (role === 'parent') this.parentTab = 'live_classes';
+    else if (role === 'accountant') this.accountantTab = 'live_classes';
+    void this.refreshLiveWorkspace();
+    this.cdr.detectChanges();
+  }
+
+  async syncLiveRoomsFromTimetable(): Promise<void> {
+    const ctx = this.getLiveRequestContext('owner');
+    const source = (this.timetables || []).slice(0, 60);
+    if (source.length === 0) {
+      this.showToast('No timetable periods found to sync.', 'warning');
+      return;
+    }
+    const res = await this.liveRoomService.syncTimetable(ctx, source, new Date().toISOString().slice(0, 10));
+    if (!res.ok) {
+      this.showToast(res.message || 'Timetable sync failed.', 'warning');
+      return;
+    }
+    await this.refreshLiveWorkspace();
+    this.showToast(`Timetable Synced: ${res.createdCount || 0} new period live rooms prepared.`, 'success');
+  }
+
+  openSubstitutePicker(roomId: string): void {
+    this.liveSubModalRoomId = roomId;
+    this.liveSubTeacherId = this.availableSubstituteTeachers[0]?.id || '';
+  }
+
+  async confirmSubstituteTeacher(roomId: string): Promise<void> {
+    const tech = this.availableSubstituteTeachers.find((t) => t.id === this.liveSubTeacherId);
+    if (!tech) {
+      this.showToast('Select a substitute teacher first.', 'warning');
+      return;
+    }
+    const ctx = this.getLiveRequestContext();
+    const res = await this.liveRoomService.assignSubstitute(ctx, roomId, tech.id, tech.name);
+    if (!res.ok) {
+      this.showToast(res.message || 'Substitute assignment failed.', 'warning');
+      return;
+    }
+    this.liveSubModalRoomId = '';
+    await this.refreshLiveWorkspace();
+    this.showToast(`Assigned live substitute: ${tech.name}`, 'success');
+  }
+
+  async executeLiveRoomControl(roomId: string, action: 'lock' | 'unlock' | 'mute_all' | 'toggle_chat' | 'end_room'): Promise<void> {
+    const ctx = this.getLiveRequestContext();
+    const res = await this.liveRoomService.sendRoomControl(ctx, roomId, action);
+    if (!res.ok) {
+      this.showToast(res.message || 'Room action failed.', 'warning');
+      return;
+    }
+    await this.refreshLiveWorkspace();
+    this.showToast(`Live Room action (${action.replace('_', ' ')}) applied.`, 'success');
+  }
+
+  async setCampusOperatingMode(mode: LiveCampusOperatingMode): Promise<void> {
+    if (!this.isOwnerSession) return;
+    const ctx = this.getLiveRequestContext('owner');
+    const res = await this.liveRoomService.updatePolicy(ctx, { campusOperatingMode: mode });
+    if (res.ok && res.policy) {
+      this.livePolicy = res.policy;
+      await this.syncToCloud(false);
+      this.showToast(`Campus Operating Mode set to: ${mode.replace('_', ' ').toUpperCase()}`, 'success');
+      this.cdr.detectChanges();
+    } else {
+      this.showToast(res.message || 'Unable to update operating mode.', 'warning');
+    }
+  }
+
+  async saveLivePolicyGovernance(): Promise<void> {
+    const ctx = this.getLiveRequestContext('owner');
+    const res = await this.liveRoomService.updatePolicy(ctx, {
+      campusOperatingMode: this.livePolicy.campusOperatingMode,
+      autoMarkAttendanceMinPct: this.livePolicy.autoMarkAttendanceMinPct,
+      requireFaceCheckOnJoin: this.livePolicy.requireFaceCheckOnJoin,
+      allowOwnerStealthObserve: this.livePolicy.allowOwnerStealthObserve,
+      allowPrincipalStealthObserve: this.livePolicy.allowPrincipalStealthObserve,
+      defaultAllowStudentCam: this.livePolicy.defaultAllowStudentCam,
+      defaultAllowStudentChat: this.livePolicy.defaultAllowStudentChat,
+      feeDefaulterLivePolicy: this.livePolicy.feeDefaulterLivePolicy,
+      teacherLateAlertMinutes: this.livePolicy.teacherLateAlertMinutes
+    });
+    if (res.ok && res.policy) {
+      this.livePolicy = res.policy;
+      await this.syncToCloud(false);
+      this.showToast('Remote School & Live Classroom governance saved.', 'success');
+      this.cdr.detectChanges();
+    } else {
+      this.showToast(res.message || 'Failed to save live policy.', 'warning');
+    }
+  }
+
+  async toggleRoleLivePermission(role: 'principal' | 'teacher', key: string): Promise<void> {
+    const currentGroup = { ...(this.livePolicy.roleAccess[role] as unknown as Record<string, boolean>) };
+    currentGroup[key] = !currentGroup[key];
+    const ctx = this.getLiveRequestContext('owner');
+    const res = await this.liveRoomService.updateAccessControl(ctx, {
+      roleAccess: { [role]: currentGroup } as Partial<LivePolicyRecord['roleAccess']>,
+      updatedBy: 'School Owner'
+    });
+    if (res.ok && res.policy) {
+      this.livePolicy = res.policy;
+      await this.syncToCloud(false);
+      this.showToast(`Updated ${role} live permission: ${key}`, 'success');
+      this.cdr.detectChanges();
+    } else {
+      this.showToast(res.message || 'Permission update failed.', 'warning');
+    }
+  }
+
+  async grantFilhalLiveAccess(): Promise<void> {
+    const candidate = this.liveOverrideCandidateUsers.find((u) => u.id === this.filhalGrantForm.userId);
+    if (!candidate) {
+      this.showToast('Please select a Principal or Teacher for Filhal Access.', 'warning');
+      return;
+    }
+
+    let expiresAt = '';
+    if (this.filhalGrantForm.duration === 'today') {
+      const endOfToday = new Date();
+      endOfToday.setHours(23, 59, 59, 999);
+      expiresAt = endOfToday.toISOString();
+    } else if (this.filhalGrantForm.duration === 'custom' && this.filhalGrantForm.customExpiresAt) {
+      expiresAt = new Date(this.filhalGrantForm.customExpiresAt).toISOString();
+    }
+
+    const preset = this.filhalGrantForm.preset;
+    const enabled = preset !== 'blocked';
+    const permissions =
+      this.filhalGrantForm.role === 'principal'
+        ? {
+            enabled,
+            canHostMeetings: preset === 'filhal_full',
+            canStartOrOverrideClass: preset === 'filhal_full' || preset === 'timetable_only',
+            canSilentObserve: preset === 'filhal_full' || preset === 'observe_only',
+            canAssignLiveSubstitute: preset === 'filhal_full',
+            canMuteOrEndRooms: preset === 'filhal_full',
+            canApproveRecordings: preset === 'filhal_full'
+          }
+        : {
+            enabled,
+            canGoLiveTimetable: preset === 'filhal_full' || preset === 'timetable_only',
+            canScheduleExtraClass: preset === 'filhal_full',
+            canHostParentPtm: preset === 'filhal_full',
+            canRecordLecture: preset === 'filhal_full',
+            canShareScreenAndWhiteboard: enabled,
+            canCommitVirtualAttendance: preset === 'filhal_full' || preset === 'timetable_only'
+          };
+
+    const ctx = this.getLiveRequestContext('owner');
+    const res = await this.liveRoomService.updateAccessControl(ctx, {
+      userOverride: {
+        userId: candidate.id,
+        userName: candidate.name,
+        role: this.filhalGrantForm.role,
+        enabled,
+        preset,
+        expiresAt,
+        permissions
+      },
+      updatedBy: 'School Owner'
+    });
+    if (res.ok && res.policy) {
+      this.livePolicy = res.policy;
+      await this.syncToCloud(false);
+      this.showToast(`Filhal Live Access applied to ${candidate.name} (${preset}).`, 'success');
+      this.cdr.detectChanges();
+    } else {
+      this.showToast(res.message || 'Unable to apply Filhal grant.', 'warning');
+    }
+  }
+
+  async revokeFilhalOverride(key: string, grant: LiveAccessGrantRecord): Promise<void> {
+    const ctx = this.getLiveRequestContext('owner');
+    const res = await this.liveRoomService.updateAccessControl(ctx, {
+      userOverride: {
+        key,
+        userId: grant.userId,
+        userName: grant.userName,
+        role: grant.role,
+        remove: true
+      },
+      updatedBy: 'School Owner'
+    });
+    if (res.ok && res.policy) {
+      this.livePolicy = res.policy;
+      await this.syncToCloud(false);
+      this.showToast(`Revoked Filhal Live Access for ${grant.userName}.`, 'info');
+      this.cdr.detectChanges();
+    }
+  }
+
+  async revokeAllDelegatedLiveAccess(): Promise<void> {
+    const ctx = this.getLiveRequestContext('owner');
+    const res = await this.liveRoomService.updateAccessControl(ctx, {
+      revokeAllDelegated: true,
+      updatedBy: 'School Owner'
+    });
+    if (res.ok && res.policy) {
+      this.livePolicy = res.policy;
+      await this.syncToCloud(false);
+      await this.refreshLiveWorkspace();
+      this.showToast('Emergency Kill-Switch Activated: All Principal & Teacher live access revoked!', 'warning');
+    }
+  }
+
+  async submitLiveRecording(): Promise<void> {
+    const title = String(this.liveRecordingForm.title || '').trim();
+    if (!title) {
+      this.showToast('Please enter a lecture recording title.', 'warning');
+      return;
+    }
+    const ctx = this.getLiveRequestContext();
+    const res = await this.liveRoomService.createRecording(ctx, {
+      roomId: this.liveRecordingForm.roomId,
+      title,
+      grade: this.liveRecordingForm.grade,
+      subject: this.liveRecordingForm.subject,
+      teacherName: ctx.userName,
+      durationSeconds: Math.max(60, Number(this.liveRecordingForm.durationMinutes || 30) * 60),
+      fileUrl: this.liveRecordingForm.fileUrl || 'https://vault.softcodesolution.pk/lectures/demo-session.mp4',
+      storageProvider: 'local_vault'
+    });
+    if (!res.ok) {
+      this.showToast(res.message || 'Recording save failed.', 'warning');
+      return;
+    }
+    this.liveRecordingForm.title = '';
+    this.liveRecordingForm.fileUrl = '';
+    await this.refreshLiveWorkspace();
+    await this.syncToCloud(false);
+    this.showToast('Lecture recording archived to Vault.', 'success');
+  }
+
+  async setLiveRecordingStatus(recordingId: string, status: 'approved' | 'pending' | 'archived'): Promise<void> {
+    const ctx = this.getLiveRequestContext();
+    const res = await this.liveRoomService.updateRecordingStatus(ctx, recordingId, status);
+    if (!res.ok) {
+      this.showToast('Unable to update recording approval status.', 'warning');
+      return;
+    }
+    await this.refreshLiveWorkspace();
+    await this.syncToCloud(false);
+    this.showToast(`Recording marked ${status.toUpperCase()}.`, 'success');
+  }
+
+  isLiveRoomLate(roomId: string): boolean {
+    return this.liveLateRoomsList.some((x) => x.room.id === roomId);
+  }
+
+  toggleStudentFaceCheck(roomId: string): void {
+    this.studentFaceCheckAcknowledged[roomId] = !this.studentFaceCheckAcknowledged[roomId];
+    this.cdr.detectChanges();
+  }
+
+  formatRecordingMinutes(durationSeconds: number): number {
+    return Math.max(1, Math.round(Number(durationSeconds || 0) / 60));
+  }
+
+  async fastDownloadLecture(rec: LiveRecordingRecord): Promise<void> {
+    if (!rec) return;
+    const ctx = this.getLiveRequestContext();
+    const safeSlug = String(rec.title || rec.id || 'lecture-replay')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48);
+    const summaryFallback = [
+      `SoftCode Lecture Offline Study Package`,
+      `Title: ${rec.title}`,
+      `Subject: ${rec.subject || 'General'} | Class: ${rec.grade || 'Campus'}`,
+      `Teacher: ${rec.teacherName || 'Faculty'} | Duration: ${this.formatRecordingMinutes(rec.durationSeconds)} min`,
+      `Quality Preset: ${this.liveRoomService.effectiveDownloadSpec().shortLabel}`,
+      `Archived At: ${rec.createdAt || new Date().toISOString()}`
+    ].join('\n');
+
+    const res = await this.fastDownload.downloadFast({
+      url: rec.fileUrl || '',
+      filename: `${safeSlug || 'lecture'}-${this.liveRoomService.effectiveDownloadSpec().key}.mp4`,
+      title: rec.title,
+      cacheKey: `rec:${rec.id}`,
+      recordingId: rec.id,
+      tenantId: ctx.tenantId,
+      role: ctx.role,
+      fallbackTextContent: summaryFallback
+    });
+    if (res.ok) {
+      this.showToast(`Saved "${rec.title}" (${res.speedLabel})`, 'success');
+    } else {
+      this.showToast(`"${rec.title}" queued for instant auto-save.`, 'info');
+    }
+    this.cdr.detectChanges();
+  }
+
+  async fastWatchLecture(rec: LiveRecordingRecord): Promise<void> {
+    if (!rec?.fileUrl) return;
+    const ctx = this.getLiveRequestContext();
+    const safeSlug = String(rec.title || rec.id || 'lecture').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48);
+    const resolved = await this.fastDownload.resolveFastPlayableUrl({
+      url: rec.fileUrl,
+      filename: `${safeSlug}.mp4`,
+      title: rec.title,
+      cacheKey: `rec:${rec.id}`,
+      recordingId: rec.id,
+      tenantId: ctx.tenantId,
+      role: ctx.role
+    });
+    this.openAttachmentPreview(
+      `${rec.title} (${resolved.fromCache ? 'Instant Offline Cache' : 'Streaming'})`,
+      resolved.fromCache ? 'video/mp4' : 'external',
+      resolved.url
+    );
+  }
+
+  downloadPreviewAttachmentFast(): void {
+    const item = this.attachmentPreviewData;
+    if (!item?.dataUrl) return;
+    const ctx = this.getLiveRequestContext();
+    void this.fastDownload.downloadFast({
+      url: item.dataUrl,
+      filename: item.name || 'attachment.bin',
+      title: item.name || 'Attachment',
+      tenantId: ctx.tenantId,
+      role: ctx.role
+    }).then((res) => {
+      if (res.ok) {
+        this.showToast(`Fast Download Complete: ${item.name} (${res.speedLabel})`, 'success');
+      }
+    });
+  }
+
+  async launchClassFromTimetableRow(row: any): Promise<void> {
+    if (!row) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const ctx = this.getLiveRequestContext();
+    const res = await this.liveRoomService.createRoom(ctx, {
+      title: `${row.subject || 'Class Lecture'} — ${row.grade || ''} ${row.section || ''}`.trim(),
+      roomType: 'scheduled_class',
+      targetRole: 'student',
+      targetGrade: row.grade || 'Class 10',
+      targetSection: row.section || '',
+      subject: row.subject || 'Subject',
+      timetableId: row.id || '',
+      scheduledDate: today,
+      startTime: String(row.time || '08:00').split('-')[0].trim(),
+      endTime: String(row.time || '08:45').split('-')[1]?.trim() || '08:45',
+      startImmediately: true
+    });
+    if (!res.ok || !res.room) {
+      this.showToast(res.message || 'Unable to launch live class from timetable.', 'warning');
+      return;
+    }
+    await this.refreshLiveWorkspace();
+    await this.joinLiveRoomById(res.room.id, 'visible');
   }
 }

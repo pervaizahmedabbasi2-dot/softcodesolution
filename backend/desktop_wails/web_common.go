@@ -15,10 +15,10 @@ func phase3CORSHeaders(w http.ResponseWriter) {
 		origin = "*"
 	}
 	w.Header().Set("Access-Control-Allow-Origin", origin)
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 	w.Header().Set(
 		"Access-Control-Allow-Headers",
-		"Content-Type, Authorization, X-Request-ID, Idempotency-Key, X-Tenant-Id, X-User-Role, X-User-Name, X-Branch-Id, X-Wing-Id, X-Wing-Scope-Locked",
+		"Content-Type, Authorization, X-Request-ID, Idempotency-Key, X-Tenant-Id, X-User-Role, X-User-Id, X-User-Name, X-Branch-Id, X-Wing-Id, X-Wing-Scope-Locked, X-Student-Grade, X-Child-Id, X-Child-Name",
 	)
 }
 

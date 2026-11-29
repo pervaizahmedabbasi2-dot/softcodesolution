@@ -82,9 +82,10 @@ type LiveRoom struct {
 	AllowStudentCam       bool   `json:"allowStudentCam"`
 	AllowChat             bool   `json:"allowChat"`
 	RecordEnabled         bool   `json:"recordEnabled"`
-	StartedAt             string `json:"startedAt,omitempty"`
-	EndedAt               string `json:"endedAt,omitempty"`
-	CreatedAt             string `json:"createdAt"`
+	StartedAt               string `json:"startedAt,omitempty"`
+	EndedAt                 string `json:"endedAt,omitempty"`
+	CreatedAt               string `json:"createdAt"`
+	ActiveParticipantsCount int    `json:"activeParticipantsCount"`
 }
 
 // LiveParticipant tracks live session presence, stealth audit joins, and online attendance
