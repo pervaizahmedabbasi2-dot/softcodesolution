@@ -9756,9 +9756,13 @@
                   <lucide-icon [name]="'sliders-horizontal'" class="w-3.5 h-3.5 text-indigo-600"></lucide-icon>
                   <span>Gateway Settings</span>
                 </button>
+                <button type="button" (click)="openGatewayConfigModal(null, 'custom_intl')" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-md whitespace-nowrap">
+                  <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">public</mat-icon>
+                  <span>+ Add International Gateway</span>
+                </button>
                 <button type="button" (click)="openGatewayConfigModal()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-md shadow-indigo-600/20 whitespace-nowrap">
                   <lucide-icon [name]="'plus'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>+ Add Custom / Regional Gateway</span>
+                  <span>+ Add Local / Custom Gateway</span>
                 </button>
               }
               <button type="button" (click)="openPortalOnlineCheckout('owner')" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-md shadow-emerald-600/20 whitespace-nowrap">
@@ -9792,56 +9796,91 @@
             </div>
           </div>
 
+          @if (regionProfile.isInternational() && !hasCountryLocalGateway && isOwnerPortal) {
+            <div class="rounded-2xl bg-indigo-50/90 border border-indigo-200 p-4 flex items-center justify-between flex-wrap gap-3">
+              <div class="text-xs">
+                <div class="font-black text-indigo-950">
+                  {{ loc.currentCountry().flag }} {{ loc.currentCountry().name }} Local Default Payment Rail Ready
+                </div>
+                <div class="text-indigo-700 mt-0.5">
+                  International gateways (Stripe, PayPal, ACH/SEPA, SWIFT) are active. You can also activate <strong>{{ recommendedSchoolLocalPreset.label }}</strong> as your country's local default.
+                </div>
+              </div>
+              <button type="button" (click)="activateRecommendedSchoolLocalGateway()"
+                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer shrink-0 shadow-sm">
+                + Activate {{ loc.currentCountry().code }} Local Default
+              </button>
+            </div>
+          }
+
           <!-- Dynamic Configured Regional & Custom Gateway Registry -->
           <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
             @for (gw of scopedSchoolPaymentGateways; track gw.id) {
               @let gwStats = getGatewayTxStats(gw);
               <div class="apple-card scs-tile-3d rounded-2xl p-4 space-y-3 border-l-4 min-w-0 overflow-hidden flex flex-col justify-between"
                 [class]="getGatewayAccentClass(gw) + (gw.isEnabled ? '' : ' opacity-70')">
-                <div class="space-y-2">
-                  <div class="flex items-start justify-between gap-2 flex-wrap">
+                <div class="space-y-2.5">
+                  <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
                       <span class="text-xs font-black text-slate-900 block truncate">{{ gw.displayName }}</span>
-                      <span class="text-[10px] font-mono text-slate-500 uppercase">{{ gw.providerKey }} · {{ regionProfile.formatGatewayScopeLabel(gw.regionScope) }} · {{ gw.currency || activeCurrencyCode }}</span>
+                      <span class="text-[10px] font-semibold text-slate-500 block mt-0.5 truncate">{{ gw.bankName || getGatewayCategoryLabel(gw.category) }}</span>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
                       @if (gw.isDefault) {
-                        <span class="px-2 py-0.5 rounded text-[9px] font-black bg-indigo-100 text-indigo-800 border border-indigo-200">DEFAULT</span>
+                        <span class="px-2 py-0.5 rounded-md text-[9px] font-black bg-indigo-100 text-indigo-800 border border-indigo-200">DEFAULT</span>
                       }
-                      <span class="px-2 py-0.5 rounded text-[9px] font-black"
+                      <span class="px-2 py-0.5 rounded-md text-[9px] font-black"
                         [class]="gw.isEnabled ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200'">
                         {{ gw.isEnabled ? 'ACTIVE' : 'DISABLED' }}
                       </span>
                     </div>
                   </div>
 
-                  <div class="text-[11px] text-slate-600 space-y-0.5 bg-slate-50/80 rounded-xl p-2.5 border border-slate-200/70">
-                    @if (gw.accountTitle) {
-                      <p class="truncate"><span class="font-bold text-slate-500">Title:</span> <span class="font-bold text-slate-900">{{ gw.accountTitle }}</span></p>
-                    }
-                    @if (gw.accountNumber) {
-                      <p class="font-mono truncate"><span class="font-sans font-bold text-slate-500">A/C:</span> {{ gw.accountNumber }}</p>
-                    }
-                    @if (gw.iban) {
-                      <p class="font-mono text-[10px] truncate"><span class="font-sans font-bold text-slate-500">{{ regionProfile.isUS() ? 'Routing/IBAN:' : 'IBAN:' }}</span> {{ gw.iban }}</p>
-                    }
-                    @if (gw.raastId) {
-                      <p class="font-mono text-[10px] truncate"><span class="font-sans font-bold text-slate-500">{{ regionProfile.isPakistan() ? 'Raast:' : 'Handle:' }}</span> {{ gw.raastId }}</p>
-                    }
-                    @if (gw.tillId) {
-                      <p class="font-mono text-[10px] truncate"><span class="font-sans font-bold text-slate-500">Till ID:</span> {{ gw.tillId }}</p>
-                    }
-                    @if (gw.billerCode) {
-                      <p class="font-mono text-[10px] truncate"><span class="font-sans font-bold text-slate-500">Biller Prefix:</span> {{ gw.billerCode }}</p>
-                    }
-                    @if (gw.merchantId) {
-                      <p class="font-mono text-[10px] truncate"><span class="font-sans font-bold text-slate-500">Merchant:</span> {{ gw.merchantId }}</p>
-                    }
-                    @if (gw.hasMerchantSecret && isOwnerPortal) {
-                      <p class="font-mono text-[10px] text-emerald-700 truncate">API Secret: {{ gw.merchantSecretHint || '••••' }} (Vault)</p>
-                    }
-                    @for (cf of gw.customFields || []; track $index) {
-                      <p class="text-[10px] truncate"><span class="font-bold text-slate-500">{{ cf.label }}:</span> {{ cf.value }}</p>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[9px] font-bold">
+                      {{ regionProfile.formatGatewayScopeLabel(gw.regionScope) }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[9px] font-mono font-bold">
+                      {{ gw.currency || activeCurrencyCode }}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[9px] font-semibold">
+                      {{ getGatewayVerificationLabel(gw.verificationMode) }}
+                    </span>
+                  </div>
+
+                  <div class="text-[11px] text-slate-600 space-y-1 bg-slate-50/80 rounded-xl p-2.5 border border-slate-200/70">
+                    @if (gw.accountTitle || gw.accountNumber || gw.iban || gw.raastId || gw.tillId || gw.billerCode || gw.merchantId) {
+                      @if (gw.accountTitle) {
+                        <p class="truncate"><span class="font-bold text-slate-500">Title:</span> <span class="font-bold text-slate-900">{{ gw.accountTitle }}</span></p>
+                      }
+                      @if (gw.accountNumber) {
+                        <p class="font-mono truncate"><span class="font-sans font-bold text-slate-500">A/C:</span> {{ gw.accountNumber }}</p>
+                      }
+                      @if (gw.iban) {
+                        <p class="font-mono text-[10px] truncate"><span class="font-sans font-bold text-slate-500">{{ regionProfile.isUS() ? 'Routing / IBAN:' : 'IBAN:' }}</span> {{ gw.iban }}</p>
+                      }
+                      @if (gw.raastId) {
+                        <p class="font-mono text-[10px] truncate"><span class="font-sans font-bold text-slate-500">{{ regionProfile.isPakistan() ? 'Raast:' : 'Handle:' }}</span> {{ gw.raastId }}</p>
+                      }
+                      @if (gw.tillId) {
+                        <p class="font-mono text-[10px] truncate"><span class="font-sans font-bold text-slate-500">Till ID:</span> {{ gw.tillId }}</p>
+                      }
+                      @if (gw.billerCode) {
+                        <p class="font-mono text-[10px] truncate"><span class="font-sans font-bold text-slate-500">Biller Code:</span> {{ gw.billerCode }}</p>
+                      }
+                      @if (gw.merchantId) {
+                        <p class="font-mono text-[10px] truncate"><span class="font-sans font-bold text-slate-500">Merchant Key:</span> {{ gw.merchantId }}</p>
+                      }
+                      @if (gw.hasMerchantSecret && isOwnerPortal) {
+                        <p class="font-mono text-[10px] text-emerald-700 truncate">API Secret: {{ gw.merchantSecretHint || '••••' }} (Encrypted)</p>
+                      }
+                      @for (cf of gw.customFields || []; track $index) {
+                        <p class="text-[10px] truncate"><span class="font-bold text-slate-500">{{ cf.label }}:</span> {{ cf.value }}</p>
+                      }
+                    } @else {
+                      <p class="text-[10px] text-slate-500 italic">
+                        {{ gw.category === 'cash_counter' ? 'Cash collected directly at Campus Fee Counter.' : 'Account or API key not set yet — click Edit.' }}
+                      </p>
                     }
                   </div>
 
@@ -27651,280 +27690,375 @@
     </div>
   }
 
-  <!-- 8B. OWNER ONLY: CONFIGURE / ADD PAKISTAN OR CUSTOM PAYMENT GATEWAY MODAL -->
+  <!-- 8B. OWNER ONLY: STEP-BY-STEP PAYMENT GATEWAY CONFIGURATION MODAL (Redesigned for Clarity) -->
   @if (isGatewayConfigModalOpen && isOwnerPortal) {
     <div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
       <div class="apple-card rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-hidden flex flex-col bg-white shadow-2xl">
-        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between shrink-0">
           <div>
-            <h3 class="font-black text-slate-900 text-base">{{ editingGateway ? 'Edit Regional / Custom Payment Gateway' : '+ Add New Regional or Custom Payment Gateway' }}</h3>
-            <p class="text-xs text-slate-500">School Owner Exclusive Control · Stripe, PayPal, ACH/SEPA, Raast, 1Bill, Banks &amp; Custom Merchant APIs</p>
+            <h3 class="font-black text-slate-900 text-base">{{ editingGateway ? 'Edit Payment Gateway: ' + editingGateway.displayName : 'Add Local or International Payment Gateway' }}</h3>
+            <p class="text-xs text-slate-500">Clean 4-step setup — fields automatically adapt to your selected country &amp; payment type.</p>
           </div>
-          <button type="button" (click)="closeGatewayConfigModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer">
+          <button type="button" (click)="closeGatewayConfigModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer">
             <lucide-icon [name]="'x'" class="w-5 h-5"></lucide-icon>
           </button>
         </div>
 
-        <div class="p-6 overflow-y-auto custom-scrollbar space-y-4 text-xs flex-1">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Provider Preset</label>
-              <select [(ngModel)]="gatewayConfigForm.providerKey" (ngModelChange)="onGatewayProviderPresetChange($event)"
-                [disabled]="!!editingGateway"
-                class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
-                <optgroup label="Global International (USA / Europe / GCC)">
-                  <option value="stripe">Stripe Cards &amp; Apple/Google Pay</option>
-                  <option value="paypal">PayPal &amp; Venmo</option>
-                  <option value="ach_sepa">ACH Direct Debit / SEPA IBAN</option>
-                  <option value="swift_wire">SWIFT / International Wire</option>
-                  <option value="mada_gcc">Mada / Apple Pay (GCC)</option>
-                </optgroup>
-                <optgroup label="International Country-Specific Local Rails">
-                  <option value="zelle_venmo_us">🇺🇸 Zelle / Venmo / Cash App (USA)</option>
-                  <option value="ach_us">🇺🇸 US Bank ACH / FedNow (USA)</option>
-                  <option value="faster_payments_uk">🇬🇧 Faster Payments / BACS (UK)</option>
-                  <option value="revolut_monzo_uk">🇬🇧 Revolut / Monzo Business (UK)</option>
-                  <option value="sepa_klarna_eu">🇪🇺 Klarna / iDEAL / SEPA Instant (EU)</option>
-                  <option value="interac_ca">🇨🇦 Interac e-Transfer (Canada)</option>
-                  <option value="payid_bpay_au">🇦🇺 PayID / NPP / BPAY (Australia)</option>
-                  <option value="stcpay_sa">🇸🇦 STC Pay / SADAD (Saudi Arabia)</option>
-                  <option value="tabby_uae">🇦🇪 Tabby / Telr / UAE Banks (UAE)</option>
-                  <option value="upi_razorpay_in">🇮🇳 UPI / Razorpay / PhonePe (India)</option>
-                  <option value="iyzico_tr">🇹🇷 Iyzico / Papara / FAST (Turkey)</option>
-                  <option value="paynow_sg">🇸🇬 PayNow / GrabPay (Singapore)</option>
-                  <option value="duitnow_my">🇲🇾 DuitNow QR / FPX (Malaysia)</option>
-                </optgroup>
-                <optgroup label="Pakistan Native Rails">
-                  <option value="raast">Raast Instant IBFT</option>
-                  <option value="jazzcash">JazzCash Merchant</option>
-                  <option value="easypaisa">Easypaisa Direct / QR</option>
-                  <option value="onebill">1Link / 1Bill / KuickPay</option>
-                  <option value="meezan_bank">Meezan Bank Ltd</option>
-                  <option value="hbl_bank">HBL Habib Bank</option>
-                  <option value="sadapay_nayapay">SadaPay / NayaPay</option>
-                  <option value="payfast">PayFast / Cards PK</option>
-                </optgroup>
-                <optgroup label="Custom / Counter">
-                  <option value="custom_local_country">+ Custom Local Gateway ({{ regionProfile.country().flag }} {{ regionProfile.country().code }})</option>
-                  <option value="cash_counter">School Cash Counter</option>
-                  <option value="custom">Custom Bank / Merchant (Any Country)</option>
-                </optgroup>
-              </select>
+        <div class="p-6 overflow-y-auto custom-scrollbar space-y-5 text-xs flex-1 bg-slate-50/40">
+          <!-- STEP 1: GATEWAY IDENTITY & COUNTRY RULE -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3.5 shadow-2xs">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center">1</span>
+              <span class="font-black text-slate-900 uppercase tracking-wider text-[11px]">Gateway Identity &amp; Country Visibility</span>
             </div>
-            <div class="sm:col-span-2">
-              <label class="block font-bold text-slate-700 mb-1">Gateway Display Name *</label>
-              <input type="text" [(ngModel)]="gatewayConfigForm.displayName" placeholder="e.g. Stripe / UK Faster Payments / Zelle / Custom Bank"
-                class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Country / Provider Template</label>
+                <select [(ngModel)]="gatewayConfigForm.providerKey" (ngModelChange)="onGatewayProviderPresetChange($event)"
+                  [disabled]="!!editingGateway"
+                  class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-900">
+                  <optgroup label="Custom Local Country / Global">
+                    <option value="custom_local_country">+ Custom Local Gateway ({{ regionProfile.country().flag }} {{ regionProfile.country().code }})</option>
+                    <option value="custom_intl">🌐 Custom International Gateway (Any Country)</option>
+                    <option value="custom">Custom Bank / Merchant (Any Country)</option>
+                    <option value="cash_counter">School Cash Counter</option>
+                  </optgroup>
+                  <optgroup label="Global International (Usable in Any Country)">
+                    <option value="stripe">Stripe Cards &amp; Apple/Google Pay</option>
+                    <option value="paypal">PayPal &amp; Venmo</option>
+                    <option value="wise_payoneer">Wise Business / Payoneer Global</option>
+                    <option value="adyen_checkout">Adyen / Checkout.com / 2Checkout</option>
+                    <option value="ach_sepa">ACH Direct Debit / SEPA IBAN</option>
+                    <option value="swift_wire">SWIFT / International Wire</option>
+                    <option value="mada_gcc">Mada / Apple Pay (GCC)</option>
+                  </optgroup>
+                  <optgroup label="International Country-Specific Local Rails">
+                    <option value="zelle_venmo_us">🇺🇸 Zelle / Venmo / Cash App (USA)</option>
+                    <option value="ach_us">🇺🇸 US Bank ACH / FedNow (USA)</option>
+                    <option value="faster_payments_uk">🇬🇧 Faster Payments / BACS (UK)</option>
+                    <option value="revolut_monzo_uk">🇬🇧 Revolut / Monzo Business (UK)</option>
+                    <option value="sepa_klarna_eu">🇪🇺 Klarna / iDEAL / SEPA Instant (EU)</option>
+                    <option value="interac_ca">🇨🇦 Interac e-Transfer (Canada)</option>
+                    <option value="payid_bpay_au">🇦🇺 PayID / NPP / BPAY (Australia)</option>
+                    <option value="stcpay_sa">🇸🇦 STC Pay / SADAD (Saudi Arabia)</option>
+                    <option value="tabby_uae">🇦🇪 Tabby / Telr / UAE Banks (UAE)</option>
+                    <option value="upi_razorpay_in">🇮🇳 UPI / Razorpay / PhonePe (India)</option>
+                    <option value="iyzico_tr">🇹🇷 Iyzico / Papara / FAST (Turkey)</option>
+                    <option value="paynow_sg">🇸🇬 PayNow / GrabPay (Singapore)</option>
+                    <option value="duitnow_my">🇲🇾 DuitNow QR / FPX (Malaysia)</option>
+                  </optgroup>
+                  <optgroup label="Pakistan Native Rails">
+                    <option value="raast">🇵🇰 Raast Instant IBFT</option>
+                    <option value="jazzcash">🇵🇰 JazzCash Merchant</option>
+                    <option value="easypaisa">🇵🇰 Easypaisa Direct / QR</option>
+                    <option value="onebill">🇵🇰 1Link / 1Bill / KuickPay</option>
+                    <option value="meezan_bank">🇵🇰 Meezan Bank Ltd</option>
+                    <option value="hbl_bank">🇵🇰 HBL Habib Bank</option>
+                    <option value="sadapay_nayapay">🇵🇰 SadaPay / NayaPay</option>
+                    <option value="payfast">🇵🇰 PayFast / Cards PK</option>
+                  </optgroup>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Display Name (Shown to Parents/Students) *</label>
+                <input type="text" [(ngModel)]="gatewayConfigForm.displayName" placeholder="e.g. Stripe Cards / Barclays UK / Meezan Bank"
+                  class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div class="sm:col-span-2">
+                <label class="block font-bold text-slate-700 mb-1">Where Should This Appear? (Auto-Hide Elsewhere)</label>
+                <select [(ngModel)]="gatewayConfigForm.regionScope" (ngModelChange)="onGatewayRegionScopeChange($event)"
+                  class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                  <optgroup label="Broad Regional &amp; Global Scopes">
+                    <option value="GLOBAL">🌍 Global (Visible Everywhere)</option>
+                    <option value="INTL">🌐 All International (Non-PK)</option>
+                    <option value="NORTH_AMERICA">🇺🇸🇨🇦 USA &amp; Canada</option>
+                    <option value="EU_UK">🇬🇧🇪🇺 UK &amp; Europe (GDPR/SEPA)</option>
+                    <option value="GCC">🇦🇪🇸🇦 GCC Middle East</option>
+                  </optgroup>
+                  <optgroup label="Specific Country Local Only">
+                    @for (c of allSupportedCountries; track c.code) {
+                      <option [value]="c.code">{{ c.flag }} {{ c.name }} ({{ c.code }} · {{ c.currencyCode }})</option>
+                    }
+                  </optgroup>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Currency</label>
+                <select [(ngModel)]="gatewayConfigForm.currency" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                  <option value="PKR">PKR</option>
+                  <option value="USD">USD</option>
+                  <option value="EUR">EUR</option>
+                  <option value="GBP">GBP</option>
+                  <option value="AED">AED</option>
+                  <option value="SAR">SAR</option>
+                  <option value="CAD">CAD</option>
+                  <option value="AUD">AUD</option>
+                  <option value="INR">INR</option>
+                  <option value="TRY">TRY</option>
+                  <option value="SGD">SGD</option>
+                  <option value="MYR">MYR</option>
+                  <option value="QAR">QAR</option>
+                  <option value="KWD">KWD</option>
+                  <option value="BHD">BHD</option>
+                  <option value="OMR">OMR</option>
+                  <option value="CHF">CHF</option>
+                  <option value="JPY">JPY</option>
+                  <option value="CNY">CNY</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Payment Type</label>
+                <select [(ngModel)]="gatewayConfigForm.category" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                  <option value="card_gateway">Card / Stripe / PayPal</option>
+                  <option value="bank_challan">Bank / ACH / SEPA</option>
+                  <option value="raast_ibft">Instant / Raast / Interac</option>
+                  <option value="mobile_wallet">Mobile Wallet / QR</option>
+                  <option value="1link_1bill">1Bill / PayCode</option>
+                  <option value="cash_counter">Cash Counter</option>
+                  <option value="custom">Custom Merchant</option>
+                </select>
+              </div>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Region / Country Auto-Visibility</label>
-              <select [(ngModel)]="gatewayConfigForm.regionScope" (ngModelChange)="onGatewayRegionScopeChange($event)"
-                class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
-                <optgroup label="Broad Regional &amp; Global Scopes">
-                  <option value="GLOBAL">🌍 Global (Visible Everywhere)</option>
-                  <option value="INTL">🌐 All International (Non-PK)</option>
-                  <option value="NORTH_AMERICA">🇺🇸🇨🇦 USA &amp; Canada</option>
-                  <option value="EU_UK">🇬🇧🇪🇺 UK &amp; Europe (GDPR/SEPA)</option>
-                  <option value="GCC">🇦🇪🇸🇦 GCC Middle East</option>
-                </optgroup>
-                <optgroup label="Specific Country Local Only (Auto-Hide Elsewhere)">
-                  @for (c of allSupportedCountries; track c.code) {
-                    <option [value]="c.code">{{ c.flag }} {{ c.name }} ({{ c.code }} · {{ c.currencyCode }})</option>
+          <!-- STEP 2: ACCOUNT / PAYMENT DETAILS (Context-Aware) -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-2xs">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center">2</span>
+              <span class="font-black text-slate-900 uppercase tracking-wider text-[11px]">
+                {{ gatewayConfigForm.category === 'cash_counter' ? 'Cash Counter Mode' : (gatewayConfigForm.category === 'card_gateway' ? 'Card Gateway &amp; Provider Details' : 'School Bank / Wallet Account Details') }}
+              </span>
+            </div>
+
+            @if (gatewayConfigForm.category === 'cash_counter') {
+              <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold text-[11px]">
+                Cash Counter mode requires no IBAN or online API keys. Students &amp; Parents are instructed to pay directly at the campus office desk.
+              </div>
+            } @else if (gatewayConfigForm.category === 'card_gateway') {
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Provider / Processor Name</label>
+                  <input type="text" [(ngModel)]="gatewayConfigForm.bankName" placeholder="e.g. Stripe Global / PayPal / Tabby / PayFast"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Account / Settlement Email or Title</label>
+                  <input type="text" [(ngModel)]="gatewayConfigForm.accountTitle" placeholder="e.g. School Treasury / finance@school.edu"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Merchant / Publishable Key</label>
+                  <input type="text" [(ngModel)]="gatewayConfigForm.merchantId" placeholder="pk_live_... or Client ID"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Merchant Secret / API Key (Vault Encrypted)</label>
+                  <input type="password" [(ngModel)]="gatewayConfigForm.merchantSecret" placeholder="Leave masked to keep existing"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                </div>
+              </div>
+            } @else {
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Account Beneficiary Title</label>
+                  <input type="text" [(ngModel)]="gatewayConfigForm.accountTitle" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Bank / Wallet Provider Name</label>
+                  <input type="text" [(ngModel)]="gatewayConfigForm.bankName" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">
+                    {{ gatewayConfigForm.category === 'mobile_wallet' ? 'Wallet / Phone / Account #' : 'Account Number' }}
+                  </label>
+                  <input type="text" [(ngModel)]="gatewayConfigForm.accountNumber" placeholder="Account # or Mobile Wallet"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">
+                    {{ gatewayConfigForm.category === 'mobile_wallet' ? 'Handle ID (Raast / Zelle / UPI / PayNow)' : 'IBAN / ABA Routing / Sort Code' }}
+                  </label>
+                  @if (gatewayConfigForm.category === 'mobile_wallet') {
+                    <input type="text" [(ngModel)]="gatewayConfigForm.raastId" placeholder="e.g. 0300... or pay@school.org"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                  } @else {
+                    <input type="text" [(ngModel)]="gatewayConfigForm.iban" placeholder="PK36... / GB29... / 021000021"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
                   }
-                </optgroup>
-              </select>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Gateway Currency</label>
-              <select [(ngModel)]="gatewayConfigForm.currency" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-                <option value="PKR">PKR (Pakistani Rupee)</option>
-                <option value="USD">USD (US Dollar)</option>
-                <option value="EUR">EUR (Euro)</option>
-                <option value="GBP">GBP (British Pound)</option>
-                <option value="AED">AED (UAE Dirham)</option>
-                <option value="SAR">SAR (Saudi Riyal)</option>
-                <option value="CAD">CAD (Canadian Dollar)</option>
-                <option value="AUD">AUD (Australian Dollar)</option>
-                <option value="INR">INR (Indian Rupee)</option>
-                <option value="TRY">TRY (Turkish Lira)</option>
-                <option value="SGD">SGD (Singapore Dollar)</option>
-                <option value="MYR">MYR (Malaysian Ringgit)</option>
-                <option value="QAR">QAR (Qatari Riyal)</option>
-                <option value="KWD">KWD (Kuwaiti Dinar)</option>
-                <option value="BHD">BHD (Bahraini Dinar)</option>
-                <option value="OMR">OMR (Omani Rial)</option>
-                <option value="CHF">CHF (Swiss Franc)</option>
-                <option value="JPY">JPY (Japanese Yen)</option>
-                <option value="CNY">CNY (Chinese Yuan)</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Tax / VAT Rate (%)</label>
-              <input type="number" [(ngModel)]="gatewayConfigForm.taxRate" placeholder="0" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Category</label>
-              <select [(ngModel)]="gatewayConfigForm.category" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
-                <option value="raast_ibft">Raast / Instant Bank</option>
-                <option value="mobile_wallet">Mobile Wallet</option>
-                <option value="1link_1bill">1Link / 1Bill / Biller</option>
-                <option value="bank_challan">Bank / ACH / SEPA / Wire</option>
-                <option value="card_gateway">Debit / Credit Card / Stripe / PayPal</option>
-                <option value="cash_counter">Cash Counter</option>
-                <option value="custom">Custom Merchant</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Verification Mode</label>
-              <select [(ngModel)]="gatewayConfigForm.verificationMode" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
-                <option value="slip_review">Slip / Reference Review</option>
-                <option value="auto_instant">Auto Instant Settlement (API)</option>
-                <option value="counter_cash">Counter Cash Receipt</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Sort Priority</label>
-              <input type="number" [(ngModel)]="gatewayConfigForm.sortOrder" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Account Title / School Beneficiary</label>
-              <input type="text" [(ngModel)]="gatewayConfigForm.accountTitle" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Bank / Provider Name</label>
-              <input type="text" [(ngModel)]="gatewayConfigForm.bankName" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Account # / Wallet #</label>
-              <input type="text" [(ngModel)]="gatewayConfigForm.accountNumber" placeholder="Account # or Mobile Wallet" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">IBAN / ABA Routing / SWIFT</label>
-              <input type="text" [(ngModel)]="gatewayConfigForm.iban" placeholder="PK36... / GB29... / 021000021" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Raast ID / Payment Handle</label>
-              <input type="text" [(ngModel)]="gatewayConfigForm.raastId" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Branch / Sort / BIC Code</label>
-              <input type="text" [(ngModel)]="gatewayConfigForm.branchCode" placeholder="e.g. 0102 or CHASUS33" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Till / Terminal ID</label>
-              <input type="text" [(ngModel)]="gatewayConfigForm.tillId" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Biller Prefix (1Bill / PayCode)</label>
-              <input type="text" [(ngModel)]="gatewayConfigForm.billerCode" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-          </div>
-
-          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-            <h4 class="font-black text-slate-800 text-[11px] uppercase tracking-wider">Merchant API Credentials (Encrypted via Vault)</h4>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Merchant / Publishable Key</label>
-                <input type="text" [(ngModel)]="gatewayConfigForm.merchantId" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Merchant Secret / API Key</label>
-                <input type="password" [(ngModel)]="gatewayConfigForm.merchantSecret" placeholder="Leave masked to keep existing" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Integrity Salt / Webhook Secret</label>
-                <input type="password" [(ngModel)]="gatewayConfigForm.integritySalt" placeholder="Encrypted at rest" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-              </div>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Webhook / Callback URL</label>
-              <input type="text" [(ngModel)]="gatewayConfigForm.webhookUrl" placeholder="https://..." class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono">
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Surcharge Type</label>
-              <select [(ngModel)]="gatewayConfigForm.feeType" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
-                <option value="none">No Surcharge (0)</option>
-                <option value="fixed">Fixed ({{ gatewayConfigForm.currency || activeCurrencyCode }})</option>
-                <option value="percent">Percentage (%)</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Surcharge Value</label>
-              <input type="number" [(ngModel)]="gatewayConfigForm.feeValue" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Campus Branch Scope</label>
-              <select [(ngModel)]="gatewayConfigForm.branchId" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
-                <option value="ALL">All Campus Branches</option>
-                @for (br of schoolBranchRecords; track br.id) {
-                  <option [value]="br.id">{{ br.name }}</option>
+                </div>
+                @if (gatewayConfigForm.category === '1link_1bill') {
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Biller Prefix (1Bill / PayCode)</label>
+                    <input type="text" [(ngModel)]="gatewayConfigForm.billerCode" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                  </div>
+                } @else if (gatewayConfigForm.category === 'mobile_wallet') {
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Till / Terminal ID (Optional)</label>
+                    <input type="text" [(ngModel)]="gatewayConfigForm.tillId" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                  </div>
+                } @else {
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Branch / SWIFT / BIC Code (Optional)</label>
+                    <input type="text" [(ngModel)]="gatewayConfigForm.branchCode" placeholder="e.g. 0102 or CHASUS33"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                  </div>
                 }
-              </select>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Academic Wing Scope</label>
-              <select [(ngModel)]="gatewayConfigForm.wingId" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
-                <option value="ALL">All Wings</option>
-                @for (wg of schoolWingRecords; track wg.id) {
-                  <option [value]="wg.id">{{ wg.name }}</option>
-                }
-              </select>
-            </div>
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="block font-bold text-slate-700">Allowed Portals (Who can see &amp; use this gateway)</label>
-            <div class="flex items-center gap-3 flex-wrap">
-              @for (pRole of ['owner', 'principal', 'accountant', 'student', 'parent']; track pRole) {
-                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-bold capitalize">
-                  <input type="checkbox" [checked]="gatewayConfigForm.allowedPortals?.includes(pRole)" (change)="toggleGatewayAllowedPortal(pRole)" class="accent-indigo-600">
-                  <span>{{ pRole }}</span>
-                </label>
-              }
-            </div>
-          </div>
-
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Payment Instructions Shown to Students &amp; Parents</label>
-            <textarea [(ngModel)]="gatewayConfigForm.instructions" rows="2" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-medium"></textarea>
-          </div>
-
-          <!-- Owner Custom Key/Value Fields -->
-          <div class="space-y-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">
-            <div class="flex items-center justify-between">
-              <span class="font-black text-slate-800 text-[11px] uppercase">Custom Gateway Fields (e.g. Branch Address, Support WhatsApp)</span>
-              <button type="button" (click)="addGatewayCustomFieldRow()" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold text-[10px] cursor-pointer">+ Add Field</button>
-            </div>
-            @for (cf of gatewayConfigForm.customFields || []; track $index) {
-              <div class="grid grid-cols-12 gap-2 items-center">
-                <input type="text" [(ngModel)]="cf.label" placeholder="Field Label" class="col-span-5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
-                <input type="text" [(ngModel)]="cf.value" placeholder="Value" class="col-span-6 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-medium">
-                <button type="button" (click)="removeGatewayCustomFieldRow($index)" class="col-span-1 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-black cursor-pointer">×</button>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Instant Handle / Alternate ID (Optional)</label>
+                  @if (gatewayConfigForm.category === 'mobile_wallet') {
+                    <input type="text" [(ngModel)]="gatewayConfigForm.iban" placeholder="Linked IBAN (optional)"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                  } @else {
+                    <input type="text" [(ngModel)]="gatewayConfigForm.raastId" placeholder="Raast / Wire Handle (optional)"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                  }
+                </div>
               </div>
             }
           </div>
 
-          <div class="flex items-center gap-6 pt-1">
-            <label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
-              <input type="checkbox" [(ngModel)]="gatewayConfigForm.isEnabled" class="w-4 h-4 accent-emerald-600">
-              <span>Gateway Active &amp; Visible</span>
-            </label>
-            <label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
-              <input type="checkbox" [(ngModel)]="gatewayConfigForm.isDefault" class="w-4 h-4 accent-indigo-600">
-              <span>Set as Primary Default Gateway</span>
-            </label>
+          <!-- STEP 3: FEES, VERIFICATION & CAMPUS ACCESS -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3.5 shadow-2xs">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center">3</span>
+              <span class="font-black text-slate-900 uppercase tracking-wider text-[11px]">Verification, Extra Fees &amp; Campus Access</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Verification Mode</label>
+                <select [(ngModel)]="gatewayConfigForm.verificationMode" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                  <option value="slip_review">Slip / Ref Review</option>
+                  <option value="auto_instant">Instant API Auto</option>
+                  <option value="counter_cash">Counter Cash</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Extra Surcharge</label>
+                <select [(ngModel)]="gatewayConfigForm.feeType" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                  <option value="none">No Extra Fee (0)</option>
+                  <option value="fixed">Flat ({{ gatewayConfigForm.currency || activeCurrencyCode }})</option>
+                  <option value="percent">Percent (%)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Surcharge Value</label>
+                <input type="number" [(ngModel)]="gatewayConfigForm.feeValue" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Tax / VAT (%)</label>
+                <input type="number" [(ngModel)]="gatewayConfigForm.taxRate" placeholder="0" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Campus Branch Scope</label>
+                <select [(ngModel)]="gatewayConfigForm.branchId" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                  <option value="ALL">All Campus Branches</option>
+                  @for (br of schoolBranchRecords; track br.id) {
+                    <option [value]="br.id">{{ br.name }}</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Academic Wing Scope</label>
+                <select [(ngModel)]="gatewayConfigForm.wingId" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                  <option value="ALL">All Wings</option>
+                  @for (wg of schoolWingRecords; track wg.id) {
+                    <option [value]="wg.id">{{ wg.name }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="block font-bold text-slate-700">Who Can Use This Gateway?</label>
+              <div class="flex items-center gap-2 flex-wrap">
+                @for (pRole of ['owner', 'principal', 'accountant', 'student', 'parent']; track pRole) {
+                  <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer font-bold capitalize">
+                    <input type="checkbox" [checked]="gatewayConfigForm.allowedPortals?.includes(pRole)" (change)="toggleGatewayAllowedPortal(pRole)" class="accent-indigo-600">
+                    <span>{{ pRole }}</span>
+                  </label>
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- STEP 4: INSTRUCTIONS, STATUS & OPTIONAL ADVANCED API -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-2xs">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center">4</span>
+                <span class="font-black text-slate-900 uppercase tracking-wider text-[11px]">Instructions &amp; Activation</span>
+              </div>
+              <button type="button" (click)="showGatewayAdvancedFields = !showGatewayAdvancedFields"
+                class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] cursor-pointer">
+                {{ showGatewayAdvancedFields ? 'Hide Advanced API & Custom Fields' : '+ Show Webhook / API & Custom Fields' }}
+              </button>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Payment Instructions Shown to Students &amp; Parents</label>
+              <textarea [(ngModel)]="gatewayConfigForm.instructions" rows="2" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-medium"></textarea>
+            </div>
+
+            @if (showGatewayAdvancedFields) {
+              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Merchant ID / Key</label>
+                    <input type="text" [(ngModel)]="gatewayConfigForm.merchantId" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">API Secret (Vault)</label>
+                    <input type="password" [(ngModel)]="gatewayConfigForm.merchantSecret" placeholder="Leave masked to keep existing" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Webhook / Integrity Salt</label>
+                    <input type="password" [(ngModel)]="gatewayConfigForm.integritySalt" placeholder="Encrypted at rest" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div class="sm:col-span-2">
+                    <label class="block font-bold text-slate-700 mb-1">Webhook / Callback URL</label>
+                    <input type="text" [(ngModel)]="gatewayConfigForm.webhookUrl" placeholder="https://..." class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono">
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Sort Priority</label>
+                    <input type="number" [(ngModel)]="gatewayConfigForm.sortOrder" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                  </div>
+                </div>
+                <div class="space-y-2 pt-1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-black text-slate-800 text-[10px] uppercase">Custom Extra Fields (e.g. Support Desk, Branch Address)</span>
+                    <button type="button" (click)="addGatewayCustomFieldRow()" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold text-[10px] cursor-pointer">+ Add Field</button>
+                  </div>
+                  @for (cf of gatewayConfigForm.customFields || []; track $index) {
+                    <div class="grid grid-cols-12 gap-2 items-center">
+                      <input type="text" [(ngModel)]="cf.label" placeholder="Label" class="col-span-5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
+                      <input type="text" [(ngModel)]="cf.value" placeholder="Value" class="col-span-6 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-medium">
+                      <button type="button" (click)="removeGatewayCustomFieldRow($index)" class="col-span-1 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-black cursor-pointer">×</button>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            <div class="flex items-center gap-6 pt-1">
+              <label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                <input type="checkbox" [(ngModel)]="gatewayConfigForm.isEnabled" class="w-4 h-4 accent-emerald-600">
+                <span>Gateway Active &amp; Visible</span>
+              </label>
+              <label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                <input type="checkbox" [(ngModel)]="gatewayConfigForm.isDefault" class="w-4 h-4 accent-indigo-600">
+                <span>Set as Primary Default Gateway</span>
+              </label>
+            </div>
           </div>
         </div>
 
@@ -27938,84 +28072,112 @@
     </div>
   }
 
-  <!-- 8C. OWNER ONLY: PAYMENT GATEWAY GLOBAL SETTINGS MODAL -->
+  <!-- 8C. OWNER ONLY: PAYMENT GATEWAY GLOBAL SETTINGS MODAL (Redesigned for Clarity) -->
   @if (isGatewaySettingsModalOpen && isOwnerPortal) {
     <div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
       <div class="apple-card rounded-3xl max-w-xl w-full max-h-[92vh] overflow-hidden flex flex-col bg-white shadow-2xl">
-        <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between shrink-0">
           <div>
-            <h3 class="font-black text-slate-900 text-base">Owner Payment Gateway Settings &amp; Challan Policy</h3>
-            <p class="text-xs text-slate-500">Global controls governing Student/Parent online pay, 1Bill prefix, late fine &amp; receipt footer</p>
+            <h3 class="font-black text-slate-900 text-base">Payment Gateway Policy &amp; {{ regionTerms.voucherLabel }} Rules</h3>
+            <p class="text-xs text-slate-500">Control Student/Parent online pay, late fees, and receipt rules cleanly.</p>
           </div>
-          <button type="button" (click)="closeGatewaySettingsModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer">
+          <button type="button" (click)="closeGatewaySettingsModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer">
             <lucide-icon [name]="'x'" class="w-5 h-5"></lucide-icon>
           </button>
         </div>
 
-        <div class="p-6 overflow-y-auto custom-scrollbar space-y-4 text-xs flex-1">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Settlement Currency</label>
-              <input type="text" [(ngModel)]="gatewaySettingsForm.currency" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+        <div class="p-6 overflow-y-auto custom-scrollbar space-y-5 text-xs flex-1 bg-slate-50/40">
+          <!-- Section 1: Currency & Late Fees -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-2xs">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center">1</span>
+              <span class="font-black text-slate-900 uppercase tracking-wider text-[11px]">Currency, Biller &amp; Late Fee Policy</span>
             </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">1Bill / KuickPay Biller Prefix</label>
-              <input type="text" [(ngModel)]="gatewaySettingsForm.oneBillPrefix" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Late Fee Grace Days</label>
-              <input type="number" [(ngModel)]="gatewaySettingsForm.lateFeeGraceDays" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Late Fee Fine (PKR)</label>
-              <input type="number" [(ngModel)]="gatewaySettingsForm.lateFeeFinePkr" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Default Settlement Currency</label>
+                <select [(ngModel)]="gatewaySettingsForm.currency" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                  <option value="PKR">PKR (Pakistani Rupee)</option>
+                  <option value="USD">USD (US Dollar)</option>
+                  <option value="EUR">EUR (Euro)</option>
+                  <option value="GBP">GBP (British Pound)</option>
+                  <option value="AED">AED (UAE Dirham)</option>
+                  <option value="SAR">SAR (Saudi Riyal)</option>
+                  <option value="CAD">CAD (Canadian Dollar)</option>
+                  <option value="AUD">AUD (Australian Dollar)</option>
+                  <option value="INR">INR (Indian Rupee)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">{{ regionProfile.isPakistan() ? '1Bill / KuickPay Biller Prefix' : 'Invoice / PayCode Prefix' }}</label>
+                <input type="text" [(ngModel)]="gatewaySettingsForm.oneBillPrefix" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Late Fee Grace Days</label>
+                <input type="number" [(ngModel)]="gatewaySettingsForm.lateFeeGraceDays" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Late Fee Fine ({{ gatewaySettingsForm.currency || activeCurrencyCode }})</label>
+                <input type="number" [(ngModel)]="gatewaySettingsForm.lateFeeFinePkr" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+              </div>
             </div>
           </div>
 
-          <div class="space-y-2 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-            <label class="flex items-center justify-between cursor-pointer font-bold text-slate-800">
+          <!-- Section 2: Portal Permissions & Verification -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5 shadow-2xs">
+            <div class="flex items-center gap-2 pb-1">
+              <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center">2</span>
+              <span class="font-black text-slate-900 uppercase tracking-wider text-[11px]">Portal Checkout &amp; Auto-Settlement Rules</span>
+            </div>
+            <label class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between cursor-pointer font-bold text-slate-800">
               <span>Allow Online Fee Submission in Student Portal</span>
               <input type="checkbox" [(ngModel)]="gatewaySettingsForm.allowOnlineStudentPayment" class="w-4 h-4 accent-emerald-600">
             </label>
-            <label class="flex items-center justify-between cursor-pointer font-bold text-slate-800">
+            <label class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between cursor-pointer font-bold text-slate-800">
               <span>Allow Online Fee Submission in Parent Portal</span>
               <input type="checkbox" [(ngModel)]="gatewaySettingsForm.allowOnlineParentPayment" class="w-4 h-4 accent-emerald-600">
             </label>
-            <label class="flex items-center justify-between cursor-pointer font-bold text-slate-800">
+            <label class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between cursor-pointer font-bold text-slate-800">
               <span>Allow Partial / Installment Online Payments</span>
               <input type="checkbox" [(ngModel)]="gatewaySettingsForm.allowPartialOnlinePayment" class="w-4 h-4 accent-indigo-600">
             </label>
-            <label class="flex items-center justify-between cursor-pointer font-bold text-slate-800">
-              <span>Require Transaction / Slip Reference ID on Slip Review Channels</span>
+            <label class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between cursor-pointer font-bold text-slate-800">
+              <span>Require Transaction / Reference ID on Slip Review</span>
               <input type="checkbox" [(ngModel)]="gatewaySettingsForm.requireProofReference" class="w-4 h-4 accent-indigo-600">
             </label>
-            <label class="flex items-center justify-between cursor-pointer font-bold text-slate-800">
-              <span>Auto-Issue Paid Fee Receipt &amp; Reduce Bakaya on Verification</span>
+            <label class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between cursor-pointer font-bold text-slate-800">
+              <span>Auto-Issue Paid Receipt &amp; Reduce Balance on Verification</span>
               <input type="checkbox" [(ngModel)]="gatewaySettingsForm.autoIssueReceiptOnVerify" class="w-4 h-4 accent-emerald-600">
             </label>
-            <label class="flex items-center justify-between cursor-pointer font-bold text-slate-800">
+            <label class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between cursor-pointer font-bold text-slate-800">
               <span>Notify School Owner on Incoming Gateway Payments</span>
               <input type="checkbox" [(ngModel)]="gatewaySettingsForm.ownerNotifyOnPayment" class="w-4 h-4 accent-indigo-600">
             </label>
           </div>
 
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Official Challan &amp; Receipt Footer Note</label>
-            <textarea [(ngModel)]="gatewaySettingsForm.receiptFooterNote" rows="2" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-medium"></textarea>
-          </div>
-
-          <div class="space-y-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">
-            <div class="flex items-center justify-between">
-              <span class="font-black text-slate-800 text-[11px] uppercase">Custom Payment Policy Rules</span>
-              <button type="button" (click)="addGatewayPolicyRuleRow()" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold text-[10px] cursor-pointer">+ Add Policy</button>
+          <!-- Section 3: Footer & Custom Rules -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-2xs">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center">3</span>
+              <span class="font-black text-slate-900 uppercase tracking-wider text-[11px]">Receipt Footer &amp; Custom Rules</span>
             </div>
-            @for (pf of gatewaySettingsForm.customPolicyFields || []; track $index) {
-              <div class="grid grid-cols-12 gap-2 items-center">
-                <input type="text" [(ngModel)]="pf.label" placeholder="Rule Name" class="col-span-5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
-                <input type="text" [(ngModel)]="pf.value" placeholder="Policy Detail" class="col-span-6 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-medium">
-                <button type="button" (click)="removeGatewayPolicyRuleRow($index)" class="col-span-1 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-black cursor-pointer">×</button>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Official {{ regionTerms.voucherLabel }} &amp; Receipt Footer Note</label>
+              <textarea [(ngModel)]="gatewaySettingsForm.receiptFooterNote" rows="2" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-medium"></textarea>
+            </div>
+            <div class="space-y-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+              <div class="flex items-center justify-between">
+                <span class="font-black text-slate-800 text-[10px] uppercase">Custom Payment Policy Rules</span>
+                <button type="button" (click)="addGatewayPolicyRuleRow()" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold text-[10px] cursor-pointer">+ Add Policy</button>
               </div>
-            }
+              @for (pf of gatewaySettingsForm.customPolicyFields || []; track $index) {
+                <div class="grid grid-cols-12 gap-2 items-center">
+                  <input type="text" [(ngModel)]="pf.label" placeholder="Rule Name" class="col-span-5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
+                  <input type="text" [(ngModel)]="pf.value" placeholder="Policy Detail" class="col-span-6 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-medium">
+                  <button type="button" (click)="removeGatewayPolicyRuleRow($index)" class="col-span-1 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-black cursor-pointer">×</button>
+                </div>
+              }
+            </div>
           </div>
         </div>
 

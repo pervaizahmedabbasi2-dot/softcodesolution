@@ -221,77 +221,194 @@ export interface PkTransactionRecord {
         </div>
       }
 
-      <!-- GATEWAY SETTINGS TAB -->
+      <!-- GATEWAY SETTINGS TAB (Redesigned for Instant Clarity) -->
       @if (activeSubTab() === 'settings') {
-        <div class="p-5 space-y-5">
-          <!-- Policy Options -->
-          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-            <label class="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
-              <input type="checkbox" [checked]="policySettings().requireProofReference"
-                (change)="updatePolicyField('requireProofReference', $any($event.target).checked)" />
-              <span>Require TID / Reference #</span>
-            </label>
-            <label class="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
-              <input type="checkbox" [checked]="policySettings().autoVerifyDigitalSlips"
-                (change)="updatePolicyField('autoVerifyDigitalSlips', $any($event.target).checked)" />
-              <span>Auto-Verify Digital Slips</span>
-            </label>
-            <label class="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
-              <input type="checkbox" [checked]="policySettings().allowClientSelfPay"
-                (change)="updatePolicyField('allowClientSelfPay', $any($event.target).checked)" />
-              <span>Allow Client Self-Service Pay</span>
-            </label>
-            <div class="text-right">
-              <button type="button" (click)="openNewGatewayModal()"
-                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">
-                <mat-icon class="!text-[15px] !w-4 !h-4">add</mat-icon>
-                <span>Add Custom Channel</span>
-              </button>
+        <div class="p-5 space-y-6 bg-slate-50/40">
+          <!-- Section 1: Quick Collection Rules -->
+          <div class="rounded-2xl bg-white border border-slate-200/90 p-4 sm:p-5 space-y-3 shadow-2xs">
+            <div class="flex items-center justify-between flex-wrap gap-3">
+              <div>
+                <h4 class="text-sm font-black text-slate-900 flex items-center gap-2">
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-emerald-600">verified_user</mat-icon>
+                  <span>1. Payment Collection Rules ({{ region.country().flag }} {{ region.country().name }})</span>
+                </h4>
+                <p class="text-xs text-slate-500 mt-0.5">Choose how customers pay online and how receipts get verified.</p>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" (click)="openNewGatewayModal('custom_intl')"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer transition-colors">
+                  <mat-icon class="!text-[16px] !w-4 !h-4">public</mat-icon>
+                  <span>+ Add International Gateway</span>
+                </button>
+                <button type="button" (click)="openNewGatewayModal()"
+                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm cursor-pointer transition-colors">
+                  <mat-icon class="!text-[16px] !w-4 !h-4">add</mat-icon>
+                  <span>+ Add Local / Custom Channel</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-1">
+              <label class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white transition-colors flex items-start justify-between gap-3 cursor-pointer">
+                <div>
+                  <div class="font-bold text-slate-900">Require Reference / TID #</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">Payers must enter a transaction ID or slip code.</div>
+                </div>
+                <input type="checkbox" class="w-4 h-4 mt-0.5 accent-emerald-600 shrink-0"
+                  [checked]="policySettings().requireProofReference"
+                  (change)="updatePolicyField('requireProofReference', $any($event.target).checked)" />
+              </label>
+
+              <label class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white transition-colors flex items-start justify-between gap-3 cursor-pointer">
+                <div>
+                  <div class="font-bold text-slate-900">Auto-Verify Digital Slips</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">Automatically approve instant API or QR settlements.</div>
+                </div>
+                <input type="checkbox" class="w-4 h-4 mt-0.5 accent-emerald-600 shrink-0"
+                  [checked]="policySettings().autoVerifyDigitalSlips"
+                  (change)="updatePolicyField('autoVerifyDigitalSlips', $any($event.target).checked)" />
+              </label>
+
+              <label class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white transition-colors flex items-start justify-between gap-3 cursor-pointer">
+                <div>
+                  <div class="font-bold text-slate-900">Allow Customer Self-Pay</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">Let clients submit payment proofs online anytime.</div>
+                </div>
+                <input type="checkbox" class="w-4 h-4 mt-0.5 accent-emerald-600 shrink-0"
+                  [checked]="policySettings().allowClientSelfPay"
+                  (change)="updatePolicyField('allowClientSelfPay', $any($event.target).checked)" />
+              </label>
             </div>
           </div>
 
-          <!-- Gateway Config List -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            @for (gw of visibleGateways(); track gw.id) {
-              <div class="p-4 rounded-xl border border-slate-200 flex flex-col justify-between gap-3"
-                [class.bg-white]="gw.isEnabled" [class.bg-slate-50]="!gw.isEnabled" [class.opacity-70]="!gw.isEnabled">
-                <div class="flex items-start justify-between gap-3">
-                  <div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <h4 class="text-sm font-extrabold text-slate-900">{{ gw.displayName }}</h4>
-                      <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[9px] font-bold uppercase">{{ region.formatGatewayScopeLabel(gw.regionScope) }} · {{ gw.currency || region.currencyCode() }}</span>
-                      @if (gw.isDefault) {
-                        <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px] font-black uppercase">Default</span>
-                      }
-                    </div>
-                    <p class="text-[11px] text-slate-500 mt-0.5">{{ gw.bankName }} · {{ gw.accountTitle }}</p>
-                  </div>
-                  <button type="button" (click)="toggleGatewayEnabled(gw)"
-                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer"
-                    [class.bg-emerald-100]="gw.isEnabled" [class.text-emerald-800]="gw.isEnabled"
-                    [class.bg-slate-200]="!gw.isEnabled" [class.text-slate-700]="!gw.isEnabled">
-                    {{ gw.isEnabled ? 'Enabled' : 'Disabled' }}
-                  </button>
+          @if (region.isInternational() && !hasCountryLocalChannel()) {
+            <div class="rounded-2xl bg-indigo-50/80 border border-indigo-200 p-4 flex items-center justify-between flex-wrap gap-3">
+              <div class="text-xs">
+                <div class="font-black text-indigo-950">
+                  {{ region.country().flag }} Add {{ region.country().name }}'s Local Default Payment Rail
                 </div>
-
-                <div class="text-[11px] font-mono text-slate-600 bg-slate-50 rounded-lg p-2.5 border border-slate-200/70 space-y-0.5">
-                  <div>A/C: {{ gw.accountNumber || '—' }} | {{ region.isPakistan() ? 'Raast' : 'Handle' }}: {{ gw.raastId || '—' }}</div>
-                  <div>IBAN/Routing: {{ gw.iban || '—' }} | Merchant/Biller: {{ gw.merchantId || gw.tillId || gw.billerCode || '—' }}</div>
-                  <div>Charges: {{ gw.feeType }} ({{ gw.feeValue }}) · Mode: {{ gw.verificationMode }}</div>
-                </div>
-
-                <div class="flex items-center justify-end gap-2">
-                  <button type="button" (click)="openEditGatewayModal(gw)"
-                    class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer">
-                    Configure Channel
-                  </button>
-                  <button type="button" (click)="deleteGateway(gw)"
-                    class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold cursor-pointer">
-                    Delete
-                  </button>
+                <div class="text-indigo-700 mt-0.5">
+                  International channels (Stripe, PayPal, ACH/SEPA) are active. Activate <strong>{{ recommendedLocalPreset().label }}</strong> as your local default too.
                 </div>
               </div>
-            }
+              <button type="button" (click)="activateRecommendedLocalGateway()" [disabled]="isSaving()"
+                class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer shrink-0 disabled:opacity-60">
+                + Activate {{ region.country().code }} Local Default
+              </button>
+            </div>
+          }
+
+          <!-- Section 2: Connected Payment Channels -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-3">
+              <div>
+                <h4 class="text-sm font-black text-slate-900">2. Active &amp; Configured Payment Channels</h4>
+                <p class="text-xs text-slate-500">
+                  Showing {{ filteredSettingsGateways().length }} channels
+                  {{ showAllRegions() ? 'across all countries' : 'for ' + region.country().name + ' (' + region.currencyCode() + ')' }}.
+                </p>
+              </div>
+              <div class="inline-flex items-center p-1 rounded-xl bg-white border border-slate-200 text-xs font-bold">
+                <button type="button" (click)="settingsFilter.set('all')"
+                  class="px-3 py-1 rounded-lg cursor-pointer transition-colors"
+                  [class.bg-slate-900]="settingsFilter() === 'all'" [class.text-white]="settingsFilter() === 'all'"
+                  [class.text-slate-600]="settingsFilter() !== 'all'">
+                  All ({{ visibleGateways().length }})
+                </button>
+                <button type="button" (click)="settingsFilter.set('enabled')"
+                  class="px-3 py-1 rounded-lg cursor-pointer transition-colors"
+                  [class.bg-emerald-600]="settingsFilter() === 'enabled'" [class.text-white]="settingsFilter() === 'enabled'"
+                  [class.text-slate-600]="settingsFilter() !== 'enabled'">
+                  Enabled ({{ enabledCount() }})
+                </button>
+                <button type="button" (click)="settingsFilter.set('disabled')"
+                  class="px-3 py-1 rounded-lg cursor-pointer transition-colors"
+                  [class.bg-slate-700]="settingsFilter() === 'disabled'" [class.text-white]="settingsFilter() === 'disabled'"
+                  [class.text-slate-600]="settingsFilter() !== 'disabled'">
+                  Disabled ({{ visibleGateways().length - enabledCount() }})
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              @for (gw of filteredSettingsGateways(); track gw.id) {
+                <div class="rounded-2xl border p-4 flex flex-col justify-between gap-3.5 transition-all"
+                  [class.bg-white]="gw.isEnabled" [class.border-slate-200]="gw.isEnabled" [class.shadow-2xs]="gw.isEnabled"
+                  [class.bg-slate-100/70]="!gw.isEnabled" [class.border-slate-200/70]="!gw.isEnabled" [class.opacity-75]="!gw.isEnabled">
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <h5 class="text-sm font-black text-slate-900">{{ gw.displayName }}</h5>
+                        @if (gw.isDefault) {
+                          <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase">Default</span>
+                        }
+                      </div>
+                      <p class="text-[11px] text-slate-500 mt-0.5 truncate">
+                        {{ gw.bankName || gatewayCategoryLabel(gw.category) }}
+                        @if (gw.accountTitle) { · {{ gw.accountTitle }} }
+                      </p>
+                      <div class="flex items-center gap-1.5 flex-wrap mt-2">
+                        <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">
+                          {{ region.formatGatewayScopeLabel(gw.regionScope) }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-mono font-bold">
+                          {{ gw.currency || region.currencyCode() }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[10px] font-bold">
+                          {{ gw.feeType === 'none' || !gw.feeValue ? '0 Fee' : (gw.feeType === 'percent' ? '+' + gw.feeValue + '% Fee' : '+' + (gw.currency || region.currencyCode()) + ' ' + gw.feeValue) }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                          {{ verificationModeLabel(gw.verificationMode) }}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button type="button" (click)="toggleGatewayEnabled(gw)"
+                      class="px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer shrink-0 transition-colors"
+                      [class.bg-emerald-600]="gw.isEnabled" [class.text-white]="gw.isEnabled"
+                      [class.bg-slate-200]="!gw.isEnabled" [class.text-slate-700]="!gw.isEnabled">
+                      {{ gw.isEnabled ? 'Enabled' : 'Disabled' }}
+                    </button>
+                  </div>
+
+                  <!-- Clean Populated-Only Details Box -->
+                  <div class="rounded-xl bg-slate-50 border border-slate-200/70 p-3 text-[11px] space-y-1">
+                    @if (gw.accountNumber || gw.iban || gw.raastId || gw.merchantId || gw.tillId || gw.billerCode) {
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+                        @if (gw.accountNumber) {
+                          <div class="truncate"><span class="text-slate-500 font-semibold">Account / Wallet:</span> <span class="font-mono font-bold text-slate-800">{{ gw.accountNumber }}</span></div>
+                        }
+                        @if (gw.raastId) {
+                          <div class="truncate"><span class="text-slate-500 font-semibold">{{ region.isPakistan() ? 'Raast ID:' : 'Pay Handle:' }}</span> <span class="font-mono font-bold text-slate-800">{{ gw.raastId }}</span></div>
+                        }
+                        @if (gw.iban) {
+                          <div class="truncate sm:col-span-2"><span class="text-slate-500 font-semibold">IBAN / Routing:</span> <span class="font-mono font-bold text-slate-800">{{ gw.iban }}</span></div>
+                        }
+                        @if (gw.merchantId || gw.tillId || gw.billerCode) {
+                          <div class="truncate sm:col-span-2"><span class="text-slate-500 font-semibold">Merchant / Code:</span> <span class="font-mono font-bold text-slate-800">{{ gw.merchantId || gw.tillId || gw.billerCode }}</span></div>
+                        }
+                      </div>
+                    } @else {
+                      <div class="text-slate-500 italic">
+                        {{ gw.category === 'cash_counter' ? 'Direct cash collection at counter — no account number required.' : 'Account / API key not added yet — click Edit Setup to configure.' }}
+                      </div>
+                    }
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                    <button type="button" (click)="openEditGatewayModal(gw)"
+                      class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1.5">
+                      <mat-icon class="!text-[14px] !w-3.5 !h-3.5">edit</mat-icon>
+                      <span>Edit Setup</span>
+                    </button>
+                    <button type="button" (click)="deleteGateway(gw)"
+                      class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold cursor-pointer">
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
           </div>
         </div>
       }
@@ -459,180 +576,307 @@ export interface PkTransactionRecord {
         </div>
       }
 
-      <!-- MODAL: EDIT / ADD GATEWAY -->
+      <!-- MODAL: STEP-BY-STEP PAYMENT CHANNEL SETUP (Redesigned for Clarity) -->
       @if (editingGateway(); as egw) {
-        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm">
-          <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 class="text-base font-extrabold text-slate-900">{{ egw.id ? 'Configure Channel: ' + egw.displayName : 'Add Custom Regional / International Channel' }}</h3>
-              <button type="button" (click)="editingGateway.set(null)" class="text-slate-400 hover:text-slate-700">
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm">
+          <div class="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+            <!-- Header -->
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70 shrink-0">
+              <div>
+                <h3 class="text-base font-black text-slate-900">
+                  {{ egw.id ? 'Edit Channel: ' + egw.displayName : 'Add Local or International Payment Channel' }}
+                </h3>
+                <p class="text-xs text-slate-500">Simple 3-step setup — only relevant payment fields are shown.</p>
+              </div>
+              <button type="button" (click)="editingGateway.set(null)" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer">
                 <mat-icon>close</mat-icon>
               </button>
             </div>
 
-            <div class="space-y-3 text-xs">
-              @if (!egw.id) {
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Country / Provider Quick Preset</label>
-                  <select [value]="egw.providerKey || 'custom'"
-                    (change)="applyProviderPreset($any($event.target).value)"
-                    class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 font-bold">
-                    <optgroup label="Custom Local Country / Global">
-                      <option value="custom">+ Custom Payment Gateway ({{ region.country().flag }} {{ region.country().name }})</option>
-                      <option value="custom_local_country">Local Country Bank / Wallet ({{ region.country().flag }} {{ region.country().code }})</option>
-                    </optgroup>
-                    <optgroup label="Global International">
-                      <option value="stripe">Stripe Cards &amp; Apple/Google Pay</option>
-                      <option value="paypal">PayPal &amp; Venmo</option>
-                      <option value="ach_sepa">ACH Direct Debit / SEPA IBAN</option>
-                      <option value="swift_wire">SWIFT / International Wire</option>
-                    </optgroup>
-                    <optgroup label="International Country-Specific Local Rails">
-                      <option value="zelle_venmo_us">🇺🇸 Zelle / Venmo / Cash App (USA)</option>
-                      <option value="ach_us">🇺🇸 US Bank ACH / FedNow (USA)</option>
-                      <option value="faster_payments_uk">🇬🇧 Faster Payments / BACS (UK)</option>
-                      <option value="revolut_monzo_uk">🇬🇧 Revolut / Monzo Business (UK)</option>
-                      <option value="sepa_klarna_eu">🇪🇺 Klarna / iDEAL / SEPA Instant (EU)</option>
-                      <option value="interac_ca">🇨🇦 Interac e-Transfer (Canada)</option>
-                      <option value="payid_bpay_au">🇦🇺 PayID / NPP / BPAY (Australia)</option>
-                      <option value="stcpay_sa">🇸🇦 STC Pay / SADAD (Saudi Arabia)</option>
-                      <option value="tabby_uae">🇦🇪 Tabby / Telr / UAE Banks (UAE)</option>
-                      <option value="upi_razorpay_in">🇮🇳 UPI / Razorpay / PhonePe (India)</option>
-                      <option value="iyzico_tr">🇹🇷 Iyzico / Papara / FAST (Turkey)</option>
-                      <option value="paynow_sg">🇸🇬 PayNow / GrabPay (Singapore)</option>
-                      <option value="duitnow_my">🇲🇾 DuitNow QR / FPX (Malaysia)</option>
-                    </optgroup>
-                    <optgroup label="Pakistan Native">
-                      <option value="raast">🇵🇰 Raast Instant IBFT</option>
-                      <option value="jazzcash">🇵🇰 JazzCash Merchant</option>
-                      <option value="easypaisa">🇵🇰 Easypaisa Direct / QR</option>
-                      <option value="onebill">🇵🇰 1Link / 1Bill</option>
-                    </optgroup>
-                  </select>
+            <!-- Body -->
+            <div class="p-6 overflow-y-auto space-y-5 text-xs flex-1">
+              <!-- STEP 1: TYPE, PRESET & COUNTRY -->
+              <div class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-3.5">
+                <div class="flex items-center gap-2">
+                  <span class="w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-black flex items-center justify-center">1</span>
+                  <span class="font-black text-slate-900 uppercase tracking-wider text-[11px]">Channel Type &amp; Country</span>
                 </div>
-              }
-              <div class="grid grid-cols-2 gap-3">
+
+                @if (!egw.id) {
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Quick Start Template (Pick Country or Custom)</label>
+                    <select [value]="egw.providerKey || 'custom'"
+                      (change)="applyProviderPreset($any($event.target).value)"
+                      class="w-full px-3 py-2.5 border border-slate-200 rounded-xl bg-white font-bold text-slate-900">
+                      <optgroup label="Custom Local Country / Global">
+                        <option value="custom">+ Custom Payment Gateway ({{ region.country().flag }} {{ region.country().name }})</option>
+                        <option value="custom_local_country">Local Country Bank / Wallet ({{ region.country().flag }} {{ region.country().code }})</option>
+                        <option value="custom_intl">🌐 Custom International Gateway (Visible in Any Country)</option>
+                      </optgroup>
+                      <optgroup label="Global International (Usable in Any Country)">
+                        <option value="stripe">Stripe Cards &amp; Apple/Google Pay</option>
+                        <option value="paypal">PayPal &amp; Venmo</option>
+                        <option value="wise_payoneer">Wise Business / Payoneer Global</option>
+                        <option value="adyen_checkout">Adyen / Checkout.com / 2Checkout</option>
+                        <option value="ach_sepa">ACH Direct Debit / SEPA IBAN</option>
+                        <option value="swift_wire">SWIFT / International Wire</option>
+                      </optgroup>
+                      <optgroup label="International Country-Specific Local Rails">
+                        <option value="zelle_venmo_us">🇺🇸 Zelle / Venmo / Cash App (USA)</option>
+                        <option value="ach_us">🇺🇸 US Bank ACH / FedNow (USA)</option>
+                        <option value="faster_payments_uk">🇬🇧 Faster Payments / BACS (UK)</option>
+                        <option value="revolut_monzo_uk">🇬🇧 Revolut / Monzo Business (UK)</option>
+                        <option value="sepa_klarna_eu">🇪🇺 Klarna / iDEAL / SEPA Instant (EU)</option>
+                        <option value="interac_ca">🇨🇦 Interac e-Transfer (Canada)</option>
+                        <option value="payid_bpay_au">🇦🇺 PayID / NPP / BPAY (Australia)</option>
+                        <option value="stcpay_sa">🇸🇦 STC Pay / SADAD (Saudi Arabia)</option>
+                        <option value="tabby_uae">🇦🇪 Tabby / Telr / UAE Banks (UAE)</option>
+                        <option value="upi_razorpay_in">🇮🇳 UPI / Razorpay / PhonePe (India)</option>
+                        <option value="iyzico_tr">🇹🇷 Iyzico / Papara / FAST (Turkey)</option>
+                        <option value="paynow_sg">🇸🇬 PayNow / GrabPay (Singapore)</option>
+                        <option value="duitnow_my">🇲🇾 DuitNow QR / FPX (Malaysia)</option>
+                      </optgroup>
+                      <optgroup label="Pakistan Native">
+                        <option value="raast">🇵🇰 Raast Instant IBFT</option>
+                        <option value="jazzcash">🇵🇰 JazzCash Merchant</option>
+                        <option value="easypaisa">🇵🇰 Easypaisa Direct / QR</option>
+                        <option value="onebill">🇵🇰 1Link / 1Bill</option>
+                      </optgroup>
+                    </select>
+                  </div>
+                }
+
+                <!-- Visual Category Pills -->
                 <div>
-                  <label class="block font-bold text-slate-700 mb-1">Display Name *</label>
-                  <input type="text" [value]="egw.displayName"
-                    (input)="patchEditingGateway('displayName', $any($event.target).value)"
-                    placeholder="e.g. Stripe / UK Faster Payments / Custom Bank"
-                    class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+                  <label class="block font-bold text-slate-700 mb-1.5">Payment Method Type</label>
+                  <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                    @for (catOpt of [
+                      { key: 'card_gateway', label: 'Card / API' },
+                      { key: 'bank_transfer', label: 'Bank / IBAN' },
+                      { key: 'mobile_wallet', label: 'Wallet / QR' },
+                      { key: 'biller', label: 'Biller / Code' },
+                      { key: 'cash_counter', label: 'Cash Desk' }
+                    ]; track catOpt.key) {
+                      <button type="button" (click)="patchEditingGateway('category', catOpt.key)"
+                        class="px-2.5 py-2 rounded-xl border text-[11px] font-bold cursor-pointer transition-colors"
+                        [class.bg-slate-900]="egw.category === catOpt.key"
+                        [class.text-white]="egw.category === catOpt.key"
+                        [class.border-slate-900]="egw.category === catOpt.key"
+                        [class.bg-white]="egw.category !== catOpt.key"
+                        [class.text-slate-700]="egw.category !== catOpt.key"
+                        [class.border-slate-200]="egw.category !== catOpt.key">
+                        {{ catOpt.label }}
+                      </button>
+                    }
+                  </div>
                 </div>
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Bank / Provider Name</label>
-                  <input type="text" [value]="egw.bankName"
-                    (input)="patchEditingGateway('bankName', $any($event.target).value)"
-                    class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Channel Name (Shown to Customers) *</label>
+                    <input type="text" [value]="egw.displayName"
+                      (input)="patchEditingGateway('displayName', $any($event.target).value)"
+                      placeholder="e.g. Stripe Cards, Barclays UK, Meezan Bank"
+                      class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Bank / Provider Name</label>
+                    <input type="text" [value]="egw.bankName"
+                      (input)="patchEditingGateway('bankName', $any($event.target).value)"
+                      placeholder="e.g. Stripe Inc., Barclays, JazzCash"
+                      class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Where Should This Appear? (Auto-Hide Elsewhere)</label>
+                    <select [value]="egw.regionScope || 'GLOBAL'"
+                      (change)="onModalRegionScopeChange($any($event.target).value)"
+                      class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-semibold">
+                      <optgroup label="Global &amp; Broad Regions">
+                        <option value="GLOBAL">🌍 Global (Visible Everywhere)</option>
+                        <option value="INTL">🌐 All International (Non-PK)</option>
+                        <option value="NORTH_AMERICA">🇺🇸🇨🇦 USA &amp; Canada</option>
+                        <option value="EU_UK">🇬🇧🇪🇺 Europe &amp; UK (GDPR/SEPA)</option>
+                        <option value="GCC">🇦🇪🇸🇦 GCC Middle East</option>
+                      </optgroup>
+                      <optgroup label="Specific Country Local Only">
+                        @for (c of loc.countries; track c.code) {
+                          <option [value]="c.code">{{ c.flag }} {{ c.name }} ({{ c.code }} · {{ c.currencyCode }})</option>
+                        }
+                      </optgroup>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Settlement Currency</label>
+                    <select [value]="egw.currency || region.currencyCode()"
+                      (change)="patchEditingGateway('currency', $any($event.target).value)"
+                      class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-mono font-semibold">
+                      <option value="PKR">PKR (Pakistani Rupee)</option>
+                      <option value="USD">USD (US Dollar)</option>
+                      <option value="EUR">EUR (Euro)</option>
+                      <option value="GBP">GBP (British Pound)</option>
+                      <option value="AED">AED (UAE Dirham)</option>
+                      <option value="SAR">SAR (Saudi Riyal)</option>
+                      <option value="CAD">CAD (Canadian Dollar)</option>
+                      <option value="AUD">AUD (Australian Dollar)</option>
+                      <option value="INR">INR (Indian Rupee)</option>
+                      <option value="TRY">TRY (Turkish Lira)</option>
+                      <option value="SGD">SGD (Singapore Dollar)</option>
+                      <option value="MYR">MYR (Malaysian Ringgit)</option>
+                      <option value="QAR">QAR (Qatari Riyal)</option>
+                      <option value="KWD">KWD (Kuwaiti Dinar)</option>
+                      <option value="BHD">BHD (Bahraini Dinar)</option>
+                      <option value="OMR">OMR (Omani Rial)</option>
+                      <option value="CHF">CHF (Swiss Franc)</option>
+                      <option value="JPY">JPY (Japanese Yen)</option>
+                      <option value="CNY">CNY (Chinese Yuan)</option>
+                    </select>
+                  </div>
                 </div>
               </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Region / Country Scope</label>
-                  <select [value]="egw.regionScope || 'GLOBAL'"
-                    (change)="onModalRegionScopeChange($any($event.target).value)"
-                    class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-semibold">
-                    <optgroup label="Global &amp; Broad Regions">
-                      <option value="GLOBAL">🌍 Global (Visible Everywhere)</option>
-                      <option value="INTL">🌐 All International (Non-PK)</option>
-                      <option value="NORTH_AMERICA">🇺🇸🇨🇦 USA &amp; Canada</option>
-                      <option value="EU_UK">🇬🇧🇪🇺 Europe &amp; UK (GDPR/SEPA)</option>
-                      <option value="GCC">🇦🇪🇸🇦 GCC Middle East</option>
-                    </optgroup>
-                    <optgroup label="Specific Country Local Only">
-                      @for (c of loc.countries; track c.code) {
-                        <option [value]="c.code">{{ c.flag }} {{ c.name }} ({{ c.code }} · {{ c.currencyCode }})</option>
-                      }
-                    </optgroup>
-                  </select>
+
+              <!-- STEP 2: ACCOUNT / API DETAILS (Context-Aware) -->
+              <div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                <div class="flex items-center gap-2">
+                  <span class="w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-black flex items-center justify-center">2</span>
+                  <span class="font-black text-slate-900 uppercase tracking-wider text-[11px]">
+                    {{ egw.category === 'cash_counter' ? 'Counter Collection' : (egw.category === 'card_gateway' ? 'API & Merchant Details' : 'Account / Wallet Details') }}
+                  </span>
                 </div>
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Settlement Currency</label>
-                  <select [value]="egw.currency || region.currencyCode()"
-                    (change)="patchEditingGateway('currency', $any($event.target).value)"
-                    class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-mono font-semibold">
-                    <option value="PKR">PKR (Pakistani Rupee)</option>
-                    <option value="USD">USD (US Dollar)</option>
-                    <option value="EUR">EUR (Euro)</option>
-                    <option value="GBP">GBP (British Pound)</option>
-                    <option value="AED">AED (UAE Dirham)</option>
-                    <option value="SAR">SAR (Saudi Riyal)</option>
-                    <option value="CAD">CAD (Canadian Dollar)</option>
-                    <option value="AUD">AUD (Australian Dollar)</option>
-                    <option value="INR">INR (Indian Rupee)</option>
-                    <option value="TRY">TRY (Turkish Lira)</option>
-                    <option value="SGD">SGD (Singapore Dollar)</option>
-                    <option value="MYR">MYR (Malaysian Ringgit)</option>
-                    <option value="QAR">QAR (Qatari Riyal)</option>
-                    <option value="KWD">KWD (Kuwaiti Dinar)</option>
-                    <option value="BHD">BHD (Bahraini Dinar)</option>
-                    <option value="OMR">OMR (Omani Rial)</option>
-                    <option value="CHF">CHF (Swiss Franc)</option>
-                    <option value="JPY">JPY (Japanese Yen)</option>
-                    <option value="CNY">CNY (Chinese Yuan)</option>
-                  </select>
-                </div>
+
+                @if (egw.category === 'cash_counter') {
+                  <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-medium">
+                    Customers pay cash directly at your front desk or billing counter. No bank account or API keys needed.
+                  </div>
+                } @else if (egw.category === 'card_gateway') {
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label class="block font-bold text-slate-700 mb-1">Merchant / Publishable Key</label>
+                      <input type="text" [value]="egw.merchantId"
+                        (input)="patchEditingGateway('merchantId', $any($event.target).value)"
+                        placeholder="e.g. pk_live_... or PayPal Client ID"
+                        class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono" />
+                    </div>
+                    <div>
+                      <label class="block font-bold text-slate-700 mb-1">Settlement Account / Email</label>
+                      <input type="text" [value]="egw.accountNumber"
+                        (input)="patchEditingGateway('accountNumber', $any($event.target).value)"
+                        placeholder="e.g. billing@company.com"
+                        class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono" />
+                    </div>
+                  </div>
+                } @else {
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label class="block font-bold text-slate-700 mb-1">Account / Beneficiary Title</label>
+                      <input type="text" [value]="egw.accountTitle"
+                        (input)="patchEditingGateway('accountTitle', $any($event.target).value)"
+                        placeholder="e.g. SoftCode Enterprise Ltd"
+                        class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+                    </div>
+                    <div>
+                      <label class="block font-bold text-slate-700 mb-1">
+                        {{ egw.category === 'mobile_wallet' ? 'Wallet Phone / Account #' : 'Account Number' }}
+                      </label>
+                      <input type="text" [value]="egw.accountNumber"
+                        (input)="patchEditingGateway('accountNumber', $any($event.target).value)"
+                        placeholder="Account or Mobile Wallet #"
+                        class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono" />
+                    </div>
+                    <div>
+                      <label class="block font-bold text-slate-700 mb-1">
+                        {{ egw.category === 'mobile_wallet' ? 'Payment Handle (Raast / Zelle / UPI / PayNow)' : 'IBAN / ABA Routing / Sort Code' }}
+                      </label>
+                      <input type="text"
+                        [value]="egw.category === 'mobile_wallet' ? egw.raastId : egw.iban"
+                        (input)="patchEditingGateway(egw.category === 'mobile_wallet' ? 'raastId' : 'iban', $any($event.target).value)"
+                        [placeholder]="egw.category === 'mobile_wallet' ? 'e.g. pay@business.com or 0300...' : 'e.g. GB29... / PK36... / 021000021'"
+                        class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono" />
+                    </div>
+                    <div>
+                      <label class="block font-bold text-slate-700 mb-1">
+                        {{ egw.category === 'biller' ? 'Biller Prefix / PayCode' : (egw.category === 'mobile_wallet' ? 'Till / Merchant ID (Optional)' : 'SWIFT / BIC / Branch Code') }}
+                      </label>
+                      <input type="text"
+                        [value]="egw.category === 'biller' ? egw.billerCode : (egw.category === 'mobile_wallet' ? (egw.merchantId || egw.tillId) : egw.branchCode)"
+                        (input)="patchEditingGateway(egw.category === 'biller' ? 'billerCode' : (egw.category === 'mobile_wallet' ? 'merchantId' : 'branchCode'), $any($event.target).value)"
+                        placeholder="Optional reference code"
+                        class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono" />
+                    </div>
+                  </div>
+                }
               </div>
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Account Title</label>
-                  <input type="text" [value]="egw.accountTitle"
-                    (input)="patchEditingGateway('accountTitle', $any($event.target).value)"
-                    class="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+
+              <!-- STEP 3: FEES, VERIFICATION & INSTRUCTIONS -->
+              <div class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+                <div class="flex items-center gap-2">
+                  <span class="w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-black flex items-center justify-center">3</span>
+                  <span class="font-black text-slate-900 uppercase tracking-wider text-[11px]">Charges, Verification &amp; Instructions</span>
                 </div>
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Account / Wallet / Merchant #</label>
-                  <input type="text" [value]="egw.accountNumber"
-                    (input)="patchEditingGateway('accountNumber', $any($event.target).value)"
-                    class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono" />
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Verification Method</label>
+                    <select [value]="egw.verificationMode"
+                      (change)="patchEditingGateway('verificationMode', $any($event.target).value)"
+                      class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-semibold">
+                      <option value="slip_review">Manual Slip / Ref Review</option>
+                      <option value="auto_instant">Instant API Settlement</option>
+                      <option value="counter_cash">Counter Cash Receipt</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Extra Fee / Surcharge</label>
+                    <select [value]="egw.feeType"
+                      (change)="patchEditingGateway('feeType', $any($event.target).value)"
+                      class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
+                      <option value="none">No Extra Fee (0)</option>
+                      <option value="percent">Percentage (%)</option>
+                      <option value="fixed">Flat ({{ egw.currency || region.currencyCode() }})</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-700 mb-1">Fee Amount</label>
+                    <input type="number" [value]="egw.feeValue"
+                      (input)="patchEditingGateway('feeValue', +$any($event.target).value)"
+                      class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono bg-white" />
+                  </div>
                 </div>
-              </div>
-              <div class="grid grid-cols-2 gap-3">
+
                 <div>
-                  <label class="block font-bold text-slate-700 mb-1">IBAN / Routing / ACH</label>
-                  <input type="text" [value]="egw.iban"
-                    (input)="patchEditingGateway('iban', $any($event.target).value)"
-                    class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono" />
+                  <label class="block font-bold text-slate-700 mb-1">Instructions Shown to Customers</label>
+                  <textarea rows="2" [value]="egw.instructions"
+                    (input)="patchEditingGateway('instructions', $any($event.target).value)"
+                    placeholder="Simple steps for your customer to complete payment..."
+                    class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white"></textarea>
                 </div>
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Raast / Wire / Handle ID</label>
-                  <input type="text" [value]="egw.raastId"
-                    (input)="patchEditingGateway('raastId', $any($event.target).value)"
-                    class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono" />
-                </div>
-              </div>
-              <div class="grid grid-cols-3 gap-3">
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Merchant / Till ID</label>
-                  <input type="text" [value]="egw.merchantId || egw.tillId"
-                    (input)="patchEditingGateway('merchantId', $any($event.target).value)"
-                    class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono" />
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Fee Type</label>
-                  <select [value]="egw.feeType"
-                    (change)="patchEditingGateway('feeType', $any($event.target).value)"
-                    class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white">
-                    <option value="none">None (0 Fee)</option>
-                    <option value="percent">Percent (%)</option>
-                    <option value="fixed">Fixed ({{ egw.currency || region.currencyCode() }})</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-700 mb-1">Fee Value</label>
-                  <input type="number" [value]="egw.feeValue"
-                    (input)="patchEditingGateway('feeValue', +$any($event.target).value)"
-                    class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono" />
+
+                <div class="flex items-center gap-6 pt-1">
+                  <label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                    <input type="checkbox" class="w-4 h-4 accent-emerald-600"
+                      [checked]="egw.isEnabled"
+                      (change)="patchEditingGateway('isEnabled', $any($event.target).checked)" />
+                    <span>Channel Active</span>
+                  </label>
+                  <label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+                    <input type="checkbox" class="w-4 h-4 accent-indigo-600"
+                      [checked]="egw.isDefault"
+                      (change)="patchEditingGateway('isDefault', $any($event.target).checked)" />
+                    <span>Set as Default</span>
+                  </label>
                 </div>
               </div>
             </div>
 
-            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+            <!-- Footer -->
+            <div class="px-6 py-4 bg-white border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
               <button type="button" (click)="editingGateway.set(null)"
-                class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Cancel</button>
+                class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer">Cancel</button>
               <button type="button" (click)="saveEditingGateway()" [disabled]="isSaving()"
-                class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
-                Save Channel Settings
+                class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">
+                {{ isSaving() ? 'Saving...' : 'Save Payment Channel' }}
               </button>
             </div>
           </div>
@@ -654,6 +898,7 @@ export class PkPaymentGatewayHubComponent implements OnInit {
 
   readonly activeSubTab = signal<'ledger' | 'settings'>('ledger');
   readonly showAllRegions = signal<boolean>(false);
+  readonly settingsFilter = signal<'all' | 'enabled' | 'disabled'>('all');
   readonly gateways = signal<PkGatewayRecord[]>([]);
   readonly transactions = signal<PkTransactionRecord[]>([]);
   readonly policySettings = signal<any>({
@@ -691,12 +936,52 @@ export class PkPaymentGatewayHubComponent implements OnInit {
   readonly visibleGateways = computed(() =>
     this.gateways().filter((g) => this.region.gatewayMatchesRegion(g, this.showAllRegions()))
   );
+  readonly filteredSettingsGateways = computed(() => {
+    const f = this.settingsFilter();
+    return this.visibleGateways().filter((g) => (f === 'all' ? true : f === 'enabled' ? g.isEnabled : !g.isEnabled));
+  });
   readonly enabledGateways = computed(() => this.visibleGateways().filter((g) => g.isEnabled));
   readonly enabledCount = computed(() => this.enabledGateways().length);
   readonly selectedCollectGateway = computed(() => {
     const id = this.collectForm().gatewayId;
     return this.enabledGateways().find((g) => g.id === id) || this.enabledGateways()[0] || null;
   });
+  readonly recommendedLocalPreset = computed(() =>
+    this.region.getRecommendedLocalPresetForCountry(
+      this.region.country()?.code,
+      this.region.country()?.name,
+      this.region.currencyCode()
+    )
+  );
+  readonly hasCountryLocalChannel = computed(() => {
+    const code = String(this.region.country()?.code || 'PK').toUpperCase();
+    const recScope = this.recommendedLocalPreset().scope;
+    return this.gateways().some((g) => {
+      const s = String(g.regionScope || '').toUpperCase();
+      return s === code || (recScope !== 'GLOBAL' && recScope !== 'INTL' && s === recScope);
+    });
+  });
+
+  gatewayCategoryLabel(cat?: string): string {
+    switch (cat) {
+      case 'card_gateway': return 'Card / Online API';
+      case 'bank_transfer':
+      case 'bank_challan': return 'Bank Transfer / IBAN';
+      case 'mobile_wallet': return 'Mobile Wallet / QR';
+      case 'biller':
+      case '1link_1bill': return 'Biller / PayCode';
+      case 'cash_counter': return 'Cash Counter';
+      default: return 'Custom Channel';
+    }
+  }
+
+  verificationModeLabel(mode?: string): string {
+    switch (mode) {
+      case 'auto_instant': return 'Instant API';
+      case 'counter_cash': return 'Cash Receipt';
+      default: return 'Slip Review';
+    }
+  }
 
   async ngOnInit(): Promise<void> {
     await this.loadAll();
@@ -872,7 +1157,7 @@ export class PkPaymentGatewayHubComponent implements OnInit {
     this.editingGateway.set({ ...gw });
   }
 
-  openNewGatewayModal(): void {
+  openNewGatewayModal(presetKey?: string): void {
     const activeCountryCode = String(this.region.country()?.code || 'PK').toUpperCase();
     this.editingGateway.set({
       id: '',
@@ -897,6 +1182,20 @@ export class PkPaymentGatewayHubComponent implements OnInit {
       isEnabled: true,
       isDefault: false
     });
+    if (presetKey) {
+      this.applyProviderPreset(presetKey);
+    }
+  }
+
+  async activateRecommendedLocalGateway(): Promise<void> {
+    const rec = this.recommendedLocalPreset();
+    this.openNewGatewayModal(rec.providerKey);
+    const egw = this.editingGateway();
+    if (!egw) return;
+    if (!egw.displayName.trim()) {
+      this.patchEditingGateway('displayName', rec.label);
+    }
+    await this.saveEditingGateway();
   }
 
   onModalRegionScopeChange(scope: string): void {
@@ -917,11 +1216,16 @@ export class PkPaymentGatewayHubComponent implements OnInit {
     const activeCountryCode = String(this.region.country()?.code || 'PK').toUpperCase();
     const activeCountryName = String(this.region.country()?.name || 'Local Country');
     const cur = this.region.currencyCode();
+    // When user is in PK and explicitly attaches an international gateway, keep it GLOBAL so it is usable immediately in PK + everywhere else.
+    const intlAddScope = activeCountryCode === 'PK' ? 'GLOBAL' : 'INTL';
     const presets: Record<string, Partial<PkGatewayRecord>> = {
-      stripe: { displayName: 'Stripe Cards, Apple Pay & Google Pay', bankName: 'Stripe Global Inc.', category: 'card_gateway', regionScope: 'INTL', currency: cur === 'PKR' ? 'USD' : cur, verificationMode: 'auto_instant', feeType: 'percent', feeValue: 2.9, instructions: 'Pay securely via Visa, Mastercard, Apple Pay, or Google Pay.' },
-      paypal: { displayName: 'PayPal Checkout & Venmo', bankName: 'PayPal Holdings', category: 'card_gateway', regionScope: 'INTL', currency: cur === 'PKR' ? 'USD' : cur, verificationMode: 'auto_instant', feeType: 'percent', feeValue: 2.9, instructions: 'Pay via PayPal and enter Transaction ID.' },
-      ach_sepa: { displayName: 'ACH Direct Debit / SEPA Instant', bankName: 'Clearing House ACH / SEPA', category: 'bank_transfer', regionScope: 'INTL', currency: this.region.isEuUk() ? 'EUR' : 'USD', verificationMode: 'slip_review', instructions: 'Send ACH or SEPA IBAN transfer and attach reference.' },
-      swift_wire: { displayName: 'SWIFT / International Wire', bankName: 'SWIFT Wire Desk', category: 'bank_transfer', regionScope: 'GLOBAL', currency: cur, verificationMode: 'slip_review', instructions: 'Send SWIFT wire transfer and upload receipt.' },
+      stripe: { displayName: 'Stripe Cards, Apple Pay & Google Pay', bankName: 'Stripe Global Inc.', category: 'card_gateway', regionScope: intlAddScope, currency: cur === 'PKR' ? 'USD' : cur, verificationMode: 'auto_instant', feeType: 'percent', feeValue: 2.9, instructions: 'Pay securely via Visa, Mastercard, Apple Pay, or Google Pay.' },
+      paypal: { displayName: 'PayPal Checkout & Venmo', bankName: 'PayPal Holdings', category: 'card_gateway', regionScope: intlAddScope, currency: cur === 'PKR' ? 'USD' : cur, verificationMode: 'auto_instant', feeType: 'percent', feeValue: 2.9, instructions: 'Pay via PayPal and enter Transaction ID.' },
+      wise_payoneer: { displayName: 'Wise Business / Payoneer Global', bankName: 'Wise / Payoneer Multi-Currency', category: 'bank_transfer', regionScope: 'GLOBAL', currency: cur === 'PKR' ? 'USD' : cur, verificationMode: 'slip_review', instructions: 'Send USD/GBP/EUR via Wise or Payoneer receiving account and attach reference.' },
+      adyen_checkout: { displayName: 'Adyen / Checkout.com / 2Checkout', bankName: 'Global Card Processor', category: 'card_gateway', regionScope: 'GLOBAL', currency: cur === 'PKR' ? 'USD' : cur, verificationMode: 'auto_instant', feeType: 'percent', feeValue: 2.9, instructions: 'Pay online via international Visa, Mastercard, or Apple Pay.' },
+      ach_sepa: { displayName: 'ACH Direct Debit / SEPA Instant', bankName: 'Clearing House ACH / SEPA', category: 'bank_transfer', regionScope: intlAddScope, currency: this.region.isEuUk() ? 'EUR' : 'USD', verificationMode: 'slip_review', instructions: 'Send ACH or SEPA IBAN transfer and attach reference.' },
+      swift_wire: { displayName: 'SWIFT / International Wire', bankName: 'SWIFT Wire Desk', category: 'bank_transfer', regionScope: 'GLOBAL', currency: cur === 'PKR' ? 'USD' : cur, verificationMode: 'slip_review', instructions: 'Send SWIFT wire transfer and upload receipt.' },
+      custom_intl: { displayName: 'Custom International Payment Gateway', bankName: 'International Merchant', category: 'card_gateway', regionScope: 'GLOBAL', currency: cur === 'PKR' ? 'USD' : cur, verificationMode: 'auto_instant', instructions: 'Pay via international card or bank transfer and enter reference.' },
       zelle_venmo_us: { displayName: 'Zelle / Venmo / Cash App (USA)', bankName: 'Zelle / Venmo US', category: 'mobile_wallet', regionScope: 'US', currency: 'USD', verificationMode: 'slip_review', instructions: 'Send instant Zelle or Venmo transfer and enter confirmation ref.' },
       ach_us: { displayName: 'US Bank ACH / FedNow', bankName: 'US Clearing House', category: 'bank_transfer', regionScope: 'US', currency: 'USD', verificationMode: 'slip_review', instructions: 'Send ACH transfer using ABA Routing # & Account #.' },
       faster_payments_uk: { displayName: 'UK Faster Payments / BACS', bankName: 'UK Faster Payments', category: 'bank_transfer', regionScope: 'GB', currency: 'GBP', verificationMode: 'slip_review', instructions: 'Send GBP via Sort Code & Account Number and attach reference.' },

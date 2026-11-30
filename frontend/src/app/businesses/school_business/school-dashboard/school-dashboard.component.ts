@@ -17678,6 +17678,23 @@ INSTRUCTIONS:
     return this.scopedSchoolPaymentGateways.filter(gw => gw.isEnabled !== false);
   }
 
+  get recommendedSchoolLocalPreset(): { providerKey: string; label: string; scope: string } {
+    return this.regionProfile.getRecommendedLocalPresetForCountry(
+      this.regionProfile.country()?.code,
+      this.regionProfile.country()?.name,
+      this.activeCurrencyCode
+    );
+  }
+
+  get hasCountryLocalGateway(): boolean {
+    const code = String(this.regionProfile.country()?.code || 'PK').toUpperCase();
+    const recScope = this.recommendedSchoolLocalPreset.scope;
+    return (this.schoolPaymentGateways || []).some(gw => {
+      const s = String(gw.regionScope || '').toUpperCase();
+      return s === code || (recScope !== 'GLOBAL' && recScope !== 'INTL' && s === recScope);
+    });
+  }
+
   getEnabledGatewaysForPortal(portalRole: string): SchoolPaymentGateway[] {
     const strictRegional = portalRole === 'student' || portalRole === 'parent';
     return (this.schoolPaymentGateways || []).filter(gw => {
@@ -18730,6 +18747,7 @@ INSTRUCTIONS:
   onGatewayProviderPresetChange(providerKey: string): void {
     const activeCountryCode = String(this.regionProfile.country()?.code || 'PK').toUpperCase();
     const activeCountryName = String(this.regionProfile.country()?.name || 'Local Country');
+    const intlAddScope = activeCountryCode === 'PK' ? 'GLOBAL' : 'INTL';
     const presets: Record<string, Partial<SchoolPaymentGateway>> = {
       jazzcash: { displayName: 'JazzCash Merchant & Wallet', category: 'mobile_wallet', bankName: 'JazzCash Mobilink Microfinance', regionScope: 'PK', currency: 'PKR', verificationMode: 'slip_review', instructions: 'Open JazzCash App -> Till Pay or Send Money -> Enter 11-digit TID below.' },
       easypaisa: { displayName: 'Easypaisa Merchant & QR', category: 'mobile_wallet', bankName: 'Easypaisa Telenor Microfinance', regionScope: 'PK', currency: 'PKR', verificationMode: 'slip_review', instructions: 'Open Easypaisa App -> Send Money / QR Pay -> Submit TRX ID below.' },
@@ -18739,11 +18757,14 @@ INSTRUCTIONS:
       hbl_bank: { displayName: 'HBL (Habib Bank Limited)', category: 'bank_challan', bankName: 'Habib Bank Limited (HBL)', regionScope: 'PK', currency: 'PKR', branchCode: '0042', verificationMode: 'slip_review', instructions: 'Deposit challan at HBL Branch or pay via HBL Mobile / Konnect.' },
       sadapay_nayapay: { displayName: 'SadaPay / NayaPay Wallet', category: 'mobile_wallet', bankName: 'SadaPay / NayaPay PK', regionScope: 'PK', currency: 'PKR', verificationMode: 'slip_review', instructions: 'Send instant transfer via SadaPay or NayaPay and enter Transaction Ref.' },
       payfast: { displayName: 'PayFast / Visa & MasterCard PK', category: 'card_gateway', bankName: 'PayFast Pakistan', regionScope: 'PK', currency: 'PKR', verificationMode: 'auto_instant', instructions: 'Pay via Pakistani or International Visa / MasterCard / UnionPay Debit or Credit Card.' },
-      stripe: { displayName: 'Stripe Cards, Apple Pay & Google Pay', category: 'card_gateway', bankName: 'Stripe Global Inc.', regionScope: 'INTL', currency: this.activeCurrencyCode === 'PKR' ? 'USD' : this.activeCurrencyCode, verificationMode: 'auto_instant', feeType: 'percent', feeValue: 2.9, instructions: 'Pay securely via Visa, Mastercard, American Express, Apple Pay, or Google Pay.' },
-      paypal: { displayName: 'PayPal Checkout & Venmo / Pay Later', category: 'card_gateway', bankName: 'PayPal Holdings', regionScope: 'INTL', currency: this.activeCurrencyCode === 'PKR' ? 'USD' : this.activeCurrencyCode, verificationMode: 'auto_instant', feeType: 'percent', feeValue: 2.9, instructions: 'Pay using PayPal balance, debit/credit card, or Pay Later and enter Transaction ID.' },
-      ach_sepa: { displayName: 'ACH Direct Debit / SEPA Instant', category: 'bank_challan', bankName: 'Clearing House ACH / SEPA', regionScope: 'INTL', currency: this.regionProfile.isEuUk() ? 'EUR' : 'USD', verificationMode: 'slip_review', instructions: 'Initiate low-fee ACH (USA) or SEPA IBAN (Europe/UK) bank transfer and submit Trace / Reference ID.' },
-      swift_wire: { displayName: 'SWIFT / International Wire Transfer', category: 'bank_challan', bankName: 'SWIFT Wire Desk', regionScope: 'GLOBAL', currency: this.activeCurrencyCode, verificationMode: 'slip_review', instructions: 'Send international wire via SWIFT / BIC and upload wire confirmation receipt.' },
-      mada_gcc: { displayName: 'Mada / Apple Pay GCC', category: 'card_gateway', bankName: 'Saudi Payments Mada / GCC Net', regionScope: 'GCC', currency: this.activeCurrencyCode === 'SAR' ? 'SAR' : 'AED', verificationMode: 'auto_instant', instructions: 'Pay with Mada Debit, Benefit, KNET, or Apple Pay.' },
+      stripe: { displayName: 'Stripe Cards, Apple Pay & Google Pay', category: 'card_gateway', bankName: 'Stripe Global Inc.', regionScope: intlAddScope, currency: this.activeCurrencyCode === 'PKR' ? 'USD' : this.activeCurrencyCode, verificationMode: 'auto_instant', feeType: 'percent', feeValue: 2.9, instructions: 'Pay securely via Visa, Mastercard, American Express, Apple Pay, or Google Pay.' },
+      paypal: { displayName: 'PayPal Checkout & Venmo / Pay Later', category: 'card_gateway', bankName: 'PayPal Holdings', regionScope: intlAddScope, currency: this.activeCurrencyCode === 'PKR' ? 'USD' : this.activeCurrencyCode, verificationMode: 'auto_instant', feeType: 'percent', feeValue: 2.9, instructions: 'Pay using PayPal balance, debit/credit card, or Pay Later and enter Transaction ID.' },
+      wise_payoneer: { displayName: 'Wise Business / Payoneer Global', category: 'bank_challan', bankName: 'Wise / Payoneer Multi-Currency', regionScope: 'GLOBAL', currency: this.activeCurrencyCode === 'PKR' ? 'USD' : this.activeCurrencyCode, verificationMode: 'slip_review', instructions: 'Send USD/GBP/EUR via Wise or Payoneer receiving account and enter reference ID.' },
+      adyen_checkout: { displayName: 'Adyen / Checkout.com / 2Checkout', category: 'card_gateway', bankName: 'Global Card Processor', regionScope: 'GLOBAL', currency: this.activeCurrencyCode === 'PKR' ? 'USD' : this.activeCurrencyCode, verificationMode: 'auto_instant', feeType: 'percent', feeValue: 2.9, instructions: 'Pay online via international Visa, Mastercard, or Apple Pay.' },
+      ach_sepa: { displayName: 'ACH Direct Debit / SEPA Instant', category: 'bank_challan', bankName: 'Clearing House ACH / SEPA', regionScope: intlAddScope, currency: this.regionProfile.isEuUk() ? 'EUR' : 'USD', verificationMode: 'slip_review', instructions: 'Initiate low-fee ACH (USA) or SEPA IBAN (Europe/UK) bank transfer and submit Trace / Reference ID.' },
+      swift_wire: { displayName: 'SWIFT / International Wire Transfer', category: 'bank_challan', bankName: 'SWIFT Wire Desk', regionScope: 'GLOBAL', currency: this.activeCurrencyCode === 'PKR' ? 'USD' : this.activeCurrencyCode, verificationMode: 'slip_review', instructions: 'Send international wire via SWIFT / BIC and upload wire confirmation receipt.' },
+      custom_intl: { displayName: 'Custom International Payment Gateway', category: 'card_gateway', bankName: 'International Merchant', regionScope: 'GLOBAL', currency: this.activeCurrencyCode === 'PKR' ? 'USD' : this.activeCurrencyCode, verificationMode: 'auto_instant', instructions: 'Pay online via international card or wire gateway and enter confirmation ID.' },
+      mada_gcc: { displayName: 'Mada / Apple Pay GCC', category: 'card_gateway', bankName: 'Saudi Payments Mada / GCC Net', regionScope: activeCountryCode === 'PK' ? 'GLOBAL' : 'GCC', currency: this.activeCurrencyCode === 'SAR' ? 'SAR' : 'AED', verificationMode: 'auto_instant', instructions: 'Pay with Mada Debit, Benefit, KNET, or Apple Pay.' },
       zelle_venmo_us: { displayName: 'Zelle / Venmo / Cash App Business (USA)', category: 'mobile_wallet', bankName: 'Early Warning Zelle / Venmo US', regionScope: 'US', currency: 'USD', verificationMode: 'slip_review', instructions: 'Send instant Zelle or Venmo payment to the official school handle & enter Confirmation ID.' },
       ach_us: { displayName: 'US Bank ACH / FedNow Transfer', category: 'bank_challan', bankName: 'US Clearing House / FedNow', regionScope: 'US', currency: 'USD', verificationMode: 'slip_review', instructions: 'Send ACH or FedNow transfer using ABA Routing # & Account # and submit Trace ID.' },
       faster_payments_uk: { displayName: 'UK Faster Payments / BACS Bank', category: 'bank_challan', bankName: 'UK Faster Payments Service', regionScope: 'GB', currency: 'GBP', verificationMode: 'slip_review', instructions: 'Send GBP via UK Sort Code & Account Number (Faster Payments) and attach reference.' },
@@ -18781,7 +18802,29 @@ INSTRUCTIONS:
     }
   }
 
-  openGatewayConfigModal(gw?: SchoolPaymentGateway | null): void {
+  showGatewayAdvancedFields = false;
+
+  getGatewayCategoryLabel(cat?: string): string {
+    switch (cat) {
+      case 'card_gateway': return 'Card / Online API';
+      case 'bank_challan': return 'Bank / IBAN / ACH';
+      case 'raast_ibft': return 'Instant Bank / Interac';
+      case 'mobile_wallet': return 'Mobile Wallet / QR';
+      case '1link_1bill': return '1Bill / Biller Code';
+      case 'cash_counter': return 'Cash Desk';
+      default: return 'Custom Merchant';
+    }
+  }
+
+  getGatewayVerificationLabel(mode?: string): string {
+    switch (mode) {
+      case 'auto_instant': return 'Instant API';
+      case 'counter_cash': return 'Cash Counter';
+      default: return 'Slip Review';
+    }
+  }
+
+  openGatewayConfigModal(gw?: SchoolPaymentGateway | null, presetKey?: string): void {
     if (!this.isOwnerPortal) {
       this.showToast('Access Restricted: Only School Business Owner can configure or edit payment gateways.', 'warning');
       return;
@@ -18789,6 +18832,9 @@ INSTRUCTIONS:
     this.editingGateway = gw || null;
     const activeCountryCode = String(this.regionProfile.country()?.code || 'PK').toUpperCase();
     if (gw) {
+      this.showGatewayAdvancedFields = Boolean(
+        gw.merchantId || gw.hasMerchantSecret || gw.webhookUrl || (gw.customFields && gw.customFields.length > 0)
+      );
       this.gatewayConfigForm = {
         providerKey: gw.providerKey,
         displayName: gw.displayName,
@@ -18821,6 +18867,7 @@ INSTRUCTIONS:
         sortOrder: Number(gw.sortOrder || 50)
       };
     } else {
+      this.showGatewayAdvancedFields = false;
       this.gatewayConfigForm = {
         providerKey: 'custom',
         displayName: '',
@@ -18852,9 +18899,22 @@ INSTRUCTIONS:
         isDefault: false,
         sortOrder: (this.schoolPaymentGateways.length + 1) * 10
       };
+      if (presetKey) {
+        this.onGatewayProviderPresetChange(presetKey);
+      }
     }
     this.isGatewayConfigModalOpen = true;
     this.cdr.detectChanges();
+  }
+
+  async activateRecommendedSchoolLocalGateway(): Promise<void> {
+    if (!this.isOwnerPortal) return;
+    const rec = this.recommendedSchoolLocalPreset;
+    this.openGatewayConfigModal(null, rec.providerKey);
+    if (!String(this.gatewayConfigForm.displayName || '').trim()) {
+      this.gatewayConfigForm.displayName = rec.label;
+    }
+    await this.saveGatewayConfig();
   }
 
   closeGatewayConfigModal(): void {

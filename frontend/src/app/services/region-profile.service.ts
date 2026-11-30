@@ -309,6 +309,37 @@ export class RegionProfileService {
     return clean || 'PK';
   }
 
+  getRecommendedLocalPresetForCountry(
+    countryCode?: string | null,
+    countryName?: string | null,
+    currencyCode?: string | null
+  ): { providerKey: string; label: string; scope: string } {
+    const code = String(countryCode || this.country()?.code || 'PK').toUpperCase();
+    const name = String(countryName || this.country()?.name || 'Local Country');
+    const cur = String(currencyCode || this.currencyCode() || 'USD');
+    const map: Record<string, { providerKey: string; label: string; scope: string }> = {
+      PK: { providerKey: 'raast', label: 'Raast / JazzCash / Easypaisa (PK)', scope: 'PK' },
+      US: { providerKey: 'zelle_venmo_us', label: 'Zelle / Venmo & US Bank ACH (USD)', scope: 'US' },
+      CA: { providerKey: 'interac_ca', label: 'Interac e-Transfer (CAD)', scope: 'CA' },
+      GB: { providerKey: 'faster_payments_uk', label: 'UK Faster Payments / BACS (GBP)', scope: 'GB' },
+      AU: { providerKey: 'payid_bpay_au', label: 'PayID / NPP / BPAY (AUD)', scope: 'AU' },
+      SA: { providerKey: 'stcpay_sa', label: 'STC Pay / SADAD & Mada (SAR)', scope: 'SA' },
+      AE: { providerKey: 'tabby_uae', label: 'Tabby / Emirates NBD / UAE Banks (AED)', scope: 'AE' },
+      IN: { providerKey: 'upi_razorpay_in', label: 'UPI / Razorpay / PhonePe (INR)', scope: 'IN' },
+      TR: { providerKey: 'iyzico_tr', label: 'Iyzico / Papara / FAST (TRY)', scope: 'TR' },
+      SG: { providerKey: 'paynow_sg', label: 'PayNow / GrabPay (SGD)', scope: 'SG' },
+      MY: { providerKey: 'duitnow_my', label: 'DuitNow QR / FPX (MYR)', scope: 'MY' }
+    };
+    if (map[code]) return map[code];
+    if (EU_UK_COUNTRIES.has(code)) {
+      return { providerKey: 'sepa_klarna_eu', label: `${name} SEPA Instant / Klarna (${cur})`, scope: 'EU_UK' };
+    }
+    if (GCC_COUNTRIES.has(code)) {
+      return { providerKey: 'mada_gcc', label: `${name} GCC Local Bank / Mada (${cur})`, scope: 'GCC' };
+    }
+    return { providerKey: 'custom_local_country', label: `${name} Local Bank / Wallet (${cur})`, scope: code };
+  }
+
   /**
    * Converts percentage/numeric score (0-100) into US 4.0 GPA or UK/EU ECTS grade label
    */
