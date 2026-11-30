@@ -19,5 +19,5 @@ import { PasskeyManagerComponent } from '../../../../auth_security/passkey-manag
   styleUrl: '../../school-dashboard/school-dashboard-shared.css'
 })
 export class SchoolModalsSecondaryComponent {
-  @Input({ required: true }) d!: SchoolDashboardComponent;
+  @Input({ required: true }) vm!: SchoolDashboardComponent;
 }

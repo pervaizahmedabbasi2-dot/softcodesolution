@@ -17,5 +17,5 @@ import { SchoolTableDirective } from '../../directives/school-table.directive';
   styleUrl: '../../school-dashboard/school-dashboard-shared.css'
 })
 export class SchoolParentPortalComponent {
-  @Input({ required: true }) d!: SchoolDashboardComponent;
+  @Input({ required: true }) vm!: SchoolDashboardComponent;
 }

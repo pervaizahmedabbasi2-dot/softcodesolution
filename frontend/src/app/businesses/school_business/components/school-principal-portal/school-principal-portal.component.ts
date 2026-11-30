@@ -20,5 +20,5 @@ import { SchoolCustomFormFieldsComponent } from '../school-custom-form-fields/sc
   styleUrl: '../../school-dashboard/school-dashboard-shared.css'
 })
 export class SchoolPrincipalPortalComponent {
-  @Input({ required: true }) d!: SchoolDashboardComponent;
+  @Input({ required: true }) vm!: SchoolDashboardComponent;
 }

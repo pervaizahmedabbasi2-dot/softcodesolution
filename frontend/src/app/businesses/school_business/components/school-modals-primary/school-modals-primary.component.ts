@@ -16,5 +16,5 @@ import { SchoolQrCodeComponent } from '../school-barcode/school-barcode.componen
   styleUrl: '../../school-dashboard/school-dashboard-shared.css'
 })
 export class SchoolModalsPrimaryComponent {
-  @Input({ required: true }) d!: SchoolDashboardComponent;
+  @Input({ required: true }) vm!: SchoolDashboardComponent;
 }

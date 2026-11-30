@@ -22,5 +22,5 @@ import { SchoolInternationalComplianceComponent } from '../school-international-
   styleUrl: '../../school-dashboard/school-dashboard-shared.css'
 })
 export class SchoolOwnerModulesComponent {
-  @Input({ required: true }) d!: SchoolDashboardComponent;
+  @Input({ required: true }) vm!: SchoolDashboardComponent;
 }

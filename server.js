@@ -103,7 +103,9 @@ try {
 
     for (const dir of subdirs) {
       const dirPath = path.join(backendBase, dir.name);
-      const schemaFiles = fs.readdirSync(dirPath).filter((f) => f.endsWith('_schema.sql') || f.endsWith('.sql'));
+      const schemaFiles = fs
+        .readdirSync(dirPath)
+        .filter((f) => (f.endsWith('_schema.sql') || f.endsWith('.sql')) && !f.endsWith('_postgres_schema.sql') && !f.endsWith('.pg.sql'));
       for (const sf of schemaFiles) {
         try {
           const sqlText = fs.readFileSync(path.join(dirPath, sf), 'utf8');

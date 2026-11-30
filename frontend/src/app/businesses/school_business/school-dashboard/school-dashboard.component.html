@@ -1,22 +1,22 @@
 <div class="min-h-screen scs-canvas-3d text-[#1E293B] font-sans selection:bg-indigo-100 selection:text-indigo-900 pb-28 overflow-x-clip">
   @if (currentPortalRole === 'owner') {
-    <app-school-owner-portal [d]="this" />
+    <app-school-owner-portal [vm]="this" />
   }
   @if (currentPortalRole === 'principal') {
-    <app-school-principal-portal [d]="this" />
+    <app-school-principal-portal [vm]="this" />
   }
   @if (currentPortalRole === 'teacher') {
-    <app-school-teacher-portal [d]="this" />
+    <app-school-teacher-portal [vm]="this" />
   }
   @if (currentPortalRole === 'student') {
-    <app-school-student-portal [d]="this" />
+    <app-school-student-portal [vm]="this" />
   }
   @if (currentPortalRole === 'parent') {
-    <app-school-parent-portal [d]="this" />
+    <app-school-parent-portal [vm]="this" />
   }
   @if (currentPortalRole === 'accountant') {
-    <app-school-accountant-portal [d]="this" />
+    <app-school-accountant-portal [vm]="this" />
   }
-  <app-school-modals-primary [d]="this" />
-  <app-school-modals-secondary [d]="this" />
+  <app-school-modals-primary [vm]="this" />
+  <app-school-modals-secondary [vm]="this" />
 </div>
