@@ -106,7 +106,6 @@ import { SchoolTableSchemaService, SchoolCustomColumn, TableColumnPositionOption
 import { StatementDataset, buildSchoolStatementA4Html } from '../utils/school-statement-print.util';
 import { PdfStudentCardEntry, downloadStudentsCardsPdf, downloadStudentsTablePdf, downloadTableCardsPdf } from '../services/school-pdf-export.util';
 import { PasskeyManagerComponent } from '../../../auth_security/passkey-manager/passkey-manager.component';
-import { CurrencyLanguageSelectorComponent } from '../../../components/currency-language-selector/currency-language-selector.component';
 import { SchoolInternationalComplianceComponent, SchoolComplianceProfileState } from '../components/school-international-compliance/school-international-compliance.component';
 import { RegionProfileService } from '../../../services/region-profile.service';
 import { LocalizationService } from '../../../services/localization.service';
@@ -1178,7 +1177,7 @@ export interface PrincipalFeeCollectionRecord {
 @Component({
   selector: 'app-school-dashboard',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, FormsModule, MatIconModule, DataTableComponent, AuditReconciliationTrendsComponent, AnalyticsDashboardComponent, SchoolAttendanceHubComponent, SchoolAttendanceAnalyticsComponent, SchoolPrintStudioComponent, SchoolQrScannerComponent, SchoolLiveStageComponent, SavedWhiteboardModalComponent, OfflineRecordingsVaultComponent, CourseTimetableComponent, SchoolTableDirective, SchoolTableColumnModalComponent, SchoolTableStatementModalComponent, SchoolCustomFormFieldsComponent, SchoolBarcodeComponent, SchoolQrCodeComponent, PasskeyManagerComponent, CurrencyLanguageSelectorComponent, SchoolInternationalComplianceComponent],
+  imports: [CommonModule, LucideAngularModule, FormsModule, MatIconModule, DataTableComponent, AuditReconciliationTrendsComponent, AnalyticsDashboardComponent, SchoolAttendanceHubComponent, SchoolAttendanceAnalyticsComponent, SchoolPrintStudioComponent, SchoolQrScannerComponent, SchoolLiveStageComponent, SavedWhiteboardModalComponent, OfflineRecordingsVaultComponent, CourseTimetableComponent, SchoolTableDirective, SchoolTableColumnModalComponent, SchoolTableStatementModalComponent, SchoolCustomFormFieldsComponent, SchoolBarcodeComponent, SchoolQrCodeComponent, PasskeyManagerComponent, SchoolInternationalComplianceComponent],
   templateUrl: './school-dashboard.component.html',
   host: {
     '(window:keydown)': 'onHardwareScannerKeydown($event)'

@@ -85,9 +85,6 @@
 
         <!-- Right Telemetry Highlights -->
         <div class="grid grid-cols-2 sm:grid-cols-4 xl:flex xl:flex-wrap 2xl:flex-nowrap items-stretch xl:items-center gap-2 sm:gap-2.5 w-full xl:w-auto xl:shrink-0 xl:pr-14 relative z-20">
-          <div class="flex items-center justify-center px-2.5 py-1.5 rounded-xl sm:rounded-2xl bg-white/95 border border-slate-200/90 shadow-xs shrink-0" title="Switch Country, Currency & Language Standard">
-            <app-currency-language-selector></app-currency-language-selector>
-          </div>
           <div class="flex items-center justify-center xl:justify-start gap-2 px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-2xl bg-white/90 backdrop-blur-md border border-white/80 shadow-[0_4px_12px_rgba(0,0,0,0.03),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-bold text-slate-700 whitespace-nowrap min-w-0">
             <lucide-icon [name]="'users'" class="w-3.5 h-3.5 text-indigo-600 shrink-0"></lucide-icon>
             <span class="truncate"><strong class="text-slate-900 font-black">{{ liveEnrolledCount }}</strong> Enrolled</span>
@@ -13444,9 +13441,6 @@
         </div>
 
         <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full xl:w-auto xl:shrink-0 xl:justify-end z-20">
-          <div class="flex items-center justify-center px-2.5 py-1.5 rounded-xl bg-white/95 border border-slate-200/90 shadow-xs shrink-0" title="Switch Country, Currency & Language Standard">
-            <app-currency-language-selector></app-currency-language-selector>
-          </div>
           @if (isOwnerSession) {
             <button (click)="exitToOwner()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 text-emerald-900 border border-emerald-200 font-black text-xs cursor-pointer shadow-md flex items-center justify-center gap-1.5 active:scale-95 transition-all whitespace-nowrap">
               <lucide-icon [name]="'arrow-left'" class="w-4 h-4 shrink-0"></lucide-icon>
@@ -17754,9 +17748,6 @@
 
         <!-- Right Telemetry Highlights & Actions -->
         <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-2.5 w-full xl:w-auto xl:shrink-0 xl:justify-end xl:pr-14 relative z-20">
-          <div class="flex items-center justify-center px-2.5 py-1.5 rounded-xl bg-white/95 border border-slate-200/90 shadow-xs shrink-0" title="Switch Country, Currency & Language Standard">
-            <app-currency-language-selector></app-currency-language-selector>
-          </div>
           <div class="flex items-center justify-center sm:justify-start gap-2 px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-2xl bg-white/90 backdrop-blur-md border border-white/80 shadow-[0_4px_12px_rgba(0,0,0,0.03),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-bold text-slate-700 whitespace-nowrap min-w-0">
             <lucide-icon [name]="'clock'" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></lucide-icon>
             <span class="truncate"><strong class="text-slate-900 font-black">{{ teacherAllTodayPeriodsCount }} Periods</strong> ({{ teacherHeldPeriodsCount }} Held)</span>
@@ -20241,9 +20232,6 @@
 
         <!-- Student Actions -->
         <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-2.5 w-full xl:w-auto xl:shrink-0 xl:justify-end xl:pr-14 relative z-20">
-          <div class="flex items-center justify-center px-2.5 py-1.5 rounded-xl bg-white/95 border border-slate-200/90 shadow-xs shrink-0" title="Switch Country, Currency & Language Standard">
-            <app-currency-language-selector></app-currency-language-selector>
-          </div>
           <button (click)="openIdCardModal()" 
             class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-white/80 hover:bg-white text-slate-800 font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 border border-slate-200/90 shadow-[0_4px_12px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.9)] transition-all active:scale-95 whitespace-nowrap">
             <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5 text-sky-600 shrink-0"></lucide-icon>
@@ -22225,9 +22213,6 @@
 
         <!-- Child Selector Pills & Actions for Parent -->
         <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full xl:w-auto xl:justify-end xl:pr-14 relative z-20">
-          <div class="flex items-center justify-center px-2.5 py-1.5 rounded-xl bg-white/95 border border-slate-200/90 shadow-xs shrink-0" title="Switch Country, Currency & Language Standard">
-            <app-currency-language-selector></app-currency-language-selector>
-          </div>
           <div class="flex flex-wrap items-center gap-1.5 p-1 bg-white/80 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-[inset_0_1px_1px_rgba(255,255,255,0.9)] w-full sm:w-auto">
             @for (child of parentChildren; track child.id) {
               <button (click)="selectParentChild(child.id)" 
@@ -23948,9 +23933,6 @@
         </div>
 
         <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 w-full xl:w-auto xl:shrink-0 xl:justify-end relative z-20">
-          <div class="flex items-center justify-center px-2.5 py-1.5 rounded-xl bg-white/95 border border-slate-200/90 shadow-xs shrink-0" title="Switch Country, Currency & Language Standard">
-            <app-currency-language-selector></app-currency-language-selector>
-          </div>
           <button (click)="setAccountantTab('collect')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-teal-600/20 active:scale-95 whitespace-nowrap">
             <lucide-icon [name]="'wallet'" class="w-4 h-4 shrink-0"></lucide-icon>
             <span>Receive Fee Payment</span>
