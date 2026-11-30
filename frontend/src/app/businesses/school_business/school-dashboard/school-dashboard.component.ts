@@ -9052,8 +9052,7 @@ INSTRUCTIONS:
       );
     }
     if (this.lessonPlanGradeFilter !== 'All') {
-      const filterG = this.lessonPlanGradeFilter.replace('Class ', '').replace('Grade ', '');
-      list = list.filter(p => p.grade.includes(filterG));
+      list = list.filter(p => this.doesHomeworkMatchClass(p.grade, this.lessonPlanGradeFilter));
     }
     if (this.lessonPlanStatusFilter !== 'All') {
       list = list.filter(p => p.status === this.lessonPlanStatusFilter);
@@ -9084,20 +9083,12 @@ INSTRUCTIONS:
   }
 
   get lessonPlanGradeOptions(): string[] {
-    const base = [
-      'Class 10-A',
-      'Class 10-B',
-      'Class 9-A',
-      'Class 9-B',
-      'Class 8-A',
-      'Class 7-A',
-      'Class 6-A',
-      ...this.dynamicSchoolClasses
-    ];
-    if (this.lessonPlanForm?.grade && !base.includes(this.lessonPlanForm.grade)) {
-      base.unshift(this.lessonPlanForm.grade);
+    const options = [...this.dynamicSchoolClasses];
+    const current = this.normalizeSchoolClassLabel(this.lessonPlanForm?.grade || '');
+    if (current && !options.some(o => o.toLowerCase() === current.toLowerCase())) {
+      options.unshift(current);
     }
-    return Array.from(new Set(base.filter(Boolean)));
+    return options;
   }
 
   openCreateLessonPlanModal(): void {
@@ -9110,9 +9101,13 @@ INSTRUCTIONS:
     const defaultSubject = this.currentPortalRole === 'teacher'
       ? (this.currentTeacherProfile?.subject || 'Advanced Mathematics')
       : 'Advanced Mathematics';
+    const availableClasses = this.lessonPlanGradeOptions;
+    const fallbackClass = availableClasses.includes('Class 10-A')
+      ? 'Class 10-A'
+      : (availableClasses.includes('Class 10') ? 'Class 10' : (availableClasses[0] || 'Class 10'));
     const defaultGrade = this.currentPortalRole === 'teacher'
-      ? (this.currentTeacherProfile?.assignedGrade || 'Class 10-A')
-      : 'Class 10-A';
+      ? (this.currentTeacherProfile?.assignedGrade || fallbackClass)
+      : (this.lessonPlanGradeFilter && this.lessonPlanGradeFilter !== 'All' ? this.lessonPlanGradeFilter : fallbackClass);
 
     this.lessonPlanForm = {
       id: '',
@@ -16109,13 +16104,17 @@ INSTRUCTIONS:
 
   private getClassSortRank(label: string): [number, number, string] {
     const low = label.toLowerCase().trim();
-    if (low.includes('playgroup') || low === 'pg') return [0, 0, low];
+    if (low === 'playgroup' || low === 'pg') return [0, 0, ''];
+    if (low.includes('playgroup')) return [0, 0, low];
+    if (low === 'nursery' || low === 'class nursery') return [1, 0, ''];
     if (low.includes('nursery')) return [1, 0, low];
+    if (low === 'kg' || low === 'class kg' || low === 'kindergarten') return [2, 0, ''];
+    if (low.startsWith('kg-') || low.startsWith('kg ') || low.includes('class kg') || low.includes('kindergarten')) return [2, 0, low];
     if (low.includes('prep')) return [2, 1, low];
-    if (low === 'kg' || low.startsWith('kg-') || low.startsWith('kg ') || low.includes('class kg') || low.includes('kindergarten')) return [2, 0, low];
     const numMatch = /(?:class|grade|std)\s*(\d{1,2})/i.exec(low) || /^(\d{1,2})(?:st|nd|rd|th)?\b/i.exec(low);
     if (numMatch) {
-      return [3, Number(numMatch[1]), low];
+      const baseOnly = /^(?:class|grade|std)\s*\d{1,2}$/i.test(low) ? '' : low;
+      return [3, Number(numMatch[1]), baseOnly];
     }
     return [4, 999, low];
   }
@@ -16124,15 +16123,19 @@ INSTRUCTIONS:
     const map = new Map<string, string>();
     const addLabel = (raw?: string | null) => {
       if (!raw) return;
-      const cleaned = this.normalizeSchoolClassLabel(raw);
+      let cleaned = this.normalizeSchoolClassLabel(raw);
       if (!cleaned) return;
+      if (/^class\s+nursery$/i.test(cleaned)) cleaned = 'Nursery';
+      if (/^class\s+kg$/i.test(cleaned)) cleaned = 'KG';
       const low = cleaned.toLowerCase();
       if (
         low === 'all' ||
         low === 'all classes' ||
         low.startsWith('all classes') ||
+        low.includes('all sections') ||
+        low.includes('all grades') ||
         low.includes('custom class name write-in') ||
-        low === 'class 1 to class 10 all sections'
+        /\bto\b|\s&\s|,|\//i.test(cleaned)
       ) {
         return;
       }
@@ -16158,15 +16161,9 @@ INSTRUCTIONS:
     for (const b of baseline) addLabel(b);
     for (const c of this.customSchoolClasses || []) addLabel(c);
     for (const s of this.activeStudents || []) addLabel(s.grade);
-    for (const a of this.admissionsList || []) addLabel(a.appliedFor);
-    for (const ar of this.admissionReviewList || []) addLabel(ar.appliedGrade);
-    for (const t of this.teachers || []) {
-      addLabel((t as any).assignedGrade);
-      addLabel((t as any).inchargeClass);
-    }
+    for (const t of this.teachers || []) addLabel((t as any).assignedGrade);
     for (const sub of this.schoolSubjectsList || []) addLabel(sub.grade);
     for (const tt of this.timetables || []) addLabel(tt.grade);
-    for (const ex of this.examsList || []) addLabel(ex.class);
     for (const hw of this.teacherHomeworks || []) addLabel(hw.grade);
     for (const mat of this.teacherStudyMaterials || []) addLabel(mat.grade);
     for (const p of this.teacherSelfSchedule || []) addLabel(p.grade);

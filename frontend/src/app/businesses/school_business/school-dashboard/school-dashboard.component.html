@@ -13242,7 +13242,7 @@
             <div>
               <select [(ngModel)]="lessonPlanGradeFilter" (ngModelChange)="lessonPlanPage = 1"
                       class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer">
-                <option value="All">All Grades (Nur - 10)</option>
+                <option value="All">All Classes (Nursery - 10)</option>
                 @for (g of dynamicSchoolClasses; track g) {
                   <option [value]="g">{{ g }}</option>
                 }
@@ -13269,7 +13269,7 @@
                 <tr>
                   <th class="px-4 py-3.5">Plan Ref #</th>
                   <th class="px-4 py-3.5">Teacher &amp; Department</th>
-                  <th class="px-4 py-3.5">Grade &amp; Subject</th>
+                  <th class="px-4 py-3.5">Class &amp; Subject</th>
                   <th class="px-4 py-3.5">Topic &amp; Objectives</th>
                   <th class="px-4 py-3.5">Teaching Aids</th>
                   <th class="px-4 py-3.5">Status</th>
@@ -15111,16 +15111,14 @@
                      class="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
             </div>
 
-            <!-- Grade Filter -->
+            <!-- Class Filter -->
             <div>
               <select [(ngModel)]="lessonPlanGradeFilter"
                       class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer">
-                <option value="All">All Grades (Nur - 10)</option>
-                <option value="Class 10">Class 10</option>
-                <option value="Class 9">Class 9</option>
-                <option value="Class 8">Class 8</option>
-                <option value="Class 7">Class 7</option>
-                <option value="Class 6">Class 6</option>
+                <option value="All">All Classes (Nursery - 10)</option>
+                @for (g of dynamicSchoolClasses; track g) {
+                  <option [value]="g">{{ g }}</option>
+                }
               </select>
             </div>
 
@@ -15145,7 +15143,7 @@
                 <tr>
                   <th class="px-4 py-3.5">Plan Ref #</th>
                   <th class="px-4 py-3.5">Teacher & Department</th>
-                  <th class="px-4 py-3.5">Grade & Subject</th>
+                  <th class="px-4 py-3.5">Class &amp; Subject</th>
                   <th class="px-4 py-3.5">Topic & Objectives</th>
                   <th class="px-4 py-3.5">Teaching Aids</th>
                   <th class="px-4 py-3.5">Status</th>
@@ -35127,7 +35125,7 @@
                        class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
               </div>
               <div>
-                <label class="block mb-1 text-slate-600">Grade &amp; Section</label>
+                <label class="block mb-1 text-slate-600">Class</label>
                 <select [(ngModel)]="lessonPlanForm.grade"
                         class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer">
                   @for (g of lessonPlanGradeOptions; track g) {
