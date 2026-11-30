@@ -162,6 +162,7 @@ export interface LivePeerInfo {
   userName: string;
   role: string;
   canPublish: boolean;
+  canPublishAudio?: boolean;
   handRaised: boolean;
   audioEnabled: boolean;
   videoEnabled: boolean;
@@ -216,6 +217,7 @@ export interface LiveJoinTokenResponse {
   livekitToken?: string;
   isStealthObserver: boolean;
   canPublish: boolean;
+  canPublishAudio?: boolean;
   mediaConfig: {
     provider: string;
     wsPath: string;

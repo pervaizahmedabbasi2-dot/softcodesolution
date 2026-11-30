@@ -1228,6 +1228,9 @@ function ensureColumnMigrations(sqliteDb) {
       safeAddCol(tbl, 'branch_id', "TEXT DEFAULT 'BR-LHR-01'");
       safeAddCol(tbl, 'wing_id', "TEXT DEFAULT 'WNG-LHR-SR'");
     }
+    safeAddCol('local_school_lesson_plans', 'period', 'TEXT');
+    safeAddCol('local_school_lesson_plans', 'teaching_aids', 'TEXT');
+    safeAddCol('local_school_lesson_plans', 'homework_assigned', 'TEXT');
   } catch {}
 }
 
@@ -1239,10 +1242,16 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
   const resolveTenantId = (req) =>
     String(req?.headers?.['x-tenant-id'] || req?.query?.tenantId || req?.body?.tenantId || ROOT_TENANT_ID).trim() || ROOT_TENANT_ID;
 
-  const resolveUserRole = (req) =>
-    String(req?.headers?.['x-user-role'] || req?.user?.role || '').trim().toLowerCase();
+  const OWNER_ROLES = new Set(['owner', 'super_admin', 'client_admin', 'school_admin', 'business_owner', 'admin']);
 
-  const OWNER_ROLES = new Set(['owner', 'super_admin', 'client_admin', 'admin']);
+  const resolveUserRole = (req) => {
+    const authRole = String(req?.user?.role || '').trim().toLowerCase();
+    const headerRole = String(req?.headers?.['x-user-role'] || '').trim().toLowerCase();
+    if (authRole && !OWNER_ROLES.has(authRole)) {
+      return authRole;
+    }
+    return String(headerRole || authRole || '').trim().toLowerCase();
+  };
 
   const requireOwnerRole = (req, res, next) => {
     const role = resolveUserRole(req);
@@ -5399,9 +5408,20 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
         id: r.id,
         branchId: r.branch_id || DEFAULT_BRANCH_ID,
         wingId: r.wing_id || DEFAULT_WING_ID,
-        teacherId: r.teacher_id, teacherName: r.teacher_name, subject: r.subject,
-        grade: r.grade, topic: r.topic, objective: r.objective, date: r.date,
-        status: r.status, moderatorNotes: r.moderator_notes
+        teacherId: r.teacher_id,
+        teacherName: r.teacher_name,
+        subject: r.subject,
+        grade: r.grade,
+        topic: r.topic,
+        objective: r.objective || '',
+        learningObjectives: r.objective || '',
+        date: r.date,
+        period: r.period || '',
+        teachingAids: r.teaching_aids || '',
+        homeworkAssigned: r.homework_assigned || '',
+        status: r.status,
+        moderatorNotes: r.moderator_notes || '',
+        principalRemarks: r.moderator_notes || ''
       }))
     });
   });
@@ -5414,6 +5434,7 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     if (!String(lp.topic || '').trim() || !String(lp.subject || '').trim()) {
       return res.status(400).json({ ok: false, message: 'Lesson plan subject and topic are required.' });
     }
+    const cleanObjective = String(lp.objective ?? lp.learningObjectives ?? '').trim();
     const item = {
       id: lp.id || ('LP-' + Date.now()),
       branchId: scope.writeBranchId,
@@ -5421,19 +5442,23 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       teacherId: String(lp.teacherId || ''),
       teacherName: String(lp.teacherName || 'Faculty'),
       subject: String(lp.subject).trim(),
-      grade: String(lp.grade || 'Grade 10'),
+      grade: String(lp.grade || 'Class 10-A'),
       topic: String(lp.topic).trim(),
-      objective: String(lp.objective || ''),
+      objective: cleanObjective,
+      learningObjectives: cleanObjective,
       date: String(lp.date || new Date().toISOString().split('T')[0]),
+      period: String(lp.period || ''),
+      teachingAids: String(lp.teachingAids || ''),
+      homeworkAssigned: String(lp.homeworkAssigned || ''),
       status: String(lp.status || 'Planned'),
-      moderatorNotes: String(lp.moderatorNotes || '')
+      moderatorNotes: String(lp.moderatorNotes ?? lp.principalRemarks ?? '')
     };
     if (sqliteDb) {
       sqliteDb.prepare(`
         INSERT OR REPLACE INTO local_school_lesson_plans
-        (id, tenant_id, branch_id, wing_id, teacher_id, teacher_name, subject, grade, topic, objective, date, status, moderator_notes)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(item.id, tid, item.branchId, item.wingId, item.teacherId, item.teacherName, item.subject, item.grade, item.topic, item.objective, item.date, item.status, item.moderatorNotes);
+        (id, tenant_id, branch_id, wing_id, teacher_id, teacher_name, subject, grade, topic, objective, date, period, teaching_aids, homework_assigned, status, moderator_notes)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(item.id, tid, item.branchId, item.wingId, item.teacherId, item.teacherName, item.subject, item.grade, item.topic, item.objective, item.date, item.period, item.teachingAids, item.homeworkAssigned, item.status, item.moderatorNotes);
     }
     res.status(201).json({ ok: true, lessonPlan: item });
   });
@@ -10823,6 +10848,7 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     const mediaResolved = resolveLiveMediaConfig(access.policy, { room: row, activeParticipants });
     const sfuRoomName = `scs-${tid}-${roomId}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 120);
     const canPublish = !isSilentObserve && (access.isOwner || role === 'principal' || role === 'teacher' || Boolean(row.allow_student_cam));
+    const canPublishAudio = !isSilentObserve && (access.isOwner || role === 'principal' || role === 'teacher' || Boolean(row.allow_student_mic) || Boolean(row.allow_student_cam));
     const token = signLiveRoomToken({
       roomId,
       roomCode: row.room_code,
@@ -10831,7 +10857,8 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       userName: actorName,
       role,
       isStealthObserver: isSilentObserve,
-      canPublish
+      canPublish,
+      canPublishAudio
     });
 
     const livekitToken =
@@ -10843,7 +10870,7 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
             identity: partId,
             name: actorName,
             metadata: JSON.stringify({ role, userId, peerId: partId }),
-            canPublish,
+            canPublish: canPublish || canPublishAudio,
             canSubscribe: true,
             hidden: isSilentObserve
           })
@@ -10856,6 +10883,7 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       livekitToken,
       isStealthObserver: isSilentObserve,
       canPublish,
+      canPublishAudio,
       mediaConfig: {
         provider: mediaResolved.provider,
         wsPath: mediaResolved.wsPath,

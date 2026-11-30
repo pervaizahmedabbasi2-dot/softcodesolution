@@ -51,9 +51,28 @@ export class ScsMediaStreamDirective {
   }
 }
 
+@Directive({
+  selector: 'audio[scsAudioStream]'
+})
+export class ScsAudioStreamDirective {
+  private readonly el = inject(ElementRef<HTMLAudioElement>);
+
+  @Input() set scsAudioStream(stream: MediaStream | null | undefined) {
+    const audio = this.el.nativeElement;
+    audio.autoplay = true;
+    audio.muted = false;
+    if (audio.srcObject !== (stream || null)) {
+      audio.srcObject = stream || null;
+      if (stream && stream.getAudioTracks().length > 0) {
+        void audio.play().catch(() => {});
+      }
+    }
+  }
+}
+
 @Component({
   selector: 'app-school-live-stage',
-  imports: [CommonModule, MatIconModule, ScsMediaStreamDirective, OfflineRecordingsVaultComponent],
+  imports: [CommonModule, MatIconModule, ScsMediaStreamDirective, ScsAudioStreamDirective, OfflineRecordingsVaultComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown.escape)': 'onEscapePressed()'
@@ -68,6 +87,12 @@ export class ScsMediaStreamDirective {
           ? 'fixed inset-0 z-[120] w-screen h-[100dvh] rounded-none border-0'
           : 'relative w-full h-[500px] sm:h-[580px] rounded-2xl border border-slate-800 shadow-lg'"
       >
+        <!-- ALWAYS-MOUNTED REMOTE AUDIO OUTPUT (Keeps voices live across Video, Board & Audio-Only modes) -->
+        <div class="sr-only" aria-hidden="true">
+          @for (entry of remoteStreamEntries(); track entry.peerId) {
+            <audio [scsAudioStream]="entry.stream" autoplay playsinline></audio>
+          }
+        </div>
         <!-- CLEAN SINGLE-ROW CLASSROOM TOP BAR -->
         <header class="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-5 py-2.5 bg-slate-900/95 backdrop-blur-md border-b border-white/10 min-w-0">
           <div class="flex items-center gap-2.5 min-w-0 flex-1">
@@ -200,13 +225,13 @@ export class ScsMediaStreamDirective {
                   <div class="pointer-events-auto max-w-lg w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-slate-900/95 backdrop-blur-md border border-sky-500/40 text-xs text-sky-100 shadow-lg">
                     <span class="truncate">{{ liveService.mediaNotice() }}</span>
                     <div class="flex items-center gap-2 shrink-0">
-                      @if (liveService.canPublish() && !liveService.isStealthObserver()) {
+                      @if ((liveService.canPublish() || liveService.canPublishAudio()) && !liveService.isStealthObserver()) {
                         <button
                           type="button"
                           (click)="liveService.retryMediaCapture()"
                           class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-[11px] cursor-pointer whitespace-nowrap"
                         >
-                          Retry Cam
+                          Retry Mic / Cam
                         </button>
                       }
                       <button type="button" (click)="liveService.mediaNotice.set('')" class="text-slate-400 hover:text-white cursor-pointer" aria-label="Dismiss">
@@ -361,6 +386,7 @@ export class ScsMediaStreamDirective {
                         @if (remoteStreams()[peer.peerId]; as rStream) {
                           <video
                             [scsMediaStream]="rStream"
+                            [muted]="true"
                             playsinline
                             autoplay
                             class="w-full h-full"
@@ -396,6 +422,7 @@ export class ScsMediaStreamDirective {
                       @if (remoteStreams()[mainPeer.peerId]; as remoteMainStream) {
                         <video
                           [scsMediaStream]="remoteMainStream"
+                          [muted]="true"
                           playsinline
                           autoplay
                           class="w-full h-full"
@@ -433,7 +460,7 @@ export class ScsMediaStreamDirective {
                               class="relative w-20 h-14 sm:w-28 sm:h-20 rounded-xl bg-slate-900 border border-white/20 hover:border-emerald-400 overflow-hidden shrink-0 cursor-pointer flex items-center justify-center shadow-lg"
                             >
                               @if (remoteStreams()[subPeer.peerId]; as subStream) {
-                                <video [scsMediaStream]="subStream" playsinline autoplay class="w-full h-full object-cover"></video>
+                                <video [scsMediaStream]="subStream" [muted]="true" playsinline autoplay class="w-full h-full object-cover"></video>
                               } @else {
                                 <span class="text-xs font-bold text-white">{{ getInitials(subPeer.userName) }}</span>
                               }
@@ -946,11 +973,11 @@ export class ScsMediaStreamDirective {
                         @if (isModerator() && p.peerId !== liveService.selfPeerId()) {
                           <button
                             type="button"
-                            (click)="liveService.issueHostWsControl('mute_peer', p.peerId)"
-                            title="Mute"
+                            (click)="liveService.issueHostWsControl(p.isMutedByHost ? 'unmute_peer' : 'mute_peer', p.peerId)"
+                            [title]="p.isMutedByHost ? 'Allow Mic' : 'Mute'"
                             class="w-8 h-8 rounded-lg hover:bg-amber-50 text-slate-500 hover:text-amber-700 flex items-center justify-center cursor-pointer"
                           >
-                            <mat-icon class="!w-4 !h-4 !text-[16px]">volume_off</mat-icon>
+                            <mat-icon class="!w-4 !h-4 !text-[16px]">{{ p.isMutedByHost ? 'volume_up' : 'volume_off' }}</mat-icon>
                           </button>
                           <button
                             type="button"
@@ -1378,6 +1405,9 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
 
   readonly room = this.liveService.activeRoom;
   readonly remoteStreams = this.liveService.remoteStreams;
+  readonly remoteStreamEntries = computed<Array<{ peerId: string; stream: MediaStream }>>(() =>
+    Object.entries(this.remoteStreams()).map(([peerId, stream]) => ({ peerId, stream }))
+  );
 
   readonly remoteVisiblePeers = computed<LivePeerInfo[]>(() => {
     const selfId = this.liveService.selfPeerId();

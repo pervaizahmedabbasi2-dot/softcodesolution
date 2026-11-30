@@ -246,6 +246,7 @@ export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
     userName: peer.userName,
     role: peer.role,
     canPublish: peer.canPublish,
+    canPublishAudio: peer.canPublishAudio,
     handRaised: peer.handRaised,
     audioEnabled: peer.audioEnabled,
     videoEnabled: peer.videoEnabled,
@@ -300,6 +301,7 @@ export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
       role: String(c.role || 'student').toLowerCase(),
       isStealthObserver,
       canPublish: !isStealthObserver && Boolean(c.canPublish),
+      canPublishAudio: !isStealthObserver && Boolean(c.canPublishAudio ?? c.canPublish),
       handRaised: false,
       audioEnabled: false,
       videoEnabled: !isStealthObserver && Boolean(c.canPublish),
@@ -330,6 +332,7 @@ export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
       roomId,
       isStealthObserver,
       canPublish: peer.canPublish,
+      canPublishAudio: peer.canPublishAudio,
       roster: getVisibleRoster(roomId),
       chatHistory,
       whiteboardStrokes: strokes,
@@ -403,7 +406,14 @@ export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
 
       if (type === 'media:state') {
         if (activePeer.isStealthObserver) return;
-        if (typeof msg.audioEnabled === 'boolean') activePeer.audioEnabled = msg.audioEnabled && !activePeer.isMutedByHost;
+        if (typeof msg.audioEnabled === 'boolean') {
+          if (msg.audioEnabled && activePeer.isMutedByHost) {
+            activePeer.audioEnabled = false;
+            sendSafe(ws, { type: 'peer:force_muted', by: 'Host' });
+          } else {
+            activePeer.audioEnabled = msg.audioEnabled && activePeer.canPublishAudio;
+          }
+        }
         if (typeof msg.videoEnabled === 'boolean') activePeer.videoEnabled = msg.videoEnabled && activePeer.canPublish;
         if (typeof msg.screenSharing === 'boolean') activePeer.screenSharing = msg.screenSharing && activePeer.canPublish;
         broadcastRoom(roomId, { type: 'peer:updated', peer: toPublicPeer(activePeer) }, { excludePeerId: '' });
@@ -577,6 +587,22 @@ export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
             sendSafe(target.ws, { type: 'peer:force_muted', by: activePeer.userName });
             broadcastRoom(roomId, { type: 'peer:updated', peer: toPublicPeer(target) });
           }
+        } else if (action === 'unmute_peer' && targetPeerId) {
+          const target = rMap.get(targetPeerId);
+          if (target) {
+            target.isMutedByHost = false;
+            target.canPublishAudio = true;
+            sendSafe(target.ws, { type: 'peer:unmuted_by_host', by: activePeer.userName });
+            broadcastRoom(roomId, { type: 'peer:updated', peer: toPublicPeer(target) });
+          }
+        } else if (action === 'unmute_all') {
+          for (const p of rMap.values()) {
+            if (p.role === 'student') {
+              p.isMutedByHost = false;
+            }
+          }
+          broadcastRoom(roomId, { type: 'room:unmuted_all', by: activePeer.userName });
+          broadcastRoom(roomId, { type: 'room:roster', roster: getVisibleRoster(roomId) });
         } else if (action === 'kick_peer' && targetPeerId) {
           const target = rMap.get(targetPeerId);
           if (target) {

@@ -67,6 +67,7 @@ export class SchoolLiveRoomService {
   readonly selfPeerId = signal<string>('');
   readonly isStealthObserver = signal<boolean>(false);
   readonly canPublish = signal<boolean>(false);
+  readonly canPublishAudio = signal<boolean>(false);
 
   readonly streamQuality = signal<LiveQualityPreset>('auto');
   readonly downloadQuality = signal<LiveQualityPreset>('auto');
@@ -213,11 +214,32 @@ export class SchoolLiveRoomService {
     };
   }
 
+  private async acquireMicrophoneStream(): Promise<MediaStream> {
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      });
+    } catch (err) {
+      const name = err && typeof err === 'object' && 'name' in err ? String((err as { name?: unknown }).name || '') : '';
+      if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+        return await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+      throw err;
+    }
+  }
+
   private async acquireCameraStreamWithQuality(facing: 'user' | 'environment', includeAudio: boolean): Promise<MediaStream> {
+    const audioConstraint: boolean | MediaTrackConstraints = includeAudio
+      ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      : false;
     try {
       return await navigator.mediaDevices.getUserMedia({
         video: this.buildCameraVideoConstraints(facing),
-        audio: includeAudio
+        audio: audioConstraint
       });
     } catch (err) {
       const name = err && typeof err === 'object' && 'name' in err ? String((err as { name?: unknown }).name || '') : '';
@@ -728,7 +750,10 @@ export class SchoolLiveRoomService {
       this.activeRoom.set(joinRes.room);
       this.currentJoinToken = joinRes.joinToken;
       this.isStealthObserver.set(Boolean(joinRes.isStealthObserver));
-      this.canPublish.set(Boolean(joinRes.canPublish));
+      const canPubVideo = Boolean(joinRes.canPublish);
+      const canPubAudio = Boolean(joinRes.canPublishAudio ?? joinRes.canPublish);
+      this.canPublish.set(canPubVideo);
+      this.canPublishAudio.set(canPubAudio);
       this.currentIceServers = joinRes.mediaConfig?.iceServers?.length
         ? joinRes.mediaConfig.iceServers
         : [
@@ -754,8 +779,8 @@ export class SchoolLiveRoomService {
             : 'Live Audio & Video Ready'
       );
 
-      if (!options?.skipLocalMedia && !joinRes.isStealthObserver && joinRes.canPublish) {
-        await this.acquireInitialMedia();
+      if (!options?.skipLocalMedia && !joinRes.isStealthObserver && (canPubVideo || canPubAudio)) {
+        await this.acquireInitialMedia(canPubAudio, canPubVideo);
       }
 
       this.openSignalingSocket(joinRes.mediaConfig?.wsPath || '/ws/live-room');
@@ -785,9 +810,9 @@ export class SchoolLiveRoomService {
     return 'Camera/Mic unavailable in this browser context. Tap Start Video or open the Shared App URL in Chrome/Safari.';
   }
 
-  private async acquireInitialMedia(): Promise<void> {
+  private async acquireInitialMedia(allowAudio = true, allowVideo = true): Promise<void> {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      this.mediaNotice.set('Browser does not expose camera access here (use HTTPS or open Shared App URL in Chrome/Safari).');
+      this.mediaNotice.set('Browser does not expose camera/microphone access here (use HTTPS or open Shared App URL in Chrome/Safari).');
       this.audioEnabled.set(false);
       this.videoEnabled.set(false);
       return;
@@ -796,39 +821,51 @@ export class SchoolLiveRoomService {
     const facing = this.cameraFacing();
     let lastError: unknown = null;
 
-    // 1. Try combined video + audio at user's chosen/auto quality
-    try {
-      const stream = await this.acquireCameraStreamWithQuality(facing, true);
-      this.setLocalMediaStream(stream, true, true);
-      this.mediaNotice.set('');
-      return;
-    } catch (err) {
-      lastError = err;
+    // 1. Try combined video + audio when both are permitted
+    if (allowVideo && allowAudio) {
+      try {
+        const stream = await this.acquireCameraStreamWithQuality(facing, true);
+        this.setLocalMediaStream(stream, stream.getAudioTracks().length > 0, stream.getVideoTracks().length > 0);
+        this.mediaNotice.set('');
+        return;
+      } catch (err) {
+        lastError = err;
+      }
     }
 
-    // 2. Fallback: Camera-only (covers cases where microphone is blocked or absent)
-    try {
-      const videoOnly = await this.acquireCameraStreamWithQuality(facing, false);
-      this.setLocalMediaStream(videoOnly, false, true);
-      this.mediaNotice.set('Camera opened without microphone. Tap Unmute Mic if your device has a mic.');
-      return;
-    } catch (err) {
-      lastError = err;
+    // 2. Fallback: Camera-only (when video is allowed and mic failed/blocked)
+    if (allowVideo) {
+      try {
+        const videoOnly = await this.acquireCameraStreamWithQuality(facing, false);
+        this.setLocalMediaStream(videoOnly, false, videoOnly.getVideoTracks().length > 0);
+        if (allowAudio) {
+          this.mediaNotice.set('Camera opened without microphone. Tap Unmute Mic if your device has a mic.');
+        } else {
+          this.mediaNotice.set('');
+        }
+        return;
+      } catch (err) {
+        lastError = err;
+      }
     }
 
-    // 3. Fallback: Mic-only
-    try {
-      const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true });
-      this.setLocalMediaStream(audioOnly, true, false);
-      this.mediaNotice.set('Microphone opened, camera unavailable. Tap Start Video to retry camera.');
-      return;
-    } catch (err) {
-      lastError = err;
+    // 3. Fallback (or audio-only participant): Mic-only
+    if (allowAudio) {
+      try {
+        const audioOnly = await this.acquireMicrophoneStream();
+        this.setLocalMediaStream(audioOnly, audioOnly.getAudioTracks().length > 0, false);
+        this.mediaNotice.set(allowVideo ? 'Microphone opened, camera unavailable. Tap Start Video to retry camera.' : '');
+        return;
+      } catch (err) {
+        lastError = err;
+      }
     }
 
     this.audioEnabled.set(false);
     this.videoEnabled.set(false);
-    this.mediaNotice.set(this.formatMediaError(lastError));
+    if (lastError) {
+      this.mediaNotice.set(this.formatMediaError(lastError));
+    }
   }
 
   private setLocalMediaStream(stream: MediaStream, hasAudio: boolean, hasVideo: boolean): void {
@@ -842,8 +879,8 @@ export class SchoolLiveRoomService {
   }
 
   async retryMediaCapture(): Promise<void> {
-    if (this.isStealthObserver() || !this.canPublish()) return;
-    await this.acquireInitialMedia();
+    if (this.isStealthObserver() || (!this.canPublish() && !this.canPublishAudio())) return;
+    await this.acquireInitialMedia(this.canPublishAudio(), this.canPublish());
     const local = this.localStream();
     if (local) {
       for (const track of local.getTracks()) {
@@ -962,7 +999,7 @@ export class SchoolLiveRoomService {
       await lkRoom.connect(this.currentLivekitUrl, this.currentLivekitToken);
       this.mediaTransportDetail.set('Classroom Video Connected');
 
-      if (!this.isStealthObserver() && this.canPublish()) {
+      if (!this.isStealthObserver() && (this.canPublish() || this.canPublishAudio())) {
         const local = this.localStream();
         if (local) {
           for (const t of local.getTracks()) {
@@ -970,7 +1007,7 @@ export class SchoolLiveRoomService {
           }
         }
         const screen = this.screenStream();
-        if (screen) {
+        if (screen && this.canPublish()) {
           for (const t of screen.getVideoTracks()) {
             await this.publishTrackToLiveKit(t, Track.Source.ScreenShare);
           }
@@ -983,7 +1020,8 @@ export class SchoolLiveRoomService {
   }
 
   private async publishTrackToLiveKit(track: MediaStreamTrack, explicitSource?: Track.Source): Promise<void> {
-    if (!this.livekitRoom || this.livekitRoom.state !== 'connected' || this.isStealthObserver() || !this.canPublish()) return;
+    const allowed = track.kind === 'audio' ? this.canPublishAudio() : this.canPublish();
+    if (!this.livekitRoom || this.livekitRoom.state !== 'connected' || this.isStealthObserver() || !allowed) return;
     const source =
       explicitSource ||
       (track.kind === 'audio' ? Track.Source.Microphone : Track.Source.Camera);
@@ -1135,6 +1173,14 @@ export class SchoolLiveRoomService {
       return;
     }
 
+    if (type === 'room:unmuted_all' || type === 'peer:unmuted_by_host') {
+      if (!this.isStealthObserver()) {
+        this.canPublishAudio.set(true);
+        this.mutedAllNotice.set('');
+      }
+      return;
+    }
+
     if (type === 'room:ended' || type === 'room:kicked') {
       this.connectionState.set('ended');
       this.connectionError.set(type === 'room:kicked' ? (msg.reason || 'Removed from session.') : `Session ended by ${msg.by || 'Host'}.`);
@@ -1165,7 +1211,7 @@ export class SchoolLiveRoomService {
     }
   }
 
-  private getOrCreatePeerConnection(remotePeerId: string): RTCPeerConnection | null {
+  private getOrCreatePeerConnection(remotePeerId: string, forIncomingOffer = false): RTCPeerConnection | null {
     if (typeof RTCPeerConnection === 'undefined') return null;
     const existing = this.peerConnections.get(remotePeerId);
     if (existing) return existing;
@@ -1177,26 +1223,28 @@ export class SchoolLiveRoomService {
     this.peerConnections.set(remotePeerId, pc);
 
     const activeMedia = this.screenStream() || this.localStream();
-    const audioTrack = activeMedia?.getAudioTracks()[0] || null;
+    const audioTrack = this.localStream()?.getAudioTracks()[0] || activeMedia?.getAudioTracks()[0] || null;
     const videoTrack = activeMedia?.getVideoTracks()[0] || null;
 
-    if (!this.isStealthObserver() && this.canPublish()) {
-      if (audioTrack && activeMedia) {
-        pc.addTrack(audioTrack, activeMedia);
+    if (!forIncomingOffer) {
+      if (!this.isStealthObserver() && (this.canPublish() || this.canPublishAudio())) {
+        if (audioTrack && this.canPublishAudio()) {
+          pc.addTrack(audioTrack, this.localStream() || activeMedia!);
+        } else {
+          try { pc.addTransceiver('audio', { direction: this.canPublishAudio() ? 'sendrecv' : 'recvonly' }); } catch {}
+        }
+        if (videoTrack && activeMedia && this.canPublish()) {
+          pc.addTrack(videoTrack, activeMedia);
+          void this.applySenderVideoBitrate(pc);
+        } else {
+          try { pc.addTransceiver('video', { direction: this.canPublish() ? 'sendrecv' : 'recvonly' }); } catch {}
+        }
       } else {
-        try { pc.addTransceiver('audio', { direction: 'sendrecv' }); } catch {}
+        try {
+          pc.addTransceiver('video', { direction: 'recvonly' });
+          pc.addTransceiver('audio', { direction: 'recvonly' });
+        } catch {}
       }
-      if (videoTrack && activeMedia) {
-        pc.addTrack(videoTrack, activeMedia);
-        void this.applySenderVideoBitrate(pc);
-      } else {
-        try { pc.addTransceiver('video', { direction: 'sendrecv' }); } catch {}
-      }
-    } else {
-      try {
-        pc.addTransceiver('video', { direction: 'recvonly' });
-        pc.addTransceiver('audio', { direction: 'recvonly' });
-      } catch {}
     }
 
     pc.onicecandidate = (evt) => {
@@ -1206,9 +1254,21 @@ export class SchoolLiveRoomService {
     };
 
     pc.ontrack = (evt) => {
-      const source = evt.streams?.[0] || new MediaStream([evt.track]);
-      const freshStream = new MediaStream(source.getTracks());
-      this.remoteStreams.update((map) => ({ ...map, [remotePeerId]: freshStream }));
+      const incomingTracks = evt.streams?.[0]?.getTracks()?.length
+        ? evt.streams[0].getTracks()
+        : [evt.track];
+      this.remoteStreams.update((map) => {
+        const existing = map[remotePeerId];
+        const merged = existing
+          ? existing.getTracks().filter((t) => t.readyState !== 'ended' && !incomingTracks.some((inc) => inc.id === t.id))
+          : [];
+        for (const inc of incomingTracks) {
+          if (inc && !merged.some((t) => t.id === inc.id)) {
+            merged.push(inc);
+          }
+        }
+        return { ...map, [remotePeerId]: new MediaStream(merged) };
+      });
     };
 
     pc.oniceconnectionstatechange = () => {
@@ -1282,13 +1342,39 @@ export class SchoolLiveRoomService {
   }
 
   private async handleRemoteOffer(remotePeerId: string, sdp: RTCSessionDescriptionInit): Promise<void> {
-    const pc = this.getOrCreatePeerConnection(remotePeerId);
+    const isNewPc = !this.peerConnections.has(remotePeerId);
+    const pc = this.getOrCreatePeerConnection(remotePeerId, isNewPc);
     if (!pc) return;
     try {
       if (pc.signalingState !== 'stable') {
         try { await pc.setLocalDescription({ type: 'rollback' } as RTCSessionDescriptionInit); } catch {}
       }
       await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+
+      if (!this.isStealthObserver()) {
+        const activeMedia = this.screenStream() || this.localStream();
+        const audioTrack = this.localStream()?.getAudioTracks()[0] || activeMedia?.getAudioTracks()[0] || null;
+        const videoTrack = activeMedia?.getVideoTracks()[0] || null;
+
+        for (const t of pc.getTransceivers()) {
+          const kind = t.receiver?.track?.kind || t.sender?.track?.kind;
+          if (kind === 'audio' && this.canPublishAudio()) {
+            t.direction = 'sendrecv';
+            if (audioTrack && t.sender?.track?.id !== audioTrack.id) {
+              await t.sender.replaceTrack(audioTrack).catch(() => {});
+            }
+          } else if (kind === 'video' && this.canPublish()) {
+            t.direction = 'sendrecv';
+            if (videoTrack && t.sender?.track?.id !== videoTrack.id) {
+              await t.sender.replaceTrack(videoTrack).catch(() => {});
+            }
+          }
+        }
+        if (videoTrack && this.canPublish()) {
+          void this.applySenderVideoBitrate(pc);
+        }
+      }
+
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       this.sendWs({ type: 'signal:answer', targetPeerId: remotePeerId, sdp: pc.localDescription });
@@ -1321,15 +1407,25 @@ export class SchoolLiveRoomService {
       return;
     }
     for (const [peerId, pc] of this.peerConnections.entries()) {
-      const transceiver = pc.getTransceivers().find(
+      const transceivers = pc.getTransceivers().filter(
         (t) => t.sender?.track?.kind === track.kind || t.receiver?.track?.kind === track.kind
       );
+      const transceiver = transceivers.find((t) => t.mid !== null) || transceivers[0];
       if (transceiver?.sender) {
         try {
-          if (transceiver.direction === 'recvonly') {
+          const needsRenegotiation =
+            transceiver.mid === null ||
+            (transceiver.currentDirection !== 'sendrecv' && transceiver.currentDirection !== 'sendonly');
+          if (transceiver.direction === 'recvonly' || transceiver.direction === 'inactive') {
             transceiver.direction = 'sendrecv';
           }
           await transceiver.sender.replaceTrack(track);
+          if (track.kind === 'video') {
+            await this.applySenderVideoBitrate(pc);
+          }
+          if (needsRenegotiation) {
+            await this.initiateOfferToPeer(peerId);
+          }
           continue;
         } catch {}
       }
@@ -1364,9 +1460,25 @@ export class SchoolLiveRoomService {
       return;
     }
 
+    const selfId = this.selfPeerId();
+    const selfPeer = selfId ? this.roster().find((p) => p.peerId === selfId) : null;
+    if (selfPeer?.isMutedByHost) {
+      this.mutedAllNotice.set('Your microphone was muted by the Host.');
+      this.audioEnabled.set(false);
+      return;
+    }
+    if (!this.canPublishAudio()) {
+      this.mediaNotice.set('Participant microphone is disabled in this room by the Host.');
+      this.audioEnabled.set(false);
+      return;
+    }
+
     const existingTrack = local?.getAudioTracks().find((t) => t.readyState === 'live');
     if (existingTrack) {
       existingTrack.enabled = true;
+      if (local) {
+        await this.attachOutboundTrack(existingTrack, local);
+      }
       this.audioEnabled.set(true);
       this.mutedAllNotice.set('');
       this.emitMediaState();
@@ -1379,7 +1491,7 @@ export class SchoolLiveRoomService {
     }
 
     try {
-      const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const micStream = await this.acquireMicrophoneStream();
       const micTrack = micStream.getAudioTracks()[0];
       if (micTrack) {
         const merged = new MediaStream([...(local ? local.getVideoTracks() : []), micTrack]);
@@ -1391,6 +1503,7 @@ export class SchoolLiveRoomService {
         this.emitMediaState();
       }
     } catch (err) {
+      this.audioEnabled.set(false);
       this.mediaNotice.set(this.formatMediaError(err));
     }
   }
@@ -1600,7 +1713,7 @@ export class SchoolLiveRoomService {
     this.sendWs({ type: 'room:policy_sync', ...flags });
   }
 
-  issueHostWsControl(action: 'mute_all' | 'mute_peer' | 'kick_peer' | 'end_room', targetPeerId = ''): void {
+  issueHostWsControl(action: 'mute_all' | 'mute_peer' | 'unmute_all' | 'unmute_peer' | 'kick_peer' | 'end_room', targetPeerId = ''): void {
     this.sendWs({ type: 'host:control', action, targetPeerId });
   }
 
@@ -1674,6 +1787,8 @@ export class SchoolLiveRoomService {
     this.activePoll.set(null);
     this.audioEnabled.set(false);
     this.videoEnabled.set(false);
+    this.canPublish.set(false);
+    this.canPublishAudio.set(false);
     this.screenSharing.set(false);
     this.handRaised.set(false);
     this.activeMediaTransport.set('webrtc_ws');

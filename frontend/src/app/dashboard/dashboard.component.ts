@@ -2186,7 +2186,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
   ];
 
   get activeSchoolRole(): 'owner' | 'principal' | 'teacher' | 'student' | 'parent' | 'accountant' {
-    const saved = localStorage.getItem('activeSchoolRole');
+    const locked = this.getLockedSchoolUserRole();
+    if (locked) return locked;
+    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('activeSchoolRole') : null;
     if (saved === 'principal' || saved === 'teacher' || saved === 'student' || saved === 'parent' || saved === 'accountant') return saved;
     return 'owner';
   }
@@ -2329,6 +2331,40 @@ export class DashboardComponent implements OnInit, OnDestroy {
     setTimeout(reset, 50);
   }
 
+  private getLockedSchoolUserRole(): 'principal' | 'teacher' | 'student' | 'parent' | 'accountant' | null {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      const userDataRaw = localStorage.getItem('user_data');
+      const portalUserRaw = localStorage.getItem('activeSchoolPortalUser');
+      const userData = userDataRaw ? JSON.parse(userDataRaw) : null;
+      const portalUser = portalUserRaw ? JSON.parse(portalUserRaw) : null;
+      const uRole = String(userData?.role || '').toLowerCase();
+      if (['super_admin', 'superadmin'].includes(uRole)) return null;
+
+      const pRole = String(portalUser?.role || userData?.portal_type || '').toLowerCase();
+      const mapRole = (r: string): 'principal' | 'teacher' | 'student' | 'parent' | 'accountant' | null => {
+        if (r === 'principal') return 'principal';
+        if (r === 'teacher' && !userData?.isAdmin && !userData?.is_admin) return 'teacher';
+        if (r === 'student') return 'student';
+        if (r === 'parent' || r === 'student_guardian' || r === 'guardian') return 'parent';
+        if (r === 'accountant' || r === 'fee_clerk' || r === 'bursar') return 'accountant';
+        return null;
+      };
+
+      const lockedFromPortal = mapRole(pRole);
+      if (lockedFromPortal) return lockedFromPortal;
+
+      const lockedFromUser = mapRole(uRole);
+      if (lockedFromUser) return lockedFromUser;
+
+      if (userData && !['owner', 'admin', 'super_admin', 'superadmin', 'client_admin', 'school_admin', 'business_owner'].includes(uRole)) {
+        const saved = String(localStorage.getItem('activeSchoolRole') || '').toLowerCase();
+        return mapRole(saved) || 'student';
+      }
+    } catch {}
+    return null;
+  }
+
   selectSchoolModule(modId: string): void {
     if (modId === 'logout') {
       if (this.previewMode) {
@@ -2339,6 +2375,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       return;
     }
     const lower = (modId || '').toLowerCase();
+    const lockedRole = this.getLockedSchoolUserRole();
     let targetRole: 'owner' | 'principal' | 'teacher' | 'student' | 'parent' | 'accountant' | null = null;
     if (lower === 'principal' || lower === 'principal-portal' || lower.startsWith('principal-')) {
       targetRole = 'principal';
@@ -2358,10 +2395,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
       targetRole = 'owner';
     }
 
-    if (targetRole && typeof localStorage !== 'undefined') {
-      localStorage.setItem('activeSchoolRole', targetRole);
+    if (lockedRole && targetRole && targetRole !== lockedRole) {
+      this.showDynamicIsland(`Access restricted to your ${lockedRole} portal`, false);
+      return;
+    }
+
+    const effectiveRole = lockedRole || targetRole;
+    if (effectiveRole && typeof localStorage !== 'undefined') {
+      localStorage.setItem('activeSchoolRole', effectiveRole);
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('school-role-changed', { detail: { role: targetRole } }));
+        window.dispatchEvent(new CustomEvent('school-role-changed', { detail: { role: effectiveRole } }));
       }
     }
 

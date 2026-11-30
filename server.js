@@ -523,7 +523,7 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=*, publickey-credentials-get=*, publickey-credentials-create=*, geolocation=(), microphone=(), payment=()');
+  res.setHeader('Permissions-Policy', 'camera=*, microphone=*, publickey-credentials-get=*, publickey-credentials-create=*, geolocation=(), payment=()');
   next();
 });
 

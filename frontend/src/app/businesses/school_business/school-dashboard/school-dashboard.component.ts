@@ -3488,52 +3488,95 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     return '';
   }
 
+  private mapRawRoleToSchoolPortal(raw: string, isAdminFlag = false): SchoolPortalRole | null {
+    const r = String(raw || '').trim().toLowerCase();
+    if (!r) return null;
+    if (r === 'principal') return 'principal';
+    if (r === 'teacher' && !isAdminFlag) return 'teacher';
+    if (r === 'student') return 'student';
+    if (r === 'parent' || r === 'student_guardian' || r === 'guardian') return 'parent';
+    if (r === 'accountant' || r === 'fee_clerk' || r === 'bursar') return 'accountant';
+    return null;
+  }
+
+  getLockedNonOwnerRole(): SchoolPortalRole | null {
+    if (this.isSuperAdminPreview) return null;
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      const userDataRaw = localStorage.getItem('user_data');
+      const activePortalUserRaw = localStorage.getItem('activeSchoolPortalUser');
+      const authUser = userDataRaw ? JSON.parse(userDataRaw) : null;
+      const portalUser = activePortalUserRaw ? JSON.parse(activePortalUserRaw) : null;
+      const isAdminFlag = Boolean(authUser?.isAdmin || authUser?.is_admin);
+
+      const portalRole = this.mapRawRoleToSchoolPortal(String(portalUser?.role || ''), false);
+      if (portalRole) return portalRole;
+
+      if (authUser) {
+        const authPortalType = this.mapRawRoleToSchoolPortal(String(authUser.portal_type || ''), false);
+        if (authPortalType) return authPortalType;
+
+        const authRole = this.mapRawRoleToSchoolPortal(String(authUser.role || ''), isAdminFlag);
+        if (authRole) return authRole;
+
+        const r = String(authUser.role || '').trim().toLowerCase();
+        if (['owner', 'admin', 'super_admin', 'superadmin', 'client_admin', 'school_admin', 'business_owner'].includes(r)) {
+          return null;
+        }
+        const saved = this.mapRawRoleToSchoolPortal(String(localStorage.getItem('activeSchoolRole') || ''), false);
+        return saved || 'student';
+      }
+
+      const saved = this.mapRawRoleToSchoolPortal(String(localStorage.getItem('activeSchoolRole') || ''), false);
+      if (saved) return saved;
+    } catch {}
+    return null;
+  }
+
   get isOwnerSession(): boolean {
     // 1. Super Admin preview mode ALWAYS has full administrative preview & exit to owner capability
     if (this.isSuperAdminPreview) return true;
 
-    // 2. Check authenticated user role from localStorage
-    if (typeof localStorage === 'undefined') return true;
+    // 2. Fail-closed when storage is unavailable (SSR / non-browser)
+    if (typeof localStorage === 'undefined') return false;
+
     try {
+      // 3. Any active non-owner portal persona lock MUST return false
+      const activePortalUser = localStorage.getItem('activeSchoolPortalUser');
+      if (activePortalUser) {
+        try {
+          const pu = JSON.parse(activePortalUser);
+          const puRole = String(pu?.role || '').toLowerCase();
+          if (['principal', 'teacher', 'student', 'parent', 'student_guardian', 'guardian', 'accountant', 'fee_clerk', 'bursar', 'staff'].includes(puRole)) {
+            return false;
+          }
+        } catch {}
+      }
+
       const userData = localStorage.getItem('user_data');
       if (userData) {
         const u = JSON.parse(userData);
-        const r = (u.role || '').toLowerCase();
-
-        // Real principals, students, parents, guardians, and accountant clerks are strictly restricted: CANNOT access Owner ERP or see Exit to Owner
-        if (['principal', 'student', 'parent', 'student_guardian', 'guardian', 'accountant', 'fee_clerk', 'bursar'].includes(r)) {
+        const r = String(u?.role || '').trim().toLowerCase();
+        const pt = String(u?.portal_type || '').trim().toLowerCase();
+        if (['principal', 'teacher', 'student', 'parent', 'student_guardian', 'guardian', 'accountant', 'fee_clerk', 'bursar', 'staff'].includes(pt)) {
           return false;
         }
-        // Pure teachers without admin privileges cannot access Owner ERP
-        if (r === 'teacher' && !u.isAdmin && !u.is_admin) {
-          return false;
-        }
-        // School owner, administrator, client admin, or super admin has full owner access
-        if (['owner', 'admin', 'super_admin', 'superadmin', 'client_admin', 'school_admin'].includes(r)) {
+        if (['owner', 'admin', 'super_admin', 'superadmin', 'client_admin', 'school_admin', 'business_owner'].includes(r)) {
           return true;
         }
-      } else {
-        // Fallback when no explicit user_data: check if simulating real principal, teacher, student, parent, or accountant
-        const activeSchoolRole = localStorage.getItem('activeSchoolRole');
-        const activePortalUser = localStorage.getItem('activeSchoolPortalUser');
-        if (activePortalUser) {
-          try {
-            const pu = JSON.parse(activePortalUser);
-            if (['principal', 'teacher', 'student', 'parent', 'accountant'].includes(String(pu?.role || '').toLowerCase())) {
-              return false;
-            }
-          } catch {}
-        }
-        if (activeSchoolRole && ['principal', 'teacher', 'student', 'parent', 'accountant'].includes(activeSchoolRole)) {
-          const mockAuth = localStorage.getItem('scs_auth_mock');
-          if (mockAuth && !this.isSuperAdminPreview) {
-            return false;
-          }
-        }
-        return true;
+        // Fail-closed for all other authenticated user roles (e.g. principal, teacher, student, parent, accountant, user, staff)
+        return false;
       }
-    } catch {}
-    return true;
+
+      // Without user_data (standalone workspace), block Owner controls whenever a non-owner role is active
+      const activeSchoolRole = String(localStorage.getItem('activeSchoolRole') || '').trim().toLowerCase();
+      if (['principal', 'teacher', 'student', 'parent', 'accountant', 'staff'].includes(activeSchoolRole)) {
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   exitToOwner(): void {
@@ -3564,8 +3607,9 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     this._activeTab = val;
     const v = val.toLowerCase();
     const savedRole = (typeof localStorage !== 'undefined') ? localStorage.getItem('activeSchoolRole') : null;
+    const lockedRole = this.getLockedNonOwnerRole();
 
-    // 1. Role-specific explicit switches ONLY when the target explicitly dictates a portal
+    // 1. Role-specific explicit switches ONLY when Owner/SuperAdmin session; otherwise strictly locked to user's own role
     const ownerExplicitTabs = new Set([
       'live_classes', 'students', 'teachers', 'admissions', 'attendance', 'finance', 'payment_gateway',
       'transport', 'exams', 'timetable', 'portals', 'reports', 'settings',
@@ -3574,7 +3618,9 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       'parent_complaints', 'substitutions', 'syllabus', 'safeguarding', 'directives'
     ]);
 
-    if (v.startsWith('principal-') || v === 'principal-portal' || v === 'principal') {
+    if (!this.isOwnerSession && lockedRole) {
+      this.currentPortalRole = lockedRole;
+    } else if (v.startsWith('principal-') || v === 'principal-portal' || v === 'principal') {
       this.currentPortalRole = 'principal';
     } else if (v.startsWith('accountant-') || v === 'accountant-portal' || v === 'accountant') {
       this.currentPortalRole = 'accountant';
@@ -6230,6 +6276,7 @@ INSTRUCTIONS:
     { id: 'reports', label: 'Reports & Certificates', shortLabel: 'Reports', icon: FileText, badge: 'PDF/CSV' },
     { id: 'exams', label: 'Examinations & Grades', shortLabel: 'Exams', icon: Trophy, count: 'GPA 3.8' },
     { id: 'timetable', label: 'Timetable & Routine', shortLabel: 'Timetable', icon: Calendar, count: '8 Periods' },
+    { id: 'lesson_plans', label: 'Lesson Plans & Syllabus', shortLabel: 'Lesson Plans', icon: BookOpen, badge: 'CRUD' },
     { id: 'library', label: 'Library & Book Register', shortLabel: 'Library', icon: Library, count: '4,500' },
     { id: 'transport', label: 'School Bus & Transport', shortLabel: 'Transport', icon: Bus, badge: 'GPS' },
     { id: 'hostel', label: 'Hostel & Boarding', shortLabel: 'Hostel', icon: Building2, badge: 'Rooms' },
@@ -9036,20 +9083,49 @@ INSTRUCTIONS:
     }
   }
 
+  get lessonPlanGradeOptions(): string[] {
+    const base = [
+      'Class 10-A',
+      'Class 10-B',
+      'Class 9-A',
+      'Class 9-B',
+      'Class 8-A',
+      'Class 7-A',
+      'Class 6-A',
+      ...this.dynamicSchoolClasses
+    ];
+    if (this.lessonPlanForm?.grade && !base.includes(this.lessonPlanForm.grade)) {
+      base.unshift(this.lessonPlanForm.grade);
+    }
+    return Array.from(new Set(base.filter(Boolean)));
+  }
+
   openCreateLessonPlanModal(): void {
     this.editingLessonPlan = null;
+    const defaultTeacher = this.currentPortalRole === 'teacher'
+      ? (this.currentTeacherProfile?.name || 'Prof. Tariq Mehmood')
+      : (this.currentPortalRole === 'principal'
+        ? `${this.activePrincipalProfile?.name || 'Dr. Tahir Malik'} (Principal)`
+        : 'School Owner / Directorate');
+    const defaultSubject = this.currentPortalRole === 'teacher'
+      ? (this.currentTeacherProfile?.subject || 'Advanced Mathematics')
+      : 'Advanced Mathematics';
+    const defaultGrade = this.currentPortalRole === 'teacher'
+      ? (this.currentTeacherProfile?.assignedGrade || 'Class 10-A')
+      : 'Class 10-A';
+
     this.lessonPlanForm = {
       id: '',
       topic: '',
-      subject: 'Advanced Mathematics',
-      grade: 'Class 10-A',
+      subject: defaultSubject,
+      grade: defaultGrade,
       date: new Date().toISOString().slice(0, 10),
       period: 'Period 1 (08:00 AM - 08:45 AM)',
       learningObjectives: '',
       teachingAids: 'Whiteboard & Smart Screen',
       homeworkAssigned: '',
       status: 'Planned',
-      teacherName: this.currentPortalRole === 'teacher' ? 'Prof. Tariq Mehmood' : 'Dr. Tahir Malik (Principal)'
+      teacherName: defaultTeacher
     };
     this.formCustomValues['lessonPlan'] = {};
     this.isLessonPlanModalOpen = true;
@@ -9065,7 +9141,7 @@ INSTRUCTIONS:
       grade: plan.grade || 'Class 10-A',
       date: plan.date || new Date().toISOString().slice(0, 10),
       period: plan.period || 'Period 1 (08:00 AM - 08:45 AM)',
-      learningObjectives: plan.learningObjectives || '',
+      learningObjectives: plan.learningObjectives || (plan as any).objective || '',
       teachingAids: plan.teachingAids || 'Whiteboard',
       homeworkAssigned: plan.homeworkAssigned || '',
       status: plan.status || 'Planned',
@@ -9084,43 +9160,43 @@ INSTRUCTIONS:
   }
 
   saveLessonPlan(): void {
-    if (!this.lessonPlanForm.topic || !this.lessonPlanForm.learningObjectives) {
+    const cleanTopic = String(this.lessonPlanForm.topic || '').trim();
+    const cleanObjectives = String(this.lessonPlanForm.learningObjectives || '').trim();
+    if (!cleanTopic || !cleanObjectives) {
       this.showToast('Please enter lesson plan topic and learning objectives', 'warning');
       return;
     }
 
     let targetPlanId = this.editingLessonPlan?.id || '';
-    const targetTopic = this.lessonPlanForm.topic;
-    const targetAuthor = this.lessonPlanForm.teacherName || 'Prof. Tariq Mehmood';
+    const targetTopic = cleanTopic;
+    const targetAuthor = String(this.lessonPlanForm.teacherName || '').trim() || 'Prof. Tariq Mehmood';
 
     if (this.editingLessonPlan) {
-      this.editingLessonPlan.topic = this.lessonPlanForm.topic;
-      this.editingLessonPlan.subject = this.lessonPlanForm.subject;
-      this.editingLessonPlan.grade = this.lessonPlanForm.grade;
-      this.editingLessonPlan.period = this.lessonPlanForm.period;
-      this.editingLessonPlan.date = this.lessonPlanForm.date;
-      this.editingLessonPlan.learningObjectives = this.lessonPlanForm.learningObjectives;
-      this.editingLessonPlan.teachingAids = this.lessonPlanForm.teachingAids;
-      this.editingLessonPlan.homeworkAssigned = this.lessonPlanForm.homeworkAssigned;
-      this.editingLessonPlan.status = this.lessonPlanForm.status;
-      if (this.lessonPlanForm.teacherName) {
-        this.editingLessonPlan.teacherName = this.lessonPlanForm.teacherName;
-      }
+      this.editingLessonPlan.topic = cleanTopic;
+      this.editingLessonPlan.subject = String(this.lessonPlanForm.subject || 'Advanced Mathematics').trim();
+      this.editingLessonPlan.grade = this.lessonPlanForm.grade || 'Class 10-A';
+      this.editingLessonPlan.period = String(this.lessonPlanForm.period || 'Period 1 (08:00 AM - 08:45 AM)').trim();
+      this.editingLessonPlan.date = this.lessonPlanForm.date || new Date().toISOString().slice(0, 10);
+      this.editingLessonPlan.learningObjectives = cleanObjectives;
+      this.editingLessonPlan.teachingAids = String(this.lessonPlanForm.teachingAids || 'Whiteboard').trim();
+      this.editingLessonPlan.homeworkAssigned = String(this.lessonPlanForm.homeworkAssigned || '').trim();
+      this.editingLessonPlan.status = this.lessonPlanForm.status || 'Planned';
+      this.editingLessonPlan.teacherName = targetAuthor;
       this.showToast(`✏️ Lesson Plan [${this.editingLessonPlan.id}] updated successfully!`, 'success');
     } else {
       const newPlan: TeacherLessonPlan = this.stampActiveBranchWing({
         id: 'LP-' + Math.floor(100 + Math.random() * 900),
-        topic: this.lessonPlanForm.topic,
-        subject: this.lessonPlanForm.subject,
-        grade: this.lessonPlanForm.grade,
-        date: this.lessonPlanForm.date,
-        period: this.lessonPlanForm.period,
-        learningObjectives: this.lessonPlanForm.learningObjectives,
-        teachingAids: this.lessonPlanForm.teachingAids,
-        homeworkAssigned: this.lessonPlanForm.homeworkAssigned,
-        status: this.lessonPlanForm.status,
+        topic: cleanTopic,
+        subject: String(this.lessonPlanForm.subject || 'Advanced Mathematics').trim(),
+        grade: this.lessonPlanForm.grade || 'Class 10-A',
+        date: this.lessonPlanForm.date || new Date().toISOString().slice(0, 10),
+        period: String(this.lessonPlanForm.period || 'Period 1 (08:00 AM - 08:45 AM)').trim(),
+        learningObjectives: cleanObjectives,
+        teachingAids: String(this.lessonPlanForm.teachingAids || 'Whiteboard').trim(),
+        homeworkAssigned: String(this.lessonPlanForm.homeworkAssigned || '').trim(),
+        status: this.lessonPlanForm.status || 'Planned',
         teacherName: targetAuthor
-      }, this.lessonPlanForm.grade);
+      }, this.lessonPlanForm.grade || 'Class 10-A');
       targetPlanId = newPlan.id;
       this.teacherLessonPlans.unshift(newPlan);
       this.showToast(`📚 New Lesson Plan [${newPlan.id}] created and published!`, 'success');
@@ -9138,7 +9214,10 @@ INSTRUCTIONS:
     );
     const savedPlan = this.teacherLessonPlans.find(p => p.id === targetPlanId);
     if (savedPlan) {
-      void this.backend.saveSchoolLessonPlan(savedPlan);
+      void this.backend.saveSchoolLessonPlan({
+        ...savedPlan,
+        objective: savedPlan.learningObjectives
+      });
     }
     this.formCustomValues['lessonPlan'] = {};
     this.saveStateToStorage();
@@ -10262,6 +10341,224 @@ INSTRUCTIONS:
     };
   }
 
+  get principalOverviewKpis() {
+    const teachersList = this.scopedTeachers || [];
+    const totalFaculty = teachersList.length;
+    const subs = this.scopedSubstituteArrangements || [];
+    const activeSubsCount = subs.filter(s => String(s.status || '').toLowerCase() !== 'completed').length;
+    const absentCount = teachersList.filter(t => String(t.status || '').toLowerCase().includes('leave') || String(t.status || '').toLowerCase().includes('absent')).length;
+    const onDutyFaculty = Math.max(0, totalFaculty - absentCount);
+    const onDutyPct = totalFaculty > 0 ? Math.round((onDutyFaculty / totalFaculty) * 1000) / 10 : 100;
+
+    const avgSyllabusPct = this.principalClassAcademicChart.avgCompletion || this.teacherAverageSyllabusPercentage || 0;
+    const syllabusTrackedCount = (this.scopedSyllabusTracker || []).length;
+
+    const plans = this.scopedTeacherLessonPlans || [];
+    const pendingPlans = plans.filter(p => {
+      const st = String(p.status || '').toLowerCase();
+      return st === 'review needed' || st === 'planned' || st === 'revision requested';
+    });
+    const pendingDeptLabel = pendingPlans[0]?.subject || pendingPlans[0]?.grade || 'All Depts Clear';
+
+    const logs = this.scopedDailyInspectionLogs || [];
+    const latestLog = logs[0];
+    const latestRoundLabel = latestLog?.wing || latestLog?.location || (logs.length > 0 ? 'Rounds Logged' : 'No Rounds Yet');
+
+    return {
+      totalFaculty,
+      onDutyFaculty,
+      onDutyPct,
+      activeSubsCount,
+      avgSyllabusPct,
+      syllabusTrackedCount,
+      pendingPlansCount: pendingPlans.length,
+      pendingDeptLabel,
+      walkthroughCount: logs.length,
+      latestRoundLabel
+    };
+  }
+
+  get teacherQuickActionsGridClass(): string {
+    let count = 7;
+    if (this.canTeacherUseAttendanceVerification) count += 1;
+    if (this.canTeacherUseQrScanner) count += 1;
+    if (count >= 9) return 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9 gap-3 sm:gap-4';
+    if (count === 8) return 'grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 xl:grid-cols-8 gap-3 sm:gap-4';
+    return 'grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-4';
+  }
+
+  get teacherOverviewCharts() {
+    const roster = this.teacherRosterPresentCounts;
+    const totalHw = (this.scopedTeacherHomeworks || []).length;
+    const subs = (this.homeworkSubmissions || []).filter(s => this.matchesActiveBranchWing(s, s.grade));
+    const pendingSub = subs.filter(s => s.status === 'Submitted').length;
+    const reviewedSub = Math.max(0, subs.length - pendingSub);
+    const submissionPct = subs.length > 0 ? Math.round((reviewedSub / subs.length) * 100) : (totalHw > 0 ? 100 : 0);
+
+    const gradebook = this.scopedTeacherGradebook || [];
+    const tierCounts = [
+      { label: 'Distinction (85%+)', count: 0, barClass: 'bg-emerald-600', textClass: 'text-emerald-700' },
+      { label: 'Merit (70%–84%)', count: 0, barClass: 'bg-indigo-600', textClass: 'text-indigo-700' },
+      { label: 'Standard (55%–69%)', count: 0, barClass: 'bg-amber-500', textClass: 'text-amber-700' },
+      { label: 'Needs Support (<55%)', count: 0, barClass: 'bg-rose-600', textClass: 'text-rose-700' }
+    ];
+    for (const g of gradebook) {
+      const maxM = Number(g.maxMarks || 100);
+      const pct = maxM > 0 ? (Number(g.obtainedMarks || 0) / maxM) * 100 : 0;
+      if (pct >= 85) tierCounts[0].count += 1;
+      else if (pct >= 70) tierCounts[1].count += 1;
+      else if (pct >= 55) tierCounts[2].count += 1;
+      else tierCounts[3].count += 1;
+    }
+    const gTotal = Math.max(1, gradebook.length);
+    const passCount = tierCounts[0].count + tierCounts[1].count + tierCounts[2].count;
+    const passRatePct = gradebook.length > 0 ? Math.round((passCount / gTotal) * 1000) / 10 : 0;
+
+    return {
+      attendanceRateNum: parseInt(String(roster.rate || '0').replace(/[^0-9]/g, ''), 10) || 0,
+      roster,
+      totalHw,
+      pendingSub,
+      reviewedSub,
+      totalSubmissions: subs.length,
+      submissionPct,
+      syllabusPct: this.teacherAverageSyllabusPercentage,
+      totalStudentsEvaluated: gradebook.length,
+      passRatePct,
+      tiers: tierCounts.map(t => ({
+        ...t,
+        pct: gradebook.length > 0 ? Math.round((t.count / gTotal) * 1000) / 10 : 0
+      }))
+    };
+  }
+
+  get studentOverviewKpis() {
+    const profile = this.currentStudentProfile;
+    const attLogs = this.studentAttendanceLog || [];
+    const presentLogs = attLogs.filter(l => String(l.status || 'Present').toLowerCase() === 'present').length;
+    const parsedAtt = parseFloat(String(profile?.attendance || '').replace(/[^0-9.]/g, ''));
+    const attendancePct = !isNaN(parsedAtt) && parsedAtt > 0
+      ? Math.round(parsedAtt * 10) / 10
+      : (attLogs.length > 0 ? Math.round((presentLogs / attLogs.length) * 1000) / 10 : 96.5);
+
+    const subjects = this.studentSubjects || [];
+    const totalMax = subjects.reduce((s, x) => s + Number(x.maxMarks || 100), 0);
+    const totalObtained = subjects.reduce((s, x) => s + Number(x.marksObtained || 0), 0);
+    const avgScorePct = totalMax > 0 ? Math.round((totalObtained / totalMax) * 1000) / 10 : 0;
+    const gpa = avgScorePct >= 90 ? '3.95' : avgScorePct >= 80 ? '3.75' : avgScorePct >= 70 ? '3.40' : '3.00';
+
+    const clearance = this.studentFeeClearance;
+    const tuition = this.studentMonthlyTuition;
+    const dueHw = (this.scopedTeacherHomeworks || []).filter(h =>
+      !profile?.grade || String(h.grade || '').toLowerCase().includes(String(profile.grade).toLowerCase().replace('class ', ''))
+    ).length;
+
+    return {
+      attendancePct,
+      presentDays: presentLogs,
+      totalLoggedDays: attLogs.length,
+      avgScorePct,
+      gpa,
+      subjectsCount: subjects.length,
+      feeStatusLabel: clearance.isPaid ? 'Paid' : (clearance.hasPendingSlip ? 'Pending Slip' : (clearance.isPartial ? 'Partial Due' : (profile?.feeStatus || 'Pending'))),
+      feeAmount: tuition,
+      dueHwCount: dueHw,
+      libraryLoansCount: (this.studentLibraryCirculations || []).length
+    };
+  }
+
+  get studentUpcomingExamSummary() {
+    const profile = this.currentStudentProfile;
+    const stuGrade = String(profile?.grade || '').toLowerCase().replace('class ', '').trim();
+    const exams = (this.scopedExams || []).filter(e =>
+      !stuGrade || String(e.class || '').toLowerCase().includes(stuGrade) || String(e.class || '').toLowerCase().includes('all')
+    );
+    const activeExam = exams.find(e => e.status === 'Scheduled' || e.status === 'Active') || exams[0] || this.scopedExams[0];
+    const subjectNames = (this.studentSubjects || []).map(s => s.name.split('&')[0].trim()).slice(0, 4).join(', ');
+    return {
+      examName: activeExam?.examName || 'Term Assessment Schedule',
+      startDate: activeExam?.startDate || 'Check Timetable',
+      status: activeExam?.status || 'Scheduled',
+      subjectsSummary: subjectNames || 'Core Academic Subjects'
+    };
+  }
+
+  get studentSubjectMasteryChart() {
+    const subjects = (this.studentSubjects || []).map(s => {
+      const pct = Number(s.maxMarks || 100) > 0 ? Math.round((Number(s.marksObtained || 0) / Number(s.maxMarks || 100)) * 100) : 0;
+      const barClass = pct >= 90 ? 'bg-emerald-600' : pct >= 80 ? 'bg-indigo-600' : pct >= 70 ? 'bg-sky-600' : 'bg-amber-500';
+      return {
+        code: s.code,
+        name: s.name,
+        marksObtained: s.marksObtained,
+        maxMarks: s.maxMarks,
+        grade: s.grade,
+        pct,
+        barClass
+      };
+    });
+    const avgPct = subjects.length > 0 ? Math.round((subjects.reduce((sum, s) => sum + s.pct, 0) / subjects.length) * 10) / 10 : 0;
+    return { subjects, avgPct };
+  }
+
+  get parentChildOverviewChart() {
+    const subjects = (this.activeChildSubjects || []).map(s => {
+      const pct = Number(s.maxMarks || 100) > 0 ? Math.round((Number(s.marksObtained || 0) / Number(s.maxMarks || 100)) * 100) : 0;
+      return {
+        code: s.code,
+        name: s.name,
+        grade: s.grade,
+        pct,
+        barClass: pct >= 90 ? 'bg-emerald-600' : pct >= 80 ? 'bg-indigo-600' : 'bg-sky-600'
+      };
+    });
+    const avgSubjectPct = subjects.length > 0 ? Math.round((subjects.reduce((sum, s) => sum + s.pct, 0) / subjects.length) * 10) / 10 : 0;
+    const logs = this.activeChildAttendanceLog || [];
+    const presentCount = logs.filter(l => String(l.status || 'Present').toLowerCase() === 'present').length;
+    const attRatePct = logs.length > 0 ? Math.round((presentCount / logs.length) * 1000) / 10 : 100;
+    return {
+      subjects,
+      avgSubjectPct,
+      logsCount: logs.length,
+      presentCount,
+      attRatePct
+    };
+  }
+
+  get accountantOverviewCharts() {
+    const collections = this.scopedPrincipalFeeCollections || [];
+    let cashTotal = 0;
+    let bankTotal = 0;
+    let mobileWalletTotal = 0;
+    for (const c of collections) {
+      const amt = Number(c.amount || 0);
+      const res = String(c.paymentResource || '').toLowerCase();
+      if (res.includes('cash')) cashTotal += amt;
+      else if (res.includes('jazz') || res.includes('easypaisa') || res.includes('wallet')) mobileWalletTotal += amt;
+      else bankTotal += amt;
+    }
+    const totalCollected = cashTotal + bankTotal + mobileWalletTotal;
+    const safeDenom = Math.max(1, totalCollected);
+    const channels = [
+      { label: 'Cash Counter & Desk', amount: cashTotal, pct: totalCollected > 0 ? Math.round((cashTotal / safeDenom) * 1000) / 10 : 0, barClass: 'bg-emerald-600', textClass: 'text-emerald-700' },
+      { label: 'Bank Challans & IBFT/Raast', amount: bankTotal, pct: totalCollected > 0 ? Math.round((bankTotal / safeDenom) * 1000) / 10 : 0, barClass: 'bg-indigo-600', textClass: 'text-indigo-700' },
+      { label: 'Digital Wallets (JazzCash / EasyPaisa)', amount: mobileWalletTotal, pct: totalCollected > 0 ? Math.round((mobileWalletTotal / safeDenom) * 1000) / 10 : 0, barClass: 'bg-teal-600', textClass: 'text-teal-700' }
+    ];
+
+    const defaultersTotal = (this.scopedStudentFeeDefaulters || []).reduce((s, d) => s + Number(d.totalRemainingBakaya || 0), 0);
+    const targetDenom = Math.max(1, totalCollected + defaultersTotal);
+    const recoveryPct = (totalCollected + defaultersTotal) > 0 ? Math.round((totalCollected / targetDenom) * 1000) / 10 : 100;
+
+    return {
+      totalCollected,
+      channels,
+      defaultersCount: (this.scopedStudentFeeDefaulters || []).length,
+      defaultersTotal,
+      recoveryPct,
+      receiptsCount: collections.length
+    };
+  }
+
   overviewDefaulterFilter: 'ALL' | 'CRITICAL' = 'ALL';
   overviewPaymentFilter: 'ALL' | 'DIGITAL' | 'CASH' = 'ALL';
   overviewNoticeFilter: 'ALL' | 'Parents' | 'Students' | 'Faculty' = 'ALL';
@@ -11139,8 +11436,12 @@ INSTRUCTIONS:
   };
 
   ngOnInit(): void {
+    const lockedRole = this.getLockedNonOwnerRole();
     const savedRole = typeof localStorage !== 'undefined' ? localStorage.getItem('activeSchoolRole') : null;
-    if (savedRole && ['owner', 'principal', 'teacher', 'student', 'parent', 'accountant'].includes(savedRole)) {
+    if (lockedRole) {
+      this.currentPortalRole = lockedRole;
+      try { localStorage.setItem('activeSchoolRole', lockedRole); } catch {}
+    } else if (savedRole && ['owner', 'principal', 'teacher', 'student', 'parent', 'accountant'].includes(savedRole)) {
       this.currentPortalRole = savedRole as SchoolPortalRole;
     }
 
@@ -11185,7 +11486,7 @@ INSTRUCTIONS:
             this.teacherTab = 'attendance';
           }
           this.studentTab = 'attendance';
-          if (isKiosk && (this.currentPortalRole === 'parent' || this.currentPortalRole === 'accountant')) {
+          if (isKiosk && this.isOwnerSession && (this.currentPortalRole === 'parent' || this.currentPortalRole === 'accountant')) {
             this.currentPortalRole = 'owner';
             this.tableSchemaService.setPortalRole(this.currentPortalRole);
           }
@@ -11216,6 +11517,13 @@ INSTRUCTIONS:
       });
       window.addEventListener('school-role-changed', (ev: any) => {
         if (ev.detail?.role) {
+          const activeLock = this.getLockedNonOwnerRole();
+          if (!this.isOwnerSession && activeLock && ev.detail.role !== activeLock) {
+            this.currentPortalRole = activeLock;
+            this.tableSchemaService.setPortalRole(activeLock);
+            this.cdr.detectChanges();
+            return;
+          }
           this.currentPortalRole = ev.detail.role;
           this.tableSchemaService.setPortalRole(this.currentPortalRole);
           if (!this.isOwnerPortal) {
@@ -11350,13 +11658,26 @@ INSTRUCTIONS:
   handleSchoolAction(actionId: string): void {
     if (!actionId) return;
     const a = actionId.toLowerCase();
+    const lockedRole = this.getLockedNonOwnerRole();
 
-    // 0. Explicit Owner switch shortcut
-    if ((a === 'owner' || a === 'owner-portal') && this.isOwnerSession) {
-      this.switchPortal('owner');
-      this.setTab('overview');
+    // 0. Explicit Owner switch shortcut (Owner/SuperAdmin ONLY)
+    if (a === 'owner' || a === 'owner-portal') {
+      if (this.isOwnerSession) {
+        this.switchPortal('owner');
+        this.setTab('overview');
+      } else {
+        this.showToast('Access restricted: Only School Owner can open Owner ERP.', 'warning');
+      }
       return;
     }
+
+    const blockCrossPortalSwitch = (targetRole: SchoolPortalRole): boolean => {
+      if (!this.isOwnerSession && lockedRole && targetRole !== lockedRole) {
+        this.showToast(`Access restricted: Your account is locked to the ${lockedRole} portal.`, 'warning');
+        return true;
+      }
+      return false;
+    };
 
     const accountantSubTabs = new Set(['challans', 'collect', 'defaulters', 'daily_closing', 'live_classes']);
     const principalSubTabs = new Set([
@@ -11374,6 +11695,7 @@ INSTRUCTIONS:
       a.startsWith('accountant-') ||
       (this.currentPortalRole === 'accountant' && (a === 'overview' || accountantSubTabs.has(a)))
     ) {
+      if (blockCrossPortalSwitch('accountant')) return;
       this.currentPortalRole = 'accountant';
       try { localStorage.setItem('activeSchoolRole', 'accountant'); } catch {}
       const sub = a.replace('accountant-', '').replace('accountant', '').trim();
@@ -11404,6 +11726,7 @@ INSTRUCTIONS:
       a.startsWith('principal-') ||
       (this.currentPortalRole === 'principal' && (a === 'overview' || a === 'library' || a === 'qr_scanner' || principalSubTabs.has(a)))
     ) {
+      if (blockCrossPortalSwitch('principal')) return;
       this.currentPortalRole = 'principal';
       try { localStorage.setItem('activeSchoolRole', 'principal'); } catch {}
       const sub = a.replace('principal-', '').replace('principal', '').trim();
@@ -11471,6 +11794,7 @@ INSTRUCTIONS:
       a === 'communication' || a === 'library' || a === 'qr_scanner'
     );
     if (a === 'teacher' || a === 'teacher-portal' || a.startsWith('teacher-') || isTeacherSub) {
+      if (blockCrossPortalSwitch('teacher')) return;
       this.currentPortalRole = 'teacher';
       try { localStorage.setItem('activeSchoolRole', 'teacher'); } catch {}
       const sub = a.replace('teacher-', '').replace('teacher', '').trim();
@@ -11510,6 +11834,7 @@ INSTRUCTIONS:
       a.includes('attendance') || a === 'fee' || a === 'library'
     );
     if (a === 'student' || a === 'student-portal' || a.startsWith('student-') || isStudentSub) {
+      if (blockCrossPortalSwitch('student')) return;
       this.currentPortalRole = 'student';
       try { localStorage.setItem('activeSchoolRole', 'student'); } catch {}
       const sub = a.replace('student-', '').replace('student', '').trim();
@@ -11545,6 +11870,7 @@ INSTRUCTIONS:
       a === 'library'
     );
     if (a === 'parent' || a === 'parent-portal' || a.startsWith('parent-') || isParentSub) {
+      if (blockCrossPortalSwitch('parent')) return;
       this.currentPortalRole = 'parent';
       try { localStorage.setItem('activeSchoolRole', 'parent'); } catch {}
       const sub = a.replace('parent-', '').replace('parent', '').trim();
@@ -11568,6 +11894,17 @@ INSTRUCTIONS:
         this.setParentTab('library');
       } else {
         this.setParentTab('overview');
+      }
+      return;
+    }
+
+    if (!this.isOwnerSession) {
+      if (a === 'live_classes' || a === 'live-classes' || a === 'online_classes') {
+        if (this.currentPortalRole === 'principal') this.setPrincipalTab('live_classes');
+        else if (this.currentPortalRole === 'teacher') this.setTeacherTab('live_classes');
+        else if (this.currentPortalRole === 'student') this.setStudentTab('live_classes');
+        else if (this.currentPortalRole === 'parent') this.setParentTab('live_classes');
+        else if (this.currentPortalRole === 'accountant') this.setAccountantTab('live_classes');
       }
       return;
     }
@@ -11675,6 +12012,9 @@ INSTRUCTIONS:
     else if (a === 'library') this.setTab('library');
     else if (a === 'portals') this.setTab('portals');
     else if (a === 'notices') this.openNoticeModal();
+    else if ((a === 'lesson_plans' || a === 'lesson-plans' || a === 'lesson_plan') && (this.currentPortalRole === 'owner' || this.isOwnerSession)) {
+      this.setTab('lesson_plans');
+    }
     else if (
       a === 'lesson_plans' || a === 'lesson-plans' || a === 'lesson_plan' || a === 'supervision' ||
       a === 'appraisals' || a === 'faculty-appraisals' ||
@@ -12675,8 +13015,27 @@ INSTRUCTIONS:
       }
 
       if (lpRes?.ok && Array.isArray(lpRes.lessonPlans) && lpRes.lessonPlans.length > 0) {
-        const mapLp = new Map<string, any>();
-        for (const lp of lpRes.lessonPlans) mapLp.set(lp.id, lp);
+        const localById = new Map<string, TeacherLessonPlan>((this.teacherLessonPlans || []).map(p => [p.id, p]));
+        const mapLp = new Map<string, TeacherLessonPlan>();
+        for (const raw of lpRes.lessonPlans) {
+          const prev = localById.get(raw.id);
+          mapLp.set(raw.id, {
+            id: raw.id,
+            branchId: raw.branchId || prev?.branchId,
+            wingId: raw.wingId || prev?.wingId,
+            topic: raw.topic || prev?.topic || '',
+            subject: raw.subject || prev?.subject || '',
+            grade: raw.grade || prev?.grade || 'Class 10-A',
+            date: raw.date || prev?.date || new Date().toISOString().slice(0, 10),
+            period: raw.period || prev?.period || 'Period 1 (08:00 AM - 08:45 AM)',
+            learningObjectives: raw.learningObjectives || raw.objective || prev?.learningObjectives || '',
+            teachingAids: raw.teachingAids || prev?.teachingAids || 'Whiteboard',
+            homeworkAssigned: raw.homeworkAssigned || prev?.homeworkAssigned || '',
+            status: raw.status || prev?.status || 'Planned',
+            teacherName: raw.teacherName || prev?.teacherName || 'Faculty Member',
+            principalRemarks: raw.principalRemarks || raw.moderatorNotes || prev?.principalRemarks
+          });
+        }
         for (const local of this.teacherLessonPlans) {
           if (!mapLp.has(local.id)) mapLp.set(local.id, local);
         }
@@ -15077,10 +15436,10 @@ INSTRUCTIONS:
       this.showToast('Access restricted: Only School Owner or Administrator can access Owner ERP.', 'warning');
       return;
     }
-    // Block real principal, teacher, student, parent, or accountant accounts from jumping into other portals
+    // Block all non-owner sessions (principal, teacher, student, parent, accountant, staff) from switching portals
     if (!this.isOwnerSession) {
-      const realRole = this.getRealUserRole();
-      if (['principal', 'teacher', 'student', 'parent', 'student_guardian', 'accountant', 'fee_clerk', 'bursar'].includes(realRole) && role !== realRole) {
+      const lockedRole = this.getLockedNonOwnerRole();
+      if (!lockedRole || role !== lockedRole) {
         this.showToast(`Access restricted: You cannot switch to ${role} portal.`, 'warning');
         return;
       }
@@ -16832,7 +17191,6 @@ INSTRUCTIONS:
   // --- EXISTING OWNER ERP METHODS ---
   setTab(tab: SchoolDashboardTab | string): void {
     const principalOnlyTabs: Record<string, 'supervision' | 'appraisals' | 'inspections' | 'exam_moderation' | 'parent_complaints' | 'substitutions' | 'syllabus' | 'safeguarding' | 'directives'> = {
-      lesson_plans: 'supervision',
       appraisals: 'appraisals',
       inspections: 'inspections',
       exam_moderation: 'exam_moderation',
@@ -16843,6 +17201,10 @@ INSTRUCTIONS:
       directives: 'directives'
     };
     if (principalOnlyTabs[tab]) {
+      if (!this.isOwnerSession && this.currentPortalRole !== 'principal') {
+        this.showToast('Access restricted: Principal modules are locked to Principal or School Owner.', 'warning');
+        return;
+      }
       this.currentPortalRole = 'principal';
       this.tableSchemaService.setPortalRole('principal');
       try {

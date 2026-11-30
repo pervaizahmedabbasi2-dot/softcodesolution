@@ -561,6 +561,15 @@ export class LoginComponent implements OnInit {
         if (mergedPortalUser.role && mergedPortalUser.role !== 'owner') {
           localStorage.setItem('activeSchoolPortalUser', JSON.stringify(mergedPortalUser));
           applySchoolPortalRouting(mergedPortalUser.role, mergedPortalUser, rawInput);
+        } else {
+          localStorage.removeItem('activeSchoolPortalUser');
+          localStorage.removeItem('activeSchoolTargetPrincipal');
+          localStorage.removeItem('activeSchoolTargetAccountant');
+          localStorage.removeItem('activeSchoolTargetTeacher');
+          localStorage.removeItem('activeSchoolTargetStudent');
+          localStorage.removeItem('activeSchoolTargetParent');
+          localStorage.setItem('activeSchoolRole', 'owner');
+          localStorage.setItem('activeSchoolPortal', 'overview');
         }
       }
       
@@ -759,7 +768,13 @@ export class LoginComponent implements OnInit {
             wingName: result.user.wingName || result.user.wing_name,
             wingScopeLocked: result.user.wingScopeLocked
           }));
-        } else if (pkPortal === 'school_owner') {
+        } else if (pkPortal === 'school_owner' || ['owner', 'admin', 'super_admin', 'superadmin', 'client_admin', 'school_admin'].includes(pkRole)) {
+          localStorage.removeItem('activeSchoolPortalUser');
+          localStorage.removeItem('activeSchoolTargetPrincipal');
+          localStorage.removeItem('activeSchoolTargetAccountant');
+          localStorage.removeItem('activeSchoolTargetTeacher');
+          localStorage.removeItem('activeSchoolTargetStudent');
+          localStorage.removeItem('activeSchoolTargetParent');
           localStorage.setItem('activeSchoolRole', 'owner');
           localStorage.setItem('activeSchoolPortal', 'overview');
         }
