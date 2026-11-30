@@ -1184,9 +1184,19 @@ function ensureColumnMigrations(sqliteDb) {
         is_synced INTEGER DEFAULT 0,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
+      CREATE TABLE IF NOT EXISTS local_school_live_whiteboards (
+        room_id TEXT PRIMARY KEY,
+        tenant_id TEXT DEFAULT 'tenant-root-platform',
+        strokes_json TEXT NOT NULL DEFAULT '[]',
+        items_count INTEGER DEFAULT 0,
+        updated_by TEXT DEFAULT '',
+        expires_at TEXT NOT NULL,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
       CREATE INDEX IF NOT EXISTS idx_school_print_verif_tenant_pid ON local_school_print_verifications (tenant_id, print_id);
       CREATE INDEX IF NOT EXISTS idx_school_print_verif_tenant_type ON local_school_print_verifications (tenant_id, doc_type, created_at);
       CREATE INDEX IF NOT EXISTS idx_school_qr_scans_tenant ON local_school_qr_scan_logs (tenant_id, created_at);
+      CREATE INDEX IF NOT EXISTS idx_school_live_wb_tenant_exp ON local_school_live_whiteboards (tenant_id, expires_at);
     `);
     safeAddCol('local_school_branches', 'established_year', 'TEXT');
     const branchScopedTables = [
@@ -10221,12 +10231,30 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     res.json({ ok: true, policy: saved });
   });
 
+  const purgeExpiredWhiteboards = (tid) => {
+    if (!sqliteDb) return;
+    try {
+      const nowIso = new Date().toISOString();
+      if (tid) {
+        sqliteDb
+          .prepare('DELETE FROM local_school_live_whiteboards WHERE tenant_id = ? AND expires_at != \'\' AND expires_at <= ?')
+          .run(tid, nowIso);
+      } else {
+        sqliteDb
+          .prepare('DELETE FROM local_school_live_whiteboards WHERE expires_at != \'\' AND expires_at <= ?')
+          .run(nowIso);
+      }
+    } catch {}
+  };
+
   // GET /api/school/live-classes/rooms — Scoped list of live/scheduled classrooms & meetings
   router.get('/live-classes/rooms', (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
     if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+    purgeExpiredWhiteboards(tid);
 
     const role = resolveUserRole(req) || 'owner';
     const userId = String(req.headers['x-user-id'] || req.query.userId || '').trim();
@@ -10261,16 +10289,34 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     sql += ' ORDER BY CASE WHEN status = \'live\' THEN 0 WHEN status = \'scheduled\' THEN 1 ELSE 2 END, scheduled_date DESC, start_time ASC LIMIT 200';
 
     const rows = sqliteDb.prepare(sql).all(...params);
+    const { branchName, wingName } = getBranchWingNameMaps(tid);
     const participantsCountStmt = sqliteDb.prepare(
       'SELECT COUNT(*) AS cnt FROM local_school_live_participants WHERE tenant_id = ? AND room_id = ? AND is_stealth_observer = 0 AND left_at = \'\''
     );
+    const attendedCountStmt = sqliteDb.prepare(
+      'SELECT COUNT(DISTINCT user_id) AS cnt FROM local_school_live_participants WHERE tenant_id = ? AND room_id = ? AND role = \'student\' AND is_stealth_observer = 0'
+    );
+    const wbMetaStmt = sqliteDb.prepare(
+      'SELECT items_count, expires_at FROM local_school_live_whiteboards WHERE tenant_id = ? AND room_id = ? AND (expires_at = \'\' OR expires_at > ?)'
+    );
+    const nowIso = new Date().toISOString();
 
     const mappedRows = rows.map((r) => {
       const mapped = mapLiveRoomRow(r, tid);
       const cntRow = participantsCountStmt.get(tid, mapped.id);
+      const attRow = attendedCountStmt.get(tid, mapped.id);
+      let wbRow = null;
+      try {
+        wbRow = wbMetaStmt.get(tid, mapped.id, nowIso);
+      } catch {}
       return {
         ...mapped,
-        activeParticipantsCount: Number(cntRow?.cnt || 0)
+        branchName: branchName(mapped.branchId),
+        wingName: wingName(mapped.wingId),
+        activeParticipantsCount: Number(cntRow?.cnt || 0),
+        attendedCount: Number(attRow?.cnt || 0),
+        whiteboardCount: Number(wbRow?.items_count || 0),
+        whiteboardExpiresAt: String(wbRow?.expires_at || '')
       };
     });
 
@@ -10295,9 +10341,6 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     if (role === 'parent') {
       const childId = String(req.headers['x-child-id'] || '').trim();
       const childName = String(req.headers['x-child-name'] || '').trim().toLowerCase();
-      const partCheckStmt = sqliteDb.prepare(
-        'SELECT joined_at, attendance_marked FROM local_school_live_participants WHERE tenant_id = ? AND room_id = ? AND role = \'student\' AND is_stealth_observer = 0 ORDER BY joined_at ASC'
-      );
       childClassStatuses = mappedRows
         .filter((room) => {
           if (room.roomType !== 'scheduled_class' && room.roomType !== 'extra_class') return false;
@@ -10313,7 +10356,6 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
             (childId && String(p.user_id || '').trim() === childId) ||
             (childName && String(p.user_name || '').trim().toLowerCase() === childName)
           );
-          void partCheckStmt;
           return {
             roomId: room.id,
             roomCode: room.roomCode,
@@ -10322,17 +10364,24 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
             grade: room.targetGrade || studentGrade || '',
             section: room.targetSection || '',
             teacherName: room.substituteTeacherName || room.hostName || 'Assigned Teacher',
+            branchName: room.branchName || '',
+            wingName: room.wingName || '',
             scheduledDate: room.scheduledDate,
             startTime: room.startTime,
             endTime: room.endTime,
+            startedAt: room.startedAt || '',
+            endedAt: room.endedAt || '',
             roomStatus: room.status,
             childJoined: Boolean(match),
             childJoinedAt: match?.joined_at || '',
-            attendanceMarked: Boolean(match?.attendance_marked)
+            attendanceMarked: Boolean(match?.attendance_marked),
+            whiteboardCount: Number(room.whiteboardCount || 0),
+            whiteboardExpiresAt: room.whiteboardExpiresAt || ''
           };
         });
     }
 
+    const todayIso = nowIso.slice(0, 10);
     res.json({
       ok: true,
       rooms,
@@ -10341,8 +10390,90 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
         liveNow: rooms.filter((r) => r.status === 'live').length,
         scheduled: rooms.filter((r) => r.status === 'scheduled').length,
         ended: rooms.filter((r) => r.status === 'ended').length,
+        endedToday: rooms.filter((r) => r.status === 'ended' && r.scheduledDate === todayIso).length,
+        withNotesCount: rooms.filter((r) => Number(r.whiteboardCount || 0) > 0).length,
         totalParticipantsOnline: rooms.reduce((sum, r) => sum + r.activeParticipantsCount, 0)
       }
+    });
+  });
+
+  // GET /api/school/live-classes/rooms/:id/whiteboard — Fetch persisted 24h whiteboard notes for live OR recently ended rooms
+  router.get('/live-classes/rooms/:id/whiteboard', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+    purgeExpiredWhiteboards(tid);
+
+    const roomId = String(req.params.id || '').trim();
+    const row = sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ? AND tenant_id = ?').get(roomId, tid);
+    if (!row) return res.status(404).json({ ok: false, error: 'ROOM_NOT_FOUND', message: 'Live room not found.' });
+    const scopeErr = assertRecordScopeAllowed(scope, row);
+    if (scopeErr) return res.status(scopeErr.status).json({ ok: false, error: scopeErr.error, message: scopeErr.message });
+
+    const role = resolveUserRole(req) || 'owner';
+    const userId = String(req.headers['x-user-id'] || req.query.userId || '').trim();
+    const actorName = String(req.headers['x-user-name'] || req.query.actorName || '').trim();
+    const access = resolveEffectiveLivePermission(tid, role, userId, actorName);
+    if ((role === 'principal' || role === 'teacher') && !access.allowed) {
+      return res.status(403).json({ ok: false, error: 'LIVE_ACCESS_DISABLED', message: 'Live Classes access is disabled.' });
+    }
+
+    const callerGrade = String(req.headers['x-student-grade'] || req.query.grade || '').trim();
+    if (role === 'student') {
+      const tRole = String(row.target_role || 'student').toLowerCase();
+      if (tRole !== 'student' && tRole !== 'all') {
+        return res.status(403).json({ ok: false, error: 'STUDENT_ROOM_FORBIDDEN', message: 'Room notes are restricted.' });
+      }
+      if (row.target_grade && !gradesMatchScope(callerGrade, row.target_grade)) {
+        return res.status(403).json({
+          ok: false,
+          error: 'CLASS_SCOPE_FORBIDDEN',
+          message: `These board notes belong to ${row.target_grade}. Students cannot open other classes.`
+        });
+      }
+    } else if (role === 'parent') {
+      const tRole = String(row.target_role || '').toLowerCase();
+      const isStudentClass = row.room_type === 'scheduled_class' || row.room_type === 'extra_class';
+      if (!isStudentClass && tRole !== 'parent' && tRole !== 'all' && row.room_type !== 'ptm') {
+        return res.status(403).json({ ok: false, error: 'PARENT_ROOM_FORBIDDEN', message: 'Notes restricted.' });
+      }
+      if (isStudentClass && callerGrade && row.target_grade && !gradesMatchScope(callerGrade, row.target_grade)) {
+        return res.status(403).json({ ok: false, error: 'CLASS_SCOPE_FORBIDDEN', message: 'Notes restricted to ward class.' });
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    let wbRow = null;
+    try {
+      wbRow = sqliteDb
+        .prepare('SELECT strokes_json, items_count, updated_by, expires_at, updated_at FROM local_school_live_whiteboards WHERE room_id = ? AND tenant_id = ? AND (expires_at = \'\' OR expires_at > ?)')
+        .get(roomId, tid, nowIso);
+    } catch {}
+
+    let strokes = [];
+    if (wbRow?.strokes_json) {
+      try {
+        const parsed = JSON.parse(String(wbRow.strokes_json));
+        if (Array.isArray(parsed)) strokes = parsed;
+      } catch {}
+    }
+
+    const { branchName, wingName } = getBranchWingNameMaps(tid);
+    const mapped = mapLiveRoomRow(row, tid);
+    res.json({
+      ok: true,
+      room: {
+        ...mapped,
+        branchName: branchName(mapped.branchId),
+        wingName: wingName(mapped.wingId)
+      },
+      strokes,
+      itemsCount: strokes.length,
+      updatedBy: String(wbRow?.updated_by || ''),
+      expiresAt: String(wbRow?.expires_at || ''),
+      updatedAt: String(wbRow?.updated_at || '')
     });
   });
 
@@ -10845,6 +10976,10 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     } else if (action === 'end_room') {
       sqliteDb.prepare('UPDATE local_school_live_rooms SET status = \'ended\', ended_at = ?, updated_at = ?, is_synced = 0 WHERE id = ? AND tenant_id = ?').run(nowIso, nowIso, roomId, tid);
       sqliteDb.prepare('UPDATE local_school_live_participants SET left_at = ? WHERE room_id = ? AND tenant_id = ? AND left_at = \'\'').run(nowIso, roomId, tid);
+      try {
+        const wbExpiryIso = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+        sqliteDb.prepare('UPDATE local_school_live_whiteboards SET expires_at = ?, updated_at = ? WHERE room_id = ? AND tenant_id = ?').run(wbExpiryIso, nowIso, roomId, tid);
+      } catch {}
     } else {
       return res.status(400).json({ ok: false, error: 'INVALID_ACTION', message: 'Unsupported control action.' });
     }

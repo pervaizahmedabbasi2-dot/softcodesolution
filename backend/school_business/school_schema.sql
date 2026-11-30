@@ -953,8 +953,19 @@ CREATE TABLE IF NOT EXISTS local_school_live_policies (
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS local_school_live_whiteboards (
+  room_id TEXT PRIMARY KEY,
+  tenant_id TEXT DEFAULT 'tenant-root-platform',
+  strokes_json TEXT NOT NULL DEFAULT '[]',
+  items_count INTEGER DEFAULT 0,
+  updated_by TEXT DEFAULT '',
+  expires_at TEXT NOT NULL,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_school_live_rooms_tenant_date ON local_school_live_rooms (tenant_id, scheduled_date, status);
 CREATE INDEX IF NOT EXISTS idx_school_live_rooms_branch_wing ON local_school_live_rooms (tenant_id, branch_id, wing_id);
 CREATE INDEX IF NOT EXISTS idx_school_live_part_room ON local_school_live_participants (tenant_id, room_id, role);
 CREATE INDEX IF NOT EXISTS idx_school_live_rec_tenant ON local_school_live_recordings (tenant_id, approval_status, created_at);
 CREATE INDEX IF NOT EXISTS idx_school_live_chat_room ON local_school_live_chat_logs (tenant_id, room_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_school_live_wb_tenant_exp ON local_school_live_whiteboards (tenant_id, expires_at);

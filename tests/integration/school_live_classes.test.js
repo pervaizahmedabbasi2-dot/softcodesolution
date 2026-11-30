@@ -430,10 +430,18 @@ test('School Live Room WebSocket (/ws/live-room): Token auth, hidden Stealth Obs
   assert.equal(stealthClient.state.isStealthObserver, true);
   assert.equal(stealthClient.state.roster.length, 2);
 
-  // 2. Teacher sends whiteboard stroke + chat -> Student & Stealth receive; Stealth cannot send chat
+  // 2. Teacher sends whiteboard stroke + keyboard text block + wb:undo + chat -> Student & Stealth receive; Stealth cannot send chat
   teacherClient.ws.send(JSON.stringify({
     type: 'wb:stroke',
-    stroke: { id: 'STRK-1', points: [[10, 10], [40, 50]], color: '#111827', width: 3 }
+    stroke: { id: 'STRK-1', kind: 'stroke', points: [[10, 10], [40, 50]], color: '#111827', width: 3 }
+  }));
+  teacherClient.ws.send(JSON.stringify({
+    type: 'wb:stroke',
+    stroke: { id: 'WBT-1', kind: 'text', points: [[44, 80]], color: '#0f172a', width: 2, text: 'E = mc^2', x: 44, y: 80, fontSize: 24, maxWidth: 872, lineHeight: 34 }
+  }));
+  teacherClient.ws.send(JSON.stringify({
+    type: 'wb:undo',
+    removedId: 'WBT-1'
   }));
   teacherClient.ws.send(JSON.stringify({
     type: 'chat:send',
@@ -448,6 +456,8 @@ test('School Live Room WebSocket (/ws/live-room): Token auth, hidden Stealth Obs
   await new Promise((r) => setTimeout(r, 100));
 
   assert.ok(studentClient.inbox.some((m) => m.type === 'wb:stroke' && m.stroke?.id === 'STRK-1'));
+  assert.ok(studentClient.inbox.some((m) => m.type === 'wb:stroke' && m.stroke?.kind === 'text' && m.stroke?.text === 'E = mc^2'));
+  assert.ok(studentClient.inbox.some((m) => m.type === 'wb:undo' && m.removedId === 'WBT-1'));
   assert.ok(studentClient.inbox.some((m) => m.type === 'chat:message' && m.chat?.message === 'Welcome to Calculus Lesson 1'));
   assert.ok(stealthClient.inbox.some((m) => m.type === 'error' && m.error === 'STEALTH_READONLY'));
 
@@ -905,3 +915,193 @@ test('Unified Timetable Sync: weekday matching and physical-only slot exclusion'
   assert.equal(subjects.includes('Statistics'), false);
   assert.equal(subjects.includes('Chemistry Lab'), false);
 });
+
+test('Whiteboard 24h Persistence, Post-End Access/RBAC, Campus/Wing Location Summary & Auto-Expiry', async () => {
+  const tid = 'tenant-wb-24h-persist';
+  const wsBase = baseUrl.replace(/^http/, 'ws');
+  const today = new Date().toISOString().slice(0, 10);
+
+  // 1. Create and immediately start a Physics class in Lahore Main Campus / Senior & O-Level Wing
+  const createRes = await fetch(`${baseUrl}/api/school/live-classes/rooms`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-tenant-id': tid,
+      'x-branch-id': 'BR-LHR-01',
+      'x-wing-id': 'WNG-LHR-SNR',
+      'x-user-role': 'teacher',
+      'x-user-id': 'TCH-WB-9',
+      'x-user-name': 'Prof. Tariq Mehmood'
+    },
+    body: JSON.stringify({
+      title: 'Class 9-B Physics (Laws of Motion)',
+      roomType: 'scheduled_class',
+      targetGrade: 'Class 9',
+      targetSection: 'B',
+      subject: 'Physics',
+      scheduledDate: today,
+      startTime: '09:00 AM',
+      endTime: '09:45 AM',
+      startImmediately: true
+    })
+  });
+  assert.equal(createRes.status, 201);
+  const room = (await createRes.json()).room;
+  assert.equal(room.status, 'live');
+  assert.equal(room.branchId, 'BR-LHR-01');
+  assert.equal(room.wingId, 'WNG-LHR-SNR');
+
+  // 2. Teacher joins via WebSocket and writes both hand-drawn stroke & typed keyboard note
+  const teacherJoin = await (await fetch(`${baseUrl}/api/school/live-classes/rooms/${room.id}/join-token`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-tenant-id': tid,
+      'x-branch-id': 'BR-LHR-01',
+      'x-wing-id': 'WNG-LHR-SNR',
+      'x-user-role': 'teacher',
+      'x-user-id': 'TCH-WB-9',
+      'x-user-name': 'Prof. Tariq Mehmood'
+    },
+    body: JSON.stringify({})
+  })).json();
+  assert.ok(teacherJoin.joinToken);
+
+  const ws = new WebSocket(`${wsBase}/ws/live-room?token=${encodeURIComponent(teacherJoin.joinToken)}`);
+  await new Promise((resolve, reject) => {
+    ws.on('message', (buf) => {
+      const msg = JSON.parse(String(buf));
+      if (msg.type === 'room:state') resolve(msg);
+    });
+    ws.on('error', reject);
+  });
+
+  ws.send(JSON.stringify({
+    type: 'wb:stroke',
+    stroke: { id: 'WB-HAND-1', kind: 'stroke', points: [[20, 30], [120, 60]], color: '#1d4ed8', width: 4 }
+  }));
+  ws.send(JSON.stringify({
+    type: 'wb:stroke',
+    stroke: { id: 'WB-KEY-1', kind: 'text', points: [[44, 120]], color: '#0f172a', width: 2, text: 'F = ma (Newton 2nd Law)', x: 44, y: 120, fontSize: 22, maxWidth: 872, lineHeight: 32 }
+  }));
+
+  await new Promise((r) => setTimeout(r, 120));
+
+  // End room cleanly via WS + REST control so post-end 24h retention applies
+  ws.send(JSON.stringify({ type: 'host:control', action: 'end_room' }));
+  await new Promise((r) => setTimeout(r, 80));
+  ws.close();
+
+  const endRes = await fetch(`${baseUrl}/api/school/live-classes/rooms/${room.id}/controls`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-tenant-id': tid,
+      'x-branch-id': 'BR-LHR-01',
+      'x-wing-id': 'WNG-LHR-SNR',
+      'x-user-role': 'teacher',
+      'x-user-id': 'TCH-WB-9',
+      'x-user-name': 'Prof. Tariq Mehmood'
+    },
+    body: JSON.stringify({ action: 'end_room' })
+  });
+  assert.equal(endRes.status, 200);
+  assert.equal((await endRes.json()).room.status, 'ended');
+
+  // 3. Rooms directory surfaces endedToday summary, Campus/Wing names, teacher, and 24h whiteboard metadata
+  const ownerRoomsRes = await fetch(`${baseUrl}/api/school/live-classes/rooms`, {
+    headers: { 'x-tenant-id': tid, 'x-user-role': 'owner' }
+  });
+  assert.equal(ownerRoomsRes.status, 200);
+  const ownerRoomsJson = await ownerRoomsRes.json();
+  assert.ok(ownerRoomsJson.summary.endedToday >= 1);
+  assert.ok(ownerRoomsJson.summary.withNotesCount >= 1);
+
+  const endedRoom = ownerRoomsJson.rooms.find((r) => r.id === room.id);
+  assert.ok(endedRoom);
+  assert.equal(endedRoom.status, 'ended');
+  assert.equal(endedRoom.branchName, 'Lahore Main Campus');
+  assert.equal(endedRoom.wingName, 'Senior & O-Level Wing');
+  assert.equal(endedRoom.whiteboardCount, 2);
+  assert.ok(endedRoom.whiteboardExpiresAt);
+  const ttlDeltaMs = Date.parse(endedRoom.whiteboardExpiresAt) - Date.now();
+  assert.ok(ttlDeltaMs > 23 * 3600000 && ttlDeltaMs <= 25 * 3600000);
+
+  // 4. Same-grade student (Class 9) can read saved board notes after class ends; Class 7 student is blocked
+  const stu9WbRes = await fetch(`${baseUrl}/api/school/live-classes/rooms/${room.id}/whiteboard`, {
+    headers: {
+      'x-tenant-id': tid,
+      'x-user-role': 'student',
+      'x-user-id': 'STU-901',
+      'x-student-grade': 'Class 9'
+    }
+  });
+  assert.equal(stu9WbRes.status, 200);
+  const stu9Wb = await stu9WbRes.json();
+  assert.equal(stu9Wb.ok, true);
+  assert.equal(stu9Wb.itemsCount, 2);
+  assert.equal(stu9Wb.strokes.length, 2);
+  assert.equal(stu9Wb.strokes[0].id, 'WB-HAND-1');
+  assert.equal(stu9Wb.strokes[1].text, 'F = ma (Newton 2nd Law)');
+  assert.equal(stu9Wb.room.branchName, 'Lahore Main Campus');
+  assert.equal(stu9Wb.room.wingName, 'Senior & O-Level Wing');
+
+  const stu7WbRes = await fetch(`${baseUrl}/api/school/live-classes/rooms/${room.id}/whiteboard`, {
+    headers: {
+      'x-tenant-id': tid,
+      'x-user-role': 'student',
+      'x-user-id': 'STU-701',
+      'x-student-grade': 'Class 7'
+    }
+  });
+  assert.equal(stu7WbRes.status, 403);
+  assert.equal((await stu7WbRes.json()).error, 'CLASS_SCOPE_FORBIDDEN');
+
+  // Parent portal receives childClassStatuses with campus/wing & whiteboardCount
+  const parentRoomsRes = await fetch(`${baseUrl}/api/school/live-classes/rooms`, {
+    headers: {
+      'x-tenant-id': tid,
+      'x-user-role': 'parent',
+      'x-user-id': 'PAR-901',
+      'x-student-grade': 'Class 9',
+      'x-child-id': 'STU-901',
+      'x-child-name': 'Bilal Tariq'
+    }
+  });
+  assert.equal(parentRoomsRes.status, 200);
+  const parentJson = await parentRoomsRes.json();
+  const childStatus = parentJson.childClassStatuses.find((s) => s.roomId === room.id);
+  assert.ok(childStatus);
+  assert.equal(childStatus.branchName, 'Lahore Main Campus');
+  assert.equal(childStatus.wingName, 'Senior & O-Level Wing');
+  assert.equal(childStatus.whiteboardCount, 2);
+  assert.equal(childStatus.roomStatus, 'ended');
+
+  // 5. Simulate >24h expiration in SQLite -> automatic purge removes expired whiteboard notes
+  const pastIso = new Date(Date.now() - 60000).toISOString();
+  runtime.sqliteDb
+    .prepare('UPDATE local_school_live_whiteboards SET expires_at = ? WHERE room_id = ? AND tenant_id = ?')
+    .run(pastIso, room.id, tid);
+
+  const expiredWbRes = await fetch(`${baseUrl}/api/school/live-classes/rooms/${room.id}/whiteboard`, {
+    headers: {
+      'x-tenant-id': tid,
+      'x-user-role': 'student',
+      'x-user-id': 'STU-901',
+      'x-student-grade': 'Class 9'
+    }
+  });
+  assert.equal(expiredWbRes.status, 200);
+  const expiredWbJson = await expiredWbRes.json();
+  assert.equal(expiredWbJson.itemsCount, 0);
+  assert.deepEqual(expiredWbJson.strokes, []);
+
+  const afterPurgeRoomsRes = await fetch(`${baseUrl}/api/school/live-classes/rooms`, {
+    headers: { 'x-tenant-id': tid, 'x-user-role': 'owner' }
+  });
+  assert.equal(afterPurgeRoomsRes.status, 200);
+  const purgedRoom = (await afterPurgeRoomsRes.json()).rooms.find((r) => r.id === room.id);
+  assert.ok(purgedRoom);
+  assert.equal(purgedRoom.whiteboardCount, 0);
+});
+

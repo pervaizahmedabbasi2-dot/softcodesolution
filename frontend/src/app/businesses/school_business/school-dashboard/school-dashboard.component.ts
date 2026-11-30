@@ -139,6 +139,7 @@ import {
 import { SchoolLiveRoomService } from '../services/school-live-room.service';
 import { UltraFastDownloadService } from '../services/ultra-fast-download.service';
 import { SchoolLiveStageComponent } from '../components/school-live-stage/school-live-stage.component';
+import { SavedWhiteboardModalComponent } from '../components/saved-whiteboard-modal/saved-whiteboard-modal.component';
 import { OfflineRecordingsVaultComponent } from '../components/offline-recordings-vault/offline-recordings-vault.component';
 import { CourseTimetableComponent } from '../components/course-timetable/course-timetable.component';
 import {
@@ -151,7 +152,8 @@ import {
   LiveRecordingRecord,
   LiveRequestContext,
   LiveRoomRecord,
-  LiveRoomType
+  LiveRoomType,
+  LiveWhiteboardStroke
 } from '../models/school-live-class.models';
 
 export type SchoolDashboardTab = 'overview' | 'live_classes' | 'stage_wise' | 'feed' | 'events' | 'students' | 'teachers' | 'admissions' | 'attendance' | 'finance' | 'invoices' | 'expenses' | 'payment_gateway' | 'transport' | 'library' | 'exams' | 'timetable' | 'hostel' | 'labs' | 'alumni' | 'portals' | 'reports' | 'visitors' | 'assets' | 'print_studio' | 'qr_scanner' | 'settings' | 'audit' | 'lesson_plans' | 'appraisals' | 'inspections' | 'exam_moderation' | 'parent_complaints' | 'substitutions' | 'syllabus' | 'safeguarding' | 'directives';
@@ -1190,7 +1192,7 @@ export interface PrincipalFeeCollectionRecord {
 @Component({
   selector: 'app-school-dashboard',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, FormsModule, MatIconModule, DataTableComponent, AuditReconciliationTrendsComponent, AnalyticsDashboardComponent, SchoolAttendanceHubComponent, SchoolAttendanceAnalyticsComponent, SchoolPrintStudioComponent, SchoolQrScannerComponent, SchoolLiveStageComponent, OfflineRecordingsVaultComponent, CourseTimetableComponent, SchoolTableDirective, SchoolTableColumnModalComponent, SchoolTableStatementModalComponent, SchoolCustomFormFieldsComponent, SchoolBarcodeComponent, SchoolQrCodeComponent, PasskeyManagerComponent],
+  imports: [CommonModule, LucideAngularModule, FormsModule, MatIconModule, DataTableComponent, AuditReconciliationTrendsComponent, AnalyticsDashboardComponent, SchoolAttendanceHubComponent, SchoolAttendanceAnalyticsComponent, SchoolPrintStudioComponent, SchoolQrScannerComponent, SchoolLiveStageComponent, SavedWhiteboardModalComponent, OfflineRecordingsVaultComponent, CourseTimetableComponent, SchoolTableDirective, SchoolTableColumnModalComponent, SchoolTableStatementModalComponent, SchoolCustomFormFieldsComponent, SchoolBarcodeComponent, SchoolQrCodeComponent, PasskeyManagerComponent],
   templateUrl: './school-dashboard.component.html',
   host: {
     '(window:keydown)': 'onHardwareScannerKeydown($event)'
@@ -32770,6 +32772,13 @@ INSTRUCTIONS:
   liveSubModalRoomId: string = '';
   liveSubTeacherId: string = '';
   studentFaceCheckAcknowledged: Record<string, boolean> = {};
+  savedWhiteboardModalOpen: boolean = false;
+  savedWhiteboardLoading: boolean = false;
+  savedWhiteboardError: string = '';
+  savedWhiteboardRoom: LiveRoomRecord | null = null;
+  savedWhiteboardStrokes: LiveWhiteboardStroke[] = [];
+  savedWhiteboardExpiresAt: string = '';
+  savedWhiteboardUpdatedBy: string = '';
 
   livePolicy: LivePolicyRecord = {
     campusOperatingMode: 'hybrid',
@@ -32939,6 +32948,18 @@ INSTRUCTIONS:
     return (this.liveRooms || []).filter((r) => r.status === 'live').length;
   }
 
+  get liveRoomsScheduledCount(): number {
+    return (this.liveRooms || []).filter((r) => r.status === 'scheduled').length;
+  }
+
+  get liveRoomsEndedCount(): number {
+    return (this.liveRooms || []).filter((r) => r.status === 'ended').length;
+  }
+
+  get liveRoomsWithNotesCount(): number {
+    return (this.liveRooms || []).filter((r) => Number(r.whiteboardCount || 0) > 0).length;
+  }
+
   get liveTotalParticipantsOnline(): number {
     return (this.liveRooms || []).reduce((sum, r) => sum + Number(r.activeParticipantsCount || 0), 0);
   }
@@ -32947,6 +32968,70 @@ INSTRUCTIONS:
     const list = this.liveRooms || [];
     if (this.liveRoomStatusFilter === 'all') return list;
     return list.filter((r) => r.status === this.liveRoomStatusFilter);
+  }
+
+  getLiveRoomLocationLabel(room: { branchName?: string; branchId?: string; wingName?: string; wingId?: string }): string {
+    const branchObj = (this.schoolBranchRecords || []).find((b) => b.id === room.branchId);
+    const wingObj = (this.schoolWingRecords || []).find((w) => w.id === room.wingId);
+    const bName = room.branchName || branchObj?.name || (room.branchId === 'ALL' ? 'All Campuses' : '');
+    const wName = room.wingName || wingObj?.name || (room.wingId === 'ALL' ? 'All Wings' : '');
+    if (bName && wName) return `${bName} · ${wName}`;
+    return bName || wName || 'Main Campus';
+  }
+
+  getLiveRoomTimeLabel(room: { scheduledDate?: string; startTime?: string; endTime?: string; startedAt?: string; endedAt?: string }): string {
+    const formatClock = (iso?: string): string => {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    };
+    const startedClock = formatClock(room.startedAt);
+    const endedClock = formatClock(room.endedAt);
+    if (startedClock && endedClock) {
+      return `${startedClock} – ${endedClock}`;
+    }
+    if (startedClock) {
+      return `Started ${startedClock}`;
+    }
+    const start = room.startTime || 'Live';
+    const end = room.endTime || '';
+    return end ? `${start} – ${end}` : start;
+  }
+
+  async openSavedWhiteboardModal(roomId: string, overrideRole?: string): Promise<void> {
+    if (!roomId) return;
+    this.savedWhiteboardModalOpen = true;
+    this.savedWhiteboardLoading = true;
+    this.savedWhiteboardError = '';
+    this.savedWhiteboardRoom = (this.liveRooms || []).find((r) => r.id === roomId) || null;
+    this.savedWhiteboardStrokes = [];
+    this.savedWhiteboardExpiresAt = '';
+    this.savedWhiteboardUpdatedBy = '';
+    this.cdr.detectChanges();
+
+    try {
+      const ctx = this.getLiveRequestContext(overrideRole);
+      const res = await this.liveRoomService.fetchRoomWhiteboard(ctx, roomId);
+      if (!res.ok) {
+        this.savedWhiteboardError = res.message || 'Unable to load saved whiteboard notes.';
+      } else {
+        if (res.room) this.savedWhiteboardRoom = res.room;
+        this.savedWhiteboardStrokes = Array.isArray(res.strokes) ? res.strokes : [];
+        this.savedWhiteboardExpiresAt = String(res.expiresAt || '');
+        this.savedWhiteboardUpdatedBy = String(res.updatedBy || '');
+      }
+    } catch {
+      this.savedWhiteboardError = 'Network error loading saved whiteboard notes.';
+    } finally {
+      this.savedWhiteboardLoading = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  closeSavedWhiteboardModal(): void {
+    this.savedWhiteboardModalOpen = false;
+    this.cdr.detectChanges();
   }
 
   get liveLateRoomsList(): Array<{ room: LiveRoomRecord; minutesLate: number }> {
@@ -33334,6 +33419,7 @@ INSTRUCTIONS:
     if (this.liveRoomService.activeRoom()) {
       this.liveRoomService.leaveRoom();
     }
+    this.liveRoomStatusFilter = 'all';
     this.switchPortal(role);
     if (role === 'owner') this.currentTab = 'live_classes';
     else if (role === 'principal') this.principalTab = 'live_classes';
@@ -33418,37 +33504,6 @@ INSTRUCTIONS:
     } else {
       this.showToast(res.message || 'Unable to update operating mode.', 'warning');
     }
-  }
-
-  onLiveMediaTransportChange(
-    field: 'preferredProvider' | 'sfuAutoThreshold' | 'iceTransportPolicy' | 'turnUrls' | 'turnUsername' | 'turnCredential',
-    event: Event
-  ): void {
-    const target = event.target as HTMLInputElement | HTMLSelectElement;
-    const current = this.livePolicy.mediaTransport || {
-      preferredProvider: 'auto',
-      sfuAutoThreshold: 12,
-      iceTransportPolicy: 'all',
-      turnUrls: '',
-      turnUsername: '',
-      turnCredential: ''
-    };
-    const next = { ...current };
-    if (field === 'preferredProvider') {
-      const val = String(target.value || 'auto');
-      next.preferredProvider = val === 'livekit' || val === 'webrtc_ws' ? val : 'auto';
-    } else if (field === 'iceTransportPolicy') {
-      next.iceTransportPolicy = target.value === 'relay' ? 'relay' : 'all';
-    } else if (field === 'sfuAutoThreshold') {
-      next.sfuAutoThreshold = Math.max(2, Math.min(200, Number(target.value || 12)));
-    } else if (field === 'turnUrls') {
-      next.turnUrls = String(target.value || '').trim();
-    } else if (field === 'turnUsername') {
-      next.turnUsername = String(target.value || '').trim();
-    } else if (field === 'turnCredential') {
-      next.turnCredential = String(target.value || '');
-    }
-    this.livePolicy = { ...this.livePolicy, mediaTransport: next };
   }
 
   onLiveRecordingVaultChange(

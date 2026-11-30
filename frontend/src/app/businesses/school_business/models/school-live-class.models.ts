@@ -127,6 +127,11 @@ export interface LiveRoomRecord {
   endedAt?: string;
   createdAt?: string;
   activeParticipantsCount?: number;
+  attendedCount?: number;
+  branchName?: string;
+  wingName?: string;
+  whiteboardCount?: number;
+  whiteboardExpiresAt?: string;
 }
 
 export interface LiveRecordingRecord {
@@ -177,10 +182,18 @@ export interface LiveChatMessage {
 
 export interface LiveWhiteboardStroke {
   id: string;
+  kind?: 'stroke' | 'text' | 'eraser';
   points: [number, number][];
   color: string;
   width: number;
   authorName?: string;
+  text?: string;
+  x?: number;
+  y?: number;
+  fontSize?: number;
+  maxWidth?: number;
+  lineHeight?: number;
+  createdAt?: number;
 }
 
 export interface LivePollOption {
@@ -224,13 +237,31 @@ export interface LiveChildClassStatus {
   grade: string;
   section: string;
   teacherName: string;
+  branchName?: string;
+  wingName?: string;
   scheduledDate: string;
   startTime: string;
   endTime: string;
+  startedAt?: string;
+  endedAt?: string;
   roomStatus: LiveRoomStatus;
   childJoined: boolean;
   childJoinedAt?: string;
   attendanceMarked?: boolean;
+  whiteboardCount?: number;
+  whiteboardExpiresAt?: string;
+}
+
+export interface LiveRoomWhiteboardResponse {
+  ok: boolean;
+  error?: string;
+  message?: string;
+  room?: LiveRoomRecord;
+  strokes: LiveWhiteboardStroke[];
+  itemsCount: number;
+  updatedBy?: string;
+  expiresAt?: string;
+  updatedAt?: string;
 }
 
 export interface LiveRequestContext {

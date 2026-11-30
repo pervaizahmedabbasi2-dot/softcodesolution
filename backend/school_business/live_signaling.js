@@ -165,6 +165,68 @@ export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
   const rooms = new Map(); // roomId -> Map<peerId, peerEntry>
   const roomStrokes = new Map(); // roomId -> Array<stroke>
   const roomPolls = new Map(); // roomId -> { id, question, launchedBy, options: Array<{ id, label, voterIds }> }
+  const WHITEBOARD_TTL_MS = 24 * 3600 * 1000;
+
+  const ensureWhiteboardTable = () => {
+    if (!sqliteDb) return;
+    try {
+      sqliteDb.exec(`
+        CREATE TABLE IF NOT EXISTS local_school_live_whiteboards (
+          room_id TEXT PRIMARY KEY,
+          tenant_id TEXT DEFAULT 'tenant-root-platform',
+          strokes_json TEXT NOT NULL DEFAULT '[]',
+          items_count INTEGER DEFAULT 0,
+          updated_by TEXT DEFAULT '',
+          expires_at TEXT NOT NULL,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
+    } catch {}
+  };
+  ensureWhiteboardTable();
+
+  const loadRoomStrokes = (roomId, tenantId) => {
+    if (roomStrokes.has(roomId)) {
+      return roomStrokes.get(roomId) || [];
+    }
+    if (!sqliteDb) return [];
+    try {
+      const nowIso = new Date().toISOString();
+      const row = sqliteDb
+        .prepare('SELECT strokes_json, expires_at FROM local_school_live_whiteboards WHERE room_id = ? AND tenant_id = ?')
+        .get(roomId, tenantId);
+      if (!row) return [];
+      if (row.expires_at && row.expires_at <= nowIso) {
+        sqliteDb.prepare('DELETE FROM local_school_live_whiteboards WHERE room_id = ?').run(roomId);
+        return [];
+      }
+      const parsed = JSON.parse(String(row.strokes_json || '[]'));
+      const list = Array.isArray(parsed) ? parsed : [];
+      roomStrokes.set(roomId, list);
+      return list;
+    } catch {
+      return [];
+    }
+  };
+
+  const persistRoomStrokes = (roomId, tenantId, strokes, updatedBy = '') => {
+    if (!sqliteDb) return;
+    try {
+      const list = Array.isArray(strokes) ? strokes : [];
+      const nowIso = new Date().toISOString();
+      const expiresAt = new Date(Date.now() + WHITEBOARD_TTL_MS).toISOString();
+      sqliteDb.prepare(`
+        INSERT INTO local_school_live_whiteboards (room_id, tenant_id, strokes_json, items_count, updated_by, expires_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(room_id) DO UPDATE SET
+          strokes_json = excluded.strokes_json,
+          items_count = excluded.items_count,
+          updated_by = excluded.updated_by,
+          expires_at = excluded.expires_at,
+          updated_at = excluded.updated_at
+      `).run(roomId, tenantId, JSON.stringify(list), list.length, String(updatedBy || '').slice(0, 120), expiresAt, nowIso);
+    } catch {}
+  };
 
   const sendSafe = (ws, payload) => {
     if (!ws || ws.readyState !== 1) return;
@@ -259,7 +321,7 @@ export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
       } catch {}
     }
 
-    const strokes = roomStrokes.get(roomId) || [];
+    const strokes = loadRoomStrokes(roomId, peer.tenantId);
     const activePoll = roomPolls.get(roomId) || null;
 
     sendSafe(ws, {
@@ -393,17 +455,44 @@ export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
         if (!isModerator) return;
         const stroke = msg.stroke;
         if (!stroke || typeof stroke !== 'object') return;
-        const list = roomStrokes.get(roomId) || [];
+        const list = [...loadRoomStrokes(roomId, activePeer.tenantId)];
+        if (stroke.id && list.some((item) => item && item.id === stroke.id)) {
+          return;
+        }
         list.push(stroke);
-        if (list.length > 500) list.splice(0, list.length - 500);
+        if (list.length > 1500) list.splice(0, list.length - 1500);
         roomStrokes.set(roomId, list);
+        persistRoomStrokes(roomId, activePeer.tenantId, list, activePeer.userName);
         broadcastRoom(roomId, { type: 'wb:stroke', stroke }, { excludePeerId: activePeer.peerId });
+        return;
+      }
+
+      if (type === 'wb:undo') {
+        if (!isModerator) return;
+        const list = [...loadRoomStrokes(roomId, activePeer.tenantId)];
+        let removedId = String(msg.removedId || '').trim();
+        if (removedId) {
+          const idx = list.findIndex((item) => item && item.id === removedId);
+          if (idx >= 0) {
+            list.splice(idx, 1);
+          } else if (list.length > 0) {
+            const popped = list.pop();
+            removedId = popped?.id || '';
+          }
+        } else if (list.length > 0) {
+          const popped = list.pop();
+          removedId = popped?.id || '';
+        }
+        roomStrokes.set(roomId, list);
+        persistRoomStrokes(roomId, activePeer.tenantId, list, activePeer.userName);
+        broadcastRoom(roomId, { type: 'wb:undo', removedId }, { excludePeerId: activePeer.peerId });
         return;
       }
 
       if (type === 'wb:clear') {
         if (!isModerator) return;
         roomStrokes.set(roomId, []);
+        persistRoomStrokes(roomId, activePeer.tenantId, [], activePeer.userName);
         broadcastRoom(roomId, { type: 'wb:clear' }, { excludePeerId: activePeer.peerId });
         return;
       }
@@ -495,6 +584,10 @@ export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
             try { target.ws.close(4003, 'Kicked by moderator'); } catch {}
           }
         } else if (action === 'end_room') {
+          const finalStrokes = loadRoomStrokes(roomId, activePeer.tenantId);
+          if (finalStrokes.length > 0) {
+            persistRoomStrokes(roomId, activePeer.tenantId, finalStrokes, activePeer.userName);
+          }
           broadcastRoom(roomId, { type: 'room:ended', by: activePeer.userName });
           for (const p of rMap.values()) {
             try { p.ws.close(1000, 'Room ended by host'); } catch {}

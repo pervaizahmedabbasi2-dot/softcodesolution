@@ -11477,8 +11477,8 @@
           <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h2 class="text-lg font-black text-slate-900 tracking-tight">Live Classes, Executive Meetings &amp; School-From-Home Command</h2>
-                <p class="text-xs text-slate-500 font-medium">Owner View: Full campus monitor · Stealth Audit (invisible audit) · Override/Start classes · Co-Host Video &amp; Whiteboard · Filhal Access Grants</p>
+                <h2 class="text-lg font-black text-slate-900 tracking-tight">Online Live Classes &amp; School Meetings</h2>
+                <p class="text-xs text-slate-500 font-medium">Monitor running classes, host meetings, assign substitute teachers, and manage staff permissions.</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" (click)="refreshLiveWorkspace()" class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer inline-flex items-center gap-1.5">
@@ -11498,31 +11498,31 @@
                 class="px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
                 [class]="ownerLiveSubTab === 'monitor' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-white'">
                 <mat-icon class="!w-4 !h-4 !text-[16px]">podcasts</mat-icon>
-                <span>Live Monitor Grid ({{ liveRoomsRunningCount }})</span>
+                <span>Running Classes ({{ liveRoomsRunningCount }})</span>
               </button>
               <button type="button" (click)="ownerLiveSubTab = 'meetings'"
                 class="px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
                 [class]="ownerLiveSubTab === 'meetings' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-white'">
                 <mat-icon class="!w-4 !h-4 !text-[16px]">groups</mat-icon>
-                <span>Meetings Studio</span>
+                <span>Start a Meeting</span>
               </button>
               <button type="button" (click)="ownerLiveSubTab = 'timetable'"
                 class="px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
                 [class]="ownerLiveSubTab === 'timetable' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-white'">
                 <mat-icon class="!w-4 !h-4 !text-[16px]">calendar_month</mat-icon>
-                <span>Timetable Auto-Sync</span>
+                <span>Today's Timetable Classes</span>
               </button>
               <button type="button" (click)="ownerLiveSubTab = 'access'"
                 class="px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
                 [class]="ownerLiveSubTab === 'access' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-white'">
                 <mat-icon class="!w-4 !h-4 !text-[16px]">admin_panel_settings</mat-icon>
-                <span>Access &amp; Filhal Grants ({{ liveFilhalOverridesList.length }})</span>
+                <span>Staff Permissions ({{ liveFilhalOverridesList.length }})</span>
               </button>
               <button type="button" (click)="ownerLiveSubTab = 'recordings'"
                 class="px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
                 [class]="ownerLiveSubTab === 'recordings' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-white'">
                 <mat-icon class="!w-4 !h-4 !text-[16px]">video_library</mat-icon>
-                <span>Recordings &amp; Remote Policy</span>
+                <span>Recordings &amp; Settings</span>
               </button>
             </div>
           </div>
@@ -11543,15 +11543,20 @@
               }
 
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-1.5">
-                  <button type="button" (click)="liveRoomStatusFilter = 'all'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700'">All ({{ liveRooms.length }})</button>
-                  <button type="button" (click)="liveRoomStatusFilter = 'live'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'live' ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-700'">Live Now ({{ liveRoomsRunningCount }})</button>
-                  <button type="button" (click)="liveRoomStatusFilter = 'scheduled'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'scheduled' ? 'bg-amber-600 text-white' : 'bg-white border border-slate-200 text-slate-700'">Scheduled</button>
-                  <button type="button" (click)="liveRoomStatusFilter = 'ended'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'ended' ? 'bg-slate-700 text-white' : 'bg-white border border-slate-200 text-slate-700'">Ended</button>
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" (click)="liveRoomStatusFilter = 'all'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700'">All ({{ liveRooms.length }})</button>
+                    <button type="button" (click)="liveRoomStatusFilter = 'live'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'live' ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-700'">Live Now ({{ liveRoomsRunningCount }})</button>
+                    <button type="button" (click)="liveRoomStatusFilter = 'scheduled'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'scheduled' ? 'bg-amber-600 text-white' : 'bg-white border border-slate-200 text-slate-700'">Scheduled ({{ liveRoomsScheduledCount }})</button>
+                    <button type="button" (click)="liveRoomStatusFilter = 'ended'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'ended' ? 'bg-slate-700 text-white' : 'bg-white border border-slate-200 text-slate-700'">Completed Today ({{ liveRoomsEndedCount }})</button>
+                  </div>
+                  <p class="text-[11px] text-slate-500">
+                    {{ liveRoomsRunningCount }} running now · {{ liveRoomsEndedCount }} completed · {{ liveRoomsWithNotesCount }} class(es) with 24h saved whiteboard notes
+                  </p>
                 </div>
                 <button type="button" (click)="syncLiveRoomsFromTimetable()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black cursor-pointer inline-flex items-center gap-1.5">
                   <mat-icon class="!w-4 !h-4 !text-[16px]">sync</mat-icon>
-                  <span>Sync Timetable Rooms</span>
+                  <span>Create Today's Live Rooms</span>
                 </button>
               </div>
 
@@ -11560,37 +11565,54 @@
                   <div class="p-4 rounded-2xl bg-white border border-slate-200/90 space-y-3 shadow-xs">
                     <div class="flex items-start justify-between gap-2">
                       <div class="min-w-0">
-                        <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600">{{ room.roomType.replace('_', ' ') }} · {{ room.roomCode }}</span>
+                        <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600">{{ room.subject || room.roomType.replace('_', ' ') }} · {{ room.roomCode }}</span>
                         <h4 class="text-sm font-black text-slate-900 truncate">{{ room.title }}</h4>
-                        <p class="text-xs text-slate-500 font-medium truncate">{{ room.targetGrade || room.targetRole }} · {{ room.startTime }} - {{ room.endTime }}</p>
+                        <p class="text-xs text-slate-500 font-medium truncate">
+                          {{ room.targetGrade || room.targetRole }}{{ room.targetSection ? ' (' + room.targetSection + ')' : '' }} · {{ getLiveRoomTimeLabel(room) }}
+                        </p>
                       </div>
                       <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase shrink-0"
-                        [class]="room.status === 'live' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (room.status === 'ended' ? 'bg-slate-100 text-slate-600' : (isLiveRoomLate(room.id) ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-amber-50 text-amber-700 border border-amber-200'))">
-                        {{ isLiveRoomLate(room.id) && room.status === 'scheduled' ? 'Teacher Late' : room.status }}
+                        [class]="room.status === 'live' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (room.status === 'ended' ? 'bg-slate-100 text-slate-700' : (isLiveRoomLate(room.id) ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-amber-50 text-amber-700 border border-amber-200'))">
+                        {{ isLiveRoomLate(room.id) && room.status === 'scheduled' ? 'Teacher Late' : (room.status === 'ended' ? 'Completed' : room.status) }}
                       </span>
                     </div>
 
                     <div class="text-xs text-slate-600 space-y-1 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                      <div class="flex justify-between"><span>Host Teacher:</span><strong class="text-slate-900">{{ room.substituteTeacherName || room.hostName }}</strong></div>
-                      <div class="flex justify-between"><span>Active Participants:</span><strong class="text-emerald-700 tabular-nums">{{ room.activeParticipantsCount || 0 }}</strong></div>
-                      <div class="flex justify-between"><span>Security:</span><strong>{{ room.isLocked ? 'Locked' : 'Open' }} · {{ room.allowChat ? 'Chat On' : 'Chat Off' }}</strong></div>
+                      <div class="flex justify-between gap-2"><span>Teacher:</span><strong class="text-slate-900 truncate">{{ room.substituteTeacherName || room.hostName }}</strong></div>
+                      <div class="flex justify-between gap-2"><span>Campus / Wing:</span><strong class="text-slate-800 truncate">{{ getLiveRoomLocationLabel(room) }}</strong></div>
+                      <div class="flex justify-between gap-2">
+                        <span>{{ room.status === 'ended' ? 'Students Attended:' : 'Online Now:' }}</span>
+                        <strong class="text-emerald-700 tabular-nums">{{ room.status === 'ended' ? (room.attendedCount || 0) : (room.activeParticipantsCount || 0) }}</strong>
+                      </div>
+                      <div class="flex justify-between gap-2">
+                        <span>Saved Board Notes:</span>
+                        <strong class="tabular-nums" [class]="(room.whiteboardCount || 0) > 0 ? 'text-indigo-700' : 'text-slate-400'">
+                          {{ (room.whiteboardCount || 0) > 0 ? room.whiteboardCount + ' items (24h)' : 'None yet' }}
+                        </strong>
+                      </div>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-1.5">
+                      @if ((room.whiteboardCount || 0) > 0) {
+                        <button type="button" (click)="openSavedWhiteboardModal(room.id, 'owner')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-black cursor-pointer inline-flex items-center gap-1">
+                          <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">edit_note</mat-icon>
+                          <span>View Board Notes ({{ room.whiteboardCount }})</span>
+                        </button>
+                      }
                       @if (room.status !== 'ended') {
                         <button type="button" (click)="joinLiveRoomById(room.id, 'silent')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-black cursor-pointer inline-flex items-center gap-1">
                           <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">visibility_off</mat-icon>
-                          <span>Silent Observe</span>
+                          <span>Watch Quietly</span>
                         </button>
                         @if (room.status === 'live') {
                           <button type="button" (click)="joinLiveRoomById(room.id, 'visible')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black cursor-pointer inline-flex items-center gap-1">
                             <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">podcasts</mat-icon>
-                            <span>Join Host</span>
+                            <span>Join Class</span>
                           </button>
                         } @else {
                           <button type="button" (click)="startLiveRoomById(room.id)" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-black cursor-pointer inline-flex items-center gap-1">
                             <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">play_arrow</mat-icon>
-                            <span>Start Override</span>
+                            <span>Start Class Now</span>
                           </button>
                         }
                         <button type="button" (click)="executeLiveRoomControl(room.id, room.isLocked ? 'unlock' : 'lock')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">
@@ -11606,7 +11628,7 @@
                           End
                         </button>
                       } @else {
-                        <span class="text-[11px] text-slate-400 font-semibold">Session ended {{ room.endedAt ? '· Archived' : '' }}</span>
+                        <span class="text-[11px] text-slate-500 font-semibold">Ran {{ room.scheduledDate }} · {{ getLiveRoomTimeLabel(room) }}</span>
                       }
                     </div>
 
@@ -11623,7 +11645,7 @@
                   </div>
                 } @empty {
                   <div class="col-span-full p-8 text-center rounded-2xl bg-white border border-dashed border-slate-300 text-xs text-slate-500 font-semibold">
-                    No live rooms match this filter. Launch an Owner Meeting or Sync Timetable Rooms to start.
+                    No classes match this filter. Switch tabs to inspect Live, Scheduled, or Completed classes.
                   </div>
                 }
               </div>
@@ -11691,7 +11713,7 @@
                 <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" [(ngModel)]="liveMeetingForm.allowStudentMic"> Allow Participant Mic</label>
                 <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" [(ngModel)]="liveMeetingForm.allowStudentCam"> Allow Participant Camera</label>
                 <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" [(ngModel)]="liveMeetingForm.allowChat"> Enable Live Chat</label>
-                <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" [(ngModel)]="liveMeetingForm.recordEnabled"> Auto Recording Flag</label>
+                <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" [(ngModel)]="liveMeetingForm.recordEnabled"> Enable Recording by Default</label>
               </div>
 
               <div class="flex flex-wrap gap-2">
@@ -11774,12 +11796,12 @@
             <div class="space-y-5">
               <div class="apple-card scs-surface-3d rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4 border border-rose-200/70">
                 <div>
-                  <h3 class="text-base font-black text-slate-900">Owner Master Kill-Switch &amp; Role Live Permissions</h3>
-                  <p class="text-xs text-slate-500">Control global defaults for Principals &amp; Teachers or grant on-demand time-bound ("Filhal Access") permissions to specific staff.</p>
+                  <h3 class="text-base font-black text-slate-900">Staff Live Class Controls &amp; Permissions</h3>
+                  <p class="text-xs text-slate-500">Turn Live Classes on or off for Principals and Teachers, or grant temporary permission to one staff member.</p>
                 </div>
                 <button type="button" (click)="revokeAllDelegatedLiveAccess()" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
                   <mat-icon class="!w-4 !h-4 !text-[16px]">gpp_bad</mat-icon>
-                  <span>Emergency: Revoke All Delegated Live Access</span>
+                  <span>Pause Live Classes for All Staff</span>
                 </button>
               </div>
 
@@ -11860,11 +11882,11 @@
                 </div>
               </div>
 
-              <!-- Individual Filhal Access Grant Builder -->
+              <!-- Individual Temporary Permission Builder -->
               <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
                 <div>
-                  <h4 class="text-sm font-black text-slate-900">Individual "Filhal Access" Time-Bound Grant (1-Person Override)</h4>
-                  <p class="text-xs text-slate-500">Grant live teaching or supervision access temporarily to a specific Principal or Teacher even when global role access is locked.</p>
+                  <h4 class="text-sm font-black text-slate-900">Temporary Staff Permission (Single Person)</h4>
+                  <p class="text-xs text-slate-500">Give temporary live class access to one Principal or Teacher even when their global role access is turned off.</p>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
@@ -11885,26 +11907,26 @@
                     </select>
                   </div>
                   <div>
-                    <label class="block font-bold text-slate-700 mb-1">Grant Preset</label>
+                    <label class="block font-bold text-slate-700 mb-1">Permission Level</label>
                     <select [(ngModel)]="filhalGrantForm.preset" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
                       <option value="filhal_full">Full Live &amp; Attendance</option>
-                      <option value="timetable_only">Timetable Go-Live Only</option>
-                      <option value="observe_only">Observe Only</option>
-                      <option value="blocked">Explicit Block (Locked)</option>
+                      <option value="timetable_only">Scheduled Classes Only</option>
+                      <option value="observe_only">View Only</option>
+                      <option value="blocked">Block Access</option>
                     </select>
                   </div>
                   <div>
                     <label class="block font-bold text-slate-700 mb-1">Duration</label>
                     <select [(ngModel)]="filhalGrantForm.duration" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
-                      <option value="today">Today Only (Auto-Expire Midnight)</option>
-                      <option value="permanent">Permanent Until Revoked</option>
-                      <option value="custom">Custom Expiry Date/Time</option>
+                      <option value="today">Today Only</option>
+                      <option value="permanent">Until Removed</option>
+                      <option value="custom">Custom Date &amp; Time</option>
                     </select>
                   </div>
                   <div class="flex items-end">
                     <button type="button" (click)="grantFilhalLiveAccess()" class="w-full px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black cursor-pointer inline-flex items-center justify-center gap-1.5">
                       <mat-icon class="!w-4 !h-4 !text-[16px]">verified_user</mat-icon>
-                      <span>Apply Filhal Grant</span>
+                      <span>Save Permission</span>
                     </button>
                   </div>
                 </div>
@@ -11944,22 +11966,22 @@
           @if (ownerLiveSubTab === 'recordings') {
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
               <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
-                <h3 class="text-sm font-black text-slate-900">Remote School ("Work-From-Home") Governance Policy</h3>
+                <h3 class="text-sm font-black text-slate-900">Online School Settings</h3>
                 <div class="space-y-3 text-xs">
                   <div>
-                    <label class="block font-bold text-slate-700 mb-1">Campus Operating Mode</label>
+                    <label class="block font-bold text-slate-700 mb-1">School Mode</label>
                     <select [(ngModel)]="livePolicy.campusOperatingMode" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
                       <option value="on_campus">On-Campus (Physical Only)</option>
                       <option value="hybrid">Hybrid (Campus + Online Live)</option>
-                      <option value="full_remote">Full Remote WFH (100% Online School)</option>
+                      <option value="full_remote">100% Online School</option>
                     </select>
                   </div>
                   <div>
-                    <label class="block font-bold text-slate-700 mb-1">Fee Defaulter Live Class Rule</label>
+                    <label class="block font-bold text-slate-700 mb-1">Pending Fee Students Rule</label>
                     <select [(ngModel)]="livePolicy.feeDefaulterLivePolicy" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
-                      <option value="allow">Allow Uninterrupted</option>
+                      <option value="allow">Allow All Students</option>
                       <option value="banner_warn">Allow With Fee Reminder Banner</option>
-                      <option value="block_require_grace">Block Pending Fee Defaulters Unless Grace Pass</option>
+                      <option value="block_require_grace">Block Pending Fee Unless Approved</option>
                     </select>
                   </div>
                   <div class="grid grid-cols-2 gap-3">
@@ -11968,74 +11990,22 @@
                       <input type="number" [(ngModel)]="livePolicy.teacherLateAlertMinutes" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
                     </div>
                     <div>
-                      <label class="block font-bold text-slate-700 mb-1">Auto-Mark Min Attendance %</label>
+                      <label class="block font-bold text-slate-700 mb-1">Min Attendance %</label>
                       <input type="number" [(ngModel)]="livePolicy.autoMarkAttendanceMinPct" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
                     </div>
                   </div>
                   <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-100 cursor-pointer font-bold text-slate-700">
-                    <span>Allow Owner Silent Stealth Observe</span>
+                    <span>Allow Owner to Watch Classes Quietly (Hidden)</span>
                     <input type="checkbox" [(ngModel)]="livePolicy.allowOwnerStealthObserve">
                   </label>
                   <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-100 cursor-pointer font-bold text-slate-700">
-                    <span>Allow Principal Stealth Observe</span>
+                    <span>Allow Principal to Watch Classes Quietly (Hidden)</span>
                     <input type="checkbox" [(ngModel)]="livePolicy.allowPrincipalStealthObserve">
                   </label>
                   <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-100 cursor-pointer font-bold text-slate-700">
-                    <span>Require Camera Face Check-In on Student Join</span>
+                    <span>Require Camera Check-In on Student Join</span>
                     <input type="checkbox" [(ngModel)]="livePolicy.requireFaceCheckOnJoin">
                   </label>
-
-                  <!-- Media Scale & 4G/NAT Transport (TURN + LiveKit SFU) -->
-                  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <span class="font-black text-slate-800 uppercase tracking-wide text-[11px]">Media Scale &amp; 4G/NAT Transport</span>
-                      <div class="flex items-center gap-1.5 text-[10px] font-black">
-                        <span class="px-2 py-0.5 rounded"
-                          [class]="livePolicy.mediaTransport?.turnConfigured ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'">
-                          {{ livePolicy.mediaTransport?.turnConfigured ? 'TURN + STUN Ready' : 'Multi-STUN Only' }}
-                        </span>
-                        <span class="px-2 py-0.5 rounded"
-                          [class]="livePolicy.mediaTransport?.livekitConfigured ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-700'">
-                          {{ livePolicy.mediaTransport?.livekitConfigured ? 'LiveKit SFU Active' : 'SFU Optional' }}
-                        </span>
-                      </div>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <div>
-                        <label class="block font-bold text-slate-600 mb-1">Media Routing</label>
-                        <select [value]="livePolicy.mediaTransport?.preferredProvider || 'auto'" (change)="onLiveMediaTransportChange('preferredProvider', $event)" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
-                          <option value="auto">Auto (SFU for Large Rooms)</option>
-                          <option value="webrtc_ws">WebRTC Mesh + TURN</option>
-                          <option value="livekit">LiveKit SFU Always</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label class="block font-bold text-slate-600 mb-1">SFU Threshold (Peers)</label>
-                        <input type="number" min="2" max="200" [value]="livePolicy.mediaTransport?.sfuAutoThreshold ?? 12" (input)="onLiveMediaTransportChange('sfuAutoThreshold', $event)" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
-                      </div>
-                      <div>
-                        <label class="block font-bold text-slate-600 mb-1">ICE Traversal</label>
-                        <select [value]="livePolicy.mediaTransport?.iceTransportPolicy || 'all'" (change)="onLiveMediaTransportChange('iceTransportPolicy', $event)" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
-                          <option value="all">STUN + TURN Relay (Default)</option>
-                          <option value="relay">Strict TURN Relay Only</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <div>
-                        <label class="block font-bold text-slate-600 mb-1">TURN Server URLs</label>
-                        <input type="text" placeholder="turn:relay.school.pk:3478" [value]="livePolicy.mediaTransport?.turnUrls || ''" (input)="onLiveMediaTransportChange('turnUrls', $event)" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
-                      </div>
-                      <div>
-                        <label class="block font-bold text-slate-600 mb-1">TURN Username</label>
-                        <input type="text" placeholder="Optional TURN user" [value]="livePolicy.mediaTransport?.turnUsername || ''" (input)="onLiveMediaTransportChange('turnUsername', $event)" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
-                      </div>
-                      <div>
-                        <label class="block font-bold text-slate-600 mb-1">TURN Password</label>
-                        <input type="password" [placeholder]="livePolicy.mediaTransport?.hasTurnCredential ? 'Saved (leave blank to keep)' : 'Optional TURN secret'" [value]="livePolicy.mediaTransport?.turnCredential || ''" (input)="onLiveMediaTransportChange('turnCredential', $event)" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
-                      </div>
-                    </div>
-                  </div>
 
                   <!-- Server Storage Quota & Auto-Expiry Protection -->
                   <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2.5">
@@ -17460,7 +17430,7 @@
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 class="text-base font-black text-slate-900">Principal Directorate — Live Wing Supervision</h3>
-                  <p class="text-xs text-slate-500">What Principal Sees: Branch/Wing classes, Silent Observe, Start Override, Co-Host Whiteboard, Substitute Reassignment &amp; Lecture Approvals</p>
+                  <p class="text-xs text-slate-500">Monitor branch classes, watch quietly, start sessions, assign substitute teachers, and approve recordings.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   @if (principalLivePermissions['canHostMeetings']) {
@@ -17476,28 +17446,44 @@
                 </div>
               </div>
 
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" (click)="liveRoomStatusFilter = 'all'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700'">All ({{ liveRooms.length }})</button>
+                <button type="button" (click)="liveRoomStatusFilter = 'live'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'live' ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-700'">Live Now ({{ liveRoomsRunningCount }})</button>
+                <button type="button" (click)="liveRoomStatusFilter = 'scheduled'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'scheduled' ? 'bg-amber-600 text-white' : 'bg-white border border-slate-200 text-slate-700'">Scheduled ({{ liveRoomsScheduledCount }})</button>
+                <button type="button" (click)="liveRoomStatusFilter = 'ended'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'ended' ? 'bg-slate-700 text-white' : 'bg-white border border-slate-200 text-slate-700'">Completed Today ({{ liveRoomsEndedCount }})</button>
+              </div>
+
               <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                @for (room of liveRooms; track room.id) {
+                @for (room of filteredLiveRooms; track room.id) {
                   <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
                     <div class="flex items-start justify-between gap-2">
                       <div class="min-w-0">
-                        <span class="text-[10px] font-black uppercase text-indigo-600">{{ room.targetGrade || room.targetRole }} · {{ room.startTime }}</span>
+                        <span class="text-[10px] font-black uppercase text-indigo-600">{{ room.subject || room.targetGrade || room.targetRole }} · {{ getLiveRoomTimeLabel(room) }}</span>
                         <h4 class="text-sm font-black text-slate-900 truncate">{{ room.title }}</h4>
-                        <p class="text-xs text-slate-500">Teacher: {{ room.substituteTeacherName || room.hostName }}</p>
+                        <p class="text-xs text-slate-600 font-medium truncate">
+                          {{ room.targetGrade || room.targetRole }}{{ room.targetSection ? ' (' + room.targetSection + ')' : '' }} · Teacher: {{ room.substituteTeacherName || room.hostName }}
+                        </p>
+                        <p class="text-[11px] text-slate-500 truncate">{{ getLiveRoomLocationLabel(room) }} · {{ room.status === 'ended' ? (room.attendedCount || 0) + ' attended' : (room.activeParticipantsCount || 0) + ' online' }}</p>
                       </div>
-                      <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase" [class]="room.status === 'live' ? 'bg-emerald-50 text-emerald-700' : (isLiveRoomLate(room.id) ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700')">
-                        {{ isLiveRoomLate(room.id) && room.status === 'scheduled' ? 'Late' : room.status }}
+                      <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase shrink-0" [class]="room.status === 'live' ? 'bg-emerald-50 text-emerald-700' : (room.status === 'ended' ? 'bg-slate-100 text-slate-700' : (isLiveRoomLate(room.id) ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'))">
+                        {{ isLiveRoomLate(room.id) && room.status === 'scheduled' ? 'Late' : (room.status === 'ended' ? 'Completed' : room.status) }}
                       </span>
                     </div>
                     <div class="flex flex-wrap gap-1.5">
+                      @if ((room.whiteboardCount || 0) > 0) {
+                        <button type="button" (click)="openSavedWhiteboardModal(room.id, 'principal')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-black cursor-pointer inline-flex items-center gap-1">
+                          <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">edit_note</mat-icon>
+                          <span>Board Notes ({{ room.whiteboardCount }})</span>
+                        </button>
+                      }
                       @if (principalLivePermissions['canSilentObserve'] && livePolicy.allowPrincipalStealthObserve && room.status !== 'ended') {
-                        <button type="button" (click)="joinLiveRoomById(room.id, 'silent', 'principal')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-black cursor-pointer">Silent Observe</button>
+                        <button type="button" (click)="joinLiveRoomById(room.id, 'silent', 'principal')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-black cursor-pointer">Watch Quietly</button>
                       }
                       @if (principalLivePermissions['canStartOrOverrideClass'] && room.status === 'scheduled') {
-                        <button type="button" (click)="startLiveRoomById(room.id, 'principal')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-black cursor-pointer">Start Room</button>
+                        <button type="button" (click)="startLiveRoomById(room.id, 'principal')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white text-[11px] font-black cursor-pointer">Start Class</button>
                       }
                       @if (room.status === 'live') {
-                        <button type="button" (click)="joinLiveRoomById(room.id, 'visible', 'principal')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-black cursor-pointer">Join Room</button>
+                        <button type="button" (click)="joinLiveRoomById(room.id, 'visible', 'principal')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-black cursor-pointer">Join Class</button>
                       }
                       @if (principalLivePermissions['canAssignLiveSubstitute'] && room.status !== 'ended') {
                         <button type="button" (click)="openSubstitutePicker(room.id)" class="px-2.5 py-1.5 rounded-lg bg-sky-50 text-sky-800 text-[11px] font-bold cursor-pointer">Substitute</button>
@@ -17516,6 +17502,10 @@
                         <button type="button" (click)="confirmSubstituteTeacher(room.id)" class="px-2.5 py-1 rounded-lg bg-sky-700 text-white text-xs font-black cursor-pointer">Assign</button>
                       </div>
                     }
+                  </div>
+                } @empty {
+                  <div class="col-span-full p-6 rounded-2xl border border-dashed border-slate-200 text-center text-xs text-slate-500 font-semibold">
+                    No classes found in this status filter.
                   </div>
                 }
               </div>
@@ -17553,7 +17543,7 @@
                         </button>
                         <button type="button" (click)="fastDownloadLecture(rec)" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer inline-flex items-center gap-1">
                           <mat-icon class="!w-3.5 !h-3.5 !text-[14px] text-emerald-400">bolt</mat-icon>
-                          <span>Turbo Save</span>
+                          <span>Download Video</span>
                         </button>
                         <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-slate-100 text-slate-700">{{ rec.approvalStatus }}</span>
                         @if (rec.approvalStatus !== 'approved') {
@@ -19831,8 +19821,8 @@
             <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 class="text-base font-black text-slate-900">My Online Live Classrooms &amp; PTM Studio</h3>
-                  <p class="text-xs text-slate-500">How Teacher Flow Works: 1. Click Go Live (or Start Extra Class) → 2. Turn on Mic/Camera &amp; Draw on Whiteboard (broadcasts live to all Students) → 3. Click Commit Attendance &amp; End Class</p>
+                  <h3 class="text-base font-black text-slate-900">My Online Live Classrooms &amp; Parent PTM</h3>
+                  <p class="text-xs text-slate-500">Click Go Live to start teaching with Camera or Whiteboard, then save attendance when finished.</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
                   @if (teacherLivePermissions['canScheduleExtraClass']) {
@@ -19852,18 +19842,32 @@
                 </div>
               </div>
 
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" (click)="liveRoomStatusFilter = 'all'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700'">All ({{ liveRooms.length }})</button>
+                <button type="button" (click)="liveRoomStatusFilter = 'live'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'live' ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-700'">Live Now ({{ liveRoomsRunningCount }})</button>
+                <button type="button" (click)="liveRoomStatusFilter = 'scheduled'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'scheduled' ? 'bg-amber-600 text-white' : 'bg-white border border-slate-200 text-slate-700'">Scheduled ({{ liveRoomsScheduledCount }})</button>
+                <button type="button" (click)="liveRoomStatusFilter = 'ended'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'ended' ? 'bg-slate-700 text-white' : 'bg-white border border-slate-200 text-slate-700'">Completed Today ({{ liveRoomsEndedCount }})</button>
+              </div>
+
               <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                @for (room of liveRooms; track room.id) {
+                @for (room of filteredLiveRooms; track room.id) {
                   <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
                     <div class="flex items-start justify-between gap-2">
                       <div class="min-w-0">
-                        <span class="text-[10px] font-black uppercase text-indigo-600">{{ room.targetGrade || room.targetRole }} · {{ room.startTime }}</span>
+                        <span class="text-[10px] font-black uppercase text-indigo-600">{{ room.targetGrade || room.targetRole }}{{ room.targetSection ? ' (' + room.targetSection + ')' : '' }} · {{ getLiveRoomTimeLabel(room) }}</span>
                         <h4 class="text-sm font-black text-slate-900 truncate">{{ room.title }}</h4>
-                        <p class="text-xs text-slate-500">{{ room.subject }} · {{ room.activeParticipantsCount || 0 }} online</p>
+                        <p class="text-xs text-slate-600 truncate">{{ room.subject }} · Teacher: {{ room.substituteTeacherName || room.hostName }}</p>
+                        <p class="text-[11px] text-slate-500 truncate">{{ getLiveRoomLocationLabel(room) }} · {{ room.status === 'ended' ? (room.attendedCount || 0) + ' attended' : (room.activeParticipantsCount || 0) + ' online' }}</p>
                       </div>
-                      <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase" [class]="room.status === 'live' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'">{{ room.status }}</span>
+                      <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase shrink-0" [class]="room.status === 'live' ? 'bg-emerald-50 text-emerald-700' : (room.status === 'ended' ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-700')">{{ room.status === 'ended' ? 'Completed' : room.status }}</span>
                     </div>
                     <div class="flex flex-wrap gap-1.5">
+                      @if ((room.whiteboardCount || 0) > 0) {
+                        <button type="button" (click)="openSavedWhiteboardModal(room.id, 'teacher')" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-black cursor-pointer inline-flex items-center gap-1">
+                          <mat-icon class="!w-3.5 !h-3.5 !text-[15px]">edit_note</mat-icon>
+                          <span>Board Notes ({{ room.whiteboardCount }})</span>
+                        </button>
+                      }
                       @if (room.status === 'scheduled' && teacherLivePermissions['canGoLiveTimetable']) {
                         <button type="button" (click)="startLiveRoomById(room.id, 'teacher')" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-black cursor-pointer">Go Live</button>
                       }
@@ -19872,6 +19876,10 @@
                         <button type="button" (click)="executeLiveRoomControl(room.id, 'end_room')" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold cursor-pointer">End Class</button>
                       }
                     </div>
+                  </div>
+                } @empty {
+                  <div class="col-span-full p-6 rounded-2xl border border-dashed border-slate-200 text-center text-xs text-slate-500 font-semibold">
+                    No classrooms in this status filter yet.
                   </div>
                 }
               </div>
@@ -19919,7 +19927,7 @@
                     <input type="text" [(ngModel)]="liveRecordingForm.subject" placeholder="Subject" class="px-3 py-2 rounded-lg bg-white border border-slate-200 font-bold text-slate-900">
                     <button type="button" (click)="submitLiveRecording()" class="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black cursor-pointer inline-flex items-center justify-center gap-1.5">
                       <mat-icon class="!w-4 !h-4 !text-[16px]">add_link</mat-icon>
-                      <span>Archive Link</span>
+                      <span>Save Video Link</span>
                     </button>
                     <label class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black cursor-pointer inline-flex items-center justify-center gap-1.5">
                       <mat-icon class="!w-4 !h-4 !text-[16px]">video_file</mat-icon>
@@ -19950,7 +19958,7 @@
                             </button>
                             <button type="button" (click)="fastDownloadLecture(rec)" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer inline-flex items-center gap-1">
                               <mat-icon class="!w-3.5 !h-3.5 !text-[14px] text-emerald-400">bolt</mat-icon>
-                              <span>Save</span>
+                              <span>Download</span>
                             </button>
                             <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase shrink-0"
                               [class]="rec.approvalStatus === 'approved' ? 'bg-emerald-50 text-emerald-700' : (rec.approvalStatus === 'pending' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600')">
@@ -21814,42 +21822,31 @@
               </button>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-              <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/80 space-y-1">
-                <div class="font-black text-indigo-900 flex items-center gap-1.5">
-                  <mat-icon class="!w-4 !h-4 !text-[16px]">login</mat-icon>
-                  <span>1. Join Class &amp; Attendance</span>
-                </div>
-                <p class="text-indigo-800/80">Click <strong>Join Live Classroom</strong> on any LIVE period. Stay time logs online attendance automatically.</p>
-              </div>
-              <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-1">
-                <div class="font-black text-amber-900 flex items-center gap-1.5">
-                  <mat-icon class="!w-4 !h-4 !text-[16px]">draw</mat-icon>
-                  <span>2. Student Whiteboard (View-Only)</span>
-                </div>
-                <p class="text-amber-900/80">When Teacher draws or writes formulas, the <strong>Whiteboard tab lights up &amp; opens live</strong> for you (only Teacher can draw).</p>
-              </div>
-              <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-1">
-                <div class="font-black text-emerald-900 flex items-center gap-1.5">
-                  <mat-icon class="!w-4 !h-4 !text-[16px]">pan_tool</mat-icon>
-                  <span>3. Raise Hand &amp; Class Chat</span>
-                </div>
-                <p class="text-emerald-900/80">Use <strong>Raise Hand</strong> or <strong>Chat</strong> to ask questions; Mute/Camera controls follow Teacher's classroom rules.</p>
-              </div>
+            <div class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex items-center gap-2">
+              <mat-icon class="!w-4 !h-4 !text-[16px] text-indigo-600 shrink-0">info</mat-icon>
+              <span>Join live classes in progress or open <strong>Saved Board Notes (24h)</strong> from classes that already ran today to scroll through all teacher notes.</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" (click)="liveRoomStatusFilter = 'all'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700'">All ({{ liveRooms.length }})</button>
+              <button type="button" (click)="liveRoomStatusFilter = 'live'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'live' ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-700'">Live Now ({{ liveRoomsRunningCount }})</button>
+              <button type="button" (click)="liveRoomStatusFilter = 'ended'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'ended' ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700'">Completed Today ({{ liveRoomsEndedCount }})</button>
+              <button type="button" (click)="liveRoomStatusFilter = 'scheduled'" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer" [class]="liveRoomStatusFilter === 'scheduled' ? 'bg-amber-600 text-white' : 'bg-white border border-slate-200 text-slate-700'">Upcoming ({{ liveRoomsScheduledCount }})</button>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              @for (room of liveRooms; track room.id) {
+              @for (room of filteredLiveRooms; track room.id) {
                 <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
                   <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
-                      <span class="text-[10px] font-black uppercase text-indigo-600">{{ room.subject || 'Lecture' }} · {{ room.startTime || 'Live' }}</span>
+                      <span class="text-[10px] font-black uppercase text-indigo-600">{{ room.subject || 'Lecture' }} · {{ getLiveRoomTimeLabel(room) }}</span>
                       <h4 class="text-sm font-black text-slate-900 truncate">{{ room.title }}</h4>
-                      <p class="text-xs text-slate-500">Teacher: {{ room.substituteTeacherName || room.hostName }} · {{ room.activeParticipantsCount || 0 }} online</p>
+                      <p class="text-xs text-slate-600 truncate">Teacher: {{ room.substituteTeacherName || room.hostName }} · {{ room.targetGrade || currentStudentProfile.grade }}</p>
+                      <p class="text-[11px] text-slate-500 truncate">{{ getLiveRoomLocationLabel(room) }} · {{ room.scheduledDate }}</p>
                     </div>
                     <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase shrink-0"
-                      [class]="room.status === 'live' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'">
-                      {{ room.status }}
+                      [class]="room.status === 'live' ? 'bg-emerald-50 text-emerald-700' : (room.status === 'ended' ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-700')">
+                      {{ room.status === 'ended' ? 'Completed' : room.status }}
                     </span>
                   </div>
 
@@ -21868,17 +21865,28 @@
                         <mat-icon class="!w-4 !h-4 !text-[16px]">podcasts</mat-icon>
                         <span>Join Live Classroom</span>
                       </button>
-                    } @else {
+                    } @else if (room.status === 'scheduled') {
                       <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">
-                        {{ room.status === 'scheduled' ? 'Waiting for Teacher to Go Live' : 'Session Ended' }}
+                        Waiting for Teacher to Go Live
+                      </span>
+                    }
+                    @if ((room.whiteboardCount || 0) > 0) {
+                      <button type="button" (click)="openSavedWhiteboardModal(room.id, 'student')"
+                        class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-black cursor-pointer inline-flex items-center gap-1.5">
+                        <mat-icon class="!w-4 !h-4 !text-[16px]">edit_note</mat-icon>
+                        <span>Saved Board Notes ({{ room.whiteboardCount }})</span>
+                      </button>
+                    } @else if (room.status === 'ended') {
+                      <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">
+                        Session Ended (No board notes)
                       </span>
                     }
                   </div>
                 </div>
               } @empty {
                 <div class="col-span-full p-6 rounded-2xl border border-dashed border-slate-200 text-center space-y-2 text-xs text-slate-500">
-                  <div class="font-bold text-slate-700">No live classes scheduled right now for {{ currentStudentProfile.grade }}.</div>
-                  <div>Ask Teacher to click <strong>Go Live</strong> or ask Owner to run <strong>Timetable Auto-Sync</strong>.</div>
+                  <div class="font-bold text-slate-700">No classes found for this filter in {{ currentStudentProfile.grade }}.</div>
+                  <div>Switch tabs or ask Teacher to click <strong>Go Live</strong> / Owner to run <strong>Timetable Auto-Sync</strong>.</div>
                 </div>
               }
             </div>
@@ -21907,7 +21915,7 @@
                       </button>
                       <button type="button" (click)="fastDownloadLecture(rec)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer inline-flex items-center gap-1">
                         <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">bolt</mat-icon>
-                        <span>Turbo Save</span>
+                        <span>Download</span>
                       </button>
                     </div>
                   }
@@ -23477,7 +23485,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 class="text-base font-black text-slate-900">{{ selectedParentChild?.name }} — Live Period Attendance Tracker</h3>
-                <p class="text-xs text-slate-500">What Parent Sees: Live check-in status for {{ selectedParentChild?.grade }}, Parent Townhall / PTM rooms &amp; Missed Class Replays (Student classes stay private to students)</p>
+                <p class="text-xs text-slate-500">See whether your child joined today's classes, join Parent-Teacher meetings, or watch approved class replays.</p>
               </div>
               <button type="button" (click)="refreshLiveWorkspace()" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold cursor-pointer inline-flex items-center gap-1">
                 <mat-icon class="!w-4 !h-4 !text-[16px]">refresh</mat-icon>
@@ -23490,15 +23498,23 @@
                 <div class="p-3.5 rounded-xl bg-white border border-slate-200 space-y-2 text-xs">
                   <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
-                      <span class="text-[10px] font-black uppercase text-purple-700">{{ st.subject }} · {{ st.startTime }}</span>
+                      <span class="text-[10px] font-black uppercase text-purple-700">{{ st.subject }} · {{ getLiveRoomTimeLabel(st) }}</span>
                       <div class="font-black text-slate-900 truncate">{{ st.title }}</div>
-                      <div class="text-[11px] text-slate-500">Teacher: {{ st.teacherName }}</div>
+                      <div class="text-[11px] text-slate-600 truncate">{{ st.grade }}{{ st.section ? ' (' + st.section + ')' : '' }} · Teacher: {{ st.teacherName }}</div>
+                      <div class="text-[11px] text-slate-500 truncate">{{ getLiveRoomLocationLabel(st) }}</div>
                     </div>
                     <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase shrink-0"
                       [class]="st.childJoined ? 'bg-emerald-50 text-emerald-700' : (st.roomStatus === 'live' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600')">
-                      {{ st.childJoined ? 'Joined' : (st.roomStatus === 'live' ? 'Not Joined (Live)' : st.roomStatus) }}
+                      {{ st.childJoined ? 'Joined' : (st.roomStatus === 'live' ? 'Not Joined (Live)' : (st.roomStatus === 'ended' ? 'Completed' : st.roomStatus)) }}
                     </span>
                   </div>
+                  @if ((st.whiteboardCount || 0) > 0) {
+                    <button type="button" (click)="openSavedWhiteboardModal(st.roomId, 'parent')"
+                      class="w-full px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-[11px] font-black cursor-pointer inline-flex items-center justify-center gap-1">
+                      <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">edit_note</mat-icon>
+                      <span>View Saved Board Notes ({{ st.whiteboardCount }} · 24h)</span>
+                    </button>
+                  }
                 </div>
               } @empty {
                 <div class="col-span-full p-5 text-center text-xs text-slate-400 font-semibold">No live periods recorded yet for {{ selectedParentChild?.grade }}.</div>
@@ -23554,7 +23570,7 @@
                       </button>
                       <button type="button" (click)="fastDownloadLecture(rec)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer inline-flex items-center gap-1">
                         <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">bolt</mat-icon>
-                        <span>Turbo Save</span>
+                        <span>Download</span>
                       </button>
                     </div>
                   }
@@ -38284,3 +38300,13 @@
       </div>
     </div>
   }
+
+  <app-saved-whiteboard-modal
+    [open]="savedWhiteboardModalOpen"
+    [loading]="savedWhiteboardLoading"
+    [error]="savedWhiteboardError"
+    [room]="savedWhiteboardRoom"
+    [strokes]="savedWhiteboardStrokes"
+    [expiresAt]="savedWhiteboardExpiresAt"
+    [updatedBy]="savedWhiteboardUpdatedBy"
+    (closed)="closeSavedWhiteboardModal()" />

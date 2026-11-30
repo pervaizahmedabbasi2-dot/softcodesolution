@@ -20,6 +20,7 @@ import {
   LiveRecordingStorageSummary,
   LiveRequestContext,
   LiveRoomRecord,
+  LiveRoomWhiteboardResponse,
   LiveWhiteboardStroke
 } from '../models/school-live-class.models';
 
@@ -91,7 +92,7 @@ export class SchoolLiveRoomService {
   readonly activeMediaTransport = signal<'webrtc_ws' | 'livekit'>('webrtc_ws');
   readonly turnConfigured = signal<boolean>(false);
   readonly iceTransportMode = signal<'all' | 'relay'>('all');
-  readonly mediaTransportDetail = signal<string>('Multi-STUN P2P');
+  readonly mediaTransportDetail = signal<string>('Classroom Audio & Video');
   readonly uploadingRecording = signal<boolean>(false);
   readonly uploadRecordingNotice = signal<string>('');
   readonly autoUploadEnabled = signal<boolean>(true);
@@ -409,7 +410,14 @@ export class SchoolLiveRoomService {
     message?: string;
     rooms?: LiveRoomRecord[];
     childClassStatuses?: LiveChildClassStatus[];
-    summary?: { liveNow: number; scheduled: number; ended: number; totalParticipantsOnline: number };
+    summary?: {
+      liveNow: number;
+      scheduled: number;
+      ended: number;
+      endedToday?: number;
+      withNotesCount?: number;
+      totalParticipantsOnline: number;
+    };
   }> {
     const params = new URLSearchParams();
     if (filters?.status) params.set('status', filters.status);
@@ -427,9 +435,33 @@ export class SchoolLiveRoomService {
         ok: boolean;
         rooms?: LiveRoomRecord[];
         childClassStatuses?: LiveChildClassStatus[];
-        summary?: { liveNow: number; scheduled: number; ended: number; totalParticipantsOnline: number };
+        summary?: {
+          liveNow: number;
+          scheduled: number;
+          ended: number;
+          endedToday?: number;
+          withNotesCount?: number;
+          totalParticipantsOnline: number;
+        };
       }>(ctx, 'rooms');
       return cached || { ok: true, rooms: [], childClassStatuses: [] };
+    }
+  }
+
+  async fetchRoomWhiteboard(ctx: LiveRequestContext, roomId: string): Promise<LiveRoomWhiteboardResponse> {
+    try {
+      const res = await this.fetchWithTimeout(
+        `/api/school/live-classes/rooms/${encodeURIComponent(roomId)}/whiteboard`,
+        { headers: this.buildHeaders(ctx, false) }
+      );
+      const json = (await res.json()) as LiveRoomWhiteboardResponse;
+      if (json?.ok) {
+        this.writeCache(ctx, `wb:${roomId}`, json);
+      }
+      return json;
+    } catch {
+      const cached = this.readCache<LiveRoomWhiteboardResponse>(ctx, `wb:${roomId}`);
+      return cached || { ok: false, strokes: [], itemsCount: 0, message: 'Unable to load saved whiteboard notes.' };
     }
   }
 
@@ -716,10 +748,10 @@ export class SchoolLiveRoomService {
       this.currentLivekitToken = useLivekit ? String(joinRes.livekitToken || '') : '';
       this.mediaTransportDetail.set(
         useLivekit
-          ? 'LiveKit SFU (High-Scale)'
+          ? 'High-Scale Classroom Ready'
           : joinRes.mediaConfig?.turnConfigured
-            ? `TURN Relay + Multi-STUN (${this.currentIceTransportPolicy === 'relay' ? 'Strict Relay' : 'Adaptive'})`
-            : 'Multi-STUN WebRTC Mesh'
+            ? 'HD Classroom Connection Ready'
+            : 'Live Audio & Video Ready'
       );
 
       if (!options?.skipLocalMedia && !joinRes.isStealthObserver && joinRes.canPublish) {
@@ -920,15 +952,15 @@ export class SchoolLiveRoomService {
       });
     });
     lkRoom.on(RoomEvent.Reconnecting, () => {
-      this.mediaTransportDetail.set('LiveKit SFU Reconnecting...');
+      this.mediaTransportDetail.set('Reconnecting Classroom Video...');
     });
     lkRoom.on(RoomEvent.Reconnected, () => {
-      this.mediaTransportDetail.set('LiveKit SFU (High-Scale)');
+      this.mediaTransportDetail.set('High-Scale Classroom Ready');
     });
 
     try {
       await lkRoom.connect(this.currentLivekitUrl, this.currentLivekitToken);
-      this.mediaTransportDetail.set('LiveKit SFU Connected');
+      this.mediaTransportDetail.set('Classroom Video Connected');
 
       if (!this.isStealthObserver() && this.canPublish()) {
         const local = this.localStream();
@@ -945,8 +977,8 @@ export class SchoolLiveRoomService {
         }
       }
     } catch {
-      this.mediaNotice.set('LiveKit SFU connection failed — Whiteboard & Chat remain active. Tap Reconnect Media to retry.');
-      this.mediaTransportDetail.set('LiveKit SFU Retry Needed');
+      this.mediaNotice.set('Video server connection failed — Whiteboard & Chat stay active. Tap Refresh Audio/Video to retry.');
+      this.mediaTransportDetail.set('Audio/Video Needs Refresh');
     }
   }
 
@@ -985,7 +1017,7 @@ export class SchoolLiveRoomService {
       await this.connectLiveKitSfu();
       return;
     }
-    this.mediaTransportDetail.set('Refreshing ICE / TURN...');
+    this.mediaTransportDetail.set('Refreshing Audio & Video...');
     for (const [peerId, pc] of this.peerConnections.entries()) {
       this.peerRestartAttempts.set(peerId, 0);
       await this.attemptIceRestart(peerId, pc);
@@ -1055,6 +1087,17 @@ export class SchoolLiveRoomService {
     if (type === 'wb:stroke' && msg.stroke) {
       const stroke: LiveWhiteboardStroke = msg.stroke;
       this.whiteboardStrokes.update((list) => (list.some((s) => s.id === stroke.id) ? list : [...list, stroke]));
+      return;
+    }
+
+    if (type === 'wb:undo') {
+      const removedId = String(msg.removedId || '').trim();
+      this.whiteboardStrokes.update((list) => {
+        if (removedId) {
+          return list.filter((s) => s.id !== removedId);
+        }
+        return list.slice(0, -1);
+      });
       return;
     }
 
@@ -1178,11 +1221,11 @@ export class SchoolLiveRoomService {
           this.peerRestartTimers.delete(remotePeerId);
         }
         this.mediaTransportDetail.set(
-          this.turnConfigured() ? 'TURN/STUN Connected' : 'Multi-STUN Connected'
+          this.turnConfigured() ? 'HD Classroom Connected' : 'Live Audio & Video Connected'
         );
       } else if (iceState === 'disconnected') {
         if (!this.peerRestartTimers.has(remotePeerId)) {
-          this.mediaTransportDetail.set('4G / NAT Reconnecting (ICE Restart)...');
+          this.mediaTransportDetail.set('Weak Signal — Reconnecting...');
           const t = setTimeout(() => {
             this.peerRestartTimers.delete(remotePeerId);
             if (pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'failed') {
@@ -1215,7 +1258,7 @@ export class SchoolLiveRoomService {
       return;
     }
     this.peerRestartAttempts.set(remotePeerId, attempts + 1);
-    this.mediaTransportDetail.set(`Recovering Media Link (${attempts + 1}/2)...`);
+    this.mediaTransportDetail.set(`Reconnecting Audio/Video (${attempts + 1}/2)...`);
     try {
       if (typeof pc.restartIce === 'function') {
         pc.restartIce();
@@ -1511,6 +1554,15 @@ export class SchoolLiveRoomService {
     if (this.isStealthObserver()) return;
     this.whiteboardStrokes.update((list) => [...list, stroke]);
     this.sendWs({ type: 'wb:stroke', stroke });
+  }
+
+  undoWhiteboardStroke(): void {
+    if (this.isStealthObserver()) return;
+    const current = this.whiteboardStrokes();
+    if (current.length === 0) return;
+    const last = current[current.length - 1];
+    this.whiteboardStrokes.set(current.slice(0, -1));
+    this.sendWs({ type: 'wb:undo', removedId: last.id });
   }
 
   clearWhiteboard(): void {
