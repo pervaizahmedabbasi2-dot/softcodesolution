@@ -46,7 +46,6 @@ import {
   Building2,
   Printer,
   Smartphone,
-  Cpu,
   Layers,
   ArrowUpRight,
   ArrowDownRight,
@@ -156,7 +155,7 @@ import {
   LiveWhiteboardStroke
 } from '../models/school-live-class.models';
 
-export type SchoolDashboardTab = 'overview' | 'live_classes' | 'stage_wise' | 'feed' | 'events' | 'students' | 'teachers' | 'admissions' | 'attendance' | 'finance' | 'invoices' | 'expenses' | 'payment_gateway' | 'transport' | 'library' | 'exams' | 'timetable' | 'hostel' | 'labs' | 'alumni' | 'portals' | 'reports' | 'visitors' | 'assets' | 'print_studio' | 'qr_scanner' | 'settings' | 'audit' | 'lesson_plans' | 'appraisals' | 'inspections' | 'exam_moderation' | 'parent_complaints' | 'substitutions' | 'syllabus' | 'safeguarding' | 'directives';
+export type SchoolDashboardTab = 'overview' | 'live_classes' | 'stage_wise' | 'feed' | 'events' | 'students' | 'teachers' | 'admissions' | 'attendance' | 'finance' | 'invoices' | 'expenses' | 'payment_gateway' | 'transport' | 'library' | 'exams' | 'timetable' | 'hostel' | 'alumni' | 'portals' | 'reports' | 'visitors' | 'assets' | 'print_studio' | 'qr_scanner' | 'settings' | 'audit' | 'lesson_plans' | 'appraisals' | 'inspections' | 'exam_moderation' | 'parent_complaints' | 'substitutions' | 'syllabus' | 'safeguarding' | 'directives';
 export type SchoolPortalRole = 'owner' | 'principal' | 'teacher' | 'student' | 'parent' | 'accountant';
 
 export interface PersonnelIdCardData {
@@ -480,26 +479,6 @@ export interface AlumniRecord {
   email: string;
   achievements: string;
   gpa: string;
-}
-
-export interface LabWorkstationRecord {
-  id: string;
-  label: string;
-  lab: string;
-  specs: string;
-  status: 'Online' | 'Offline' | 'Maintenance' | 'Active Session';
-  assignedStudent?: string;
-}
-
-export interface LabScheduleSlot {
-  id: string;
-  lab: string;
-  day: string;
-  period: string;
-  grade: string;
-  subject: string;
-  teacher: string;
-  experimentTopic: string;
 }
 
 export interface StudentRecord {
@@ -3590,7 +3569,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     const ownerExplicitTabs = new Set([
       'live_classes', 'students', 'teachers', 'admissions', 'attendance', 'finance', 'payment_gateway',
       'transport', 'exams', 'timetable', 'portals', 'reports', 'settings',
-      'hostel', 'labs', 'alumni', 'expenses', 'invoices', 'audit', 'print_studio', 'qr_scanner',
+      'hostel', 'alumni', 'expenses', 'invoices', 'audit', 'print_studio', 'qr_scanner',
       'lesson_plans', 'appraisals', 'inspections', 'exam_moderation',
       'parent_complaints', 'substitutions', 'syllabus', 'safeguarding', 'directives'
     ]);
@@ -4054,7 +4033,6 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     payment_gateway: true,
     transport: true,
     hostel: true,
-    labs: true,
     library: true,
     exams: true,
     timetable: true,
@@ -4117,7 +4095,6 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       case 'transport': return 'bus';
       case 'library': return 'library';
       case 'hostel': return 'building-2';
-      case 'labs': return 'cpu';
       case 'alumni': return 'award';
       case 'payment_gateway': return 'wallet-cards';
       case 'audit': return 'shield-check';
@@ -4152,7 +4129,6 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     payment_gateway: 1,
     transport: 1,
     hostel: 1,
-    labs: 1,
     library: 1,
     exams: 1,
     timetable: 1,
@@ -6257,7 +6233,6 @@ INSTRUCTIONS:
     { id: 'library', label: 'Library & Book Register', shortLabel: 'Library', icon: Library, count: '4,500' },
     { id: 'transport', label: 'School Bus & Transport', shortLabel: 'Transport', icon: Bus, badge: 'GPS' },
     { id: 'hostel', label: 'Hostel & Boarding', shortLabel: 'Hostel', icon: Building2, badge: 'Rooms' },
-    { id: 'labs', label: 'Computer & Science Labs', shortLabel: 'Labs', icon: Cpu, badge: '40 PCs' },
     { id: 'alumni', label: 'Alumni & Graduate Archive', shortLabel: 'Alumni', icon: Award, count: '450+' },
     { id: 'visitors', label: 'Visitor Gate Passes', shortLabel: 'Visitors', icon: ShieldCheck, badge: 'Gate' },
     { id: 'assets', label: 'Assets & Inventory', shortLabel: 'Assets', icon: Layers, badge: 'Stock' },
@@ -9513,20 +9488,6 @@ INSTRUCTIONS:
     gpa: '3.9'
   };
 
-  // Feature 6: Computer & Science Labs
-  workstations: LabWorkstationRecord[] = [];
-  labSchedules: LabScheduleSlot[] = [];
-  isBookLabModalOpen: boolean = false;
-  labBookingForm: any = {
-    lab: 'Computer Lab A (40 PCs)',
-    day: 'Monday',
-    period: 'Period 3 (10:30 - 11:15 AM)',
-    grade: 'Class 9',
-    subject: 'Computer Science',
-    teacher: 'Sir Farhan',
-    topic: 'Python Programming Lab'
-  };
-
   // Feature 1: Public Parent Admission Portal
   isPublicAdmissionModalOpen: boolean = false;
   isAdmissionSuccessModalOpen: boolean = false;
@@ -11710,7 +11671,6 @@ INSTRUCTIONS:
     else if (a === 'assets') this.setTab('assets');
     else if (a === 'invoices') this.setTab('invoices');
     else if (a === 'hostel') this.setTab('hostel');
-    else if (a === 'labs') this.setTab('labs');
     else if (a === 'transport') this.setTab('transport');
     else if (a === 'library') this.setTab('library');
     else if (a === 'portals') this.setTab('portals');
@@ -12106,8 +12066,6 @@ INSTRUCTIONS:
 
       const savedHostel = this.getScopedItem('scs_school_hostel_rooms_v1') || localStorage.getItem('scs_school_hostel_rooms_v1');
       const savedAlumni = this.getScopedItem('scs_school_alumni_list_v1') || localStorage.getItem('scs_school_alumni_list_v1');
-      const savedWorkstations = this.getScopedItem('scs_school_lab_workstations_v1') || localStorage.getItem('scs_school_lab_workstations_v1');
-      const savedSchedules = this.getScopedItem('scs_school_lab_schedules_v1') || localStorage.getItem('scs_school_lab_schedules_v1');
       const savedSms = this.getScopedItem('scs_school_sms_gateway_v1') || localStorage.getItem('scs_school_sms_gateway_v1');
 
       if (savedHostel) this.hostelRooms = JSON.parse(savedHostel);
@@ -12115,12 +12073,6 @@ INSTRUCTIONS:
 
       if (savedAlumni) this.alumniList = JSON.parse(savedAlumni);
       else this.alumniList = this.getInitialAlumni();
-
-      if (savedWorkstations) this.workstations = JSON.parse(savedWorkstations);
-      else this.workstations = this.getInitialWorkstations();
-
-      if (savedSchedules) this.labSchedules = JSON.parse(savedSchedules);
-      else this.labSchedules = this.getInitialLabSchedules();
 
       if (savedSms) this.smsGatewayConfig = JSON.parse(savedSms);
 
@@ -12422,8 +12374,6 @@ INSTRUCTIONS:
       this.profitLossLedger = this.getInitialProfitLoss();
       this.hostelRooms = this.getInitialHostelRooms();
       this.alumniList = this.getInitialAlumni();
-      this.workstations = this.getInitialWorkstations();
-      this.labSchedules = this.getInitialLabSchedules();
       this.masterInvoices = this.getInitialMasterInvoices();
       this.normalizeBranchWingAssignments();
     }
@@ -12485,7 +12435,6 @@ INSTRUCTIONS:
         if (Array.isArray(w.transportRoutes) && w.transportRoutes.length > 0) this.transportRoutes = w.transportRoutes;
         if (Array.isArray(w.hostelRooms) && w.hostelRooms.length > 0) this.hostelRooms = w.hostelRooms;
         if (Array.isArray(w.alumniList) && w.alumniList.length > 0) this.alumniList = w.alumniList;
-        if (Array.isArray(w.labSchedules) && w.labSchedules.length > 0) this.labSchedules = w.labSchedules;
         if (Array.isArray(w.libraryBooks) && w.libraryBooks.length > 0) this.libraryBooks = w.libraryBooks;
         if (Array.isArray(w.libraryCirculations) && w.libraryCirculations.length > 0) this.libraryCirculations = w.libraryCirculations;
         if (Array.isArray(w.visitorGatePasses) && w.visitorGatePasses.length > 0) this.visitorGatePasses = w.visitorGatePasses;
@@ -13098,8 +13047,6 @@ INSTRUCTIONS:
       this.setScopedItem('scs_school_dispatch_alerts_v1', JSON.stringify(this.dispatchAlertLogs));
       this.setScopedItem('scs_school_hostel_rooms_v1', JSON.stringify(this.hostelRooms));
       this.setScopedItem('scs_school_alumni_list_v1', JSON.stringify(this.alumniList));
-      this.setScopedItem('scs_school_lab_workstations_v1', JSON.stringify(this.workstations));
-      this.setScopedItem('scs_school_lab_schedules_v1', JSON.stringify(this.labSchedules));
       this.setScopedItem('scs_school_sms_gateway_v1', JSON.stringify(this.smsGatewayConfig));
       this.setScopedItem('scs_school_expenses_v1', JSON.stringify(this.schoolExpenses));
       this.setScopedItem('scs_school_recent_payments_v1', JSON.stringify(this.recentPayments));
@@ -13157,7 +13104,6 @@ INSTRUCTIONS:
         transportRoutes: this.transportRoutes,
         hostelRooms: this.hostelRooms,
         alumniList: this.alumniList,
-        labSchedules: this.labSchedules,
         libraryBooks: this.libraryBooks,
         libraryCirculations: this.libraryCirculations,
         visitorGatePasses: this.visitorGatePasses,
@@ -27697,85 +27643,6 @@ INSTRUCTIONS:
   }
 
   // ==========================================
-  // FEATURE 6: COMPUTER & SCIENCE LABS
-  // ==========================================
-  getInitialWorkstations(): LabWorkstationRecord[] {
-    const list: LabWorkstationRecord[] = [];
-    for (let i = 1; i <= 40; i++) {
-      const num = i < 10 ? `0${i}` : `${i}`;
-      list.push({
-        id: `PC-${num}`,
-        label: `Workstation ${num}`,
-        lab: i <= 24 ? 'Computer Lab A (Core IT)' : (i <= 32 ? 'STEM Robotics Lab' : 'Computer Lab B'),
-        specs: i <= 20 ? 'Core i7 12th Gen · 16GB RAM · RTX 3060 · Win 11' : 'Core i5 11th Gen · 16GB RAM · SSD 512GB · Win 11',
-        status: i % 7 === 0 ? 'Maintenance' : (i % 3 === 0 ? 'Active Session' : 'Online'),
-        assignedStudent: i % 3 === 0 ? `Student ${i}` : undefined
-      });
-    }
-    return list;
-  }
-
-  getInitialLabSchedules(): LabScheduleSlot[] {
-    return [
-      { id: 'LS-01', lab: 'Computer Lab A', day: 'Monday', period: 'Period 2 (09:00 - 09:45 AM)', grade: 'Class 9', subject: 'Computer Science', teacher: 'Sir Farhan', experimentTopic: 'Python Loops & Array Practical' },
-      { id: 'LS-02', lab: 'Computer Lab A', day: 'Monday', period: 'Period 4 (10:30 - 11:15 AM)', grade: 'Class 10', subject: 'Information Tech', teacher: 'Miss Fatima', experimentTopic: 'Database SQL Query Design' },
-      { id: 'LS-03', lab: 'STEM Robotics Lab', day: 'Tuesday', period: 'Period 3 (09:45 - 10:30 AM)', grade: 'Class 8', subject: 'Robotics & AI', teacher: 'Engr. Bilal', experimentTopic: 'Arduino Sensors & Motor Control' },
-      { id: 'LS-04', lab: 'Chemistry & Physics Lab', day: 'Wednesday', period: 'Period 5 (11:15 - 12:00 PM)', grade: 'Class 10', subject: 'Physics Practical', teacher: 'Sir Tariq', experimentTopic: "Ohm's Law & Circuit Verification" }
-    ];
-  }
-
-  toggleWorkstationStatus(pc: LabWorkstationRecord) {
-    if (pc.status === 'Online') pc.status = 'Active Session';
-    else if (pc.status === 'Active Session') pc.status = 'Maintenance';
-    else pc.status = 'Online';
-    this.saveStateToStorage();
-    this.showToast(`${pc.label} status changed to ${pc.status}`, 'info');
-  }
-
-  openBookLabModal() {
-    this.formCustomValues['lab'] = {};
-    this.isBookLabModalOpen = true;
-    this.cdr.detectChanges();
-  }
-
-  closeBookLabModal() {
-    this.isBookLabModalOpen = false;
-    this.cdr.detectChanges();
-  }
-
-  saveLabSlot() {
-    if (!this.labBookingForm.subject || !this.labBookingForm.teacher) {
-      this.showToast('Please enter Subject and Teacher Name', 'warning');
-      return;
-    }
-    const newSlot: LabScheduleSlot = {
-      id: `LS-${Math.floor(10 + Math.random() * 89)}`,
-      lab: this.labBookingForm.lab,
-      day: this.labBookingForm.day,
-      period: this.labBookingForm.period,
-      grade: this.labBookingForm.grade,
-      subject: this.labBookingForm.subject,
-      teacher: this.labBookingForm.teacher,
-      experimentTopic: this.labBookingForm.topic || 'Laboratory Practical'
-    };
-    this.labSchedules.unshift(newSlot);
-    this.tableSchemaService.submitFormCustomInputs(
-      'owner_labs_schedule',
-      [newSlot.id],
-      this.formCustomValues['lab'],
-      {
-        rowLabel: `${newSlot.lab} - ${newSlot.subject}`,
-        submittedByName: 'School Business Owner',
-        submittedByRole: this.currentPortalRole
-      }
-    );
-    this.formCustomValues['lab'] = {};
-    this.saveStateToStorage();
-    this.closeBookLabModal();
-    this.showToast(`Lab session booked for ${newSlot.grade} (${newSlot.period})!`, 'success');
-  }
-
-  // ==========================================
   // FEATURE 8: EXECUTIVE PRINCIPAL & ACADEMIC DIRECTOR PORTAL METHODS
   // ==========================================
   // (Lesson Plan approval methods are defined in LESSON PLAN CRUD section)
@@ -30070,8 +29937,6 @@ INSTRUCTIONS:
         accountantGeneratedChallans: this.accountantGeneratedChallans,
         hostelRooms: this.hostelRooms,
         alumniList: this.alumniList,
-        workstations: this.workstations,
-        labSchedules: this.labSchedules,
         transportRoutes: this.transportRoutes,
         schoolEventsList: this.schoolEventsList,
         campusFeedPosts: this.campusFeedPosts,
@@ -30193,12 +30058,6 @@ INSTRUCTIONS:
         }
         if (cloudData.alumniList && Array.isArray(cloudData.alumniList)) {
           this.alumniList = cloudData.alumniList;
-        }
-        if (cloudData.workstations && Array.isArray(cloudData.workstations)) {
-          this.workstations = cloudData.workstations;
-        }
-        if (cloudData.labSchedules && Array.isArray(cloudData.labSchedules)) {
-          this.labSchedules = cloudData.labSchedules;
         }
         if (Array.isArray(cloudData.transportRoutes) && cloudData.transportRoutes.length > 0) {
           this.transportRoutes = cloudData.transportRoutes;
@@ -30550,19 +30409,6 @@ INSTRUCTIONS:
         { key: 'deliveryMode', label: 'Session Mode', type: 'select', options: ['auto', 'physical', 'hybrid', 'online'] }
       ]
     },
-    lab_schedule: {
-      title: 'Laboratory Practical Slot',
-      tableId: 'owner_labs_schedule',
-      fields: [
-        { key: 'day', label: 'Day', type: 'text' },
-        { key: 'period', label: 'Period', type: 'text' },
-        { key: 'lab', label: 'Laboratory', type: 'text' },
-        { key: 'grade', label: 'Class', type: 'text' },
-        { key: 'subject', label: 'Subject', type: 'text' },
-        { key: 'experimentTopic', label: 'Practical Experiment Topic', type: 'text' },
-        { key: 'teacher', label: 'Supervising Teacher', type: 'text' }
-      ]
-    },
     waiver: {
       title: 'Fee Waiver & Concession Grant',
       tableId: 'owner_audit_waivers',
@@ -30714,7 +30560,6 @@ INSTRUCTIONS:
       case 'exam': return this.examsList;
       case 'subject': return this.schoolSubjectsList;
       case 'timetable': return this.timetables;
-      case 'lab_schedule': return this.labSchedules;
       case 'waiver': return this.auditWaiversList;
       case 'compliance': return this.complianceAuditList;
       case 'slc': return this.studentLeavingCertificates;
@@ -30926,8 +30771,6 @@ INSTRUCTIONS:
       this.insertItemAtPosition(this.schoolSubjectsList, this.stampActiveBranchWing({ id: uid, type: 'Core', ...coerced } as any, coerced['grade']), rowPos, idxOffset);
     } else if (entity === 'timetable') {
       this.insertItemAtPosition(this.timetables, this.stampActiveBranchWing({ id: uid, ...coerced } as any, coerced['grade']), rowPos, idxOffset);
-    } else if (entity === 'lab_schedule') {
-      this.insertItemAtPosition(this.labSchedules, this.stampActiveBranchWing({ id: uid, ...coerced } as any, coerced['grade']), rowPos, idxOffset);
     } else if (entity === 'waiver') {
       this.insertItemAtPosition(this.auditWaiversList, this.stampActiveBranchWing({ id: uid, ...coerced } as any, coerced['grade']), rowPos, idxOffset);
     } else if (entity === 'compliance') {
@@ -31017,8 +30860,6 @@ INSTRUCTIONS:
       this.saveMasterInvoicesToStorage();
     } else if (entity === 'circulation') {
       this.libraryCirculations = this.libraryCirculations.filter(x => x.id !== item.id);
-    } else if (entity === 'lab_schedule') {
-      this.labSchedules = this.labSchedules.filter(x => x.id !== item.id);
     } else if (entity === 'waiver') {
       this.auditWaiversList = this.auditWaiversList.filter(x => x.id !== item.id);
     } else if (entity === 'compliance') {
@@ -31106,9 +30947,6 @@ INSTRUCTIONS:
         break;
       case 'owner_timetable':
         this.openAddTimetableModal();
-        break;
-      case 'owner_labs_schedule':
-        this.openBookLabModal();
         break;
       case 'owner_audit_waivers':
         this.openOwnerRecordCrudModal('waiver', 'add');

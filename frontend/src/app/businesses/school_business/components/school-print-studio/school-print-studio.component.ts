@@ -918,7 +918,6 @@ export class SchoolPrintStudioComponent implements OnDestroy {
       case 'principal_substitutions':
       case 'owner_subjects':
       case 'owner_timetable':
-      case 'owner_labs_schedule':
       case 'owner_homework_log':
       case 'owner_wing_breakdown':
         return {

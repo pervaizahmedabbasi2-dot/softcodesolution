@@ -2040,7 +2040,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
       items: [
         { id: 'transport', label: 'School Bus & Transport', icon: 'Bus', badge: 'GPS' },
         { id: 'hostel', label: 'Hostel & Boarding', icon: 'Building2', badge: 'Rooms' },
-        { id: 'labs', label: 'Computer & Science Labs', icon: 'Cpu', badge: '40 PCs' },
         { id: 'library', label: 'Library & Books', icon: 'BookOpen', count: '4,500' },
         { id: 'portals', label: 'Role Portals & RBAC', icon: 'ShieldCheck', count: '5 Portals' },
       ]
@@ -2174,7 +2173,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
     { id: 'payment_gateway', label: 'Payment Gateway & Online Fees', icon: 'WalletCards', badge: 'Online Pay' },
     { id: 'transport', label: 'School Bus & Transport', icon: 'Bus', badge: 'GPS' },
     { id: 'hostel', label: 'Hostel & Boarding', icon: 'Building2', badge: 'Rooms' },
-    { id: 'labs', label: 'Computer & Science Labs', icon: 'Cpu', badge: '40 PCs' },
     { id: 'library', label: 'Library & Book Register', icon: 'Library', count: '4,500' },
     { id: 'exams', label: 'Examinations & Marks', icon: 'Trophy', count: 'GPA 3.8' },
     { id: 'timetable', label: 'Timetable & Routine', icon: 'Calendar', count: '8 Periods' },

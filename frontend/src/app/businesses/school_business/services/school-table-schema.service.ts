@@ -516,13 +516,6 @@ export const SCHOOL_TABLE_CATALOG: TableCatalogItem[] = [
     defaultHeaders: ['Period & Time', 'Class', 'Subject', 'Faculty Teacher', 'Classroom / Lab']
   },
   {
-    tableId: 'owner_labs_schedule',
-    canonicalId: 'owner_labs_schedule',
-    title: 'Practical Lab Schedule',
-    portals: 'Owner',
-    defaultHeaders: ['Day & Period', 'Laboratory', 'Class', 'Subject', 'Practical Experiment Topic', 'Supervising Teacher']
-  },
-  {
     tableId: 'owner_transport',
     canonicalId: 'owner_transport',
     title: 'School Bus & Transport Fleet',
@@ -1012,15 +1005,6 @@ export const SCHOOL_FORM_FIELD_ANCHORS: Record<string, FormFieldAnchorOption[]> 
     { key: 'teacher', label: 'Faculty Teacher' },
     { key: 'room', label: 'Classroom / Lab' },
     { key: 'deliveryMode', label: 'Session Mode' }
-  ],
-  owner_labs_schedule: [
-    { key: 'day', label: 'Day' },
-    { key: 'period', label: 'Period' },
-    { key: 'lab', label: 'Laboratory' },
-    { key: 'grade', label: 'Class' },
-    { key: 'subject', label: 'Subject' },
-    { key: 'experimentTopic', label: 'Practical Experiment Topic' },
-    { key: 'teacher', label: 'Supervising Teacher' }
   ],
   owner_audit_waivers: [
     { key: 'studentName', label: 'Student Name & Roll #' },
@@ -2360,15 +2344,6 @@ export class SchoolTableSchemaService {
         teacher: 'built:Faculty Teacher',
         room: 'built:Classroom / Lab',
         deliveryMode: 'built:Session Mode'
-      },
-      owner_labs_schedule: {
-        day: 'built:Day & Period',
-        period: 'built:Day & Period',
-        lab: 'built:Laboratory',
-        grade: 'built:Class',
-        subject: 'built:Subject',
-        experimentTopic: 'built:Practical Experiment Topic',
-        teacher: 'built:Supervising Teacher'
       },
       owner_library_catalog: {
         isbn: 'built:ISBN',

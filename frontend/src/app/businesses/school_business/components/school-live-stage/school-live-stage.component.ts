@@ -866,41 +866,41 @@ export class ScsMediaStreamDirective {
             }
           </div>
 
-          <!-- CLEAN DOCKED SIDEBAR (Desktop lg+) / BOTTOM SHEET (Mobile <lg) FOR PEOPLE, CHAT & TOOLS -->
+          <!-- CLEAN HiOS DOCKED SIDEBAR (Desktop lg+) / BOTTOM SHEET (Mobile <lg) FOR PEOPLE, CHAT & TOOLS -->
           @if (activeDrawer() !== 'none') {
             <aside
-              class="z-30 bg-slate-900 border-white/10 flex flex-col overflow-hidden
+              class="z-30 bg-[#F5F5F7]/95 backdrop-blur-xl border-slate-200/90 text-slate-900 flex flex-col overflow-hidden
                      absolute inset-x-0 bottom-0 max-h-[78%] rounded-t-3xl border-t shadow-2xl
                      lg:static lg:inset-auto lg:w-80 xl:w-96 lg:max-h-none lg:rounded-none lg:border-t-0 lg:border-l lg:shadow-none"
             >
               <!-- Mobile Drag Affordance + Drawer Header -->
               <div class="lg:hidden flex justify-center pt-2 pb-1">
-                <span class="w-10 h-1 rounded-full bg-slate-700"></span>
+                <span class="w-10 h-1 rounded-full bg-slate-300"></span>
               </div>
 
-              <div class="shrink-0 flex items-center justify-between gap-2 px-3 py-2.5 border-b border-white/10">
-                <div class="flex items-center gap-1 p-1 bg-slate-950 rounded-xl border border-white/10 flex-1 min-w-0">
+              <div class="shrink-0 flex items-center justify-between gap-2 px-3 py-2.5 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
+                <div class="flex items-center gap-1 p-1 bg-slate-200/75 rounded-xl flex-1 min-w-0">
                   <button
                     type="button"
                     (click)="activeDrawer.set('people')"
-                    class="flex-1 py-1.5 px-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
-                    [class]="activeDrawer() === 'people' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'"
+                    class="flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer"
+                    [class]="activeDrawer() === 'people' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
                   >
                     People ({{ liveService.roster().length }})
                   </button>
                   <button
                     type="button"
                     (click)="activeDrawer.set('chat')"
-                    class="flex-1 py-1.5 px-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
-                    [class]="activeDrawer() === 'chat' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'"
+                    class="flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer"
+                    [class]="activeDrawer() === 'chat' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
                   >
                     Chat ({{ liveService.chatMessages().length }})
                   </button>
                   <button
                     type="button"
                     (click)="activeDrawer.set('tools')"
-                    class="flex-1 py-1.5 px-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
-                    [class]="activeDrawer() === 'tools' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'"
+                    class="flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer"
+                    [class]="activeDrawer() === 'tools' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
                   >
                     Tools
                   </button>
@@ -909,7 +909,7 @@ export class ScsMediaStreamDirective {
                   type="button"
                   (click)="activeDrawer.set('none')"
                   aria-label="Close panel"
-                  class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center shrink-0 cursor-pointer"
+                  class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 border border-slate-200/80 text-slate-600 hover:text-slate-900 flex items-center justify-center shrink-0 cursor-pointer shadow-xs"
                 >
                   <mat-icon class="!w-5 !h-5 !text-[20px]">close</mat-icon>
                 </button>
@@ -917,30 +917,30 @@ export class ScsMediaStreamDirective {
 
               <!-- DRAWER BODY: PARTICIPANTS -->
               @if (activeDrawer() === 'people') {
-                <div class="flex-1 overflow-y-auto p-3 space-y-2">
+                <div class="flex-1 overflow-y-auto p-3 space-y-2 modal-clean-scroll">
                   @for (p of liveService.roster(); track p.peerId) {
-                    <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-slate-950/70 border border-white/10 text-xs">
+                    <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-white border border-slate-200/80 shadow-xs text-xs">
                       <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-[11px] font-bold text-white shrink-0">
+                        <div class="w-8 h-8 rounded-full bg-slate-900 flex items-center justify-center text-[11px] font-bold text-white shrink-0">
                           {{ getInitials(p.userName) }}
                         </div>
                         <div class="min-w-0">
-                          <div class="font-medium text-white truncate">
+                          <div class="font-semibold text-slate-900 truncate">
                             {{ p.userName }}
                             @if (p.peerId === liveService.selfPeerId()) {
-                              <span class="text-slate-400">(You)</span>
+                              <span class="text-slate-500 font-medium">(You)</span>
                             }
                           </div>
-                          <div class="text-[11px] text-slate-400 capitalize truncate">
+                          <div class="text-[11px] text-slate-500 capitalize truncate">
                             {{ p.role }}
                             @if (p.handRaised) {
-                              <span class="text-amber-400"> · Hand Raised</span>
+                              <span class="text-amber-600 font-semibold"> · Hand Raised</span>
                             }
                           </div>
                         </div>
                       </div>
                       <div class="flex items-center gap-1 shrink-0">
-                        <mat-icon class="!w-4 !h-4 !text-[16px]" [class]="p.audioEnabled ? 'text-emerald-400' : 'text-slate-500'">
+                        <mat-icon class="!w-4 !h-4 !text-[16px]" [class]="p.audioEnabled ? 'text-emerald-600' : 'text-slate-400'">
                           {{ p.audioEnabled ? 'mic' : 'mic_off' }}
                         </mat-icon>
                         @if (isModerator() && p.peerId !== liveService.selfPeerId()) {
@@ -948,7 +948,7 @@ export class ScsMediaStreamDirective {
                             type="button"
                             (click)="liveService.issueHostWsControl('mute_peer', p.peerId)"
                             title="Mute"
-                            class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-amber-300 flex items-center justify-center cursor-pointer"
+                            class="w-8 h-8 rounded-lg hover:bg-amber-50 text-slate-500 hover:text-amber-700 flex items-center justify-center cursor-pointer"
                           >
                             <mat-icon class="!w-4 !h-4 !text-[16px]">volume_off</mat-icon>
                           </button>
@@ -956,7 +956,7 @@ export class ScsMediaStreamDirective {
                             type="button"
                             (click)="liveService.issueHostWsControl('kick_peer', p.peerId)"
                             title="Remove"
-                            class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-rose-400 flex items-center justify-center cursor-pointer"
+                            class="w-8 h-8 rounded-lg hover:bg-rose-50 text-slate-500 hover:text-rose-600 flex items-center justify-center cursor-pointer"
                           >
                             <mat-icon class="!w-4 !h-4 !text-[16px]">person_remove</mat-icon>
                           </button>
@@ -964,26 +964,26 @@ export class ScsMediaStreamDirective {
                       </div>
                     </div>
                   } @empty {
-                    <div class="text-xs text-slate-400 text-center py-8">No participants connected yet.</div>
+                    <div class="text-xs text-slate-500 text-center py-8">No participants connected yet.</div>
                   }
                 </div>
               }
 
               <!-- DRAWER BODY: CHAT -->
               @if (activeDrawer() === 'chat') {
-                <div class="flex-1 overflow-y-auto p-3 space-y-2.5">
+                <div class="flex-1 overflow-y-auto p-3 space-y-2.5 modal-clean-scroll">
                   @for (msg of liveService.chatMessages(); track msg.id) {
-                    <div class="rounded-xl bg-slate-950/80 border border-white/10 px-3 py-2 text-xs">
-                      <div class="text-[11px] font-semibold text-slate-300 mb-0.5">
-                        {{ msg.senderName }} · <span class="text-slate-400 capitalize">{{ msg.senderRole }}</span>
+                    <div class="rounded-2xl bg-white border border-slate-200/80 shadow-xs px-3 py-2 text-xs">
+                      <div class="text-[11px] font-semibold text-slate-700 mb-0.5">
+                        {{ msg.senderName }} · <span class="text-slate-500 capitalize font-medium">{{ msg.senderRole }}</span>
                       </div>
-                      <p class="text-slate-100 leading-relaxed break-words">{{ msg.message }}</p>
+                      <p class="text-slate-900 leading-relaxed break-words">{{ msg.message }}</p>
                     </div>
                   } @empty {
-                    <div class="text-xs text-slate-400 text-center py-8">Classroom messages appear here.</div>
+                    <div class="text-xs text-slate-500 text-center py-8">Classroom messages appear here.</div>
                   }
                 </div>
-                <div class="shrink-0 p-3 border-t border-white/10 flex items-center gap-2">
+                <div class="shrink-0 p-3 bg-white/90 border-t border-slate-200/80 flex items-center gap-2">
                   <input
                     type="text"
                     [value]="chatDraft()"
@@ -991,13 +991,13 @@ export class ScsMediaStreamDirective {
                     (keydown.enter)="submitChat()"
                     [disabled]="liveService.isStealthObserver() || !active.allowChat"
                     placeholder="{{ liveService.isStealthObserver() ? 'Read-only audit mode' : 'Message class...' }}"
-                    class="flex-1 bg-slate-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 disabled:opacity-50"
+                    class="flex-1 bg-[#F5F5F7] border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#0071E3] disabled:opacity-50"
                   />
                   <button
                     type="button"
                     (click)="submitChat()"
                     [disabled]="liveService.isStealthObserver() || !active.allowChat || !chatDraft().trim()"
-                    class="w-10 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-40 flex items-center justify-center cursor-pointer shrink-0"
+                    class="w-10 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-40 flex items-center justify-center cursor-pointer shrink-0 shadow-xs"
                     aria-label="Send message"
                   >
                     <mat-icon class="!w-4 !h-4 !text-[18px]">send</mat-icon>
@@ -1005,19 +1005,19 @@ export class ScsMediaStreamDirective {
                 </div>
               }
 
-              <!-- DRAWER BODY: CLASSROOM TOOLS, RECORDING, POLLS & DIAGNOSTICS -->
+              <!-- DRAWER BODY: HiOS CLASSROOM TOOLS, RECORDING, POLLS & VIDEO QUALITY -->
               @if (activeDrawer() === 'tools') {
-                <div class="flex-1 overflow-y-auto p-3.5 space-y-4 text-xs">
-                  <!-- Classroom Actions -->
-                  <div class="space-y-2">
-                    <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Session Actions</div>
+                <div class="flex-1 overflow-y-auto p-3.5 space-y-3.5 text-xs modal-clean-scroll">
+                  <!-- Classroom Actions Card -->
+                  <div class="rounded-2xl bg-white border border-slate-200/80 shadow-xs p-3 space-y-2.5">
+                    <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Session Actions</div>
                     <div class="grid grid-cols-2 gap-2">
                       <button
                         type="button"
                         (click)="copyStudentInviteLink(active)"
-                        class="min-h-[42px] px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-white/10 text-slate-200 font-medium flex items-center gap-2 cursor-pointer"
+                        class="min-h-[42px] px-3 py-2 rounded-xl bg-[#F5F5F7] hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-semibold flex items-center gap-2 cursor-pointer transition-colors"
                       >
-                        <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-400">{{ inviteCopied() ? 'check' : 'link' }}</mat-icon>
+                        <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-600">{{ inviteCopied() ? 'check' : 'link' }}</mat-icon>
                         <span class="truncate">{{ inviteCopied() ? 'Copied' : 'Copy Invite' }}</span>
                       </button>
 
@@ -1025,10 +1025,10 @@ export class ScsMediaStreamDirective {
                         type="button"
                         (click)="liveService.toggleScreenShare()"
                         [disabled]="liveService.isStealthObserver() || !liveService.canPublish()"
-                        class="min-h-[42px] px-3 py-2 rounded-xl border font-medium flex items-center gap-2 cursor-pointer disabled:opacity-40"
-                        [class]="liveService.screenSharing() ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-slate-950 hover:bg-slate-800 border-white/10 text-slate-200'"
+                        class="min-h-[42px] px-3 py-2 rounded-xl border font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-40 transition-colors"
+                        [class]="liveService.screenSharing() ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs' : 'bg-[#F5F5F7] hover:bg-slate-100 border-slate-200/80 text-slate-900'"
                       >
-                        <mat-icon class="!w-4 !h-4 !text-[16px]">present_to_all</mat-icon>
+                        <mat-icon class="!w-4 !h-4 !text-[16px]" [class]="liveService.screenSharing() ? 'text-white' : 'text-[#0071E3]'">present_to_all</mat-icon>
                         <span class="truncate">{{ liveService.screenSharing() ? 'Stop Share' : 'Share Screen' }}</span>
                       </button>
 
@@ -1036,34 +1036,34 @@ export class ScsMediaStreamDirective {
                         <button
                           type="button"
                           (click)="toggleClassRecording(active)"
-                          class="min-h-[42px] px-3 py-2 rounded-xl border font-medium flex items-center gap-2 cursor-pointer"
-                          [class]="isRecording() ? 'bg-rose-600 border-rose-500 text-white' : 'bg-slate-950 hover:bg-slate-800 border-white/10 text-slate-200'"
+                          class="min-h-[42px] px-3 py-2 rounded-xl border font-semibold flex items-center gap-2 cursor-pointer transition-colors"
+                          [class]="isRecording() ? 'bg-rose-600 border-rose-600 text-white shadow-xs' : 'bg-[#F5F5F7] hover:bg-slate-100 border-slate-200/80 text-slate-900'"
                         >
-                          <mat-icon class="!w-4 !h-4 !text-[16px]">{{ isRecording() ? 'stop_circle' : 'fiber_manual_record' }}</mat-icon>
+                          <mat-icon class="!w-4 !h-4 !text-[16px]" [class]="isRecording() ? 'text-white' : 'text-rose-600'">{{ isRecording() ? 'stop_circle' : 'fiber_manual_record' }}</mat-icon>
                           <span class="truncate">{{ isRecording() ? 'Stop Rec' : 'Record Class' }}</span>
                         </button>
 
                         <button
                           type="button"
                           (click)="showOfflineVault.set(true); activeDrawer.set('none')"
-                          class="min-h-[42px] px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-white/10 text-slate-200 font-medium flex items-center gap-2 cursor-pointer"
+                          class="min-h-[42px] px-3 py-2 rounded-xl bg-[#F5F5F7] hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-semibold flex items-center gap-2 cursor-pointer transition-colors"
                         >
-                          <mat-icon class="!w-4 !h-4 !text-[16px] text-sky-400">offline_pin</mat-icon>
+                          <mat-icon class="!w-4 !h-4 !text-[16px] text-[#0071E3]">offline_pin</mat-icon>
                           <span class="truncate">Offline Videos ({{ offlineService.recordings().length }})</span>
                         </button>
                       }
                     </div>
                   </div>
 
-                  <!-- Teacher & Host Controls -->
+                  <!-- Teacher & Host Controls Card -->
                   @if (isModerator()) {
-                    <div class="space-y-2 pt-3 border-t border-white/10">
-                      <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Teacher Controls</div>
+                    <div class="rounded-2xl bg-white border border-slate-200/80 shadow-xs p-3 space-y-2.5">
+                      <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Teacher Controls</div>
                       <div class="grid grid-cols-2 gap-2">
                         <button
                           type="button"
                           (click)="onCommitAttendance()"
-                          class="col-span-2 min-h-[42px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                          class="col-span-2 min-h-[42px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-colors"
                         >
                           <mat-icon class="!w-4 !h-4 !text-[17px]">fact_check</mat-icon>
                           <span>Save Class Attendance</span>
@@ -1073,10 +1073,10 @@ export class ScsMediaStreamDirective {
                           <button
                             type="button"
                             (click)="showPollLauncher.set(!showPollLauncher())"
-                            class="min-h-[40px] px-3 py-2 rounded-xl border font-medium flex items-center gap-2 cursor-pointer"
-                            [class]="showPollLauncher() ? 'bg-indigo-600 border-indigo-500 text-white' : 'bg-slate-950 hover:bg-slate-800 border-white/10 text-slate-200'"
+                            class="min-h-[40px] px-3 py-2 rounded-xl border font-semibold flex items-center gap-2 cursor-pointer transition-colors"
+                            [class]="showPollLauncher() ? 'bg-[#0071E3] border-[#0071E3] text-white shadow-xs' : 'bg-[#F5F5F7] hover:bg-slate-100 border-slate-200/80 text-slate-900'"
                           >
-                            <mat-icon class="!w-4 !h-4 !text-[16px]">poll</mat-icon>
+                            <mat-icon class="!w-4 !h-4 !text-[16px]" [class]="showPollLauncher() ? 'text-white' : 'text-indigo-600'">poll</mat-icon>
                             <span>Quick Poll</span>
                           </button>
                         }
@@ -1084,45 +1084,45 @@ export class ScsMediaStreamDirective {
                         <button
                           type="button"
                           (click)="toggleStudentMirror(active); activeDrawer.set('none')"
-                          class="min-h-[40px] px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-white/10 text-slate-200 font-medium flex items-center gap-2 cursor-pointer"
+                          class="min-h-[40px] px-3 py-2 rounded-xl bg-[#F5F5F7] hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-semibold flex items-center gap-2 cursor-pointer transition-colors"
                         >
-                          <mat-icon class="!w-4 !h-4 !text-[16px] text-sky-400">splitscreen</mat-icon>
+                          <mat-icon class="!w-4 !h-4 !text-[16px] text-[#0071E3]">splitscreen</mat-icon>
                           <span>Student Preview</span>
                         </button>
 
                         <button
                           type="button"
                           (click)="onMuteAllStudents()"
-                          class="min-h-[40px] px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-white/10 text-slate-200 font-medium flex items-center gap-2 cursor-pointer"
+                          class="min-h-[40px] px-3 py-2 rounded-xl bg-[#F5F5F7] hover:bg-slate-100 border border-slate-200/80 text-slate-900 font-semibold flex items-center gap-2 cursor-pointer transition-colors"
                         >
-                          <mat-icon class="!w-4 !h-4 !text-[16px]">volume_off</mat-icon>
+                          <mat-icon class="!w-4 !h-4 !text-[16px] text-slate-600">volume_off</mat-icon>
                           <span>Mute All</span>
                         </button>
 
                         <button
                           type="button"
                           (click)="toggleRoomLock(active)"
-                          class="min-h-[40px] px-3 py-2 rounded-xl border font-medium flex items-center gap-2 cursor-pointer"
-                          [class]="active.isLocked ? 'bg-amber-600 border-amber-500 text-white' : 'bg-slate-950 hover:bg-slate-800 border-white/10 text-slate-200'"
+                          class="min-h-[40px] px-3 py-2 rounded-xl border font-semibold flex items-center gap-2 cursor-pointer transition-colors"
+                          [class]="active.isLocked ? 'bg-amber-500 border-amber-500 text-white shadow-xs' : 'bg-[#F5F5F7] hover:bg-slate-100 border-slate-200/80 text-slate-900'"
                         >
-                          <mat-icon class="!w-4 !h-4 !text-[16px]">{{ active.isLocked ? 'lock' : 'lock_open' }}</mat-icon>
+                          <mat-icon class="!w-4 !h-4 !text-[16px]" [class]="active.isLocked ? 'text-white' : 'text-amber-600'">{{ active.isLocked ? 'lock' : 'lock_open' }}</mat-icon>
                           <span>{{ active.isLocked ? 'Unlock Entry' : 'Lock Entry' }}</span>
                         </button>
 
                         <button
                           type="button"
                           (click)="toggleRoomChat(active)"
-                          class="min-h-[40px] px-3 py-2 rounded-xl border font-medium flex items-center gap-2 cursor-pointer"
-                          [class]="active.allowChat ? 'bg-slate-950 hover:bg-slate-800 border-white/10 text-slate-200' : 'bg-rose-950/70 border-rose-800 text-rose-200'"
+                          class="min-h-[40px] px-3 py-2 rounded-xl border font-semibold flex items-center gap-2 cursor-pointer transition-colors"
+                          [class]="active.allowChat ? 'bg-[#F5F5F7] hover:bg-slate-100 border-slate-200/80 text-slate-900' : 'bg-rose-50 border-rose-200 text-rose-700'"
                         >
-                          <mat-icon class="!w-4 !h-4 !text-[16px]">{{ active.allowChat ? 'speaker_notes' : 'speaker_notes_off' }}</mat-icon>
+                          <mat-icon class="!w-4 !h-4 !text-[16px]" [class]="active.allowChat ? 'text-emerald-600' : 'text-rose-600'">{{ active.allowChat ? 'speaker_notes' : 'speaker_notes_off' }}</mat-icon>
                           <span>{{ active.allowChat ? 'Chat Allowed' : 'Chat Paused' }}</span>
                         </button>
 
                         <button
                           type="button"
                           (click)="onEndRoomForAll()"
-                          class="min-h-[40px] px-3 py-2 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-semibold flex items-center gap-2 cursor-pointer"
+                          class="min-h-[40px] px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold flex items-center gap-2 cursor-pointer shadow-xs transition-colors"
                         >
                           <mat-icon class="!w-4 !h-4 !text-[16px]">power_settings_new</mat-icon>
                           <span>End Class</span>
@@ -1130,13 +1130,13 @@ export class ScsMediaStreamDirective {
                       </div>
 
                       @if (showPollLauncher() && !liveService.isStealthObserver()) {
-                        <div class="p-3 rounded-xl bg-slate-950 border border-indigo-500/40 space-y-2 mt-2">
-                          <div class="font-semibold text-white">Ask a Quick Question</div>
+                        <div class="p-3 rounded-xl bg-[#F5F5F7] border border-slate-200 space-y-2 mt-2">
+                          <div class="font-bold text-slate-900">Ask a Quick Question</div>
                           <div class="flex flex-col gap-1.5">
-                            <button type="button" (click)="launchUnderstandingPoll()" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-left cursor-pointer">
+                            <button type="button" (click)="launchUnderstandingPoll()" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-left cursor-pointer">
                               Did you understand? (Yes / Repeat / Doubt)
                             </button>
-                            <button type="button" (click)="launchMcqPoll()" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-left cursor-pointer">
+                            <button type="button" (click)="launchMcqPoll()" class="px-3 py-2 rounded-lg bg-[#0071E3] hover:bg-[#0077ED] text-white font-semibold text-left cursor-pointer">
                               Quick MCQ Check (A / B / C / D)
                             </button>
                           </div>
@@ -1146,13 +1146,13 @@ export class ScsMediaStreamDirective {
                               [value]="customPollQuestion()"
                               (input)="onCustomPollInput($event)"
                               placeholder="Custom Yes/No question..."
-                              class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-white"
+                              class="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0071E3]"
                             />
                             <button
                               type="button"
                               (click)="launchCustomYesNoPoll()"
                               [disabled]="!customPollQuestion().trim()"
-                              class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-semibold cursor-pointer"
+                              class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-semibold cursor-pointer"
                             >
                               Send
                             </button>
@@ -1162,46 +1162,46 @@ export class ScsMediaStreamDirective {
                     </div>
                   }
 
-                  <!-- Video Quality & Connection Settings -->
-                  <div class="space-y-2.5 pt-3 border-t border-white/10">
-                    <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Video Quality &amp; Connection</div>
+                  <!-- Video Quality & Connection Card (HiOS Light Contrast) -->
+                  <div class="rounded-2xl bg-white border border-slate-200/80 shadow-xs p-3 space-y-2.5">
+                    <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Video Quality &amp; Connection</div>
                     <div class="grid grid-cols-2 gap-2">
                       <label class="space-y-1">
-                        <span class="text-[11px] text-slate-400 block">Live Video Quality</span>
+                        <span class="text-[11px] font-semibold text-slate-600 block">Live Video Quality</span>
                         <select
                           [value]="liveService.streamQuality()"
                           (change)="onStreamQualityChange($event)"
-                          class="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-medium cursor-pointer"
+                          class="w-full px-2.5 py-2 rounded-xl bg-[#F5F5F7] hover:bg-white border border-slate-200 text-slate-900 font-semibold cursor-pointer focus:outline-none focus:bg-white focus:border-[#0071E3]"
                         >
                           @for (opt of qualityOptions; track opt.value) {
-                            <option [value]="opt.value">{{ opt.label }}</option>
+                            <option [value]="opt.value" class="bg-white text-slate-900">{{ opt.label }}</option>
                           }
                         </select>
                       </label>
                       <label class="space-y-1">
-                        <span class="text-[11px] text-slate-400 block">Saved Video Quality</span>
+                        <span class="text-[11px] font-semibold text-slate-600 block">Saved Video Quality</span>
                         <select
                           [value]="liveService.downloadQuality()"
                           (change)="onDownloadQualityChange($event)"
-                          class="w-full px-2.5 py-2 rounded-xl bg-slate-950 border border-white/15 text-white font-medium cursor-pointer"
+                          class="w-full px-2.5 py-2 rounded-xl bg-[#F5F5F7] hover:bg-white border border-slate-200 text-slate-900 font-semibold cursor-pointer focus:outline-none focus:bg-white focus:border-[#0071E3]"
                         >
                           @for (opt of qualityOptions; track opt.value) {
-                            <option [value]="opt.value">{{ opt.label }}</option>
+                            <option [value]="opt.value" class="bg-white text-slate-900">{{ opt.label }}</option>
                           }
                         </select>
                       </label>
                     </div>
-                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-[11px]">
-                      <span class="text-slate-300 truncate">{{ liveService.mediaTransportDetail() }}</span>
+                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#F5F5F7] border border-slate-200/80 text-[11px]">
+                      <span class="text-slate-800 font-medium truncate">{{ liveService.mediaTransportDetail() }}</span>
                       <button
                         type="button"
                         (click)="liveService.reconnectMedia()"
-                        class="text-sky-400 hover:text-sky-300 font-semibold shrink-0 cursor-pointer"
+                        class="text-[#0071E3] hover:text-blue-700 font-semibold shrink-0 cursor-pointer"
                       >
                         Refresh Audio/Video
                       </button>
                     </div>
-                    <p class="text-[11px] text-slate-400 leading-relaxed">{{ roleCapabilitySummary() }}</p>
+                    <p class="text-[11px] text-slate-500 leading-relaxed">{{ roleCapabilitySummary() }}</p>
                   </div>
                 </div>
               }

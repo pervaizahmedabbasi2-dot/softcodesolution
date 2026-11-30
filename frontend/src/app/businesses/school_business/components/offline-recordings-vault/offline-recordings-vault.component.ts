@@ -34,27 +34,27 @@ import { UltraFastDownloadService } from '../../services/ultra-fast-download.ser
         </div>
         <div class="flex flex-wrap items-center gap-2">
           @if (showQualityControls()) {
-            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-xs">
               <span>Live:</span>
               <select
                 [value]="liveService.streamQuality()"
                 (change)="onStreamQualityChange($event)"
-                class="bg-transparent text-slate-900 font-black cursor-pointer focus:outline-none"
+                class="bg-white text-slate-900 font-black cursor-pointer focus:outline-none"
               >
                 @for (opt of qualityOptions; track opt.value) {
-                  <option [value]="opt.value">{{ opt.label }}</option>
+                  <option [value]="opt.value" class="bg-white text-slate-900">{{ opt.label }}</option>
                 }
               </select>
             </label>
-            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-xs">
               <span>Save / Download:</span>
               <select
                 [value]="liveService.downloadQuality()"
                 (change)="onDownloadQualityChange($event)"
-                class="bg-transparent text-slate-900 font-black cursor-pointer focus:outline-none"
+                class="bg-white text-slate-900 font-black cursor-pointer focus:outline-none"
               >
                 @for (opt of qualityOptions; track opt.value) {
-                  <option [value]="opt.value">{{ opt.label }}</option>
+                  <option [value]="opt.value" class="bg-white text-slate-900">{{ opt.label }}</option>
                 }
               </select>
             </label>
