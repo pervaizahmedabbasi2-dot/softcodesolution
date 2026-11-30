@@ -11383,12 +11383,10 @@
                 <span class="text-slate-300 hidden sm:inline">Tap any role to see exact permissions, screens &amp; whiteboard behavior</span>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" (click)="switchLivePreviewRole('owner')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-black cursor-pointer bg-amber-400 text-slate-950">Owner</button>
-                <button type="button" (click)="switchLivePreviewRole('principal')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Principal</button>
-                <button type="button" (click)="switchLivePreviewRole('teacher')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Teacher</button>
-                <button type="button" (click)="switchLivePreviewRole('student')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Student</button>
-                <button type="button" (click)="switchLivePreviewRole('parent')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Parent</button>
-                <button type="button" (click)="switchLivePreviewRole('accountant')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Accountant</button>
+                @for (previewRole of livePreviewRoles; track previewRole.key) {
+                  <button type="button" (click)="switchLivePreviewRole(previewRole.key)" class="px-2.5 py-1.5 rounded-lg text-[11px] cursor-pointer"
+                    [class]="previewRole.key === 'owner' ? 'font-black bg-amber-400 text-slate-950' : 'font-bold bg-white/10 hover:bg-white/20 text-white'">{{ previewRole.label }}</button>
+                }
               </div>
             </div>
           }
@@ -11914,6 +11912,99 @@
                     <span>Require Camera Face Check-In on Student Join</span>
                     <input type="checkbox" [(ngModel)]="livePolicy.requireFaceCheckOnJoin">
                   </label>
+
+                  <!-- Media Scale & 4G/NAT Transport (TURN + LiveKit SFU) -->
+                  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="font-black text-slate-800 uppercase tracking-wide text-[11px]">Media Scale &amp; 4G/NAT Transport</span>
+                      <div class="flex items-center gap-1.5 text-[10px] font-black">
+                        <span class="px-2 py-0.5 rounded"
+                          [class]="livePolicy.mediaTransport?.turnConfigured ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'">
+                          {{ livePolicy.mediaTransport?.turnConfigured ? 'TURN + STUN Ready' : 'Multi-STUN Only' }}
+                        </span>
+                        <span class="px-2 py-0.5 rounded"
+                          [class]="livePolicy.mediaTransport?.livekitConfigured ? 'bg-indigo-100 text-indigo-800' : 'bg-slate-200 text-slate-700'">
+                          {{ livePolicy.mediaTransport?.livekitConfigured ? 'LiveKit SFU Active' : 'SFU Optional' }}
+                        </span>
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div>
+                        <label class="block font-bold text-slate-600 mb-1">Media Routing</label>
+                        <select [value]="livePolicy.mediaTransport?.preferredProvider || 'auto'" (change)="onLiveMediaTransportChange('preferredProvider', $event)" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
+                          <option value="auto">Auto (SFU for Large Rooms)</option>
+                          <option value="webrtc_ws">WebRTC Mesh + TURN</option>
+                          <option value="livekit">LiveKit SFU Always</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-600 mb-1">SFU Threshold (Peers)</label>
+                        <input type="number" min="2" max="200" [value]="livePolicy.mediaTransport?.sfuAutoThreshold ?? 12" (input)="onLiveMediaTransportChange('sfuAutoThreshold', $event)" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-600 mb-1">ICE Traversal</label>
+                        <select [value]="livePolicy.mediaTransport?.iceTransportPolicy || 'all'" (change)="onLiveMediaTransportChange('iceTransportPolicy', $event)" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
+                          <option value="all">STUN + TURN Relay (Default)</option>
+                          <option value="relay">Strict TURN Relay Only</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div>
+                        <label class="block font-bold text-slate-600 mb-1">TURN Server URLs</label>
+                        <input type="text" placeholder="turn:relay.school.pk:3478" [value]="livePolicy.mediaTransport?.turnUrls || ''" (input)="onLiveMediaTransportChange('turnUrls', $event)" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-600 mb-1">TURN Username</label>
+                        <input type="text" placeholder="Optional TURN user" [value]="livePolicy.mediaTransport?.turnUsername || ''" (input)="onLiveMediaTransportChange('turnUsername', $event)" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-600 mb-1">TURN Password</label>
+                        <input type="password" [placeholder]="livePolicy.mediaTransport?.hasTurnCredential ? 'Saved (leave blank to keep)' : 'Optional TURN secret'" [value]="livePolicy.mediaTransport?.turnCredential || ''" (input)="onLiveMediaTransportChange('turnCredential', $event)" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Server Storage Quota & Auto-Expiry Protection -->
+                  <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="font-black text-emerald-950 uppercase tracking-wide text-[11px]">Video Storage Quota &amp; Auto-Expiry</span>
+                      <span class="px-2 py-0.5 rounded bg-white border border-emerald-200 text-[10px] font-black text-emerald-800">
+                        {{ recordingVaultUsedLabel }} / {{ recordingVaultQuotaLabel }} Used
+                      </span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Auto-Delete Server Videos After</label>
+                        <select [value]="livePolicy.recordingVault?.retentionDays ?? 1" (change)="onLiveRecordingVaultChange('retentionDays', $event)" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
+                          <option [value]="1">24 Hours (1 Day - Default)</option>
+                          <option [value]="2">48 Hours (2 Days)</option>
+                          <option [value]="3">72 Hours (3 Days)</option>
+                          <option [value]="7">7 Days (Max Week)</option>
+                          <option [value]="0">Keep Until Manually Deleted</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Max School Video Storage Limit</label>
+                        <select [value]="livePolicy.recordingVault?.maxStorageQuotaMb ?? 1024" (change)="onLiveRecordingVaultChange('maxStorageQuotaMb', $event)" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 font-bold">
+                          <option [value]="256">256 MB (Starter)</option>
+                          <option [value]="512">512 MB</option>
+                          <option [value]="1024">1 GB (Default)</option>
+                          <option [value]="2048">2 GB</option>
+                          <option [value]="5120">5 GB</option>
+                          <option [value]="10240">10 GB</option>
+                        </select>
+                      </div>
+                    </div>
+                    <label class="flex items-center justify-between p-2 rounded-lg bg-white border border-emerald-100 cursor-pointer font-bold text-slate-700">
+                      <span>Auto-Upload Stage Recordings to Server</span>
+                      <input type="checkbox" [checked]="livePolicy.recordingVault?.autoUploadToServer !== false" (change)="onLiveRecordingVaultChange('autoUploadToServer', $event)">
+                    </label>
+                    <label class="flex items-center justify-between p-2 rounded-lg bg-white border border-emerald-100 cursor-pointer font-bold text-slate-700">
+                      <span>Auto-Delete Oldest Server Video When Limit Reached</span>
+                      <input type="checkbox" [checked]="livePolicy.recordingVault?.autoEvictOldestWhenFull !== false" (change)="onLiveRecordingVaultChange('autoEvictOldestWhenFull', $event)">
+                    </label>
+                  </div>
                 </div>
                 <button type="button" (click)="saveLivePolicyGovernance()" class="w-full px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black cursor-pointer inline-flex items-center justify-center gap-1.5">
                   <mat-icon class="!w-4 !h-4 !text-[16px]">save</mat-icon>
@@ -11922,17 +12013,44 @@
               </div>
 
               <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
-                <div class="flex items-center justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <h3 class="text-sm font-black text-slate-900">Class Lecture Recordings Vault ({{ liveRecordings.length }})</h3>
+                  <button type="button" (click)="cleanupExpiredLiveRecordings('expired')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
+                    <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">cleaning_services</mat-icon>
+                    <span>Clean Expired</span>
+                  </button>
                 </div>
+
+                <!-- Server Disk Usage Progress Meter -->
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+                  <div class="flex items-center justify-between font-bold text-slate-700">
+                    <span>Server Disk Used: {{ recordingVaultUsedLabel }} / {{ recordingVaultQuotaLabel }}</span>
+                    <span class="text-[11px] font-black" [class]="recordingVaultUsedPct >= 85 ? 'text-rose-600' : 'text-emerald-700'">
+                      {{ recordingVaultUsedPct }}% · {{ (livePolicy.recordingVault?.retentionDays ?? 1) === 1 ? '24h Auto-Expiry' : ((livePolicy.recordingVault?.retentionDays ?? 1) > 0 ? (livePolicy.recordingVault?.retentionDays ?? 1) + 'd Auto-Expiry' : 'Manual Retention') }}
+                    </span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-300"
+                      [class]="recordingVaultUsedPct >= 85 ? 'bg-rose-500' : 'bg-emerald-500'"
+                      [style.width.%]="recordingVaultUsedPct"></div>
+                  </div>
+                </div>
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-white p-3 rounded-xl border border-slate-200">
                   <input type="text" [(ngModel)]="liveRecordingForm.title" placeholder="Lecture Title *" class="px-2.5 py-2 rounded-lg border border-slate-200 font-bold">
                   <input type="text" [(ngModel)]="liveRecordingForm.grade" placeholder="Class / Grade (e.g. Class 10)" class="px-2.5 py-2 rounded-lg border border-slate-200 font-bold">
                   <input type="text" [(ngModel)]="liveRecordingForm.subject" placeholder="Subject" class="px-2.5 py-2 rounded-lg border border-slate-200 font-bold">
-                  <button type="button" (click)="submitLiveRecording()" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-black cursor-pointer inline-flex items-center justify-center gap-1">
-                    <mat-icon class="!w-4 !h-4 !text-[16px]">cloud_upload</mat-icon>
-                    <span>Archive Recording</span>
-                  </button>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" (click)="submitLiveRecording()" class="flex-1 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-black cursor-pointer inline-flex items-center justify-center gap-1">
+                      <mat-icon class="!w-4 !h-4 !text-[16px]">add_link</mat-icon>
+                      <span>Archive Link</span>
+                    </button>
+                    <label class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black cursor-pointer inline-flex items-center justify-center gap-1">
+                      <mat-icon class="!w-4 !h-4 !text-[16px]">video_file</mat-icon>
+                      <span>{{ liveRecordingUploading ? 'Uploading...' : 'Upload Video' }}</span>
+                      <input type="file" accept="video/webm,video/mp4,video/x-matroska,audio/webm" class="hidden" [disabled]="liveRecordingUploading" (change)="uploadLectureVideoFile($event)">
+                    </label>
+                  </div>
                 </div>
 
                 <div class="space-y-2 max-h-80 overflow-y-auto custom-scrollbar">
@@ -11940,9 +12058,25 @@
                     <div class="p-3 rounded-xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div class="min-w-0">
                         <div class="font-black text-slate-900 truncate">{{ rec.title }}</div>
-                        <div class="text-[11px] text-slate-500">{{ rec.grade }} · {{ rec.subject }} · {{ rec.teacherName }} · {{ formatRecordingMinutes(rec.durationSeconds) }}m</div>
+                        <div class="text-[11px] text-slate-500">
+                          {{ rec.grade }} · {{ rec.subject }} · {{ rec.teacherName }} · {{ formatRecordingMinutes(rec.durationSeconds) }}m
+                          @if (rec.fileSizeBytes) {
+                            <span> · {{ formatRecordingSizeMb(rec.fileSizeBytes) }}</span>
+                          }
+                          @if (formatRecordingExpiryLabel(rec.expiresAt); as expLabel) {
+                            <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-bold text-[10px]">{{ expLabel }} · Save Offline</span>
+                          }
+                        </div>
                       </div>
-                      <div class="flex items-center gap-1.5 shrink-0">
+                      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button type="button" (click)="fastWatchLecture(rec)" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer inline-flex items-center gap-1">
+                          <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">play_circle</mat-icon>
+                          <span>Watch</span>
+                        </button>
+                        <button type="button" (click)="fastDownloadLecture(rec)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold cursor-pointer inline-flex items-center gap-1">
+                          <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">download</mat-icon>
+                          <span>Save</span>
+                        </button>
                         <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase"
                           [class]="rec.approvalStatus === 'approved' ? 'bg-emerald-50 text-emerald-700' : (rec.approvalStatus === 'archived' ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700')">
                           {{ rec.approvalStatus }}
@@ -11952,6 +12086,18 @@
                         }
                         @if (rec.approvalStatus !== 'archived') {
                           <button type="button" (click)="setLiveRecordingStatus(rec.id, 'archived')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold cursor-pointer">Archive</button>
+                        }
+                        @if (liveRecordingPendingDeleteId === rec.id) {
+                          <button type="button" (click)="confirmDeleteLiveRecording(rec)" class="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black cursor-pointer inline-flex items-center gap-1">
+                            <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">delete_forever</mat-icon>
+                            <span>Confirm</span>
+                          </button>
+                          <button type="button" (click)="cancelDeleteLiveRecording()" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold cursor-pointer">Cancel</button>
+                        } @else {
+                          <button type="button" (click)="requestDeleteLiveRecording(rec.id)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold cursor-pointer inline-flex items-center gap-1">
+                            <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">delete</mat-icon>
+                            <span>Delete</span>
+                          </button>
                         }
                       </div>
                     </div>
@@ -17214,12 +17360,10 @@
                 <span class="text-slate-300 hidden sm:inline">Switch roles anytime to test Student, Teacher &amp; Parent views</span>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" (click)="switchLivePreviewRole('owner')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Owner</button>
-                <button type="button" (click)="switchLivePreviewRole('principal')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-black cursor-pointer bg-amber-400 text-slate-950">Principal</button>
-                <button type="button" (click)="switchLivePreviewRole('teacher')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Teacher</button>
-                <button type="button" (click)="switchLivePreviewRole('student')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Student</button>
-                <button type="button" (click)="switchLivePreviewRole('parent')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Parent</button>
-                <button type="button" (click)="switchLivePreviewRole('accountant')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Accountant</button>
+                @for (previewRole of livePreviewRoles; track previewRole.key) {
+                  <button type="button" (click)="switchLivePreviewRole(previewRole.key)" class="px-2.5 py-1.5 rounded-lg text-[11px] cursor-pointer"
+                    [class]="previewRole.key === 'principal' ? 'font-black bg-amber-400 text-slate-950' : 'font-bold bg-white/10 hover:bg-white/20 text-white'">{{ previewRole.label }}</button>
+                }
               </div>
             </div>
           }
@@ -17307,15 +17451,34 @@
 
             @if (principalLivePermissions['canApproveRecordings']) {
               <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-3">
-                <h4 class="text-sm font-black text-slate-900">Lecture Recording Publishing Approvals ({{ liveRecordings.length }})</h4>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 class="text-sm font-black text-slate-900">Lecture Recording Publishing Approvals ({{ liveRecordings.length }})</h4>
+                    <p class="text-[11px] text-slate-500">Server Disk: {{ recordingVaultUsedLabel }} / {{ recordingVaultQuotaLabel }} ({{ recordingVaultUsedPct }}%)</p>
+                  </div>
+                  <button type="button" (click)="cleanupExpiredLiveRecordings('expired')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
+                    <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">cleaning_services</mat-icon>
+                    <span>Clean Expired</span>
+                  </button>
+                </div>
                 <div class="space-y-2">
                   @for (rec of liveRecordings; track rec.id) {
-                    <div class="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                    <div class="p-3 rounded-xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div>
                         <span class="font-black text-slate-900">{{ rec.title }}</span>
                         <span class="ml-2 text-slate-500">{{ rec.grade }} · {{ rec.subject }} · {{ rec.teacherName }}</span>
+                        @if (rec.fileSizeBytes) {
+                          <span class="ml-1.5 text-[10px] font-bold text-slate-400">({{ formatRecordingSizeMb(rec.fileSizeBytes) }})</span>
+                        }
+                        @if (formatRecordingExpiryLabel(rec.expiresAt); as expLabel) {
+                          <span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-bold text-[10px]">{{ expLabel }} · Save Offline</span>
+                        }
                       </div>
-                      <div class="flex items-center gap-1.5 shrink-0">
+                      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button type="button" (click)="fastWatchLecture(rec)" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold cursor-pointer inline-flex items-center gap-1">
+                          <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">play_circle</mat-icon>
+                          <span>Watch</span>
+                        </button>
                         <button type="button" (click)="fastDownloadLecture(rec)" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer inline-flex items-center gap-1">
                           <mat-icon class="!w-3.5 !h-3.5 !text-[14px] text-emerald-400">bolt</mat-icon>
                           <span>Turbo Save</span>
@@ -17323,6 +17486,18 @@
                         <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-slate-100 text-slate-700">{{ rec.approvalStatus }}</span>
                         @if (rec.approvalStatus !== 'approved') {
                           <button type="button" (click)="setLiveRecordingStatus(rec.id, 'approved')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">Publish</button>
+                        }
+                        @if (liveRecordingPendingDeleteId === rec.id) {
+                          <button type="button" (click)="confirmDeleteLiveRecording(rec)" class="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black cursor-pointer inline-flex items-center gap-1">
+                            <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">delete_forever</mat-icon>
+                            <span>Confirm</span>
+                          </button>
+                          <button type="button" (click)="cancelDeleteLiveRecording()" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold cursor-pointer">Cancel</button>
+                        } @else {
+                          <button type="button" (click)="requestDeleteLiveRecording(rec.id)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold cursor-pointer inline-flex items-center gap-1">
+                            <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">delete</mat-icon>
+                            <span>Delete</span>
+                          </button>
                         }
                       </div>
                     </div>
@@ -19591,12 +19766,10 @@
                 <span class="text-slate-300 hidden sm:inline">Test how Faculty launches classes, draws on Whiteboard &amp; commits attendance</span>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" (click)="switchLivePreviewRole('owner')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Owner</button>
-                <button type="button" (click)="switchLivePreviewRole('principal')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Principal</button>
-                <button type="button" (click)="switchLivePreviewRole('teacher')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-black cursor-pointer bg-amber-400 text-slate-950">Teacher</button>
-                <button type="button" (click)="switchLivePreviewRole('student')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Student</button>
-                <button type="button" (click)="switchLivePreviewRole('parent')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Parent</button>
-                <button type="button" (click)="switchLivePreviewRole('accountant')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Accountant</button>
+                @for (previewRole of livePreviewRoles; track previewRole.key) {
+                  <button type="button" (click)="switchLivePreviewRole(previewRole.key)" class="px-2.5 py-1.5 rounded-lg text-[11px] cursor-pointer"
+                    [class]="previewRole.key === 'teacher' ? 'font-black bg-amber-400 text-slate-950' : 'font-bold bg-white/10 hover:bg-white/20 text-white'">{{ previewRole.label }}</button>
+                }
               </div>
             </div>
           }
@@ -19687,27 +19860,44 @@
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h4 class="text-xs font-black uppercase tracking-wider text-slate-700">My Lecture Recordings &amp; Archive Vault ({{ liveRecordings.length }})</h4>
-                      <p class="text-[11px] text-slate-500">Use the red Record button inside the live stage or archive an external lecture replay link for Principal/Owner approval.</p>
+                      <p class="text-[11px] text-slate-500">Use the red Record button inside the live stage or archive an external link. Server storage: {{ recordingVaultUsedLabel }} / {{ recordingVaultQuotaLabel }}.</p>
                     </div>
                   </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  <div class="grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
                     <input type="text" [(ngModel)]="liveRecordingForm.title" placeholder="Lecture Title (e.g. Ch 4 Vectors)" class="sm:col-span-2 px-3 py-2 rounded-lg bg-white border border-slate-200 font-bold text-slate-900">
                     <input type="text" [(ngModel)]="liveRecordingForm.grade" placeholder="Class / Grade" class="px-3 py-2 rounded-lg bg-white border border-slate-200 font-bold text-slate-900">
                     <input type="text" [(ngModel)]="liveRecordingForm.subject" placeholder="Subject" class="px-3 py-2 rounded-lg bg-white border border-slate-200 font-bold text-slate-900">
                     <button type="button" (click)="submitLiveRecording()" class="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black cursor-pointer inline-flex items-center justify-center gap-1.5">
-                      <mat-icon class="!w-4 !h-4 !text-[16px]">cloud_upload</mat-icon>
-                      <span>Archive Replay</span>
+                      <mat-icon class="!w-4 !h-4 !text-[16px]">add_link</mat-icon>
+                      <span>Archive Link</span>
                     </button>
+                    <label class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black cursor-pointer inline-flex items-center justify-center gap-1.5">
+                      <mat-icon class="!w-4 !h-4 !text-[16px]">video_file</mat-icon>
+                      <span>{{ liveRecordingUploading ? 'Uploading...' : 'Upload Video' }}</span>
+                      <input type="file" accept="video/webm,video/mp4,video/x-matroska,audio/webm" class="hidden" [disabled]="liveRecordingUploading" (change)="uploadLectureVideoFile($event)">
+                    </label>
                   </div>
                   @if (liveRecordings.length > 0) {
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                      @for (rec of liveRecordings.slice(0, 6); track rec.id) {
+                      @for (rec of liveRecordings.slice(0, 12); track rec.id) {
                         <div class="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2 text-xs">
                           <div class="min-w-0">
                             <div class="font-black text-slate-900 truncate">{{ rec.title }}</div>
-                            <div class="text-[11px] text-slate-500 truncate">{{ rec.grade }} · {{ rec.subject }} · {{ formatRecordingMinutes(rec.durationSeconds) }} min</div>
+                            <div class="text-[11px] text-slate-500 truncate">
+                              {{ rec.grade }} · {{ rec.subject }} · {{ formatRecordingMinutes(rec.durationSeconds) }} min
+                              @if (rec.fileSizeBytes) {
+                                <span> · {{ formatRecordingSizeMb(rec.fileSizeBytes) }}</span>
+                              }
+                              @if (formatRecordingExpiryLabel(rec.expiresAt); as expLabel) {
+                                <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-bold text-[10px]">{{ expLabel }} · Save Offline</span>
+                              }
+                            </div>
                           </div>
-                          <div class="flex items-center gap-1.5 shrink-0">
+                          <div class="flex flex-wrap items-center gap-1 shrink-0">
+                            <button type="button" (click)="fastWatchLecture(rec)" class="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold cursor-pointer inline-flex items-center gap-1">
+                              <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">play_circle</mat-icon>
+                              <span>Watch</span>
+                            </button>
                             <button type="button" (click)="fastDownloadLecture(rec)" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer inline-flex items-center gap-1">
                               <mat-icon class="!w-3.5 !h-3.5 !text-[14px] text-emerald-400">bolt</mat-icon>
                               <span>Save</span>
@@ -19716,6 +19906,13 @@
                               [class]="rec.approvalStatus === 'approved' ? 'bg-emerald-50 text-emerald-700' : (rec.approvalStatus === 'pending' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600')">
                               {{ rec.approvalStatus }}
                             </span>
+                            @if (liveRecordingPendingDeleteId === rec.id) {
+                              <button type="button" (click)="confirmDeleteLiveRecording(rec)" class="px-2 py-1 rounded-lg bg-rose-600 text-white font-black cursor-pointer">Confirm</button>
+                            } @else {
+                              <button type="button" (click)="requestDeleteLiveRecording(rec.id)" title="Delete from Server" class="p-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer inline-flex items-center">
+                                <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">delete</mat-icon>
+                              </button>
+                            }
                           </div>
                         </div>
                       }
@@ -21531,12 +21728,10 @@
                 <span class="text-slate-300 hidden sm:inline">Students join live sessions, view Teacher Whiteboard read-only, raise hand &amp; chat</span>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" (click)="switchLivePreviewRole('owner')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Owner</button>
-                <button type="button" (click)="switchLivePreviewRole('principal')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Principal</button>
-                <button type="button" (click)="switchLivePreviewRole('teacher')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Teacher</button>
-                <button type="button" (click)="switchLivePreviewRole('student')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-black cursor-pointer bg-amber-400 text-slate-950">Student</button>
-                <button type="button" (click)="switchLivePreviewRole('parent')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Parent</button>
-                <button type="button" (click)="switchLivePreviewRole('accountant')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Accountant</button>
+                @for (previewRole of livePreviewRoles; track previewRole.key) {
+                  <button type="button" (click)="switchLivePreviewRole(previewRole.key)" class="px-2.5 py-1.5 rounded-lg text-[11px] cursor-pointer"
+                    [class]="previewRole.key === 'student' ? 'font-black bg-amber-400 text-slate-950' : 'font-bold bg-white/10 hover:bg-white/20 text-white'">{{ previewRole.label }}</button>
+                }
               </div>
             </div>
           }
@@ -21649,7 +21844,12 @@
                 <div class="p-3.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2 text-xs">
                   <div class="min-w-0">
                     <div class="font-black text-slate-900 truncate">{{ rec.title }}</div>
-                    <div class="text-[11px] text-slate-500">{{ rec.subject }} · {{ rec.teacherName }} · {{ formatRecordingMinutes(rec.durationSeconds) }}m</div>
+                    <div class="text-[11px] text-slate-500">
+                      {{ rec.subject }} · {{ rec.teacherName }} · {{ formatRecordingMinutes(rec.durationSeconds) }}m
+                      @if (formatRecordingExpiryLabel(rec.expiresAt); as expLabel) {
+                        <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-bold text-[10px]">{{ expLabel }} · Save Offline</span>
+                      }
+                    </div>
                   </div>
                   @if (rec.fileUrl) {
                     <div class="flex items-center gap-1.5 shrink-0">
@@ -23207,12 +23407,10 @@
                 <span class="text-slate-300 hidden sm:inline">Parents track attendance, join Parent-Teacher PTM rooms &amp; watch replays</span>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" (click)="switchLivePreviewRole('owner')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Owner</button>
-                <button type="button" (click)="switchLivePreviewRole('principal')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Principal</button>
-                <button type="button" (click)="switchLivePreviewRole('teacher')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Teacher</button>
-                <button type="button" (click)="switchLivePreviewRole('student')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Student</button>
-                <button type="button" (click)="switchLivePreviewRole('parent')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-black cursor-pointer bg-amber-400 text-slate-950">Parent</button>
-                <button type="button" (click)="switchLivePreviewRole('accountant')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Accountant</button>
+                @for (previewRole of livePreviewRoles; track previewRole.key) {
+                  <button type="button" (click)="switchLivePreviewRole(previewRole.key)" class="px-2.5 py-1.5 rounded-lg text-[11px] cursor-pointer"
+                    [class]="previewRole.key === 'parent' ? 'font-black bg-amber-400 text-slate-950' : 'font-bold bg-white/10 hover:bg-white/20 text-white'">{{ previewRole.label }}</button>
+                }
               </div>
             </div>
           }
@@ -23293,7 +23491,12 @@
                 <div class="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2 text-xs">
                   <div class="min-w-0">
                     <div class="font-black text-slate-900 truncate">{{ rec.title }}</div>
-                    <div class="text-[11px] text-slate-500">{{ rec.subject }} · {{ rec.teacherName }} · {{ formatRecordingMinutes(rec.durationSeconds) }}m</div>
+                    <div class="text-[11px] text-slate-500">
+                      {{ rec.subject }} · {{ rec.teacherName }} · {{ formatRecordingMinutes(rec.durationSeconds) }}m
+                      @if (formatRecordingExpiryLabel(rec.expiresAt); as expLabel) {
+                        <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-bold text-[10px]">{{ expLabel }} · Save Offline</span>
+                      }
+                    </div>
                   </div>
                   @if (rec.fileUrl) {
                     <div class="flex items-center gap-1.5 shrink-0">
@@ -24448,12 +24651,10 @@
                     <span class="text-slate-300 hidden sm:inline">Invite-only access: Finance Briefings &amp; All-Campus Assemblies only (Student rooms blocked)</span>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" (click)="switchLivePreviewRole('owner')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Owner</button>
-                    <button type="button" (click)="switchLivePreviewRole('principal')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Principal</button>
-                    <button type="button" (click)="switchLivePreviewRole('teacher')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Teacher</button>
-                    <button type="button" (click)="switchLivePreviewRole('student')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Student</button>
-                    <button type="button" (click)="switchLivePreviewRole('parent')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer bg-white/10 hover:bg-white/20 text-white">Parent</button>
-                    <button type="button" (click)="switchLivePreviewRole('accountant')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-black cursor-pointer bg-amber-400 text-slate-950">Accountant</button>
+                    @for (previewRole of livePreviewRoles; track previewRole.key) {
+                      <button type="button" (click)="switchLivePreviewRole(previewRole.key)" class="px-2.5 py-1.5 rounded-lg text-[11px] cursor-pointer"
+                        [class]="previewRole.key === 'accountant' ? 'font-black bg-amber-400 text-slate-950' : 'font-bold bg-white/10 hover:bg-white/20 text-white'">{{ previewRole.label }}</button>
+                    }
                   </div>
                 </div>
               }

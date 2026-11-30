@@ -11,9 +11,9 @@
 | Field | Value |
 |---|---|
 | **Feature Initiative** | Live Classes, Multi-Role Video Meetings & Remote School-From-Home Command |
-| **Overall Status** | `COMPLETED — ALL 6 ROLES + CLASSROOM TOOLS + DUAL DB VERIFIED & LIVE` |
-| **Completed So Far** | Phase 0 (Audit & Plan) + Phase 1 (SQLite + PostgreSQL RLS + Go Parity + REST + Filhal Access + Tests) + Phase 2 (`/ws/live-room` WebSocket + WebRTC Mesh + Camera/Mic On-Demand + 2-Way Class Self-Test + Live Recording + Quick Poll + PNG Whiteboard Notes Export + In-Stage Lock/Chat) + Phase 3 (Owner Live Classes Hub, Overview Command Strip & Role-Preview Switcher) + Phase 4 (Principal, Teacher + Recordings Vault, Student, Parent & Accountant Invite-Only Briefings Portals) + Phase 5 (Cloud Sync, `firestore.rules`/`firebase-blueprint.json` & Late/Absentee Alerts) + Phase 6 (Build, Lint, Unit & Integration Tests + Live HTTP Verification) |
-| **Next Exact Step** | `All app features complete. Optional External Infra for scale: configure TURN credentials (4G NATs) and LiveKit SFU (30–500+ assembly rooms) in deployment .env` |
+| **Overall Status** | `COMPLETED — ALL 6 ROLES + TURN/LIVEKIT + SERVER QUOTA VAULT VERIFIED & LIVE` |
+| **Completed So Far** | Phase 0 (Audit & Plan) + Phase 1 (SQLite + PostgreSQL RLS + Go Parity + REST + Filhal Access + Tests) + Phase 2 (`/ws/live-room` WebSocket + WebRTC Mesh + LiveKit SFU Adapter + TURN/ICE Restart + Camera/Mic On-Demand + 2-Way Class Self-Test + Live Recording + Quick Poll + PNG Whiteboard Notes Export + In-Stage Lock/Chat) + Phase 3 (Owner Live Classes Hub, Overview Command Strip, Storage Quota/Auto-Expiry Policy & Role-Preview Switcher) + Phase 4 (Principal, Teacher + Cross-Device Recordings Vault, Student, Parent & Accountant Invite-Only Briefings Portals) + Phase 5 (Cloud Sync, `firestore.rules`/`firebase-blueprint.json` & Late/Absentee Alerts) + Phase 6 (Build, Lint, 6/6 Integration Tests + Live HTTP Verification) |
+| **Next Exact Step** | `All Node.js/Angular features complete & deduplicated. Optional External Infra for scale: enter TURN/LiveKit credentials in Owner Policy or deployment .env. Full Go backend parity remains deferred until final PostgreSQL/Go cutover.` |
 | **Target Codebase Areas** | `server.js`, `backend/school_business/*`, `frontend/src/app/businesses/school_business/*`, `firestore.rules`, `firebase-blueprint.json` |
 
 ### Instructions for Any AI Resuming This Task
@@ -201,8 +201,8 @@ We wrap `server.js` with `http.createServer(app)` and expose a clean **Media Pro
 - `POST /api/school/live-classes/rooms/:id/attendance-commit` — Commits virtual participants to `local_school_attendance`
 - `GET/PUT /api/school/live-classes/policy` — Read/update Remote School & Live Governance policy
 - `PUT /api/school/live-classes/access-control` — Owner-only endpoint to grant/revoke role-level Principal/Teacher toggles OR temporary time-bound (`expiresAt`) individual overrides (`operator_overrides_json`) + audit logging
-- `GET/POST/PATCH /api/school/live-classes/recordings` — List, upload metadata, approve/archive recordings
-- `WS /ws/live-room` (`server.js`) — Real-time signaling, participant roster, hand-raise, whiteboard strokes, live chat, and host moderation events
+- `GET/POST/PATCH/DELETE /api/school/live-classes/recordings` (+ `POST /recordings/upload`, `GET/HEAD /recordings/:id/media` with HTTP 206 Range, `POST /recordings/cleanup`, `GET/HEAD /stream-download`) — List, binary upload with quota & auto-expiry enforcement, stream/download, approve/archive, and delete recordings
+- `WS /ws/live-room` (`server.js`) — Real-time signaling, participant roster, hand-raise, whiteboard strokes, live chat, polls, and host moderation events
 
 ---
 
@@ -244,7 +244,7 @@ We wrap `server.js` with `http.createServer(app)` and expose a clean **Media Pro
 ### Phase 6: Build, Security Audit & End-to-End Verification
 - [x] **6.1** Verify WebRTC multi-tab room flow (Owner Silent Observe + Teacher Host + Student Join + Virtual Attendance Commit + Quick Poll + Recording + Accountant Briefing Scoping + End Room).
 - [x] **6.2** Run `compile_applet`, `lint_applet`, `npm test`, and `restart_dev_server` with HTTP 200 & `/api/health` check.
-- [x] **6.3** Update this `.md` tracker to `COMPLETED` (external infra scaling notes: `LIVE_TURN_URL` credentials for symmetric mobile 4G NATs + `LIVE_MEDIA_PROVIDER=livekit` + external cloud MP4 bucket when scaling beyond 25–30 concurrent streams per room).
+- [x] **6.3** Implemented TURN + ICE Restart + LiveKit SFU (`livekit-client` + HS256 JWT) adapter, cross-device binary lecture upload & HTTP 206 Range streaming, and Server Storage Quota + Auto-Eviction + Auto-Expiry + Manual Delete/Cleanup controls; deduplicated frontend/backend live class helpers and updated this `.md` tracker to `COMPLETED`.
 
 ---
 

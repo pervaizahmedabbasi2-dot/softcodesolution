@@ -910,9 +910,13 @@ CREATE TABLE IF NOT EXISTS local_school_live_recordings (
   teacher_name TEXT DEFAULT '',
   duration_seconds INTEGER DEFAULT 0,
   file_url TEXT DEFAULT '',
+  file_path TEXT DEFAULT '',
+  mime_type TEXT DEFAULT '',
+  file_size_bytes INTEGER DEFAULT 0,
   storage_provider TEXT DEFAULT 'local_vault',
   approval_status TEXT DEFAULT 'pending',
   approved_by TEXT DEFAULT '',
+  expires_at TEXT DEFAULT '',
   is_synced INTEGER DEFAULT 0,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -942,6 +946,8 @@ CREATE TABLE IF NOT EXISTS local_school_live_policies (
   teacher_late_alert_minutes INTEGER DEFAULT 5,
   role_access_json TEXT NOT NULL,
   operator_overrides_json TEXT NOT NULL,
+  media_transport_json TEXT DEFAULT '{}',
+  recording_vault_json TEXT DEFAULT '{}',
   updated_by TEXT DEFAULT 'School Owner',
   is_synced INTEGER DEFAULT 0,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP

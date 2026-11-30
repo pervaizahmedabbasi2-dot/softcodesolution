@@ -10880,6 +10880,9 @@ INSTRUCTIONS:
       }, 15000);
       this.liveAlertPollIntervalId = setInterval(() => {
         this.evaluateLiveClassAlerts();
+        if (this.activeTab === 'live_classes' && this.liveRecordings.length > 0) {
+          this.cdr.markForCheck();
+        }
       }, 60000);
       window.addEventListener('scs-school-modules-updated', (ev: any) => {
         if (ev.detail) {
@@ -15260,6 +15263,8 @@ INSTRUCTIONS:
     if (!val) return false;
     const lower = val.toLowerCase();
     if (lower.startsWith('https://') || lower.startsWith('http://')) return true;
+    if (lower.startsWith('/api/school/live-classes/recordings/') && !lower.startsWith('//')) return true;
+    if (lower.startsWith('blob:https://') || lower.startsWith('blob:http://')) return true;
     return (
       lower.startsWith('data:image/png;base64,') ||
       lower.startsWith('data:image/jpeg;base64,') ||
@@ -29641,6 +29646,26 @@ INSTRUCTIONS:
           this.livePolicy = {
             ...this.livePolicy,
             ...cloudData.livePolicy,
+            mediaTransport: {
+              ...(this.livePolicy.mediaTransport || {
+                preferredProvider: 'auto',
+                sfuAutoThreshold: 12,
+                iceTransportPolicy: 'all',
+                turnUrls: '',
+                turnUsername: '',
+                turnCredential: ''
+              }),
+              ...(cloudData.livePolicy.mediaTransport || {})
+            },
+            recordingVault: {
+              ...(this.livePolicy.recordingVault || {
+                autoUploadToServer: true,
+                retentionDays: 1,
+                maxStorageQuotaMb: 1024,
+                autoEvictOldestWhenFull: true
+              }),
+              ...(cloudData.livePolicy.recordingVault || {})
+            },
             roleAccess: {
               principal: { ...this.livePolicy.roleAccess.principal, ...(cloudData.livePolicy.roleAccess?.principal || {}) },
               teacher: { ...this.livePolicy.roleAccess.teacher, ...(cloudData.livePolicy.roleAccess?.teacher || {}) }
@@ -32052,12 +32077,25 @@ INSTRUCTIONS:
   private alertedLateRoomIds = new Set<string>();
   private alertedAbsentChildRoomIds = new Set<string>();
 
+  readonly livePreviewRoles: ReadonlyArray<{
+    key: 'owner' | 'principal' | 'teacher' | 'student' | 'parent' | 'accountant';
+    label: string;
+  }> = [
+    { key: 'owner', label: 'Owner' },
+    { key: 'principal', label: 'Principal' },
+    { key: 'teacher', label: 'Teacher' },
+    { key: 'student', label: 'Student' },
+    { key: 'parent', label: 'Parent' },
+    { key: 'accountant', label: 'Accountant' }
+  ];
   ownerLiveSubTab: 'monitor' | 'meetings' | 'timetable' | 'access' | 'recordings' = 'monitor';
   liveRoomStatusFilter: 'all' | 'live' | 'scheduled' | 'ended' = 'all';
   liveRooms: LiveRoomRecord[] = [];
   liveChildClassStatuses: LiveChildClassStatus[] = [];
   liveRecordings: LiveRecordingRecord[] = [];
   liveLoading: boolean = false;
+  liveRecordingUploading: boolean = false;
+  liveRecordingPendingDeleteId: string = '';
   liveAccessError: string = '';
   liveEffectiveAccess: LiveEffectiveAccess | null = null;
   isOwnerMeetingModalOpen: boolean = false;
@@ -32075,6 +32113,22 @@ INSTRUCTIONS:
     defaultAllowStudentChat: true,
     feeDefaulterLivePolicy: 'banner_warn',
     teacherLateAlertMinutes: 5,
+    mediaTransport: {
+      preferredProvider: 'auto',
+      sfuAutoThreshold: 12,
+      iceTransportPolicy: 'all',
+      turnUrls: '',
+      turnUsername: '',
+      turnCredential: '',
+      turnConfigured: false,
+      livekitConfigured: false
+    },
+    recordingVault: {
+      autoUploadToServer: true,
+      retentionDays: 1,
+      maxStorageQuotaMb: 1024,
+      autoEvictOldestWhenFull: true
+    },
     roleAccess: {
       principal: {
         enabled: true,
@@ -32333,22 +32387,21 @@ INSTRUCTIONS:
     };
   }
 
-  get studentApprovedRecordings(): LiveRecordingRecord[] {
-    const stuGrade = String(this.currentStudentProfile?.grade || '').toLowerCase();
+  private filterApprovedRecordingsByGrade(gradeRaw?: string): LiveRecordingRecord[] {
+    const targetGrade = String(gradeRaw || '').toLowerCase();
     return (this.liveRecordings || []).filter((r) => {
       if (r.approvalStatus !== 'approved') return false;
-      if (!r.grade || !stuGrade) return true;
-      return r.grade.toLowerCase().includes(stuGrade) || stuGrade.includes(r.grade.toLowerCase());
+      if (!r.grade || !targetGrade) return true;
+      return r.grade.toLowerCase().includes(targetGrade) || targetGrade.includes(r.grade.toLowerCase());
     });
   }
 
+  get studentApprovedRecordings(): LiveRecordingRecord[] {
+    return this.filterApprovedRecordingsByGrade(this.currentStudentProfile?.grade);
+  }
+
   get parentMissedClassReplays(): LiveRecordingRecord[] {
-    const childGrade = String(this.selectedParentChild?.grade || '').toLowerCase();
-    return (this.liveRecordings || []).filter((r) => {
-      if (r.approvalStatus !== 'approved') return false;
-      if (!r.grade || !childGrade) return true;
-      return r.grade.toLowerCase().includes(childGrade) || childGrade.includes(r.grade.toLowerCase());
-    });
+    return this.filterApprovedRecordingsByGrade(this.selectedParentChild?.grade);
   }
 
   private parseLiveTimeMinutes(raw: string): number | null {
@@ -32391,17 +32444,21 @@ INSTRUCTIONS:
         this.liveRecordings = recRes.recordings;
         // Silently pre-warm recent approved recordings so tapping Watch/Download finishes in 0ms
         const precacheList = this.liveRecordings
-          .filter((r) => r.approvalStatus === 'approved' && r.fileUrl)
+          .filter((r) => r.approvalStatus === 'approved' && (r.playableUrl || r.fileUrl))
           .slice(0, 4)
-          .map((r) => ({
-            url: r.fileUrl,
-            filename: `${String(r.title || r.id).toLowerCase().replace(/[^a-z0-9]+/g, '-')}.mp4`,
-            title: r.title,
-            cacheKey: `rec:${r.id}`,
-            recordingId: r.id,
-            tenantId: ctx.tenantId,
-            role: ctx.role
-          }));
+          .map((r) => {
+            const mediaUrl = r.playableUrl || r.fileUrl || '';
+            const ext = r.mimeType?.includes('webm') || mediaUrl.toLowerCase().includes('.webm') ? 'webm' : 'mp4';
+            return {
+              url: mediaUrl,
+              filename: `${String(r.title || r.id).toLowerCase().replace(/[^a-z0-9]+/g, '-')}.${ext}`,
+              title: r.title,
+              cacheKey: `rec:${r.id}`,
+              recordingId: r.id,
+              tenantId: ctx.tenantId,
+              role: ctx.role
+            };
+          });
         if (precacheList.length > 0) {
           void this.fastDownload.precacheItems(precacheList);
         }
@@ -32591,9 +32648,13 @@ INSTRUCTIONS:
     void this.refreshLiveWorkspace();
   }
 
+  private async refreshAndSyncLiveVault(): Promise<void> {
+    await this.refreshLiveWorkspace();
+    await this.syncToCloud(false);
+  }
+
   onLiveRecordingArchived(): void {
-    void this.refreshLiveWorkspace();
-    void this.syncToCloud(false);
+    void this.refreshAndSyncLiveVault();
   }
 
   onLiveRoomClosed(): void {
@@ -32679,6 +32740,61 @@ INSTRUCTIONS:
     }
   }
 
+  onLiveMediaTransportChange(
+    field: 'preferredProvider' | 'sfuAutoThreshold' | 'iceTransportPolicy' | 'turnUrls' | 'turnUsername' | 'turnCredential',
+    event: Event
+  ): void {
+    const target = event.target as HTMLInputElement | HTMLSelectElement;
+    const current = this.livePolicy.mediaTransport || {
+      preferredProvider: 'auto',
+      sfuAutoThreshold: 12,
+      iceTransportPolicy: 'all',
+      turnUrls: '',
+      turnUsername: '',
+      turnCredential: ''
+    };
+    const next = { ...current };
+    if (field === 'preferredProvider') {
+      const val = String(target.value || 'auto');
+      next.preferredProvider = val === 'livekit' || val === 'webrtc_ws' ? val : 'auto';
+    } else if (field === 'iceTransportPolicy') {
+      next.iceTransportPolicy = target.value === 'relay' ? 'relay' : 'all';
+    } else if (field === 'sfuAutoThreshold') {
+      next.sfuAutoThreshold = Math.max(2, Math.min(200, Number(target.value || 12)));
+    } else if (field === 'turnUrls') {
+      next.turnUrls = String(target.value || '').trim();
+    } else if (field === 'turnUsername') {
+      next.turnUsername = String(target.value || '').trim();
+    } else if (field === 'turnCredential') {
+      next.turnCredential = String(target.value || '');
+    }
+    this.livePolicy = { ...this.livePolicy, mediaTransport: next };
+  }
+
+  onLiveRecordingVaultChange(
+    field: 'autoUploadToServer' | 'retentionDays' | 'maxStorageQuotaMb' | 'autoEvictOldestWhenFull',
+    event: Event
+  ): void {
+    const target = event.target as HTMLInputElement | HTMLSelectElement;
+    const current = this.livePolicy.recordingVault || {
+      autoUploadToServer: true,
+      retentionDays: 1,
+      maxStorageQuotaMb: 1024,
+      autoEvictOldestWhenFull: true
+    };
+    const next = { ...current };
+    if (field === 'autoUploadToServer') {
+      next.autoUploadToServer = (target as HTMLInputElement).checked;
+    } else if (field === 'autoEvictOldestWhenFull') {
+      next.autoEvictOldestWhenFull = (target as HTMLInputElement).checked;
+    } else if (field === 'retentionDays') {
+      next.retentionDays = Math.max(0, Math.min(90, Number(target.value ?? 1)));
+    } else if (field === 'maxStorageQuotaMb') {
+      next.maxStorageQuotaMb = Math.max(50, Math.min(51200, Number(target.value || 1024)));
+    }
+    this.livePolicy = { ...this.livePolicy, recordingVault: next };
+  }
+
   async saveLivePolicyGovernance(): Promise<void> {
     const ctx = this.getLiveRequestContext('owner');
     const res = await this.liveRoomService.updatePolicy(ctx, {
@@ -32690,7 +32806,9 @@ INSTRUCTIONS:
       defaultAllowStudentCam: this.livePolicy.defaultAllowStudentCam,
       defaultAllowStudentChat: this.livePolicy.defaultAllowStudentChat,
       feeDefaulterLivePolicy: this.livePolicy.feeDefaulterLivePolicy,
-      teacherLateAlertMinutes: this.livePolicy.teacherLateAlertMinutes
+      teacherLateAlertMinutes: this.livePolicy.teacherLateAlertMinutes,
+      mediaTransport: this.livePolicy.mediaTransport,
+      recordingVault: this.livePolicy.recordingVault
     });
     if (res.ok && res.policy) {
       this.livePolicy = res.policy;
@@ -32839,9 +32957,140 @@ INSTRUCTIONS:
     }
     this.liveRecordingForm.title = '';
     this.liveRecordingForm.fileUrl = '';
-    await this.refreshLiveWorkspace();
-    await this.syncToCloud(false);
+    await this.refreshAndSyncLiveVault();
     this.showToast('Lecture recording archived to Vault.', 'success');
+  }
+
+  async uploadLectureVideoFile(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input?.files?.[0];
+    if (!file) return;
+    if (file.size > 145 * 1024 * 1024) {
+      this.showToast('Lecture video must be under 145 MB.', 'warning');
+      input.value = '';
+      return;
+    }
+    const mime = String(file.type || 'video/webm').toLowerCase();
+    if (!mime.startsWith('video/') && !mime.startsWith('audio/')) {
+      this.showToast('Please select a valid video or audio file (.webm / .mp4).', 'warning');
+      input.value = '';
+      return;
+    }
+    const ctx = this.getLiveRequestContext();
+    const title = String(this.liveRecordingForm.title || '').trim() || file.name.replace(/\.[^.]+$/, '');
+    this.liveRecordingUploading = true;
+    this.cdr.detectChanges();
+    try {
+      const res = await this.liveRoomService.uploadRecordingBlob(
+        ctx,
+        {
+          roomId: this.liveRecordingForm.roomId,
+          title,
+          grade: this.liveRecordingForm.grade,
+          subject: this.liveRecordingForm.subject,
+          teacherName: ctx.userName,
+          durationSeconds: Math.max(60, Number(this.liveRecordingForm.durationMinutes || 30) * 60)
+        },
+        file
+      );
+      if (!res.ok) {
+        this.showToast(res.message || 'Video upload failed.', 'warning');
+        return;
+      }
+      this.liveRecordingForm.title = '';
+      await this.refreshAndSyncLiveVault();
+      this.showToast(`Lecture video "${title}" uploaded to Server Vault for cross-device replay.`, 'success');
+    } finally {
+      this.liveRecordingUploading = false;
+      input.value = '';
+      this.cdr.detectChanges();
+    }
+  }
+
+  formatRecordingSizeMb(bytes?: number): string {
+    const val = Number(bytes || 0);
+    if (val <= 0) return '';
+    if (val < 1024 * 1024) return `${Math.max(1, Math.round(val / 1024))} KB`;
+    return `${(val / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  get recordingVaultUsedLabel(): string {
+    const summary = this.liveRoomService.recordingStorageSummary();
+    if (!summary) return '0 MB';
+    return this.formatRecordingSizeMb(summary.usedBytes) || '0 KB';
+  }
+
+  get recordingVaultQuotaLabel(): string {
+    const summary = this.liveRoomService.recordingStorageSummary();
+    const quotaBytes = summary?.quotaBytes || Number(this.livePolicy.recordingVault?.maxStorageQuotaMb || 1024) * 1024 * 1024;
+    if (quotaBytes >= 1024 * 1024 * 1024) {
+      return `${(quotaBytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+    }
+    return `${Math.round(quotaBytes / (1024 * 1024))} MB`;
+  }
+
+  get recordingVaultUsedPct(): number {
+    return Number(this.liveRoomService.recordingStorageSummary()?.usedPct || 0);
+  }
+
+  formatRecordingExpiryLabel(expiresAt?: string): string {
+    const raw = String(expiresAt || '').trim();
+    if (!raw) return '';
+    const diffMs = Date.parse(raw) - Date.now();
+    if (!Number.isFinite(diffMs)) return '';
+    if (diffMs <= 0) return 'Expiring soon';
+    const totalMinutes = Math.max(1, Math.floor(diffMs / 60000));
+    if (diffMs <= 24 * 3600000) {
+      const hours = Math.floor(totalMinutes / 60);
+      const mins = totalMinutes % 60;
+      if (hours >= 24) return '24h 00m left';
+      if (hours >= 1) return `${hours}h ${String(mins).padStart(2, '0')}m left`;
+      return `${mins}m left`;
+    }
+    const days = Math.floor(totalMinutes / 1440);
+    const remHours = Math.floor((totalMinutes % 1440) / 60);
+    return remHours > 0 ? `${days}d ${remHours}h left` : `${days}d left`;
+  }
+
+  requestDeleteLiveRecording(recId: string): void {
+    this.liveRecordingPendingDeleteId = recId;
+    this.cdr.detectChanges();
+  }
+
+  cancelDeleteLiveRecording(): void {
+    this.liveRecordingPendingDeleteId = '';
+    this.cdr.detectChanges();
+  }
+
+  async confirmDeleteLiveRecording(rec: LiveRecordingRecord): Promise<void> {
+    if (!rec?.id) return;
+    const ctx = this.getLiveRequestContext();
+    const res = await this.liveRoomService.deleteRecording(ctx, rec.id);
+    this.liveRecordingPendingDeleteId = '';
+    if (!res.ok) {
+      this.showToast(res.message || 'Unable to delete recording.', 'warning');
+      return;
+    }
+    await this.refreshAndSyncLiveVault();
+    const freedText = res.freedBytes ? ` (${this.formatRecordingSizeMb(res.freedBytes)} freed)` : '';
+    this.showToast(`Deleted "${rec.title}" from Server Vault${freedText}.`, 'success');
+  }
+
+  async cleanupExpiredLiveRecordings(mode: 'expired' | 'purge_archived' = 'expired'): Promise<void> {
+    const ctx = this.getLiveRequestContext();
+    const res = await this.liveRoomService.cleanupRecordings(ctx, mode);
+    if (!res.ok) {
+      this.showToast(res.message || 'Cleanup failed.', 'warning');
+      return;
+    }
+    await this.refreshAndSyncLiveVault();
+    const freed = res.freedBytes ? this.formatRecordingSizeMb(res.freedBytes) : '0 KB';
+    this.showToast(
+      res.purgedCount && res.purgedCount > 0
+        ? `Cleaned ${res.purgedCount} recording(s), freed ${freed} server space.`
+        : 'Server Vault is already clean — no expired videos found.',
+      'success'
+    );
   }
 
   async setLiveRecordingStatus(recordingId: string, status: 'approved' | 'pending' | 'archived'): Promise<void> {
@@ -32851,8 +33100,7 @@ INSTRUCTIONS:
       this.showToast('Unable to update recording approval status.', 'warning');
       return;
     }
-    await this.refreshLiveWorkspace();
-    await this.syncToCloud(false);
+    await this.refreshAndSyncLiveVault();
     this.showToast(`Recording marked ${status.toUpperCase()}.`, 'success');
   }
 
@@ -32872,6 +33120,8 @@ INSTRUCTIONS:
   async fastDownloadLecture(rec: LiveRecordingRecord): Promise<void> {
     if (!rec) return;
     const ctx = this.getLiveRequestContext();
+    const mediaUrl = rec.playableUrl || rec.fileUrl || '';
+    const ext = rec.mimeType?.includes('webm') || mediaUrl.toLowerCase().includes('.webm') ? 'webm' : 'mp4';
     const safeSlug = String(rec.title || rec.id || 'lecture-replay')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
@@ -32887,8 +33137,8 @@ INSTRUCTIONS:
     ].join('\n');
 
     const res = await this.fastDownload.downloadFast({
-      url: rec.fileUrl || '',
-      filename: `${safeSlug || 'lecture'}-${this.liveRoomService.effectiveDownloadSpec().key}.mp4`,
+      url: mediaUrl,
+      filename: `${safeSlug || 'lecture'}-${this.liveRoomService.effectiveDownloadSpec().key}.${ext}`,
       title: rec.title,
       cacheKey: `rec:${rec.id}`,
       recordingId: rec.id,
@@ -32905,21 +33155,31 @@ INSTRUCTIONS:
   }
 
   async fastWatchLecture(rec: LiveRecordingRecord): Promise<void> {
-    if (!rec?.fileUrl) return;
+    const mediaUrl = rec?.playableUrl || rec?.fileUrl;
+    if (!mediaUrl) return;
     const ctx = this.getLiveRequestContext();
+    const ext = rec.mimeType?.includes('webm') || mediaUrl.toLowerCase().includes('.webm') ? 'webm' : 'mp4';
     const safeSlug = String(rec.title || rec.id || 'lecture').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48);
     const resolved = await this.fastDownload.resolveFastPlayableUrl({
-      url: rec.fileUrl,
-      filename: `${safeSlug}.mp4`,
+      url: mediaUrl,
+      filename: `${safeSlug}.${ext}`,
       title: rec.title,
       cacheKey: `rec:${rec.id}`,
       recordingId: rec.id,
       tenantId: ctx.tenantId,
       role: ctx.role
     });
+    const resolvedLower = String(resolved.url || '').toLowerCase();
+    const isStreamableVideo =
+      resolved.fromCache ||
+      resolvedLower.startsWith('blob:') ||
+      resolvedLower.startsWith('/api/school/live-classes/recordings/') ||
+      resolvedLower.endsWith('.mp4') ||
+      resolvedLower.endsWith('.webm');
+    const previewType = isStreamableVideo ? (rec.mimeType || 'video/webm') : 'external';
     this.openAttachmentPreview(
       `${rec.title} (${resolved.fromCache ? 'Instant Offline Cache' : 'Streaming'})`,
-      resolved.fromCache ? 'video/mp4' : 'external',
+      previewType,
       resolved.url
     );
   }

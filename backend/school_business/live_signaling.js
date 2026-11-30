@@ -55,6 +55,109 @@ export function verifyLiveRoomToken(token) {
   }
 }
 
+export function signLiveKitAccessToken({
+  apiKey,
+  apiSecret,
+  roomName,
+  identity,
+  name = '',
+  metadata = '',
+  canPublish = false,
+  canSubscribe = true,
+  hidden = false,
+  ttlSeconds = 7200
+} = {}) {
+  const key = String(apiKey || '').trim();
+  const secret = String(apiSecret || '').trim();
+  const room = String(roomName || '').trim();
+  const sub = String(identity || '').trim();
+  if (!key || !secret || !room || !sub) return '';
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+  const claims = {
+    iss: key,
+    sub,
+    nbf: nowSec - 5,
+    exp: nowSec + Math.max(60, Number(ttlSeconds || 7200)),
+    name: String(name || sub).slice(0, 120),
+    ...(metadata ? { metadata: String(metadata).slice(0, 1024) } : {}),
+    video: {
+      roomJoin: true,
+      room,
+      canPublish: Boolean(canPublish),
+      canSubscribe: canSubscribe !== false,
+      canPublishData: !hidden,
+      hidden: Boolean(hidden)
+    }
+  };
+  const body = Buffer.from(JSON.stringify(claims)).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', secret)
+    .update(`${header}.${body}`)
+    .digest('base64url');
+  return `${header}.${body}.${sig}`;
+}
+
+export function signRecordingMediaToken({
+  recordingId,
+  tenantId,
+  role = 'owner',
+  branchId = 'ALL',
+  wingId = 'ALL',
+  ttlSeconds = 14400
+} = {}) {
+  const rid = String(recordingId || '').trim();
+  const tid = String(tenantId || '').trim();
+  if (!rid || !tid) return '';
+  const nowSec = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'SCS-MEDIA' })).toString('base64url');
+  const body = Buffer.from(
+    JSON.stringify({
+      recordingId: rid,
+      tenantId: tid,
+      role: String(role || 'owner').trim().toLowerCase(),
+      branchId: String(branchId || 'ALL').trim(),
+      wingId: String(wingId || 'ALL').trim(),
+      iat: nowSec,
+      exp: nowSec + Math.max(60, Number(ttlSeconds || 14400))
+    })
+  ).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getLiveTokenSecret())
+    .update(`${header}.${body}`)
+    .digest('base64url');
+  return `${header}.${body}.${sig}`;
+}
+
+export function verifyRecordingMediaToken(token) {
+  const raw = String(token || '').trim();
+  const parts = raw.split('.');
+  if (parts.length !== 3) return { valid: false, error: 'MALFORMED_TOKEN' };
+  const [header, body, sig] = parts;
+  const expectedSig = crypto
+    .createHmac('sha256', getLiveTokenSecret())
+    .update(`${header}.${body}`)
+    .digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return { valid: false, error: 'INVALID_SIGNATURE' };
+  }
+  try {
+    const hdr = JSON.parse(Buffer.from(header, 'base64url').toString('utf8'));
+    if (hdr?.typ !== 'SCS-MEDIA') return { valid: false, error: 'INVALID_TOKEN_TYPE' };
+    const claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!claims?.recordingId || !claims?.tenantId || (claims.exp && Number(claims.exp) < nowSec)) {
+      return { valid: false, error: 'TOKEN_EXPIRED' };
+    }
+    return { valid: true, claims };
+  } catch {
+    return { valid: false, error: 'INVALID_CLAIMS' };
+  }
+}
+
 export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
   if (!httpServer) return null;
 

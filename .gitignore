@@ -40,5 +40,7 @@ frontend/.angular/
 *.db-shm
 backend/backup/data/*
 !backend/backup/data/.gitkeep
+backend/school_business/recordings_vault/*
+!backend/school_business/recordings_vault/.gitkeep
 public/assets/aistudio/
 .aistudio/

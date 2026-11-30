@@ -1,12 +1,37 @@
 import express from 'express';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import http from 'node:http';
 import https from 'node:https';
 import dns from 'node:dns/promises';
 import net from 'node:net';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { getCryptoVault } from '../auth_security/crypto_vault.js';
-import { signLiveRoomToken } from './live_signaling.js';
+import {
+  signLiveKitAccessToken,
+  signLiveRoomToken,
+  signRecordingMediaToken,
+  verifyRecordingMediaToken
+} from './live_signaling.js';
+
+const LIVE_RECORDINGS_VAULT_DIR = path.resolve(process.cwd(), 'backend', 'school_business', 'recordings_vault');
+try {
+  fs.mkdirSync(LIVE_RECORDINGS_VAULT_DIR, { recursive: true });
+} catch {}
+
+const ALLOWED_RECORDING_MIMES = {
+  'video/webm': { ext: 'webm', mimeType: 'video/webm' },
+  'video/mp4': { ext: 'mp4', mimeType: 'video/mp4' },
+  'video/x-matroska': { ext: 'mkv', mimeType: 'video/x-matroska' },
+  'audio/webm': { ext: 'webm', mimeType: 'audio/webm' },
+  'application/octet-stream': { ext: 'webm', mimeType: 'video/webm' }
+};
+
+function parseRecordingMime(rawHeader) {
+  const base = String(rawHeader || '').split(';')[0].trim().toLowerCase();
+  return ALLOWED_RECORDING_MIMES[base] || null;
+}
 
 const streamHttpAgent = new http.Agent({ keepAlive: true, maxSockets: 64, keepAliveMsecs: 30000 });
 const streamHttpsAgent = new https.Agent({ keepAlive: true, maxSockets: 64, keepAliveMsecs: 30000 });
@@ -892,11 +917,18 @@ function ensureColumnMigrations(sqliteDb) {
         teacher_late_alert_minutes INTEGER DEFAULT 5,
         role_access_json TEXT NOT NULL,
         operator_overrides_json TEXT NOT NULL,
+        media_transport_json TEXT DEFAULT '{}',
         updated_by TEXT DEFAULT 'School Owner',
         is_synced INTEGER DEFAULT 0,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
     `);
+    safeAddCol('local_school_live_recordings', 'file_path', "TEXT DEFAULT ''");
+    safeAddCol('local_school_live_recordings', 'mime_type', "TEXT DEFAULT ''");
+    safeAddCol('local_school_live_recordings', 'file_size_bytes', 'INTEGER DEFAULT 0');
+    safeAddCol('local_school_live_recordings', 'expires_at', "TEXT DEFAULT ''");
+    safeAddCol('local_school_live_policies', 'media_transport_json', "TEXT DEFAULT '{}'");
+    safeAddCol('local_school_live_policies', 'recording_vault_json', "TEXT DEFAULT '{}'");
     try {
       sqliteDb.exec("ALTER TABLE local_school_table_schemas ADD COLUMN hidden_form_fields_json TEXT DEFAULT '[]'");
     } catch {}
@@ -9552,6 +9584,15 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
   // LIVE CLASSES, MEETINGS & DYNAMIC OWNER DELEGATION ("FILHAL ACCESS")
   // =========================================================================
 
+  const sanitizeTurnUrlsString = (raw) => {
+    return String(raw || '')
+      .split(',')
+      .map((u) => u.trim())
+      .filter((u) => /^turns?:[a-zA-Z0-9._:-]+(\?.*)?$/i.test(u))
+      .slice(0, 6)
+      .join(', ');
+  };
+
   const getDefaultLiveClassPolicy = () => ({
     campusOperatingMode: 'hybrid', // 'on_campus' | 'hybrid' | 'full_remote'
     autoMarkAttendanceMinPct: 60,
@@ -9562,6 +9603,20 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     defaultAllowStudentChat: true,
     feeDefaulterLivePolicy: 'banner_warn', // 'allow' | 'banner_warn' | 'block_require_grace'
     teacherLateAlertMinutes: 5,
+    mediaTransport: {
+      preferredProvider: 'auto', // 'auto' | 'webrtc_ws' | 'livekit'
+      sfuAutoThreshold: 12,
+      iceTransportPolicy: 'all', // 'all' | 'relay'
+      turnUrls: '',
+      turnUsername: '',
+      turnCredential: ''
+    },
+    recordingVault: {
+      autoUploadToServer: true,
+      retentionDays: 1, // 0 = manual delete only; 1 (24h default) .. 90 days auto-expiry
+      maxStorageQuotaMb: 1024, // 1 GB default quota per school tenant
+      autoEvictOldestWhenFull: true
+    },
     roleAccess: {
       principal: {
         enabled: true,
@@ -9588,6 +9643,8 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
   const mergeLiveClassPolicy = (raw = {}) => {
     const def = getDefaultLiveClassPolicy();
     const src = raw && typeof raw === 'object' ? raw : {};
+    const mt = src.mediaTransport && typeof src.mediaTransport === 'object' ? src.mediaTransport : {};
+    const rv = src.recordingVault && typeof src.recordingVault === 'object' ? src.recordingVault : {};
     return {
       campusOperatingMode: ['on_campus', 'hybrid', 'full_remote'].includes(String(src.campusOperatingMode || ''))
         ? String(src.campusOperatingMode)
@@ -9606,11 +9663,140 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       teacherLateAlertMinutes: Number.isFinite(Number(src.teacherLateAlertMinutes))
         ? Math.max(1, Math.min(60, Number(src.teacherLateAlertMinutes)))
         : def.teacherLateAlertMinutes,
+      mediaTransport: {
+        preferredProvider: ['auto', 'webrtc_ws', 'livekit'].includes(String(mt.preferredProvider || ''))
+          ? String(mt.preferredProvider)
+          : def.mediaTransport.preferredProvider,
+        sfuAutoThreshold: Number.isFinite(Number(mt.sfuAutoThreshold))
+          ? Math.max(2, Math.min(200, Number(mt.sfuAutoThreshold)))
+          : def.mediaTransport.sfuAutoThreshold,
+        iceTransportPolicy: ['all', 'relay'].includes(String(mt.iceTransportPolicy || ''))
+          ? String(mt.iceTransportPolicy)
+          : def.mediaTransport.iceTransportPolicy,
+        turnUrls: sanitizeTurnUrlsString(mt.turnUrls),
+        turnUsername: String(mt.turnUsername || '').trim().slice(0, 120),
+        turnCredential: String(mt.turnCredential || '').trim().slice(0, 200)
+      },
+      recordingVault: {
+        autoUploadToServer: typeof rv.autoUploadToServer === 'boolean' ? rv.autoUploadToServer : def.recordingVault.autoUploadToServer,
+        retentionDays: Number.isFinite(Number(rv.retentionDays))
+          ? Math.max(0, Math.min(90, Math.round(Number(rv.retentionDays))))
+          : def.recordingVault.retentionDays,
+        maxStorageQuotaMb: Number.isFinite(Number(rv.maxStorageQuotaMb))
+          ? Math.max(1, Math.min(51200, Math.round(Number(rv.maxStorageQuotaMb))))
+          : def.recordingVault.maxStorageQuotaMb,
+        autoEvictOldestWhenFull: typeof rv.autoEvictOldestWhenFull === 'boolean' ? rv.autoEvictOldestWhenFull : def.recordingVault.autoEvictOldestWhenFull
+      },
       roleAccess: {
         principal: { ...def.roleAccess.principal, ...(src.roleAccess?.principal || {}) },
-        teacher: { ...def.roleAccess.teacher, ...(src.roleAccess?.teacher || {}) }
+        teacher: { ...def.roleAccess.teacher, ...(src.roleAccess.teacher || {}) }
       },
       operatorOverrides: src.operatorOverrides && typeof src.operatorOverrides === 'object' ? src.operatorOverrides : {}
+    };
+  };
+
+  const resolveLiveMediaConfig = (policy, { room = null, activeParticipants = 0 } = {}) => {
+    const stunListRaw = String(process.env.LIVE_STUN_URLS || process.env.LIVE_STUN_URL || '').trim();
+    const stunUrls = stunListRaw
+      ? stunListRaw.split(',').map((s) => s.trim()).filter(Boolean)
+      : ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'];
+
+    const iceServers = stunUrls.map((u) => ({ urls: u }));
+
+    const envTurnRaw = String(process.env.LIVE_TURN_URLS || process.env.LIVE_TURN_URL || '').trim();
+    if (envTurnRaw) {
+      const envTurnUrls = envTurnRaw.split(',').map((s) => s.trim()).filter(Boolean);
+      if (envTurnUrls.length > 0) {
+        iceServers.push({
+          urls: envTurnUrls.length === 1 ? envTurnUrls[0] : envTurnUrls,
+          username: String(process.env.LIVE_TURN_USER || '').trim(),
+          credential: String(process.env.LIVE_TURN_PASS || '').trim()
+        });
+      }
+    }
+
+    const policyTurnRaw = sanitizeTurnUrlsString(policy?.mediaTransport?.turnUrls || '');
+    if (policyTurnRaw) {
+      const policyTurnUrls = policyTurnRaw.split(',').map((s) => s.trim()).filter(Boolean);
+      if (policyTurnUrls.length > 0) {
+        iceServers.push({
+          urls: policyTurnUrls.length === 1 ? policyTurnUrls[0] : policyTurnUrls,
+          username: String(policy?.mediaTransport?.turnUsername || '').trim(),
+          credential: String(policy?.mediaTransport?.turnCredential || '').trim()
+        });
+      }
+    }
+
+    const turnConfigured = iceServers.some((srv) => {
+      const urls = Array.isArray(srv.urls) ? srv.urls : [srv.urls];
+      return urls.some((u) => /^turns?:/i.test(String(u || '')));
+    });
+
+    const livekitUrl = String(process.env.LIVEKIT_URL || '').trim();
+    const livekitApiKey = String(process.env.LIVEKIT_API_KEY || '').trim();
+    const livekitApiSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+    const livekitConfigured = Boolean(livekitUrl && livekitApiKey && livekitApiSecret);
+
+    const envProvider = String(process.env.LIVE_MEDIA_PROVIDER || '').trim().toLowerCase();
+    const policyProvider = String(policy?.mediaTransport?.preferredProvider || 'auto').trim().toLowerCase();
+    const requestedProvider = envProvider || policyProvider || 'auto';
+    const sfuThreshold = Math.max(
+      2,
+      Number(process.env.LIVEKIT_SFU_PARTICIPANT_THRESHOLD || policy?.mediaTransport?.sfuAutoThreshold || 12)
+    );
+
+    let provider = 'webrtc_ws';
+    if (livekitConfigured) {
+      if (requestedProvider === 'livekit') {
+        provider = 'livekit';
+      } else if (
+        requestedProvider === 'auto' &&
+        (String(room?.room_type || '').toLowerCase() === 'assembly' || activeParticipants >= sfuThreshold)
+      ) {
+        provider = 'livekit';
+      }
+    }
+
+    const iceTransportPolicy =
+      policy?.mediaTransport?.iceTransportPolicy === 'relay' && turnConfigured ? 'relay' : 'all';
+
+    return {
+      provider,
+      wsPath: '/ws/live-room',
+      iceServers,
+      iceTransportPolicy,
+      livekitUrl: provider === 'livekit' ? livekitUrl : '',
+      livekitApiKey,
+      livekitApiSecret,
+      livekitConfigured,
+      turnConfigured,
+      sfuThreshold
+    };
+  };
+
+  const sanitizeLivePolicyForClient = (policy) => {
+    const mediaMeta = resolveLiveMediaConfig(policy, {});
+    const mt = policy.mediaTransport || {};
+    const rv = policy.recordingVault || {};
+    return {
+      ...policy,
+      mediaTransport: {
+        preferredProvider: mt.preferredProvider || 'auto',
+        sfuAutoThreshold: Number(mt.sfuAutoThreshold || 12),
+        iceTransportPolicy: mt.iceTransportPolicy || 'all',
+        turnUrls: mt.turnUrls || '',
+        turnUsername: mt.turnUsername || '',
+        turnCredential: '',
+        hasTurnCredential: Boolean(mt.turnCredential),
+        turnConfigured: mediaMeta.turnConfigured,
+        livekitConfigured: mediaMeta.livekitConfigured
+      },
+      recordingVault: {
+        autoUploadToServer: rv.autoUploadToServer !== false,
+        retentionDays: Number.isFinite(Number(rv.retentionDays)) ? Number(rv.retentionDays) : 1,
+        maxStorageQuotaMb: Number(rv.maxStorageQuotaMb || 1024),
+        autoEvictOldestWhenFull: rv.autoEvictOldestWhenFull !== false
+      }
     };
   };
 
@@ -9621,6 +9807,8 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       if (!row) return getDefaultLiveClassPolicy();
       const roleAccess = JSON.parse(row.role_access_json || '{}');
       const operatorOverrides = JSON.parse(row.operator_overrides_json || '{}');
+      const mediaTransport = JSON.parse(row.media_transport_json || '{}');
+      const recordingVault = JSON.parse(row.recording_vault_json || '{}');
       return {
         ...mergeLiveClassPolicy({
           campusOperatingMode: row.campus_operating_mode,
@@ -9632,6 +9820,8 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
           defaultAllowStudentChat: Boolean(row.default_allow_student_chat),
           feeDefaulterLivePolicy: row.fee_defaulter_live_policy,
           teacherLateAlertMinutes: row.teacher_late_alert_minutes,
+          mediaTransport,
+          recordingVault,
           roleAccess,
           operatorOverrides
         }),
@@ -9651,9 +9841,9 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
         tenant_id, campus_operating_mode, auto_mark_attendance_min_pct,
         require_face_check_on_join, allow_owner_stealth_observe, allow_principal_stealth_observe,
         default_allow_student_cam, default_allow_student_chat, fee_defaulter_live_policy,
-        teacher_late_alert_minutes, role_access_json, operator_overrides_json,
+        teacher_late_alert_minutes, role_access_json, operator_overrides_json, media_transport_json, recording_vault_json,
         updated_by, is_synced, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
     `).run(
       tid,
       merged.campusOperatingMode,
@@ -9667,18 +9857,21 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       merged.teacherLateAlertMinutes,
       JSON.stringify(merged.roleAccess),
       JSON.stringify(merged.operatorOverrides),
+      JSON.stringify(merged.mediaTransport),
+      JSON.stringify(merged.recordingVault),
       actorName,
       nowIso
     );
+    const publicPolicy = sanitizeLivePolicyForClient({ ...merged, updatedBy: actorName, updatedAt: nowIso });
     if (db) {
       setDoc(doc(db, 'school_live_policies', tid), {
         tenant_id: tid,
-        ...merged,
+        ...publicPolicy,
         updatedBy: actorName,
         updatedAt: nowIso
       }, { merge: true }).catch(() => {});
     }
-    return { ...merged, updatedBy: actorName, updatedAt: nowIso };
+    return publicPolicy;
   };
 
   const resolveEffectiveLivePermission = (tid, rawRole, userId = '', actorName = '') => {
@@ -9862,7 +10055,7 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     const resolved = resolveEffectiveLivePermission(tid, role, userId, actorName);
     res.json({
       ok: true,
-      policy: resolved.policy,
+      policy: sanitizeLivePolicyForClient(resolved.policy),
       effectiveAccess: {
         role: resolved.role,
         isOwner: resolved.isOwner,
@@ -9882,9 +10075,27 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     const actorName = String(req.headers['x-user-name'] || req.body?.updatedBy || 'School Owner').trim();
     const existing = readLiveClassPolicy(tid);
     const incoming = req.body?.policy || req.body || {};
+    const incomingMt = incoming.mediaTransport && typeof incoming.mediaTransport === 'object' ? incoming.mediaTransport : null;
+    const incomingRv = incoming.recordingVault && typeof incoming.recordingVault === 'object' ? incoming.recordingVault : null;
     const saved = saveLiveClassPolicy(tid, {
       ...existing,
       ...incoming,
+      mediaTransport: incomingMt
+        ? {
+            ...existing.mediaTransport,
+            ...incomingMt,
+            turnCredential:
+              incomingMt.turnCredential && incomingMt.turnCredential !== '••••••••'
+                ? incomingMt.turnCredential
+                : (incomingMt.clearTurnCredential ? '' : existing.mediaTransport?.turnCredential || '')
+          }
+        : existing.mediaTransport,
+      recordingVault: incomingRv
+        ? {
+            ...existing.recordingVault,
+            ...incomingRv
+          }
+        : existing.recordingVault,
       roleAccess: {
         principal: { ...existing.roleAccess.principal, ...(incoming.roleAccess?.principal || {}) },
         teacher: { ...existing.roleAccess.teacher, ...(incoming.roleAccess?.teacher || {}) }
@@ -10457,6 +10668,13 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       });
     }
 
+    const activeCntRow = sqliteDb.prepare(
+      'SELECT COUNT(*) AS cnt FROM local_school_live_participants WHERE tenant_id = ? AND room_id = ? AND is_stealth_observer = 0 AND left_at = \'\''
+    ).get(tid, roomId);
+    const activeParticipants = Number(activeCntRow?.cnt || 0) + (isSilentObserve ? 0 : 1);
+
+    const mediaResolved = resolveLiveMediaConfig(access.policy, { room: row, activeParticipants });
+    const sfuRoomName = `scs-${tid}-${roomId}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 120);
     const canPublish = !isSilentObserve && (access.isOwner || role === 'principal' || role === 'teacher' || Boolean(row.allow_student_cam));
     const token = signLiveRoomToken({
       roomId,
@@ -10469,22 +10687,37 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       canPublish
     });
 
+    const livekitToken =
+      mediaResolved.provider === 'livekit'
+        ? signLiveKitAccessToken({
+            apiKey: mediaResolved.livekitApiKey,
+            apiSecret: mediaResolved.livekitApiSecret,
+            roomName: sfuRoomName,
+            identity: partId,
+            name: actorName,
+            metadata: JSON.stringify({ role, userId, peerId: partId }),
+            canPublish,
+            canSubscribe: true,
+            hidden: isSilentObserve
+          })
+        : '';
+
     res.json({
       ok: true,
       participantId: partId,
       joinToken: token,
+      livekitToken,
       isStealthObserver: isSilentObserve,
       canPublish,
       mediaConfig: {
-        provider: process.env.LIVE_MEDIA_PROVIDER || 'webrtc_ws',
-        wsPath: '/ws/live-room',
-        iceServers: [
-          { urls: process.env.LIVE_STUN_URL || 'stun:stun.l.google.com:19302' },
-          ...(process.env.LIVE_TURN_URL
-            ? [{ urls: process.env.LIVE_TURN_URL, username: process.env.LIVE_TURN_USER || '', credential: process.env.LIVE_TURN_PASS || '' }]
-            : [])
-        ],
-        livekitUrl: process.env.LIVEKIT_URL || ''
+        provider: mediaResolved.provider,
+        wsPath: mediaResolved.wsPath,
+        iceServers: mediaResolved.iceServers,
+        iceTransportPolicy: mediaResolved.iceTransportPolicy,
+        livekitUrl: mediaResolved.livekitUrl,
+        sfuRoomName: mediaResolved.provider === 'livekit' ? sfuRoomName : '',
+        livekitConfigured: mediaResolved.livekitConfigured,
+        turnConfigured: mediaResolved.turnConfigured
       },
       room: mapLiveRoomRow(row, tid)
     });
@@ -10671,13 +10904,246 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     res.json({ ok: true, roomId, committedCount, date: today });
   });
 
-  // GET /api/school/live-classes/recordings — Scoped class recordings vault
+  const buildPlayableRecordingUrl = (recId, fileUrl, { tid, role, branchId, wingId }) => {
+    const raw = String(fileUrl || '').trim();
+    if (!raw.startsWith('/api/school/live-classes/recordings/')) return raw;
+    const mt = signRecordingMediaToken({
+      recordingId: recId,
+      tenantId: tid,
+      role,
+      branchId: branchId || 'ALL',
+      wingId: wingId || 'ALL'
+    });
+    return mt ? `${raw}?mt=${encodeURIComponent(mt)}` : raw;
+  };
+
+  const resolveVaultRecordingPath = (filePathName) => {
+    const rel = String(filePathName || '').trim();
+    if (!rel) return '';
+    const resolved = path.resolve(LIVE_RECORDINGS_VAULT_DIR, rel);
+    if (!resolved.startsWith(LIVE_RECORDINGS_VAULT_DIR + path.sep)) return '';
+    return resolved;
+  };
+
+  const streamLocalVaultFile = (req, res, absPath, mimeType, downloadFilename = '') => {
+    let stat;
+    try {
+      stat = fs.statSync(absPath);
+    } catch {
+      return res.status(404).json({ ok: false, error: 'RECORDING_FILE_MISSING', message: 'Recording media file not found on server.' });
+    }
+    if (!stat.isFile() || stat.size <= 0) {
+      return res.status(404).json({ ok: false, error: 'RECORDING_FILE_EMPTY', message: 'Recording file is empty.' });
+    }
+
+    const totalSize = stat.size;
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Content-Type', mimeType || 'video/webm');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges, Content-Disposition');
+    if (downloadFilename) {
+      const safeFilename = String(downloadFilename).replace(/[\r\n"\\/:*?<>|]+/g, '_').slice(0, 120) || 'lecture.webm';
+      res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+    } else {
+      res.setHeader('Content-Disposition', 'inline');
+    }
+
+    const rangeHeader = String(req.headers.range || '').trim();
+    if (rangeHeader) {
+      const m = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader);
+      if (!m) {
+        res.setHeader('Content-Range', `bytes */${totalSize}`);
+        return res.status(416).end();
+      }
+      let start = m[1] ? Number(m[1]) : 0;
+      let end = m[2] ? Number(m[2]) : totalSize - 1;
+      if (!m[1] && m[2]) {
+        const suffixLen = Number(m[2]);
+        start = Math.max(0, totalSize - suffixLen);
+        end = totalSize - 1;
+      }
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end >= totalSize || start > end) {
+        res.setHeader('Content-Range', `bytes */${totalSize}`);
+        return res.status(416).end();
+      }
+      const chunkLen = end - start + 1;
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${totalSize}`);
+      res.setHeader('Content-Length', String(chunkLen));
+      if (req.method === 'HEAD') return res.end();
+      const stream = fs.createReadStream(absPath, { start, end });
+      stream.on('error', () => {
+        if (!res.headersSent) res.status(500).end();
+        else res.end();
+      });
+      return stream.pipe(res);
+    }
+
+    res.status(200);
+    res.setHeader('Content-Length', String(totalSize));
+    if (req.method === 'HEAD') return res.end();
+    const stream = fs.createReadStream(absPath);
+    stream.on('error', () => {
+      if (!res.headersSent) res.status(500).end();
+      else res.end();
+    });
+    return stream.pipe(res);
+  };
+
+  const unlinkVaultFile = (filePathName) => {
+    const absPath = resolveVaultRecordingPath(filePathName);
+    if (!absPath) return 0;
+    try {
+      const st = fs.statSync(absPath);
+      fs.unlinkSync(absPath);
+      return Number(st.size || 0);
+    } catch {
+      return 0;
+    }
+  };
+
+  const deleteVaultRecordingRow = (tid, row, delStmt) => {
+    const diskFreed = unlinkVaultFile(row.file_path);
+    const dbBytes = Number(row.file_size_bytes || 0);
+    const freedBytes = diskFreed || dbBytes;
+    const stmt = delStmt || sqliteDb.prepare('DELETE FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?');
+    stmt.run(row.id, tid);
+    if (db) {
+      deleteDoc(doc(db, 'school_live_recordings', row.id)).catch(() => {});
+    }
+    return { freedBytes, dbBytes: dbBytes || diskFreed };
+  };
+
+  const formatLiveRecordingRecord = (r, { tid, role, scope }) => {
+    const fileUrl = r.file_url || '';
+    return {
+      id: r.id,
+      roomId: r.room_id || '',
+      tenantId: r.tenant_id || tid,
+      branchId: r.branch_id,
+      wingId: r.wing_id,
+      title: r.title,
+      grade: r.grade || '',
+      subject: r.subject || '',
+      teacherName: r.teacher_name || '',
+      durationSeconds: Number(r.duration_seconds || 0),
+      fileUrl,
+      playableUrl: buildPlayableRecordingUrl(r.id, fileUrl, {
+        tid,
+        role,
+        branchId: scope.isBranchLocked ? scope.assignedBranchId : 'ALL',
+        wingId: scope.isWingLocked ? scope.assignedWingId : 'ALL'
+      }),
+      mimeType: r.mime_type || '',
+      fileSizeBytes: Number(r.file_size_bytes || 0),
+      storageProvider: r.storage_provider || 'local_vault',
+      approvalStatus: r.approval_status || 'pending',
+      approvedBy: r.approved_by || '',
+      expiresAt: r.expires_at || '',
+      createdAt: r.created_at || ''
+    };
+  };
+
+  const purgeExpiredRecordings = (tid) => {
+    if (!sqliteDb) return { purgedCount: 0, freedBytes: 0 };
+    const nowIso = new Date().toISOString();
+    const expiredRows = sqliteDb
+      .prepare("SELECT id, file_path, file_size_bytes FROM local_school_live_recordings WHERE tenant_id = ? AND expires_at != '' AND expires_at <= ?")
+      .all(tid, nowIso);
+    if (expiredRows.length === 0) return { purgedCount: 0, freedBytes: 0 };
+
+    let purgedCount = 0;
+    let freedBytes = 0;
+    const delStmt = sqliteDb.prepare('DELETE FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?');
+    for (const row of expiredRows) {
+      freedBytes += deleteVaultRecordingRow(tid, row, delStmt).freedBytes;
+      purgedCount += 1;
+    }
+    return { purgedCount, freedBytes };
+  };
+
+  const getRecordingStorageSummary = (tid, policyInput) => {
+    const policy = policyInput || readLiveClassPolicy(tid);
+    const rv = policy.recordingVault || {};
+    const quotaMb = Math.max(1, Number(rv.maxStorageQuotaMb || 1024));
+    const quotaBytes = quotaMb * 1024 * 1024;
+    let usedBytes = 0;
+    let serverFilesCount = 0;
+    if (sqliteDb) {
+      const row = sqliteDb
+        .prepare("SELECT COALESCE(SUM(file_size_bytes), 0) AS usedBytes, COUNT(*) AS filesCount FROM local_school_live_recordings WHERE tenant_id = ? AND file_path != ''")
+        .get(tid);
+      usedBytes = Number(row?.usedBytes || 0);
+      serverFilesCount = Number(row?.filesCount || 0);
+    }
+    return {
+      usedBytes,
+      quotaBytes,
+      usedPct: Math.min(100, Math.round((usedBytes / quotaBytes) * 1000) / 10),
+      serverFilesCount,
+      retentionDays: Number.isFinite(Number(rv.retentionDays)) ? Number(rv.retentionDays) : 1,
+      autoUploadToServer: rv.autoUploadToServer !== false,
+      autoEvictOldestWhenFull: rv.autoEvictOldestWhenFull !== false
+    };
+  };
+
+  const enforceRecordingQuotaBeforeUpload = (tid, incomingBytes, policy) => {
+    purgeExpiredRecordings(tid);
+    const rv = policy?.recordingVault || {};
+    const quotaMb = Math.max(1, Number(rv.maxStorageQuotaMb || 1024));
+    const quotaBytes = quotaMb * 1024 * 1024;
+    if (incomingBytes > quotaBytes) {
+      return {
+        allowed: false,
+        status: 413,
+        error: 'FILE_EXCEEDS_QUOTA',
+        message: `Video size exceeds the school server storage limit (${quotaMb} MB). Use Link-Only or raise Storage Quota in Owner settings.`
+      };
+    }
+
+    const statsRow = sqliteDb
+      .prepare("SELECT COALESCE(SUM(file_size_bytes), 0) AS usedBytes FROM local_school_live_recordings WHERE tenant_id = ? AND file_path != ''")
+      .get(tid);
+    let currentUsed = Number(statsRow?.usedBytes || 0);
+    if (currentUsed + incomingBytes <= quotaBytes) {
+      return { allowed: true, evictedCount: 0, freedBytes: 0 };
+    }
+
+    if (rv.autoEvictOldestWhenFull === false) {
+      return {
+        allowed: false,
+        status: 413,
+        error: 'STORAGE_QUOTA_EXCEEDED',
+        message: `School recording storage quota (${quotaMb} MB) is full. Delete old recordings or enable Auto-Free Oldest Videos.`
+      };
+    }
+
+    const candidates = sqliteDb
+      .prepare("SELECT id, file_path, file_size_bytes FROM local_school_live_recordings WHERE tenant_id = ? AND file_path != '' ORDER BY created_at ASC, rowid ASC")
+      .all(tid);
+    const delStmt = sqliteDb.prepare('DELETE FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?');
+    let evictedCount = 0;
+    let freedBytes = 0;
+    for (const oldRow of candidates) {
+      if (currentUsed + incomingBytes <= quotaBytes) break;
+      const { freedBytes: rowFreed, dbBytes } = deleteVaultRecordingRow(tid, oldRow, delStmt);
+      currentUsed = Math.max(0, currentUsed - dbBytes);
+      freedBytes += rowFreed;
+      evictedCount += 1;
+    }
+    return { allowed: true, evictedCount, freedBytes };
+  };
+
+  // GET /api/school/live-classes/recordings — Scoped class recordings vault (auto-purges expired videos)
   router.get('/live-classes/recordings', (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
     if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
 
+    purgeExpiredRecordings(tid);
+    const policy = readLiveClassPolicy(tid);
     const role = resolveUserRole(req) || 'owner';
     const scopeSql = buildScopeSql(scope);
     const rows = sqliteDb.prepare(
@@ -10685,23 +11151,7 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     ).all(tid, ...scopeSql.params);
 
     const recordings = rows
-      .map((r) => ({
-        id: r.id,
-        roomId: r.room_id,
-        tenantId: r.tenant_id || tid,
-        branchId: r.branch_id,
-        wingId: r.wing_id,
-        title: r.title,
-        grade: r.grade || '',
-        subject: r.subject || '',
-        teacherName: r.teacher_name || '',
-        durationSeconds: Number(r.duration_seconds || 0),
-        fileUrl: r.file_url || '',
-        storageProvider: r.storage_provider || 'local_vault',
-        approvalStatus: r.approval_status || 'pending',
-        approvedBy: r.approved_by || '',
-        createdAt: r.created_at || ''
-      }))
+      .map((r) => formatLiveRecordingRecord(r, { tid, role, scope }))
       .filter((rec) => {
         if (role === 'student' || role === 'parent') {
           return rec.approvalStatus === 'approved';
@@ -10709,7 +11159,11 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
         return true;
       });
 
-    res.json({ ok: true, recordings });
+    res.json({
+      ok: true,
+      recordings,
+      storageSummary: getRecordingStorageSummary(tid, policy)
+    });
   });
 
   // POST /api/school/live-classes/recordings — Save recorded lecture metadata
@@ -10740,8 +11194,9 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     sqliteDb.prepare(`
       INSERT INTO local_school_live_recordings (
         id, room_id, tenant_id, branch_id, wing_id, title, grade, subject,
-        teacher_name, duration_seconds, file_url, storage_provider, approval_status, approved_by, is_synced
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+        teacher_name, duration_seconds, file_url, file_path, mime_type, file_size_bytes,
+        storage_provider, approval_status, approved_by, is_synced
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, 0)
     `).run(
       id,
       String(body.roomId || '').trim().slice(0, 80),
@@ -10754,24 +11209,15 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       String(body.teacherName || actorName).trim().slice(0, 100),
       Math.max(0, Number(body.durationSeconds || 0) || 0),
       safeUrl,
+      String(body.mimeType || '').trim().slice(0, 80),
+      Math.max(0, Number(body.fileSizeBytes || 0) || 0),
       String(body.storageProvider || 'local_vault').trim().slice(0, 40),
       approvalStatus,
       approvedBy
     );
 
     const saved = sqliteDb.prepare('SELECT * FROM local_school_live_recordings WHERE id = ?').get(id);
-    const recordingPayload = {
-      id: saved.id,
-      roomId: saved.room_id,
-      title: saved.title,
-      grade: saved.grade,
-      subject: saved.subject,
-      teacherName: saved.teacher_name,
-      durationSeconds: Number(saved.duration_seconds || 0),
-      fileUrl: saved.file_url,
-      approvalStatus: saved.approval_status,
-      approvedBy: saved.approved_by
-    };
+    const recordingPayload = formatLiveRecordingRecord(saved, { tid, role, scope });
     if (db) {
       setDoc(doc(db, 'school_live_recordings', id), { ...recordingPayload, tenant_id: tid, updatedAt: new Date().toISOString() }, { merge: true }).catch(() => {});
     }
@@ -10780,6 +11226,185 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       recording: recordingPayload
     });
   });
+
+  // POST /api/school/live-classes/recordings/upload — Upload recorded lecture video binary for cross-device student/parent replay
+  router.post(
+    '/live-classes/recordings/upload',
+    express.raw({ type: ['video/*', 'audio/*', 'application/octet-stream'], limit: '150mb' }),
+    async (req, res) => {
+      const tid = resolveTenantId(req);
+      const scope = resolveBranchWingScope(req);
+      if (scope.errorStatus) return sendScopeError(res, scope);
+      if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+      const role = resolveUserRole(req) || 'owner';
+      const userId = String(req.headers['x-user-id'] || '').trim();
+      const decodeMeta = (v) => {
+        const s = String(v || '').trim();
+        if (!s) return '';
+        try { return decodeURIComponent(s); } catch { return s; }
+      };
+      const actorName = String(req.headers['x-user-name'] || decodeMeta(req.query?.teacherName) || 'Teacher').trim();
+      const access = resolveEffectiveLivePermission(tid, role, userId, actorName);
+
+      if (!access.isOwner && !(role === 'principal' && access.allowed) && !(role === 'teacher' && access.allowed && access.permissions.canRecordLecture)) {
+        return res.status(403).json({ ok: false, error: 'RECORDING_FORBIDDEN', message: 'Lecture recording upload is disabled by School Owner.' });
+      }
+
+      const mimeInfo = parseRecordingMime(req.headers['content-type']);
+      if (!mimeInfo) {
+        return res.status(415).json({ ok: false, error: 'UNSUPPORTED_MEDIA_TYPE', message: 'Only video/webm, video/mp4, or audio/webm lecture recordings are allowed.' });
+      }
+
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        return res.status(400).json({ ok: false, error: 'EMPTY_MEDIA_BODY', message: 'Non-empty binary recording payload is required.' });
+      }
+
+      const policy = access.policy || readLiveClassPolicy(tid);
+      const quotaCheck = enforceRecordingQuotaBeforeUpload(tid, req.body.length, policy);
+      if (!quotaCheck.allowed) {
+        return res.status(quotaCheck.status || 413).json({
+          ok: false,
+          error: quotaCheck.error,
+          message: quotaCheck.message,
+          storageSummary: getRecordingStorageSummary(tid, policy)
+        });
+      }
+
+      const title = (decodeMeta(req.query?.title || req.headers['x-recording-title']) || 'Live Lecture Recording').slice(0, 140);
+      const roomId = String(req.query?.roomId || req.headers['x-room-id'] || '').trim().slice(0, 80);
+      const grade = decodeMeta(req.query?.grade || req.headers['x-recording-grade']).slice(0, 40);
+      const subject = decodeMeta(req.query?.subject || req.headers['x-recording-subject']).slice(0, 80);
+      const teacherName = (decodeMeta(req.query?.teacherName || req.headers['x-teacher-name']) || actorName).slice(0, 100);
+      const durationSeconds = Math.max(1, Number(req.query?.durationSeconds || req.headers['x-recording-duration'] || 1) || 1);
+
+      const id = `REC-VID-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+      const safeFileName = `${id}.${mimeInfo.ext}`;
+      const absPath = resolveVaultRecordingPath(safeFileName);
+      if (!absPath) {
+        return res.status(400).json({ ok: false, error: 'INVALID_STORAGE_PATH', message: 'Unable to resolve safe recording path.' });
+      }
+
+      try {
+        await fs.promises.mkdir(LIVE_RECORDINGS_VAULT_DIR, { recursive: true });
+        await fs.promises.writeFile(absPath, req.body);
+      } catch {
+        return res.status(500).json({ ok: false, error: 'VAULT_WRITE_FAILED', message: 'Unable to store recording media file on server.' });
+      }
+
+      const retentionDays = Number.isFinite(Number(policy.recordingVault?.retentionDays))
+        ? Number(policy.recordingVault.retentionDays)
+        : 1;
+      const expiresAt = retentionDays > 0
+        ? new Date(Date.now() + retentionDays * 86400000).toISOString()
+        : '';
+
+      const approvalStatus = access.isOwner ? 'approved' : 'pending';
+      const approvedBy = access.isOwner ? actorName : '';
+      const fileUrl = `/api/school/live-classes/recordings/${id}/media`;
+      const fileSizeBytes = req.body.length;
+
+      sqliteDb.prepare(`
+        INSERT INTO local_school_live_recordings (
+          id, room_id, tenant_id, branch_id, wing_id, title, grade, subject,
+          teacher_name, duration_seconds, file_url, file_path, mime_type, file_size_bytes,
+          storage_provider, approval_status, approved_by, expires_at, is_synced
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'cloud_server_vault', ?, ?, ?, 0)
+      `).run(
+        id,
+        roomId,
+        tid,
+        scope.writeBranchId,
+        scope.writeWingId,
+        title,
+        grade,
+        subject,
+        teacherName,
+        durationSeconds,
+        fileUrl,
+        safeFileName,
+        mimeInfo.mimeType,
+        fileSizeBytes,
+        approvalStatus,
+        approvedBy,
+        expiresAt
+      );
+
+      const savedUpload = sqliteDb.prepare('SELECT * FROM local_school_live_recordings WHERE id = ?').get(id);
+      const recordingPayload = formatLiveRecordingRecord(savedUpload, { tid, role, scope });
+
+      if (db) {
+        setDoc(doc(db, 'school_live_recordings', id), { ...recordingPayload, tenant_id: tid, updatedAt: new Date().toISOString() }, { merge: true }).catch(() => {});
+      }
+
+      res.status(201).json({
+        ok: true,
+        recording: recordingPayload,
+        evictedCount: quotaCheck.evictedCount || 0,
+        freedBytes: quotaCheck.freedBytes || 0,
+        storageSummary: getRecordingStorageSummary(tid, policy)
+      });
+    }
+  );
+
+  // GET / HEAD /api/school/live-classes/recordings/:id/media — HTTP Range video streaming for cross-device replay
+  const handleRecordingMediaStream = (req, res) => {
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const recId = String(req.params.id || '').trim();
+    const rawMediaToken = String(req.query?.mt || '').trim();
+
+    let tid;
+    let role;
+    let scope;
+
+    if (rawMediaToken) {
+      const verified = verifyRecordingMediaToken(rawMediaToken);
+      if (!verified.valid || verified.claims?.recordingId !== recId) {
+        return res.status(401).json({ ok: false, error: verified.error || 'MEDIA_TOKEN_INVALID', message: 'Valid media access token required.' });
+      }
+      tid = String(verified.claims.tenantId);
+      role = String(verified.claims.role || 'student').toLowerCase();
+      const bId = String(verified.claims.branchId || 'ALL');
+      const wId = String(verified.claims.wingId || 'ALL');
+      scope = {
+        isBranchLocked: bId !== 'ALL',
+        assignedBranchId: bId !== 'ALL' ? bId : '',
+        isWingLocked: wId !== 'ALL',
+        assignedWingId: wId !== 'ALL' ? wId : '',
+        writeBranchId: bId !== 'ALL' ? bId : DEFAULT_BRANCH_ID,
+        writeWingId: wId !== 'ALL' ? wId : DEFAULT_WING_ID
+      };
+    } else {
+      tid = resolveTenantId(req);
+      scope = resolveBranchWingScope(req);
+      if (scope.errorStatus) return sendScopeError(res, scope);
+      role = resolveUserRole(req) || 'owner';
+    }
+
+    const rec = sqliteDb
+      .prepare('SELECT id, title, file_path, mime_type, approval_status, branch_id, wing_id FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?')
+      .get(recId, tid);
+    if (!rec) {
+      return res.status(404).json({ ok: false, error: 'RECORDING_NOT_FOUND', message: 'Recording not found.' });
+    }
+
+    const scopeErr = assertRecordScopeAllowed(scope, rec);
+    if (scopeErr) return res.status(scopeErr.status).json({ ok: false, error: scopeErr.error, message: scopeErr.message });
+
+    if ((role === 'student' || role === 'parent') && rec.approval_status !== 'approved') {
+      return res.status(403).json({ ok: false, error: 'RECORDING_NOT_APPROVED', message: 'Recording requires Principal or Owner approval before replay.' });
+    }
+
+    const absPath = resolveVaultRecordingPath(rec.file_path);
+    if (!absPath) {
+      return res.status(404).json({ ok: false, error: 'RECORDING_MEDIA_UNAVAILABLE', message: 'No uploaded video file attached to this recording.' });
+    }
+
+    return streamLocalVaultFile(req, res, absPath, rec.mime_type || 'video/webm');
+  };
+
+  router.head('/live-classes/recordings/:id/media', handleRecordingMediaStream);
+  router.get('/live-classes/recordings/:id/media', handleRecordingMediaStream);
 
   // PATCH /api/school/live-classes/recordings/:id — Owner or permitted Principal approves/archives recording
   router.patch('/live-classes/recordings/:id', (req, res) => {
@@ -10813,7 +11438,99 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     res.json({ ok: true, id: recId, approvalStatus: nextStatus, approvedBy: actorName });
   });
 
-  // GET / HEAD /api/school/live-classes/stream-download — IDM-style high-speed Range streaming with SSRF guard
+  // DELETE /api/school/live-classes/recordings/:id — Owner, permitted Principal, or uploader Teacher deletes video + frees server disk
+  router.delete('/live-classes/recordings/:id', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+    const role = resolveUserRole(req) || 'owner';
+    const userId = String(req.headers['x-user-id'] || '').trim();
+    const actorName = String(req.headers['x-user-name'] || '').trim();
+    const access = resolveEffectiveLivePermission(tid, role, userId, actorName);
+
+    const recId = String(req.params.id || '').trim();
+    const existing = sqliteDb.prepare('SELECT * FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?').get(recId, tid);
+    if (!existing) return res.status(404).json({ ok: false, error: 'RECORDING_NOT_FOUND', message: 'Recording not found.' });
+    const scopeErr = assertRecordScopeAllowed(scope, existing);
+    if (scopeErr) return res.status(scopeErr.status).json({ ok: false, error: scopeErr.error, message: scopeErr.message });
+
+    const isOwnerOrPrincipal = access.isOwner || (role === 'principal' && access.allowed && access.permissions.canApproveRecordings);
+    const isUploaderTeacher =
+      role === 'teacher' &&
+      access.allowed &&
+      access.permissions.canRecordLecture &&
+      Boolean(actorName) &&
+      String(existing.teacher_name || '').trim().toLowerCase() === actorName.toLowerCase();
+
+    if (!isOwnerOrPrincipal && !isUploaderTeacher) {
+      return res.status(403).json({ ok: false, error: 'DELETE_RECORDING_FORBIDDEN', message: 'Only Owner, permitted Principal, or uploader Teacher can delete this recording.' });
+    }
+
+    const { freedBytes } = deleteVaultRecordingRow(tid, existing);
+    recordAudit(tid, {
+      branchId: existing.branch_id,
+      wingId: existing.wing_id,
+      operatorName: actorName || role,
+      operatorRole: access.isOwner ? 'School Owner' : role,
+      actionType: 'Live Lecture Recording Deleted',
+      category: 'Storage',
+      entityId: recId,
+      entityDescription: `Deleted recording "${existing.title}"`,
+      details: `FreedBytes=${freedBytes}`,
+      severity: 'Routine Maintenance'
+    });
+
+    res.json({
+      ok: true,
+      deletedId: recId,
+      freedBytes,
+      storageSummary: getRecordingStorageSummary(tid)
+    });
+  });
+
+  // POST /api/school/live-classes/recordings/cleanup — Manual cleanup of expired or archived recordings
+  router.post('/live-classes/recordings/cleanup', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+
+    const role = resolveUserRole(req) || 'owner';
+    const userId = String(req.headers['x-user-id'] || '').trim();
+    const actorName = String(req.headers['x-user-name'] || 'School Owner').trim();
+    const access = resolveEffectiveLivePermission(tid, role, userId, actorName);
+    if (!access.isOwner && !(role === 'principal' && access.allowed && access.permissions.canApproveRecordings)) {
+      return res.status(403).json({ ok: false, error: 'CLEANUP_FORBIDDEN', message: 'Only Owner or permitted Principal can clean up server recordings.' });
+    }
+
+    const mode = String(req.body?.mode || 'expired').trim().toLowerCase();
+    const expiredResult = purgeExpiredRecordings(tid);
+    let purgedCount = expiredResult.purgedCount;
+    let freedBytes = expiredResult.freedBytes;
+
+    if (mode === 'purge_archived') {
+      const scopeSql = buildScopeSql(scope);
+      const archivedRows = sqliteDb
+        .prepare(`SELECT id, file_path, file_size_bytes FROM local_school_live_recordings WHERE tenant_id = ?${scopeSql.sql} AND approval_status = 'archived'`)
+        .all(tid, ...scopeSql.params);
+      const delStmt = sqliteDb.prepare('DELETE FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?');
+      for (const row of archivedRows) {
+        freedBytes += deleteVaultRecordingRow(tid, row, delStmt).freedBytes;
+        purgedCount += 1;
+      }
+    }
+
+    res.json({
+      ok: true,
+      purgedCount,
+      freedBytes,
+      storageSummary: getRecordingStorageSummary(tid)
+    });
+  });
+
+  // GET / HEAD /api/school/live-classes/stream-download — IDM-style high-speed Range streaming with SSRF guard + local vault support
   const handleStreamDownload = async (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
@@ -10823,9 +11540,9 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     const recordingId = String(req.query?.recordingId || '').trim();
     let defaultFilename = String(req.query?.filename || '').trim();
 
-    if (!targetUrl && recordingId && sqliteDb) {
+    if (recordingId && sqliteDb) {
       const rec = sqliteDb
-        .prepare('SELECT id, title, file_url, approval_status, branch_id, wing_id FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?')
+        .prepare('SELECT id, title, file_url, file_path, mime_type, approval_status, branch_id, wing_id FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?')
         .get(recordingId, tid);
       if (!rec) {
         return res.status(404).json({ ok: false, error: 'RECORDING_NOT_FOUND', message: 'Recording not found.' });
@@ -10836,8 +11553,17 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       if ((role === 'student' || role === 'parent') && rec.approval_status !== 'approved') {
         return res.status(403).json({ ok: false, error: 'RECORDING_NOT_APPROVED', message: 'Recording requires approval first.' });
       }
-      targetUrl = String(rec.file_url || '').trim();
-      if (!defaultFilename) defaultFilename = `${rec.title || rec.id}.mp4`;
+      if (!defaultFilename) {
+        const extHint = rec.mime_type === 'video/mp4' ? 'mp4' : 'webm';
+        defaultFilename = `${rec.title || rec.id}.${extHint}`;
+      }
+      const localAbsPath = resolveVaultRecordingPath(rec.file_path);
+      if (localAbsPath) {
+        return streamLocalVaultFile(req, res, localAbsPath, rec.mime_type || 'video/webm', defaultFilename);
+      }
+      if (!targetUrl) {
+        targetUrl = String(rec.file_url || '').trim();
+      }
     }
 
     if (!targetUrl) {

@@ -160,6 +160,22 @@ export class ScsMediaStreamDirective {
           </div>
 
           <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <span class="px-2 py-1 rounded bg-slate-950 border border-slate-800 text-[11px] font-medium inline-flex items-center gap-1"
+              [class]="liveService.activeMediaTransport() === 'livekit' ? 'text-sky-300' : (liveService.turnConfigured() ? 'text-emerald-300' : 'text-amber-300')">
+              <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">{{ liveService.activeMediaTransport() === 'livekit' ? 'hub' : 'router' }}</mat-icon>
+              <span>{{ liveService.mediaTransportDetail() }}</span>
+            </span>
+
+            <button
+              type="button"
+              (click)="liveService.reconnectMedia()"
+              title="Refresh NAT / ICE / SFU Media Connection"
+              class="px-2 py-1 rounded bg-slate-950 hover:bg-slate-800 border border-slate-700 text-[11px] text-slate-200 font-medium inline-flex items-center gap-1 cursor-pointer"
+            >
+              <mat-icon class="!w-3.5 !h-3.5 !text-[14px] text-sky-400">sync</mat-icon>
+              <span>Reconnect Media</span>
+            </button>
+
             <span class="px-2 py-1 rounded bg-slate-950 border border-slate-800 text-[11px] text-emerald-300 font-medium inline-flex items-center gap-1">
               <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">hd</mat-icon>
               <span>{{ liveService.streamQuality() === 'auto' ? liveService.networkSummary() : liveService.effectiveStreamSpec().shortLabel }}</span>
@@ -278,14 +294,29 @@ export class ScsMediaStreamDirective {
           </div>
         }
 
-        @if (recordingNotice()) {
+        @if (recordingNotice() || liveService.uploadRecordingNotice()) {
           <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-2.5 bg-emerald-950/80 border-b border-emerald-800/70 text-xs text-emerald-100">
-            <div class="flex items-center gap-2 min-w-0">
-              <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-400 shrink-0">offline_pin</mat-icon>
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+              <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-400 shrink-0">{{ liveService.uploadingRecording() ? 'cloud_upload' : 'offline_pin' }}</mat-icon>
               <span>{{ recordingNotice() }}</span>
+              @if (liveService.uploadRecordingNotice()) {
+                <span class="px-2 py-0.5 rounded bg-slate-950/80 border border-emerald-700/60 text-emerald-200 text-[11px]">
+                  {{ liveService.uploadRecordingNotice() }}
+                </span>
+              }
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
               @if (lastSavedOffline(); as saved) {
+                @if (isModerator() && !liveService.uploadingRecording()) {
+                  <button
+                    type="button"
+                    (click)="uploadOfflineMetaToCloud(saved)"
+                    class="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white font-semibold cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">cloud_upload</mat-icon>
+                    <span>Upload to Student Vault</span>
+                  </button>
+                }
                 <button
                   type="button"
                   (click)="offlineService.downloadToPhone(saved)"
@@ -312,7 +343,7 @@ export class ScsMediaStreamDirective {
                   Open Offline Library
                 </button>
               }
-              <button type="button" (click)="recordingNotice.set(''); lastSavedOffline.set(null)" class="text-emerald-300 hover:text-white cursor-pointer">Dismiss</button>
+              <button type="button" (click)="recordingNotice.set(''); lastSavedOffline.set(null); liveService.uploadRecordingNotice.set('')" class="text-emerald-300 hover:text-white cursor-pointer">Dismiss</button>
             </div>
           </div>
         }
@@ -842,7 +873,7 @@ export class ScsMediaStreamDirective {
                 Hide Library
               </button>
             </div>
-            <app-offline-recordings-vault />
+            <app-offline-recordings-vault [showQualityControls]="false" />
           </div>
         }
 
@@ -949,6 +980,7 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
   readonly isRecording = signal<boolean>(false);
   readonly recordingSeconds = signal<number>(0);
   readonly recordingNotice = signal<string>('');
+  readonly autoUploadRecording = signal<boolean>(true);
   readonly lastSavedOffline = signal<OfflineLiveRecordingMeta | null>(null);
   readonly inviteCopied = signal<boolean>(false);
   readonly studentMirrorOpen = signal<boolean>(false);
@@ -1451,14 +1483,15 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
         const blob = new Blob(this.recordedChunks, { type: mime });
         const durationSeconds = Math.max(1, Math.round((Date.now() - this.recordingStartTime) / 1000));
         const ctx = this.context();
+        const recTitle = `${active.title} (${new Date().toLocaleDateString()})`;
 
-        // Save 100% OFFLINE locally in phone/browser IndexedDB — zero online/cloud storage used!
+        // 1. Save locally inside browser/phone IndexedDB for instant offline playback
         void this.offlineService
           .saveRecording(
             {
               roomId: active.id,
               roomCode: active.roomCode || 'LIVE',
-              title: `${active.title} (${new Date().toLocaleDateString()})`,
+              title: recTitle,
               subject: active.subject || 'Live Lecture',
               grade: active.targetGrade || 'All',
               recordedBy: ctx?.userName || 'You',
@@ -1470,17 +1503,39 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
             },
             blob
           )
-          .then((savedMeta) => {
+          .then(async (savedMeta) => {
             if (savedMeta) {
               this.lastSavedOffline.set(savedMeta);
-              this.offlineService.triggerBlobDownload(blob, this.offlineService.buildFileName(savedMeta));
               this.recordingNotice.set(
-                `Saved Offline in ${dlSpec.shortLabel} (${this.offlineService.formatBytes(savedMeta.sizeBytes)}, .${ext}) — 0 KB online storage used!`
+                `Saved in ${dlSpec.shortLabel} (${this.offlineService.formatBytes(savedMeta.sizeBytes)}, .${ext})`
               );
             } else {
               const fallbackName = `${active.roomCode || 'lecture'}-${dlSpec.key}-${Date.now()}.${ext}`;
               this.offlineService.triggerBlobDownload(blob, fallbackName);
-              this.recordingNotice.set(`Recording downloaded offline in ${dlSpec.shortLabel} (.${ext}) directly to your device.`);
+              this.recordingNotice.set(`Recording downloaded in ${dlSpec.shortLabel} (.${ext}) directly to your device.`);
+            }
+
+            // 2. Auto-upload recording to School Replay Vault if enabled by Owner Policy & user toggle
+            if (ctx && this.isModerator() && this.autoUploadRecording()) {
+              if (!this.liveService.autoUploadEnabled()) {
+                this.liveService.uploadRecordingNotice.set('Saved locally on your device (Server auto-upload is paused by Owner storage policy).');
+              } else {
+                const upRes = await this.liveService.uploadRecordingBlob(
+                  ctx,
+                  {
+                    roomId: active.id,
+                    title: recTitle,
+                    grade: active.targetGrade || '',
+                    subject: active.subject || 'Live Lecture',
+                    teacherName: ctx.userName || active.hostName || 'Teacher',
+                    durationSeconds
+                  },
+                  blob
+                );
+                if (upRes.ok) {
+                  this.recordingArchived.emit();
+                }
+              }
             }
           });
       };
@@ -1488,10 +1543,35 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
       recorder.start(1000);
       this.mediaRecorder = recorder;
       this.isRecording.set(true);
-      this.recordingNotice.set(`Recording offline at ${dlSpec.shortLabel} (${dlSpec.width}x${dlSpec.height}) to your device...`);
+      this.recordingNotice.set(`Recording at ${dlSpec.shortLabel} (${dlSpec.width}x${dlSpec.height}) — auto-syncs to Replay Vault on stop.`);
     } catch {
       this.cleanupRecordingResources();
       this.recordingNotice.set('Unable to start offline recording on this browser stream.');
+    }
+  }
+
+  async uploadOfflineMetaToCloud(item: OfflineLiveRecordingMeta): Promise<void> {
+    const ctx = this.context();
+    if (!ctx || !item) return;
+    const blob = await this.offlineService.getBlob(item.id);
+    if (!blob) {
+      this.liveService.uploadRecordingNotice.set('Local video blob not found on this device.');
+      return;
+    }
+    const upRes = await this.liveService.uploadRecordingBlob(
+      ctx,
+      {
+        roomId: item.roomId,
+        title: item.title,
+        grade: item.grade,
+        subject: item.subject,
+        teacherName: item.recordedBy || ctx.userName || 'Teacher',
+        durationSeconds: item.durationSeconds
+      },
+      blob
+    );
+    if (upRes.ok) {
+      this.recordingArchived.emit();
     }
   }
 

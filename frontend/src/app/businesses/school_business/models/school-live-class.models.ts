@@ -35,6 +35,36 @@ export interface LiveAccessGrantRecord {
   grantedAt?: string;
 }
 
+export interface LiveMediaTransportPolicy {
+  preferredProvider: 'auto' | 'webrtc_ws' | 'livekit';
+  sfuAutoThreshold: number;
+  iceTransportPolicy: 'all' | 'relay';
+  turnUrls: string;
+  turnUsername: string;
+  turnCredential?: string;
+  clearTurnCredential?: boolean;
+  hasTurnCredential?: boolean;
+  turnConfigured?: boolean;
+  livekitConfigured?: boolean;
+}
+
+export interface LiveRecordingVaultPolicy {
+  autoUploadToServer: boolean;
+  retentionDays: number;
+  maxStorageQuotaMb: number;
+  autoEvictOldestWhenFull: boolean;
+}
+
+export interface LiveRecordingStorageSummary {
+  usedBytes: number;
+  quotaBytes: number;
+  usedPct: number;
+  serverFilesCount: number;
+  retentionDays: number;
+  autoUploadToServer: boolean;
+  autoEvictOldestWhenFull: boolean;
+}
+
 export interface LivePolicyRecord {
   campusOperatingMode: LiveCampusOperatingMode;
   autoMarkAttendanceMinPct: number;
@@ -45,6 +75,8 @@ export interface LivePolicyRecord {
   defaultAllowStudentChat: boolean;
   feeDefaulterLivePolicy: LiveFeeDefaulterPolicy;
   teacherLateAlertMinutes: number;
+  mediaTransport?: LiveMediaTransportPolicy;
+  recordingVault?: LiveRecordingVaultPolicy;
   roleAccess: {
     principal: LivePrincipalRolePermissions;
     teacher: LiveTeacherRolePermissions;
@@ -109,9 +141,13 @@ export interface LiveRecordingRecord {
   teacherName: string;
   durationSeconds: number;
   fileUrl: string;
+  playableUrl?: string;
+  mimeType?: string;
+  fileSizeBytes?: number;
   storageProvider: string;
   approvalStatus: 'pending' | 'approved' | 'archived';
   approvedBy?: string;
+  expiresAt?: string;
   createdAt?: string;
 }
 
@@ -164,13 +200,18 @@ export interface LiveJoinTokenResponse {
   ok: boolean;
   participantId: string;
   joinToken: string;
+  livekitToken?: string;
   isStealthObserver: boolean;
   canPublish: boolean;
   mediaConfig: {
     provider: string;
     wsPath: string;
     iceServers: RTCIceServer[];
+    iceTransportPolicy?: RTCIceTransportPolicy;
     livekitUrl?: string;
+    sfuRoomName?: string;
+    livekitConfigured?: boolean;
+    turnConfigured?: boolean;
   };
   room: LiveRoomRecord;
 }

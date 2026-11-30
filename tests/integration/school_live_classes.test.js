@@ -497,3 +497,383 @@ test('School Live Stream-Download (/api/school/live-classes/stream-download): SS
   assert.equal(stuUnapproved.status, 403);
   assert.equal((await stuUnapproved.json()).error, 'RECORDING_NOT_APPROVED');
 });
+
+test('School Live Media Transport: TURN server config, credential masking & LiveKit SFU JWT minting', async () => {
+  const tid = 'tenant-media-scale-test';
+  const prevLkUrl = process.env.LIVEKIT_URL;
+  const prevLkKey = process.env.LIVEKIT_API_KEY;
+  const prevLkSecret = process.env.LIVEKIT_API_SECRET;
+  const prevMediaProv = process.env.LIVE_MEDIA_PROVIDER;
+
+  process.env.LIVEKIT_URL = 'wss://livekit.school.example.pk';
+  process.env.LIVEKIT_API_KEY = 'devlk_key_123';
+  process.env.LIVEKIT_API_SECRET = 'devlk_secret_key_for_hmac_hs256_verification';
+
+  try {
+    // 1. Owner configures TURN + LiveKit SFU mode
+    const putPolicy = await fetch(`${baseUrl}/api/school/live-classes/policy`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'x-tenant-id': tid, 'x-user-role': 'owner', 'x-user-name': 'Malik Sahib' },
+      body: JSON.stringify({
+        mediaTransport: {
+          preferredProvider: 'livekit',
+          sfuAutoThreshold: 15,
+          iceTransportPolicy: 'relay',
+          turnUrls: 'turn:relay.school.pk:3478?transport=udp,turns:relay.school.pk:5349?transport=tcp',
+          turnUsername: 'schoolturn',
+          turnCredential: 'SuperSecretTurnPass99'
+        }
+      })
+    });
+    assert.equal(putPolicy.status, 200);
+    const putJson = await putPolicy.json();
+    assert.equal(putJson.policy.mediaTransport.turnConfigured, true);
+    assert.equal(putJson.policy.mediaTransport.livekitConfigured, true);
+    assert.equal(putJson.policy.mediaTransport.turnCredential, '');
+    assert.equal(putJson.policy.mediaTransport.hasTurnCredential, true);
+
+    // 2. Subsequent GET /policy keeps credential masked while reporting hasTurnCredential = true
+    const getPolicy = await fetch(`${baseUrl}/api/school/live-classes/policy`, {
+      headers: { 'x-tenant-id': tid, 'x-user-role': 'owner' }
+    });
+    assert.equal(getPolicy.status, 200);
+    const getPolicyJson = await getPolicy.json();
+    assert.equal(getPolicyJson.policy.mediaTransport.turnCredential, '');
+    assert.equal(getPolicyJson.policy.mediaTransport.hasTurnCredential, true);
+    assert.equal(getPolicyJson.policy.mediaTransport.preferredProvider, 'livekit');
+    assert.equal(getPolicyJson.policy.mediaTransport.iceTransportPolicy, 'relay');
+
+    // Updating another field without sending turnCredential must preserve existing TURN secret
+    const keepCredUpdate = await fetch(`${baseUrl}/api/school/live-classes/policy`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'x-tenant-id': tid, 'x-user-role': 'owner' },
+      body: JSON.stringify({ teacherLateAlertMinutes: 6 })
+    });
+    assert.equal(keepCredUpdate.status, 200);
+    assert.equal((await keepCredUpdate.json()).policy.mediaTransport.hasTurnCredential, true);
+
+    // 3. Create live room and inspect minted LiveKit SFU JWT + TURN ICE servers
+    const createRoom = await fetch(`${baseUrl}/api/school/live-classes/rooms`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-tenant-id': tid, 'x-user-role': 'teacher', 'x-user-id': 'TCH-SFU-1', 'x-user-name': 'Sir Kamran' },
+      body: JSON.stringify({ title: 'Large Chemistry Assembly', roomType: 'scheduled_class', targetGrade: 'Class 10', startImmediately: true })
+    });
+    assert.equal(createRoom.status, 201);
+    const room = (await createRoom.json()).room;
+
+    const teacherJoinRes = await fetch(`${baseUrl}/api/school/live-classes/rooms/${room.id}/join-token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-tenant-id': tid, 'x-user-role': 'teacher', 'x-user-id': 'TCH-SFU-1', 'x-user-name': 'Sir Kamran' },
+      body: JSON.stringify({})
+    });
+    assert.equal(teacherJoinRes.status, 200);
+    const teacherJoin = await teacherJoinRes.json();
+    assert.equal(teacherJoin.mediaConfig.provider, 'livekit');
+    assert.equal(teacherJoin.mediaConfig.livekitConfigured, true);
+    assert.equal(teacherJoin.mediaConfig.turnConfigured, true);
+    assert.equal(teacherJoin.mediaConfig.iceTransportPolicy, 'relay');
+    assert.equal(teacherJoin.mediaConfig.livekitUrl, 'wss://livekit.school.example.pk');
+    assert.ok(teacherJoin.mediaConfig.sfuRoomName);
+    assert.ok(teacherJoin.livekitToken);
+
+    const turnIce = teacherJoin.mediaConfig.iceServers.find((s) => JSON.stringify(s.urls || '').includes('turn:relay.school.pk'));
+    assert.ok(turnIce);
+    assert.equal(turnIce.username, 'schoolturn');
+    assert.equal(turnIce.credential, 'SuperSecretTurnPass99');
+
+    // Decode LiveKit HS256 JWT payload and verify claims
+    const lkParts = teacherJoin.livekitToken.split('.');
+    assert.equal(lkParts.length, 3);
+    const lkPayload = JSON.parse(Buffer.from(lkParts[1], 'base64url').toString('utf8'));
+    assert.equal(lkPayload.iss, 'devlk_key_123');
+    assert.equal(lkPayload.video?.roomJoin, true);
+    assert.equal(lkPayload.video?.room, teacherJoin.mediaConfig.sfuRoomName);
+    assert.equal(lkPayload.video?.canPublish, true);
+    assert.equal(lkPayload.video?.hidden, false);
+
+    // Owner Stealth Observer receives hidden=true & canPublish=false in LiveKit SFU JWT
+    const stealthJoinRes = await fetch(`${baseUrl}/api/school/live-classes/rooms/${room.id}/join-token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-tenant-id': tid, 'x-user-role': 'owner', 'x-user-id': 'OWN-SFU-1', 'x-user-name': 'Owner Audit' },
+      body: JSON.stringify({ observeMode: 'silent' })
+    });
+    assert.equal(stealthJoinRes.status, 200);
+    const stealthJoin = await stealthJoinRes.json();
+    assert.equal(stealthJoin.isStealthObserver, true);
+    const stealthPayload = JSON.parse(Buffer.from(stealthJoin.livekitToken.split('.')[1], 'base64url').toString('utf8'));
+    assert.equal(stealthPayload.video?.hidden, true);
+    assert.equal(stealthPayload.video?.canPublish, false);
+    assert.equal(stealthPayload.video?.canPublishData, false);
+  } finally {
+    if (prevLkUrl === undefined) delete process.env.LIVEKIT_URL; else process.env.LIVEKIT_URL = prevLkUrl;
+    if (prevLkKey === undefined) delete process.env.LIVEKIT_API_KEY; else process.env.LIVEKIT_API_KEY = prevLkKey;
+    if (prevLkSecret === undefined) delete process.env.LIVEKIT_API_SECRET; else process.env.LIVEKIT_API_SECRET = prevLkSecret;
+    if (prevMediaProv === undefined) delete process.env.LIVE_MEDIA_PROVIDER; else process.env.LIVE_MEDIA_PROVIDER = prevMediaProv;
+  }
+});
+
+test('School Live Recording Upload & Range Streaming: binary upload, approval guard & HTTP 206 Partial Content', async () => {
+  const tid = 'tenant-recording-vault-test';
+  const sampleVideo = Buffer.from('WEBM-LECTURE-BINARY-PAYLOAD-0123456789ABCDEF-CHUNK-END');
+  let uploadedFilePath = '';
+
+  try {
+    // 1. Disallowed MIME type rejected with 415
+    const badMimeRes = await fetch(`${baseUrl}/api/school/live-classes/recordings/upload?title=BadMime`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/html', 'x-tenant-id': tid, 'x-user-role': 'teacher', 'x-user-id': 'TCH-REC-1', 'x-user-name': 'Sir Tariq' },
+      body: Buffer.from('<html>not-video</html>')
+    });
+    assert.equal(badMimeRes.status, 415);
+
+    // 2. Empty video body rejected with 400
+    const emptyRes = await fetch(`${baseUrl}/api/school/live-classes/recordings/upload?title=EmptyVideo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'video/webm', 'x-tenant-id': tid, 'x-user-role': 'teacher', 'x-user-id': 'TCH-REC-1', 'x-user-name': 'Sir Tariq' },
+      body: Buffer.alloc(0)
+    });
+    assert.equal(emptyRes.status, 400);
+
+    // 3. Valid Teacher WebM lecture upload stores binary in server vault
+    const uploadRes = await fetch(
+      `${baseUrl}/api/school/live-classes/recordings/upload?title=${encodeURIComponent('Cross-Device Chemistry Replay')}&grade=${encodeURIComponent('Class 10')}&subject=Chemistry&durationSeconds=180`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'video/webm;codecs=vp8,opus', 'x-tenant-id': tid, 'x-user-role': 'teacher', 'x-user-id': 'TCH-REC-1', 'x-user-name': 'Sir Tariq' },
+        body: sampleVideo
+      }
+    );
+    assert.equal(uploadRes.status, 201);
+    const uploadJson = await uploadRes.json();
+    assert.equal(uploadJson.ok, true);
+    const rec = uploadJson.recording;
+    assert.equal(rec.storageProvider, 'cloud_server_vault');
+    assert.equal(rec.approvalStatus, 'pending');
+    assert.equal(rec.mimeType, 'video/webm');
+    assert.equal(rec.fileSizeBytes, sampleVideo.length);
+    assert.ok(rec.playableUrl.startsWith(`/api/school/live-classes/recordings/${rec.id}/media?mt=`));
+
+    uploadedFilePath = path.resolve(process.cwd(), 'backend/school_business/recordings_vault', `${rec.id}.webm`);
+    assert.equal(fs.existsSync(uploadedFilePath), true);
+
+    // 4. Student cannot stream pending recording directly OR via signed student token
+    const stuDirectDenied = await fetch(`${baseUrl}${rec.fileUrl}`, {
+      headers: { 'x-tenant-id': tid, 'x-user-role': 'student' }
+    });
+    assert.equal(stuDirectDenied.status, 403);
+    assert.equal((await stuDirectDenied.json()).error, 'RECORDING_NOT_APPROVED');
+
+    // 5. Owner approves recording -> Student receives signed playableUrl and streams full + 206 Partial Content
+    const approveRes = await fetch(`${baseUrl}/api/school/live-classes/recordings/${rec.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-tenant-id': tid, 'x-user-role': 'owner', 'x-user-name': 'Malik Sahib' },
+      body: JSON.stringify({ approvalStatus: 'approved' })
+    });
+    assert.equal(approveRes.status, 200);
+
+    const stuListRes = await fetch(`${baseUrl}/api/school/live-classes/recordings`, {
+      headers: { 'x-tenant-id': tid, 'x-user-role': 'student' }
+    });
+    assert.equal(stuListRes.status, 200);
+    const stuRec = (await stuListRes.json()).recordings.find((r) => r.id === rec.id);
+    assert.ok(stuRec?.playableUrl);
+
+    // Full GET with signed ?mt= token (simulating HTML <video src="..."> with zero custom headers)
+    const fullPlayRes = await fetch(`${baseUrl}${stuRec.playableUrl}`);
+    assert.equal(fullPlayRes.status, 200);
+    assert.equal(fullPlayRes.headers.get('accept-ranges'), 'bytes');
+    assert.equal(fullPlayRes.headers.get('content-type'), 'video/webm');
+    const fullBuf = Buffer.from(await fullPlayRes.arrayBuffer());
+    assert.deepEqual(fullBuf, sampleVideo);
+
+    // Partial HTTP Range request (206 Partial Content for seeking)
+    const rangeRes = await fetch(`${baseUrl}${stuRec.playableUrl}`, {
+      headers: { Range: 'bytes=0-11' }
+    });
+    assert.equal(rangeRes.status, 206);
+    assert.equal(rangeRes.headers.get('content-range'), `bytes 0-11/${sampleVideo.length}`);
+    const rangeBuf = Buffer.from(await rangeRes.arrayBuffer());
+    assert.deepEqual(rangeBuf, sampleVideo.subarray(0, 12));
+
+    // Stream-download proxy also serves local vault file directly with HTTP 206 Range
+    const streamDlRes = await fetch(`${baseUrl}/api/school/live-classes/stream-download?recordingId=${encodeURIComponent(rec.id)}`, {
+      headers: { 'x-tenant-id': tid, 'x-user-role': 'student', Range: 'bytes=5-15' }
+    });
+    assert.equal(streamDlRes.status, 206);
+    assert.deepEqual(Buffer.from(await streamDlRes.arrayBuffer()), sampleVideo.subarray(5, 16));
+  } finally {
+    if (uploadedFilePath && fs.existsSync(uploadedFilePath)) {
+      fs.unlinkSync(uploadedFilePath);
+    }
+  }
+});
+
+test('School Live Recording Vault Quota, Auto-Eviction, Auto-Expiry & Manual Delete', async () => {
+  const tid = 'tenant-recording-quota-test';
+  const chunkA = Buffer.alloc(600 * 1024, 0x41); // ~600 KB
+  const chunkB = Buffer.alloc(600 * 1024, 0x42); // ~600 KB (together 1.2 MB > 1 MB quota)
+  const chunkHuge = Buffer.alloc(1100 * 1024, 0x43); // ~1.1 MB > 1 MB single file quota
+  const createdIds = [];
+
+  const cleanupDiskForId = (id) => {
+    const p = path.resolve(process.cwd(), 'backend/school_business/recordings_vault', `${id}.webm`);
+    if (fs.existsSync(p)) fs.unlinkSync(p);
+  };
+
+  try {
+    // 0. Fresh tenant default policy enforces 1-day (24-hour) video auto-expiry
+    const defaultPolicyRes = await fetch(`${baseUrl}/api/school/live-classes/policy`, {
+      headers: { 'x-tenant-id': tid, 'x-user-role': 'owner', 'x-user-name': 'Owner Quota' }
+    });
+    assert.equal(defaultPolicyRes.status, 200);
+    const defaultPolicy = (await defaultPolicyRes.json()).policy;
+    assert.equal(defaultPolicy.recordingVault.retentionDays, 1);
+
+    // 1. Owner configures 1 MB quota, 24h (1-day) retention, autoUpload paused, autoEvict OFF
+    const policyPutRes = await fetch(`${baseUrl}/api/school/live-classes/policy`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'x-tenant-id': tid, 'x-user-role': 'owner', 'x-user-name': 'Owner Quota' },
+      body: JSON.stringify({
+        recordingVault: {
+          autoUploadToServer: false,
+          retentionDays: 1,
+          maxStorageQuotaMb: 1,
+          autoEvictOldestWhenFull: false
+        }
+      })
+    });
+    assert.equal(policyPutRes.status, 200);
+    const savedPolicy = (await policyPutRes.json()).policy;
+    assert.equal(savedPolicy.recordingVault.autoUploadToServer, false);
+    assert.equal(savedPolicy.recordingVault.retentionDays, 1);
+    assert.equal(savedPolicy.recordingVault.maxStorageQuotaMb, 1);
+    assert.equal(savedPolicy.recordingVault.autoEvictOldestWhenFull, false);
+
+    // 2. Upload single file larger than total quota -> 413 FILE_EXCEEDS_QUOTA
+    const tooLargeRes = await fetch(`${baseUrl}/api/school/live-classes/recordings/upload?title=OversizeLecture`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'video/webm', 'x-tenant-id': tid, 'x-user-role': 'teacher', 'x-user-id': 'TCH-Q1', 'x-user-name': 'Teacher A' },
+      body: chunkHuge
+    });
+    assert.equal(tooLargeRes.status, 413);
+    assert.equal((await tooLargeRes.json()).error, 'FILE_EXCEEDS_QUOTA');
+
+    // 3. Upload first ~600 KB recording -> succeeds (201) with expiresAt stamped (~24 hours) & storageSummary updated
+    const beforeUploadMs = Date.now();
+    const up1Res = await fetch(`${baseUrl}/api/school/live-classes/recordings/upload?title=LectureOne`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'video/webm', 'x-tenant-id': tid, 'x-user-role': 'teacher', 'x-user-id': 'TCH-Q1', 'x-user-name': 'Teacher A' },
+      body: chunkA
+    });
+    assert.equal(up1Res.status, 201);
+    const up1 = await up1Res.json();
+    createdIds.push(up1.recording.id);
+    assert.ok(up1.recording.expiresAt);
+    const expiryDeltaMs = Date.parse(up1.recording.expiresAt) - beforeUploadMs;
+    assert.ok(expiryDeltaMs > 23 * 3600000 && expiryDeltaMs <= 25 * 3600000);
+    assert.equal(up1.storageSummary.usedBytes, chunkA.length);
+    assert.equal(up1.storageSummary.serverFilesCount, 1);
+    assert.equal(up1.storageSummary.autoUploadToServer, false);
+    assert.equal(up1.storageSummary.retentionDays, 1);
+
+    const file1Path = path.resolve(process.cwd(), 'backend/school_business/recordings_vault', `${up1.recording.id}.webm`);
+    assert.equal(fs.existsSync(file1Path), true);
+
+    // 4. With autoEvictOldestWhenFull=false, second ~600 KB upload returns 413 STORAGE_QUOTA_EXCEEDED
+    const blockedRes = await fetch(`${baseUrl}/api/school/live-classes/recordings/upload?title=LectureTwoBlocked`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'video/webm', 'x-tenant-id': tid, 'x-user-role': 'teacher', 'x-user-id': 'TCH-Q1', 'x-user-name': 'Teacher A' },
+      body: chunkB
+    });
+    assert.equal(blockedRes.status, 413);
+    assert.equal((await blockedRes.json()).error, 'STORAGE_QUOTA_EXCEEDED');
+
+    // 5. Enable autoEvictOldestWhenFull=true -> second upload automatically evicts LectureOne from disk & DB
+    const evictOnRes = await fetch(`${baseUrl}/api/school/live-classes/policy`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'x-tenant-id': tid, 'x-user-role': 'owner' },
+      body: JSON.stringify({
+        recordingVault: {
+          autoEvictOldestWhenFull: true
+        }
+      })
+    });
+    assert.equal(evictOnRes.status, 200);
+
+    const up2Res = await fetch(`${baseUrl}/api/school/live-classes/recordings/upload?title=LectureTwoEvictsOne`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'video/webm', 'x-tenant-id': tid, 'x-user-role': 'teacher', 'x-user-id': 'TCH-Q1', 'x-user-name': 'Teacher A' },
+      body: chunkB
+    });
+    assert.equal(up2Res.status, 201);
+    const up2 = await up2Res.json();
+    createdIds.push(up2.recording.id);
+    assert.equal(up2.evictedCount, 1);
+    assert.equal(up2.freedBytes, chunkA.length);
+    assert.equal(up2.storageSummary.usedBytes, chunkB.length);
+    assert.equal(up2.storageSummary.serverFilesCount, 1);
+    assert.equal(fs.existsSync(file1Path), false);
+
+    const file2Path = path.resolve(process.cwd(), 'backend/school_business/recordings_vault', `${up2.recording.id}.webm`);
+    assert.equal(fs.existsSync(file2Path), true);
+
+    // 6. RBAC on DELETE: Student and another Teacher cannot delete Teacher A's recording
+    const stuDelRes = await fetch(`${baseUrl}/api/school/live-classes/recordings/${up2.recording.id}`, {
+      method: 'DELETE',
+      headers: { 'x-tenant-id': tid, 'x-user-role': 'student', 'x-user-id': 'STU-1', 'x-user-name': 'Student X' }
+    });
+    assert.equal(stuDelRes.status, 403);
+
+    const otherTeacherDelRes = await fetch(`${baseUrl}/api/school/live-classes/recordings/${up2.recording.id}`, {
+      method: 'DELETE',
+      headers: { 'x-tenant-id': tid, 'x-user-role': 'teacher', 'x-user-id': 'TCH-Q2', 'x-user-name': 'Teacher B' }
+    });
+    assert.equal(otherTeacherDelRes.status, 403);
+
+    // Uploader Teacher CAN delete their own recording and free server disk
+    const ownDelRes = await fetch(`${baseUrl}/api/school/live-classes/recordings/${up2.recording.id}`, {
+      method: 'DELETE',
+      headers: { 'x-tenant-id': tid, 'x-user-role': 'teacher', 'x-user-id': 'TCH-Q1', 'x-user-name': 'Teacher A' }
+    });
+    assert.equal(ownDelRes.status, 200);
+    const ownDelJson = await ownDelRes.json();
+    assert.equal(ownDelJson.ok, true);
+    assert.equal(ownDelJson.freedBytes, chunkB.length);
+    assert.equal(ownDelJson.storageSummary.usedBytes, 0);
+    assert.equal(fs.existsSync(file2Path), false);
+
+    // 7. Archive + manual cleanup (`purge_archived`) removes archived file & row
+    const up3Res = await fetch(`${baseUrl}/api/school/live-classes/recordings/upload?title=ArchivedLecture`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'video/webm', 'x-tenant-id': tid, 'x-user-role': 'owner', 'x-user-name': 'Owner Quota' },
+      body: chunkA
+    });
+    assert.equal(up3Res.status, 201);
+    const up3 = await up3Res.json();
+    createdIds.push(up3.recording.id);
+
+    const archivePatchRes = await fetch(`${baseUrl}/api/school/live-classes/recordings/${up3.recording.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-tenant-id': tid, 'x-user-role': 'owner' },
+      body: JSON.stringify({ approvalStatus: 'archived' })
+    });
+    assert.equal(archivePatchRes.status, 200);
+
+    const cleanupRes = await fetch(`${baseUrl}/api/school/live-classes/recordings/cleanup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-tenant-id': tid, 'x-user-role': 'owner' },
+      body: JSON.stringify({ mode: 'purge_archived' })
+    });
+    assert.equal(cleanupRes.status, 200);
+    const cleanupJson = await cleanupRes.json();
+    assert.equal(cleanupJson.purgedCount, 1);
+    assert.equal(cleanupJson.freedBytes, chunkA.length);
+    assert.equal(cleanupJson.storageSummary.usedBytes, 0);
+    assert.equal(fs.existsSync(path.resolve(process.cwd(), 'backend/school_business/recordings_vault', `${up3.recording.id}.webm`)), false);
+  } finally {
+    for (const id of createdIds) {
+      cleanupDiskForId(id);
+    }
+  }
+});
+

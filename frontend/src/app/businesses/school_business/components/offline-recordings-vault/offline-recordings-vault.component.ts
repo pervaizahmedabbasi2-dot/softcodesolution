@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, inject, input, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import {
@@ -33,30 +33,32 @@ import { UltraFastDownloadService } from '../../services/ultra-fast-download.ser
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
-            <span>Live:</span>
-            <select
-              [value]="liveService.streamQuality()"
-              (change)="onStreamQualityChange($event)"
-              class="bg-transparent text-slate-900 font-black cursor-pointer focus:outline-none"
-            >
-              @for (opt of qualityOptions; track opt.value) {
-                <option [value]="opt.value">{{ opt.label }}</option>
-              }
-            </select>
-          </label>
-          <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
-            <span>Save / Download:</span>
-            <select
-              [value]="liveService.downloadQuality()"
-              (change)="onDownloadQualityChange($event)"
-              class="bg-transparent text-slate-900 font-black cursor-pointer focus:outline-none"
-            >
-              @for (opt of qualityOptions; track opt.value) {
-                <option [value]="opt.value">{{ opt.label }}</option>
-              }
-            </select>
-          </label>
+          @if (showQualityControls()) {
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
+              <span>Live:</span>
+              <select
+                [value]="liveService.streamQuality()"
+                (change)="onStreamQualityChange($event)"
+                class="bg-transparent text-slate-900 font-black cursor-pointer focus:outline-none"
+              >
+                @for (opt of qualityOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
+              <span>Save / Download:</span>
+              <select
+                [value]="liveService.downloadQuality()"
+                (change)="onDownloadQualityChange($event)"
+                class="bg-transparent text-slate-900 font-black cursor-pointer focus:outline-none"
+              >
+                @for (opt of qualityOptions; track opt.value) {
+                  <option [value]="opt.value">{{ opt.label }}</option>
+                }
+              </select>
+            </label>
+          }
           <button
             type="button"
             (click)="offlineService.loadAll()"
@@ -199,6 +201,7 @@ export class OfflineRecordingsVaultComponent implements OnDestroy {
   readonly fastDownload = inject(UltraFastDownloadService);
   readonly qualityOptions = LIVE_QUALITY_OPTIONS;
 
+  readonly showQualityControls = input<boolean>(true);
   readonly activePlayerUrl = signal<string>('');
   readonly activePlayerTitle = signal<string>('');
 
