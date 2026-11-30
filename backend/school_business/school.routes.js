@@ -569,9 +569,124 @@ export function getDefaultSchoolPaymentGateways(tenantId = 'tenant-root-platform
       instructions: 'Pay cash directly at School Accountant or Principal Fee Desk and collect stamped official receipt.',
       allowedPortals: ['owner', 'principal', 'accountant'],
       customFields: [],
+      regionScope: 'GLOBAL',
+      currency: 'PKR',
+      taxRate: 0,
       isEnabled: true,
       isDefault: false,
       sortOrder: 80
+    },
+    {
+      id: `PGW-${safeTid}-stripe`,
+      providerKey: 'stripe',
+      displayName: 'Stripe · Cards, Apple Pay & Google Pay',
+      category: 'card_gateway',
+      accountTitle: 'SoftCode International School',
+      accountNumber: 'acct_live_intl_01',
+      iban: '',
+      raastId: '',
+      bankName: 'Stripe Connect Global',
+      branchCode: 'US-EU-UK',
+      tillId: '',
+      billerCode: '',
+      merchantId: 'pk_live_school_stripe',
+      webhookUrl: '',
+      feeType: 'percent',
+      feeValue: 2.9,
+      verificationMode: 'auto_instant',
+      instructions: 'Pay securely using Visa, MasterCard, American Express, Apple Pay, or Google Pay (USD / EUR / GBP / AED).',
+      allowedPortals: ['owner', 'principal', 'accountant', 'student', 'parent'],
+      customFields: [{ label: 'Supported Rails', value: 'Visa / Mastercard / Apple Pay / Google Pay' }],
+      regionScope: 'INTL',
+      currency: 'USD',
+      taxRate: 0,
+      isEnabled: true,
+      isDefault: false,
+      sortOrder: 90
+    },
+    {
+      id: `PGW-${safeTid}-paypal`,
+      providerKey: 'paypal',
+      displayName: 'PayPal Checkout & PayLater',
+      category: 'card_gateway',
+      accountTitle: 'billing@softcodeschool.edu',
+      accountNumber: 'PAYPAL-MERCHANT-01',
+      iban: '',
+      raastId: '',
+      bankName: 'PayPal Commerce Platform',
+      branchCode: 'INTL',
+      tillId: '',
+      billerCode: '',
+      merchantId: 'PP-EDU-9912',
+      webhookUrl: '',
+      feeType: 'percent',
+      feeValue: 2.5,
+      verificationMode: 'auto_instant',
+      instructions: 'Instant tuition checkout via PayPal balance, Venmo (US), or Pay in 4 / PayLater.',
+      allowedPortals: ['owner', 'principal', 'accountant', 'student', 'parent'],
+      customFields: [{ label: 'Buyer Protection', value: 'Verified Education Merchant' }],
+      regionScope: 'INTL',
+      currency: 'USD',
+      taxRate: 0,
+      isEnabled: true,
+      isDefault: false,
+      sortOrder: 100
+    },
+    {
+      id: `PGW-${safeTid}-ach_sepa`,
+      providerKey: 'ach_sepa',
+      displayName: 'ACH / SEPA Bank Direct Debit',
+      category: 'bank_challan',
+      accountTitle: 'SoftCode Education Trust',
+      accountNumber: 'ACH-021000021',
+      iban: 'DE89370400440532013000',
+      raastId: '',
+      bankName: 'JPMorgan Chase / Deutsche SEPA Rail',
+      branchCode: '021000021',
+      tillId: '',
+      billerCode: '',
+      merchantId: 'ACH-SEPA-01',
+      webhookUrl: '',
+      feeType: 'none',
+      feeValue: 0,
+      verificationMode: 'slip_review',
+      instructions: 'Zero-surcharge direct bank transfer via US ACH Routing # or European SEPA IBAN. Enter confirmation reference below.',
+      allowedPortals: ['owner', 'principal', 'accountant', 'student', 'parent'],
+      customFields: [{ label: 'Routing / BIC', value: 'ABA 021000021 · BIC COBADEFFXXX' }],
+      regionScope: 'INTL',
+      currency: 'EUR',
+      taxRate: 0,
+      isEnabled: true,
+      isDefault: false,
+      sortOrder: 110
+    },
+    {
+      id: `PGW-${safeTid}-swift_wire`,
+      providerKey: 'swift_wire',
+      displayName: 'SWIFT / International Wire & Mada IBAN',
+      category: 'bank_challan',
+      accountTitle: 'SoftCode International Academy',
+      accountNumber: 'WIRE-INTL-882019',
+      iban: 'GB29NWBK60161331926819',
+      raastId: '',
+      bankName: 'NatWest / Emirates NBD / Al Rajhi Global',
+      branchCode: 'NWBKGB2L',
+      tillId: '',
+      billerCode: '',
+      merchantId: 'SWIFT-WIRE-01',
+      webhookUrl: '',
+      feeType: 'none',
+      feeValue: 0,
+      verificationMode: 'slip_review',
+      instructions: 'Send international SWIFT wire, UK Faster Payments, or GCC IBAN transfer and attach wire confirmation reference.',
+      allowedPortals: ['owner', 'principal', 'accountant', 'student', 'parent'],
+      customFields: [{ label: 'SWIFT / BIC', value: 'NWBKGB2LXXX' }],
+      regionScope: 'INTL',
+      currency: 'GBP',
+      taxRate: 0,
+      isEnabled: true,
+      isDefault: false,
+      sortOrder: 120
     }
   ];
 }
@@ -655,6 +770,19 @@ function ensureColumnMigrations(sqliteDb) {
   safeAddCol('local_school_staff', 'fingerprint_enrolled', 'INTEGER DEFAULT 0');
   safeAddCol('local_school_principals', 'fingerprint_enrolled', 'INTEGER DEFAULT 0');
   safeAddCol('local_school_payment_transactions', 'proof_screenshot', "TEXT DEFAULT ''");
+  safeAddCol('local_school_payment_gateways', 'region_scope', "TEXT DEFAULT 'PK'");
+  safeAddCol('local_school_payment_gateways', 'currency', "TEXT DEFAULT 'PKR'");
+  safeAddCol('local_school_payment_gateways', 'tax_rate', 'REAL DEFAULT 0');
+
+  try {
+    sqliteDb.exec(`
+      CREATE TABLE IF NOT EXISTS local_school_compliance_profiles (
+        tenant_id TEXT PRIMARY KEY,
+        profile_json TEXT NOT NULL,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+  } catch {}
 
   const teacherCols = [
     ['tenant_id', "TEXT DEFAULT 'tenant-root-platform'"],
@@ -7234,26 +7362,43 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     if (!sqliteDb) return;
     try {
       const cnt = Number(sqliteDb.prepare('SELECT COUNT(*) AS cnt FROM local_school_payment_gateways WHERE tenant_id = ?').get(tid)?.cnt || 0);
+      const defaults = getDefaultSchoolPaymentGateways(tid);
+      const now = new Date().toISOString();
+      const stmt = sqliteDb.prepare(`
+        INSERT OR IGNORE INTO local_school_payment_gateways (
+          id, tenant_id, branch_id, wing_id, provider_key, display_name, category,
+          account_title, account_number, iban, raast_id, bank_name, branch_code, till_id, biller_code,
+          merchant_id, merchant_secret_enc, integrity_salt_enc, webhook_url,
+          fee_type, fee_value, verification_mode, instructions, allowed_portals_json, custom_fields_json,
+          region_scope, currency, tax_rate, is_enabled, is_default, sort_order, is_synced, created_at, updated_at
+        ) VALUES (?, ?, 'ALL', 'ALL', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+      `);
       if (cnt === 0) {
-        const defaults = getDefaultSchoolPaymentGateways(tid);
-        const now = new Date().toISOString();
-        const stmt = sqliteDb.prepare(`
-          INSERT OR IGNORE INTO local_school_payment_gateways (
-            id, tenant_id, branch_id, wing_id, provider_key, display_name, category,
-            account_title, account_number, iban, raast_id, bank_name, branch_code, till_id, biller_code,
-            merchant_id, merchant_secret_enc, integrity_salt_enc, webhook_url,
-            fee_type, fee_value, verification_mode, instructions, allowed_portals_json, custom_fields_json,
-            is_enabled, is_default, sort_order, is_synced, created_at, updated_at
-          ) VALUES (?, ?, 'ALL', 'ALL', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
-        `);
         for (const gw of defaults) {
           stmt.run(
             gw.id, tid, gw.providerKey, gw.displayName, gw.category,
             gw.accountTitle, gw.accountNumber, gw.iban, gw.raastId, gw.bankName, gw.branchCode, gw.tillId, gw.billerCode,
             gw.merchantId, gw.webhookUrl || '', gw.feeType, Number(gw.feeValue || 0), gw.verificationMode,
             gw.instructions, JSON.stringify(gw.allowedPortals || []), JSON.stringify(gw.customFields || []),
+            gw.regionScope || 'PK', gw.currency || 'PKR', Number(gw.taxRate || 0),
             gw.isEnabled ? 1 : 0, gw.isDefault ? 1 : 0, Number(gw.sortOrder || 10), now, now
           );
+        }
+      } else {
+        const existingKeys = new Set(
+          sqliteDb.prepare('SELECT provider_key FROM local_school_payment_gateways WHERE tenant_id = ?').all(tid).map((r) => String(r.provider_key || ''))
+        );
+        for (const gw of defaults.filter((d) => d.regionScope === 'INTL')) {
+          if (!existingKeys.has(gw.providerKey)) {
+            stmt.run(
+              gw.id, tid, gw.providerKey, gw.displayName, gw.category,
+              gw.accountTitle, gw.accountNumber, gw.iban, gw.raastId, gw.bankName, gw.branchCode, gw.tillId, gw.billerCode,
+              gw.merchantId, gw.webhookUrl || '', gw.feeType, Number(gw.feeValue || 0), gw.verificationMode,
+              gw.instructions, JSON.stringify(gw.allowedPortals || []), JSON.stringify(gw.customFields || []),
+              gw.regionScope || 'INTL', gw.currency || 'USD', Number(gw.taxRate || 0),
+              gw.isEnabled ? 1 : 0, 0, Number(gw.sortOrder || 90), now, now
+            );
+          }
         }
       }
       const settingsRow = sqliteDb.prepare('SELECT tenant_id FROM local_school_gateway_settings WHERE tenant_id = ?').get(tid);
@@ -7328,6 +7473,9 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       instructions: r.instructions || '',
       allowedPortals,
       customFields,
+      regionScope: r.region_scope || (['stripe', 'paypal', 'ach_sepa', 'swift_wire'].includes(String(r.provider_key || '')) ? 'INTL' : (r.provider_key === 'cash_counter' ? 'GLOBAL' : 'PK')),
+      currency: r.currency || 'PKR',
+      taxRate: Number(r.tax_rate || 0),
       isEnabled: r.is_enabled !== 0,
       isDefault: r.is_default === 1,
       sortOrder: Number(r.sort_order || 10),
@@ -7608,14 +7756,18 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     const secretEnc = b.merchantSecret ? enc(tid, String(b.merchantSecret).trim()) : '';
     const saltEnc = b.integritySalt ? enc(tid, String(b.integritySalt).trim()) : '';
 
+    const regionScope = String(b.regionScope || 'GLOBAL').trim().toUpperCase();
+    const gwCurrency = String(b.currency || (regionScope === 'PK' ? 'PKR' : 'USD')).trim().toUpperCase().slice(0, 8);
+    const taxRate = Math.max(0, Number(b.taxRate || 0));
+
     sqliteDb.prepare(`
       INSERT INTO local_school_payment_gateways (
         id, tenant_id, branch_id, wing_id, provider_key, display_name, category,
         account_title, account_number, iban, raast_id, bank_name, branch_code, till_id, biller_code,
         merchant_id, merchant_secret_enc, integrity_salt_enc, webhook_url,
         fee_type, fee_value, verification_mode, instructions, allowed_portals_json, custom_fields_json,
-        is_enabled, is_default, sort_order, is_synced, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+        region_scope, currency, tax_rate, is_enabled, is_default, sort_order, is_synced, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
     `).run(
       id, tid, branchId, wingId, providerKey, displayName, String(b.category || 'custom'),
       String(b.accountTitle || ''), String(b.accountNumber || ''), String(b.iban || ''), String(b.raastId || ''),
@@ -7623,6 +7775,7 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       String(b.merchantId || ''), secretEnc, saltEnc, urlCheck.value,
       feeType, feeValue, verificationMode, String(b.instructions || ''),
       JSON.stringify(allowedPortals), JSON.stringify(customFields),
+      regionScope, gwCurrency, taxRate,
       isEnabled ? 1 : 0, isDefault ? 1 : 0, Number(b.sortOrder || 90), now, now
     );
 
@@ -7701,6 +7854,10 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       ? JSON.stringify(b.customFields.filter((f) => f && String(f.label || '').trim()).map((f) => ({ label: String(f.label).trim(), value: String(f.value || '').trim() })))
       : existing.custom_fields_json;
 
+    const regionScope = b.regionScope !== undefined ? String(b.regionScope).trim().toUpperCase() : (existing.region_scope || 'PK');
+    const gwCurrency = b.currency !== undefined ? String(b.currency).trim().toUpperCase().slice(0, 8) : (existing.currency || 'PKR');
+    const taxRate = b.taxRate !== undefined ? Math.max(0, Number(b.taxRate || 0)) : Number(existing.tax_rate || 0);
+
     const now = new Date().toISOString();
     sqliteDb.prepare(`
       UPDATE local_school_payment_gateways
@@ -7709,7 +7866,8 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
           branch_code = ?, till_id = ?, biller_code = ?, merchant_id = ?,
           merchant_secret_enc = ?, integrity_salt_enc = ?, webhook_url = ?,
           fee_type = ?, fee_value = ?, verification_mode = ?, instructions = ?,
-          allowed_portals_json = ?, custom_fields_json = ?, is_enabled = ?, is_default = ?, sort_order = ?,
+          allowed_portals_json = ?, custom_fields_json = ?, region_scope = ?, currency = ?, tax_rate = ?,
+          is_enabled = ?, is_default = ?, sort_order = ?,
           is_synced = 0, updated_at = ?
       WHERE id = ? AND tenant_id = ?
     `).run(
@@ -7736,6 +7894,9 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       b.instructions !== undefined ? String(b.instructions) : (existing.instructions || ''),
       allowedPortals,
       customFields,
+      regionScope,
+      gwCurrency,
+      taxRate,
       b.isEnabled !== undefined ? (b.isEnabled ? 1 : 0) : existing.is_enabled,
       isDefault ? 1 : 0,
       b.sortOrder !== undefined ? Number(b.sortOrder) : existing.sort_order,
@@ -11843,6 +12004,158 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
 
   router.head('/live-classes/stream-download', handleStreamDownload);
   router.get('/live-classes/stream-download', handleStreamDownload);
+
+  // =========================================================================
+  // INTERNATIONAL COMPLIANCE (GDPR / FERPA / COPPA), BIOMETRIC CONSENT & SSO
+  // =========================================================================
+  const defaultComplianceProfile = () => ({
+    requireBiometricConsentInIntl: true,
+    allowFaceBiometrics: true,
+    allowFingerprintBiometrics: true,
+    ferpaDirectoryOptOutEnabled: true,
+    gdprRetentionDays: 1825,
+    academicScale: 'AUTO',
+    ssoProviders: {
+      googleWorkspace: { enabled: false, domain: '', clientId: '' },
+      microsoftEntra: { enabled: false, tenantDomain: '', clientId: '' },
+      samlClever: { enabled: false, entityId: '', ssoUrl: '' }
+    },
+    studentConsents: {}
+  });
+
+  const loadComplianceProfile = (tid) => {
+    const def = defaultComplianceProfile();
+    if (!sqliteDb) return def;
+    try {
+      const row = sqliteDb.prepare('SELECT profile_json FROM local_school_compliance_profiles WHERE tenant_id = ?').get(tid);
+      if (row && row.profile_json) {
+        const parsed = JSON.parse(row.profile_json);
+        return {
+          ...def,
+          ...(parsed || {}),
+          ssoProviders: { ...def.ssoProviders, ...(parsed?.ssoProviders || {}) },
+          studentConsents: { ...(parsed?.studentConsents || {}) }
+        };
+      }
+    } catch {}
+    return def;
+  };
+
+  router.get('/compliance-profile', (req, res) => {
+    const tid = resolveTenantId(req);
+    const profile = loadComplianceProfile(tid);
+    res.json({ ok: true, tenantId: tid, profile });
+  });
+
+  router.put('/compliance-profile', requireOwnerRole, (req, res) => {
+    const tid = resolveTenantId(req);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const current = loadComplianceProfile(tid);
+    const b = req.body || {};
+    const next = {
+      ...current,
+      requireBiometricConsentInIntl: b.requireBiometricConsentInIntl !== undefined ? Boolean(b.requireBiometricConsentInIntl) : current.requireBiometricConsentInIntl,
+      allowFaceBiometrics: b.allowFaceBiometrics !== undefined ? Boolean(b.allowFaceBiometrics) : current.allowFaceBiometrics,
+      allowFingerprintBiometrics: b.allowFingerprintBiometrics !== undefined ? Boolean(b.allowFingerprintBiometrics) : current.allowFingerprintBiometrics,
+      ferpaDirectoryOptOutEnabled: b.ferpaDirectoryOptOutEnabled !== undefined ? Boolean(b.ferpaDirectoryOptOutEnabled) : current.ferpaDirectoryOptOutEnabled,
+      gdprRetentionDays: Math.max(30, Number(b.gdprRetentionDays || current.gdprRetentionDays || 1825)),
+      academicScale: String(b.academicScale || current.academicScale || 'AUTO'),
+      ssoProviders: b.ssoProviders ? { ...current.ssoProviders, ...b.ssoProviders } : current.ssoProviders
+    };
+    const now = new Date().toISOString();
+    sqliteDb.prepare(`
+      INSERT INTO local_school_compliance_profiles (tenant_id, profile_json, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(tenant_id) DO UPDATE SET profile_json = excluded.profile_json, updated_at = excluded.updated_at
+    `).run(tid, JSON.stringify(next), now);
+    recordAudit(tid, {
+      operatorName: String(req.headers['x-user-name'] || 'School Owner'),
+      operatorRole: 'School Owner',
+      actionType: 'Compliance Update',
+      category: 'Compliance',
+      entityId: `COMP-${tid}`,
+      entityDescription: 'Updated International GDPR/FERPA & SSO Compliance Settings',
+      severity: 'Authorized Override'
+    });
+    res.json({ ok: true, profile: next });
+  });
+
+  router.post('/compliance-consent', (req, res) => {
+    const tid = resolveTenantId(req);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const b = req.body || {};
+    const studentId = String(b.studentId || '').trim();
+    if (!studentId) return res.status(400).json({ ok: false, message: 'studentId is required.' });
+    const current = loadComplianceProfile(tid);
+    const now = new Date().toISOString();
+    current.studentConsents = current.studentConsents || {};
+    current.studentConsents[studentId] = {
+      biometricGranted: Boolean(b.biometricGranted),
+      directoryOptOut: Boolean(b.directoryOptOut),
+      guardianSignedBy: String(b.guardianSignedBy || 'Guardian / Parent').trim(),
+      updatedAt: now
+    };
+    sqliteDb.prepare(`
+      INSERT INTO local_school_compliance_profiles (tenant_id, profile_json, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(tenant_id) DO UPDATE SET profile_json = excluded.profile_json, updated_at = excluded.updated_at
+    `).run(tid, JSON.stringify(current), now);
+    recordAudit(tid, {
+      operatorName: String(req.headers['x-user-name'] || 'Compliance Officer'),
+      operatorRole: resolveUserRole(req) || 'owner',
+      actionType: 'Privacy Consent Update',
+      category: 'Compliance',
+      entityId: studentId,
+      entityDescription: `Updated biometric/FERPA consent for student ${studentId} (Biometric=${Boolean(b.biometricGranted)})`,
+      severity: 'Normal Audit'
+    });
+    res.json({ ok: true, consent: current.studentConsents[studentId], profile: current });
+  });
+
+  router.get('/dsar-export/:studentId', (req, res) => {
+    const tid = resolveTenantId(req);
+    const studentId = String(req.params.studentId || '').trim();
+    if (!studentId) return res.status(400).json({ ok: false, message: 'studentId is required.' });
+    const profile = loadComplianceProfile(tid);
+
+    let student = null;
+    let fees = [];
+    let transactions = [];
+    let attendance = [];
+
+    if (sqliteDb) {
+      try {
+        const sRow = sqliteDb.prepare('SELECT * FROM local_school_students WHERE tenant_id = ? AND (id = ? OR roll_no = ?) LIMIT 1').get(tid, studentId, studentId);
+        if (sRow) student = mapStudentRow(sRow, tid);
+        fees = sqliteDb.prepare('SELECT id, challan_no, title, amount, paid_amount, status, month, paid_date, created_at FROM local_school_fees WHERE tenant_id = ? AND student_id = ? ORDER BY created_at DESC LIMIT 100').all(tid, studentId);
+        transactions = sqliteDb.prepare('SELECT id, txn_ref, challan_no, gateway_name, base_amount, gateway_fee, total_amount, currency, status, created_at FROM local_school_payment_transactions WHERE tenant_id = ? AND student_id = ? ORDER BY created_at DESC LIMIT 100').all(tid, studentId);
+        attendance = sqliteDb.prepare('SELECT id, date, status, check_in_time, gate_name, punch_type, verified_by FROM local_school_attendance WHERE tenant_id = ? AND student_id = ? ORDER BY date DESC LIMIT 120').all(tid, studentId);
+      } catch {}
+    }
+
+    recordAudit(tid, {
+      operatorName: String(req.headers['x-user-name'] || 'Data Protection Officer'),
+      operatorRole: resolveUserRole(req) || 'owner',
+      actionType: 'DSAR Data Export',
+      category: 'Compliance',
+      entityId: studentId,
+      entityDescription: `Generated GDPR / FERPA DSAR package for ${studentId}`,
+      severity: 'Authorized Override'
+    });
+
+    res.json({
+      ok: true,
+      exportedAt: new Date().toISOString(),
+      standard: 'GDPR Art. 15 & US FERPA Subject Access Package',
+      tenantId: tid,
+      studentId,
+      consentRecord: profile.studentConsents?.[studentId] || null,
+      studentProfile: student,
+      feeLedger: fees,
+      paymentTransactions: transactions,
+      attendanceHistory: attendance
+    });
+  });
 
   return router;
 }

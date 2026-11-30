@@ -2368,17 +2368,17 @@ test('School Business Payment Gateways: PK native auto-seed, Owner-only governan
     'x-user-name': 'Other School Owner'
   };
 
-  // 1. Auto-seed 8 Native Pakistan Payment Gateways + default settings on first GET
+  // 1. Auto-seed 8 Native Pakistan + 4 International Payment Gateways + default settings on first GET
     const seedRes = await fetch(`${baseUrl}/api/school/payment-gateways`, { headers: ownerHeaders });
     assert.equal(seedRes.status, 200);
     const seedJson = await seedRes.json();
     assert.equal(seedJson.ok, true);
-    assert.equal(seedJson.gateways.length, 8);
+    assert.equal(seedJson.gateways.length, 12);
     assert.equal(seedJson.settings.currency, 'PKR');
 
     const keys = seedJson.gateways.map((g) => g.providerKey);
-    for (const expectedKey of ['raast', 'jazzcash', 'easypaisa', 'onebill', 'meezan_bank', 'hbl_bank', 'sadapay_nayapay', 'cash_counter']) {
-      assert.ok(keys.includes(expectedKey), `Missing seeded PK gateway: ${expectedKey}`);
+    for (const expectedKey of ['raast', 'jazzcash', 'easypaisa', 'onebill', 'meezan_bank', 'hbl_bank', 'sadapay_nayapay', 'cash_counter', 'stripe', 'paypal', 'ach_sepa', 'swift_wire']) {
+      assert.ok(keys.includes(expectedKey), `Missing seeded gateway: ${expectedKey}`);
     }
 
     const jazzCashGw = seedJson.gateways.find((g) => g.providerKey === 'jazzcash');
@@ -2983,6 +2983,104 @@ test('School Business Hardware: Barcode Lookup (Challan / Student ID / Txn Ref) 
   assert.equal(empAttJson.record.memberCategory, 'staff');
   assert.equal(empAttJson.record.verificationMode, 'barcode_scanner');
 });
+
+test('School International Compliance Profile: Owner governance, student biometric consent, FERPA opt-out & GDPR DSAR export', async () => {
+  const tenantId = `school-comp-${Date.now()}`;
+  const ownerHeaders = {
+    'Content-Type': 'application/json',
+    'x-tenant-id': tenantId,
+    'x-user-role': 'owner',
+    'x-user-name': 'International School Owner'
+  };
+  const teacherHeaders = {
+    'Content-Type': 'application/json',
+    'x-tenant-id': tenantId,
+    'x-user-role': 'teacher',
+    'x-user-name': 'Ms. Sarah Adams'
+  };
+
+  // 1. Default compliance profile on first GET
+  const getDefault = await fetch(`${baseUrl}/api/school/compliance-profile`, { headers: ownerHeaders });
+  assert.equal(getDefault.status, 200);
+  const defaultJson = await getDefault.json();
+  assert.equal(defaultJson.ok, true);
+  assert.equal(defaultJson.profile.requireBiometricConsentInIntl, true);
+  assert.equal(defaultJson.profile.academicScale, 'AUTO');
+
+  // 2. Non-owner CANNOT overwrite compliance profile
+  const denyPut = await fetch(`${baseUrl}/api/school/compliance-profile`, {
+    method: 'PUT',
+    headers: teacherHeaders,
+    body: JSON.stringify({ academicScale: 'US_GPA', requireBiometricConsentInIntl: false })
+  });
+  assert.equal(denyPut.status, 403);
+
+  // 3. Owner configures US FERPA + Biometric Consent + Google Workspace SSO
+  const putRes = await fetch(`${baseUrl}/api/school/compliance-profile`, {
+    method: 'PUT',
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      requireBiometricConsentInIntl: true,
+      allowFaceBiometrics: true,
+      allowFingerprintBiometrics: false,
+      ferpaDirectoryOptOutEnabled: true,
+      gdprRetentionDays: 2555,
+      academicScale: 'US_GPA',
+      ssoProviders: {
+        googleWorkspace: { enabled: true, domain: 'oakridge.edu' }
+      }
+    })
+  });
+  assert.equal(putRes.status, 200);
+  const savedProfile = (await putRes.json()).profile;
+  assert.equal(savedProfile.academicScale, 'US_GPA');
+  assert.equal(savedProfile.allowFingerprintBiometrics, false);
+  assert.equal(savedProfile.gdprRetentionDays, 2555);
+  assert.equal(savedProfile.ssoProviders.googleWorkspace.enabled, true);
+  assert.equal(savedProfile.ssoProviders.googleWorkspace.domain, 'oakridge.edu');
+
+  // 4. Create student, record guardian biometric consent, and export GDPR/FERPA DSAR bundle
+  const stuRes = await fetch(`${baseUrl}/api/school/students`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      fullName: 'Liam Carter',
+      rollNumber: 'US-1042',
+      grade: 'Grade 10-A',
+      guardianName: 'Emily Carter',
+      guardianPhone: '+1-415-555-0199',
+      monthlyTuition: 120000,
+      dueBakaya: 0
+    })
+  });
+  assert.equal(stuRes.status, 201);
+  const student = (await stuRes.json()).student;
+
+  const consentRes = await fetch(`${baseUrl}/api/school/compliance-consent`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      studentId: student.id,
+      biometricGranted: true,
+      directoryOptOut: true,
+      guardianSignedBy: 'Emily Carter'
+    })
+  });
+  assert.equal(consentRes.status, 200);
+  const consentJson = await consentRes.json();
+  assert.equal(consentJson.ok, true);
+  assert.equal(consentJson.consent.biometricGranted, true);
+  assert.equal(consentJson.consent.directoryOptOut, true);
+  assert.equal(consentJson.consent.guardianSignedBy, 'Emily Carter');
+
+  const dsarRes = await fetch(`${baseUrl}/api/school/dsar-export/${encodeURIComponent(student.id)}`, { headers: ownerHeaders });
+  assert.equal(dsarRes.status, 200);
+  const dsarJson = await dsarRes.json();
+  assert.equal(dsarJson.ok, true);
+  assert.equal(dsarJson.studentProfile.fullName, 'Liam Carter');
+  assert.equal(dsarJson.consentRecord.biometricGranted, true);
+});
+
 
 
 

@@ -1699,6 +1699,51 @@ export class BackendService {
     } catch { return { ok: false }; }
   }
 
+  // --- INTERNATIONAL COMPLIANCE (GDPR / FERPA), BIOMETRIC CONSENT & DSAR EXPORT ---
+  async getSchoolComplianceProfile() {
+    try {
+      const res = await fetch('/api/school/compliance-profile', {
+        headers: this.getSchoolHeaders(false),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false, profile: null }));
+    } catch { return { ok: false, profile: null }; }
+  }
+
+  async saveSchoolComplianceProfile(payload: any) {
+    try {
+      const res = await fetch('/api/school/compliance-profile', {
+        method: 'PUT',
+        headers: this.getSchoolHeaders(),
+        body: JSON.stringify(payload),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false }));
+    } catch { return { ok: false }; }
+  }
+
+  async updateSchoolStudentConsent(payload: { studentId: string; biometricGranted: boolean; directoryOptOut?: boolean; guardianSignedBy?: string }) {
+    try {
+      const res = await fetch('/api/school/compliance-consent', {
+        method: 'POST',
+        headers: this.getSchoolHeaders(),
+        body: JSON.stringify(payload),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false }));
+    } catch { return { ok: false }; }
+  }
+
+  async getSchoolDsarExport(studentId: string) {
+    try {
+      const res = await fetch(`/api/school/dsar-export/${encodeURIComponent(studentId)}`, {
+        headers: this.getSchoolHeaders(false),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false }));
+    } catch { return { ok: false }; }
+  }
+
   async lookupSchoolBarcode(code: string, branchId?: string, wingId?: string) {
     try {
       const q = this.buildSchoolScopeQuery(branchId, wingId, { code: String(code || '').trim() });

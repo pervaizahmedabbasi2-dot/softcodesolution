@@ -150,7 +150,78 @@ function getDefaultGatewaysForBusiness(businessKey) {
       instructions: 'Deposit via HBL Mobile / Konnect Agent and enter 12-digit transaction reference.',
       isEnabled: true,
       isDefault: false,
-      sortOrder: 6
+      sortOrder: 6,
+      regionScope: 'PK',
+      currency: 'PKR'
+    },
+    {
+      providerKey: 'stripe',
+      displayName: 'Stripe · Cards, Apple Pay & Google Pay',
+      category: 'card_gateway',
+      accountTitle: `${titleLabel} Global`,
+      accountNumber: 'acct_live_stripe_01',
+      iban: '',
+      raastId: '',
+      bankName: 'Stripe Connect Global',
+      branchCode: 'US-EU-UK',
+      tillId: '',
+      billerCode: '',
+      merchantId: `pk_live_${bTag.toLowerCase()}`,
+      feeType: 'percent',
+      feeValue: 2.9,
+      verificationMode: 'auto_reference',
+      instructions: 'Pay via Visa, MasterCard, Amex, Apple Pay, or Google Pay (USD / EUR / GBP / AED).',
+      isEnabled: true,
+      isDefault: false,
+      sortOrder: 7,
+      regionScope: 'INTL',
+      currency: 'USD'
+    },
+    {
+      providerKey: 'paypal',
+      displayName: 'PayPal Checkout & PayLater',
+      category: 'card_gateway',
+      accountTitle: `${titleLabel} PayPal`,
+      accountNumber: 'PAYPAL-BIZ-01',
+      iban: '',
+      raastId: '',
+      bankName: 'PayPal Commerce Platform',
+      branchCode: 'INTL',
+      tillId: '',
+      billerCode: '',
+      merchantId: `PP-${bTag}-01`,
+      feeType: 'percent',
+      feeValue: 2.5,
+      verificationMode: 'auto_reference',
+      instructions: 'Instant checkout via PayPal balance, Venmo, or PayLater.',
+      isEnabled: true,
+      isDefault: false,
+      sortOrder: 8,
+      regionScope: 'INTL',
+      currency: 'USD'
+    },
+    {
+      providerKey: 'ach_sepa',
+      displayName: 'ACH / SEPA & SWIFT Wire Transfer',
+      category: 'bank_transfer',
+      accountTitle: `${titleLabel} International A/C`,
+      accountNumber: '021000021-8812',
+      iban: 'DE89370400440532013000',
+      raastId: '',
+      bankName: 'JPMorgan / Deutsche SEPA / SWIFT',
+      branchCode: 'COBADEFFXXX',
+      tillId: '',
+      billerCode: '',
+      merchantId: `WIRE-${bTag}`,
+      feeType: 'none',
+      feeValue: 0,
+      verificationMode: 'slip_review',
+      instructions: 'Send ACH, SEPA IBAN, or SWIFT wire transfer and enter confirmation reference.',
+      isEnabled: true,
+      isDefault: false,
+      sortOrder: 9,
+      regionScope: 'INTL',
+      currency: 'EUR'
     }
   ];
 }
@@ -207,26 +278,40 @@ export function createBusinessGatewaysRouter(sqliteDb, db) {
     return { ok: true, value: normalized };
   };
 
+  const ensureColumnsMigrated = () => {
+    if (!sqliteDb) return;
+    try {
+      const cols = sqliteDb.prepare('PRAGMA table_info(local_business_payment_gateways)').all().map((c) => c.name);
+      if (!cols.includes('region_scope')) {
+        sqliteDb.exec("ALTER TABLE local_business_payment_gateways ADD COLUMN region_scope TEXT DEFAULT 'PK'");
+      }
+      if (!cols.includes('currency')) {
+        sqliteDb.exec("ALTER TABLE local_business_payment_gateways ADD COLUMN currency TEXT DEFAULT 'PKR'");
+      }
+    } catch {}
+  };
+
   const ensureSeeded = (tid, businessKey) => {
     if (!sqliteDb) return;
     try {
+      ensureColumnsMigrated();
       const cnt = Number(
         sqliteDb
           .prepare('SELECT COUNT(*) AS cnt FROM local_business_payment_gateways WHERE tenant_id = ? AND business_key = ?')
           .get(tid, businessKey)?.cnt || 0
       );
       const now = new Date().toISOString();
+      const defaults = getDefaultGatewaysForBusiness(businessKey);
+      const stmt = sqliteDb.prepare(`
+        INSERT OR IGNORE INTO local_business_payment_gateways (
+          id, tenant_id, business_key, provider_key, display_name, category,
+          account_title, account_number, iban, raast_id, bank_name, branch_code,
+          till_id, biller_code, merchant_id, merchant_secret_enc, integrity_salt_enc,
+          fee_type, fee_value, verification_mode, instructions,
+          region_scope, currency, is_enabled, is_default, sort_order, is_synced, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+      `);
       if (cnt === 0) {
-        const defaults = getDefaultGatewaysForBusiness(businessKey);
-        const stmt = sqliteDb.prepare(`
-          INSERT OR IGNORE INTO local_business_payment_gateways (
-            id, tenant_id, business_key, provider_key, display_name, category,
-            account_title, account_number, iban, raast_id, bank_name, branch_code,
-            till_id, biller_code, merchant_id, merchant_secret_enc, integrity_salt_enc,
-            fee_type, fee_value, verification_mode, instructions,
-            is_enabled, is_default, sort_order, is_synced, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
-        `);
         for (const gw of defaults) {
           const gwId = `bgw-${businessKey}-${gw.providerKey}-${crypto.createHash('md5').update(tid).digest('hex').slice(0, 6)}`;
           stmt.run(
@@ -249,12 +334,33 @@ export function createBusinessGatewaysRouter(sqliteDb, db) {
             Number(gw.feeValue || 0),
             gw.verificationMode,
             gw.instructions,
+            gw.regionScope || 'PK',
+            gw.currency || 'PKR',
             gw.isEnabled ? 1 : 0,
             gw.isDefault ? 1 : 0,
             Number(gw.sortOrder || 10),
             now,
             now
           );
+        }
+      } else {
+        const existingKeys = new Set(
+          sqliteDb
+            .prepare('SELECT provider_key FROM local_business_payment_gateways WHERE tenant_id = ? AND business_key = ?')
+            .all(tid, businessKey)
+            .map((r) => String(r.provider_key || ''))
+        );
+        for (const gw of defaults.filter((d) => d.regionScope === 'INTL')) {
+          if (!existingKeys.has(gw.providerKey)) {
+            const gwId = `bgw-${businessKey}-${gw.providerKey}-${crypto.createHash('md5').update(tid).digest('hex').slice(0, 6)}`;
+            stmt.run(
+              gwId, tid, businessKey, gw.providerKey, gw.displayName, gw.category,
+              gw.accountTitle, gw.accountNumber, gw.iban, gw.raastId, gw.bankName, gw.branchCode,
+              gw.tillId, gw.billerCode, gw.merchantId, gw.feeType, Number(gw.feeValue || 0),
+              gw.verificationMode, gw.instructions, gw.regionScope || 'INTL', gw.currency || 'USD',
+              gw.isEnabled ? 1 : 0, 0, Number(gw.sortOrder || 10), now, now
+            );
+          }
         }
       }
       const settingsId = `bset-${businessKey}-${crypto.createHash('md5').update(tid).digest('hex').slice(0, 8)}`;
@@ -310,6 +416,8 @@ export function createBusinessGatewaysRouter(sqliteDb, db) {
       feeValue: Number(r.fee_value || 0),
       verificationMode: r.verification_mode || 'slip_review',
       instructions: r.instructions || '',
+      regionScope: r.region_scope || (['stripe', 'paypal', 'ach_sepa'].includes(String(r.provider_key || '')) ? 'INTL' : 'PK'),
+      currency: r.currency || 'PKR',
       isEnabled: r.is_enabled === 1,
       isDefault: r.is_default === 1,
       sortOrder: Number(r.sort_order || 10),
@@ -397,6 +505,9 @@ export function createBusinessGatewaysRouter(sqliteDb, db) {
         .run(tid, businessKey);
     }
 
+    const regionScope = String(b.regionScope || 'GLOBAL').trim().toUpperCase();
+    const gwCurrency = String(b.currency || (regionScope === 'PK' ? 'PKR' : 'USD')).trim().toUpperCase().slice(0, 8);
+
     sqliteDb
       .prepare(`
         INSERT INTO local_business_payment_gateways (
@@ -404,8 +515,8 @@ export function createBusinessGatewaysRouter(sqliteDb, db) {
           account_title, account_number, iban, raast_id, bank_name, branch_code,
           till_id, biller_code, merchant_id, merchant_secret_enc, integrity_salt_enc,
           fee_type, fee_value, verification_mode, instructions,
-          is_enabled, is_default, sort_order, is_synced, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+          region_scope, currency, is_enabled, is_default, sort_order, is_synced, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
       `)
       .run(
         gwId,
@@ -429,6 +540,8 @@ export function createBusinessGatewaysRouter(sqliteDb, db) {
         feeValue,
         String(b.verificationMode || 'slip_review'),
         String(b.instructions || ''),
+        regionScope,
+        gwCurrency,
         b.isEnabled === false ? 0 : 1,
         b.isDefault ? 1 : 0,
         Number(b.sortOrder || 20),
@@ -467,6 +580,9 @@ export function createBusinessGatewaysRouter(sqliteDb, db) {
       : 'none';
     const feeValue = Math.max(0, Number(b.feeValue ?? existing.fee_value ?? 0));
 
+    const regionScope = b.regionScope !== undefined ? String(b.regionScope).trim().toUpperCase() : (existing.region_scope || 'PK');
+    const gwCurrency = b.currency !== undefined ? String(b.currency).trim().toUpperCase().slice(0, 8) : (existing.currency || 'PKR');
+
     sqliteDb
       .prepare(`
         UPDATE local_business_payment_gateways
@@ -474,6 +590,7 @@ export function createBusinessGatewaysRouter(sqliteDb, db) {
             raast_id = ?, bank_name = ?, branch_code = ?, till_id = ?, biller_code = ?,
             merchant_id = ?, merchant_secret_enc = ?, integrity_salt_enc = ?,
             fee_type = ?, fee_value = ?, verification_mode = ?, instructions = ?,
+            region_scope = ?, currency = ?,
             is_enabled = ?, is_default = ?, is_synced = 0, updated_at = ?
         WHERE id = ? AND tenant_id = ? AND business_key = ?
       `)
@@ -495,6 +612,8 @@ export function createBusinessGatewaysRouter(sqliteDb, db) {
         feeValue,
         String(b.verificationMode ?? existing.verification_mode ?? 'slip_review'),
         String(b.instructions ?? existing.instructions ?? ''),
+        regionScope,
+        gwCurrency,
         b.isEnabled === undefined ? existing.is_enabled : b.isEnabled ? 1 : 0,
         b.isDefault === undefined ? existing.is_default : b.isDefault ? 1 : 0,
         now,
@@ -664,7 +783,7 @@ export function createBusinessGatewaysRouter(sqliteDb, db) {
         baseAmount,
         gatewayFee,
         totalAmount,
-        settings.defaultCurrency || 'PKR',
+        String(b.currency || settings.defaultCurrency || 'PKR').slice(0, 8),
         status,
         proofReference,
         String(b.proofNotes || ''),

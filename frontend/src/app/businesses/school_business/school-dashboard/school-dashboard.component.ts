@@ -106,6 +106,10 @@ import { SchoolTableSchemaService, SchoolCustomColumn, TableColumnPositionOption
 import { StatementDataset, buildSchoolStatementA4Html } from '../utils/school-statement-print.util';
 import { PdfStudentCardEntry, downloadStudentsCardsPdf, downloadStudentsTablePdf, downloadTableCardsPdf } from '../services/school-pdf-export.util';
 import { PasskeyManagerComponent } from '../../../auth_security/passkey-manager/passkey-manager.component';
+import { CurrencyLanguageSelectorComponent } from '../../../components/currency-language-selector/currency-language-selector.component';
+import { SchoolInternationalComplianceComponent, SchoolComplianceProfileState } from '../components/school-international-compliance/school-international-compliance.component';
+import { RegionProfileService } from '../../../services/region-profile.service';
+import { LocalizationService } from '../../../services/localization.service';
 import { SchoolPrintStudioComponent } from '../components/school-print-studio/school-print-studio.component';
 import {
   QrScannerAccessPolicy,
@@ -203,6 +207,9 @@ export interface SchoolPaymentGateway {
   feeValue: number;
   verificationMode: 'slip_review' | 'auto_instant' | 'counter_cash';
   instructions: string;
+  regionScope?: string;
+  currency?: string;
+  taxRate?: number;
   allowedPortals: string[];
   customFields: Array<{ label: string; value: string }>;
   isEnabled: boolean;
@@ -1171,7 +1178,7 @@ export interface PrincipalFeeCollectionRecord {
 @Component({
   selector: 'app-school-dashboard',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, FormsModule, MatIconModule, DataTableComponent, AuditReconciliationTrendsComponent, AnalyticsDashboardComponent, SchoolAttendanceHubComponent, SchoolAttendanceAnalyticsComponent, SchoolPrintStudioComponent, SchoolQrScannerComponent, SchoolLiveStageComponent, SavedWhiteboardModalComponent, OfflineRecordingsVaultComponent, CourseTimetableComponent, SchoolTableDirective, SchoolTableColumnModalComponent, SchoolTableStatementModalComponent, SchoolCustomFormFieldsComponent, SchoolBarcodeComponent, SchoolQrCodeComponent, PasskeyManagerComponent],
+  imports: [CommonModule, LucideAngularModule, FormsModule, MatIconModule, DataTableComponent, AuditReconciliationTrendsComponent, AnalyticsDashboardComponent, SchoolAttendanceHubComponent, SchoolAttendanceAnalyticsComponent, SchoolPrintStudioComponent, SchoolQrScannerComponent, SchoolLiveStageComponent, SavedWhiteboardModalComponent, OfflineRecordingsVaultComponent, CourseTimetableComponent, SchoolTableDirective, SchoolTableColumnModalComponent, SchoolTableStatementModalComponent, SchoolCustomFormFieldsComponent, SchoolBarcodeComponent, SchoolQrCodeComponent, PasskeyManagerComponent, CurrencyLanguageSelectorComponent, SchoolInternationalComplianceComponent],
   templateUrl: './school-dashboard.component.html',
   host: {
     '(window:keydown)': 'onHardwareScannerKeydown($event)'
@@ -1253,12 +1260,48 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   readonly tableSchemaService = inject(SchoolTableSchemaService);
   readonly liveRoomService = inject(SchoolLiveRoomService);
   readonly fastDownload = inject(UltraFastDownloadService);
+  readonly regionProfile = inject(RegionProfileService);
+  readonly loc = inject(LocalizationService);
   private avatarCache = new Map<string, SafeUrl>();
   readonly Math = Math;
   icons = dashboardIcons;
 
+  complianceProfile: SchoolComplianceProfileState | null = null;
+  showAllRegionGateways: boolean = false;
+
+  get activeCurrencyCode(): string {
+    return this.regionProfile.currencyCode();
+  }
+
+  get regionTerms() {
+    return this.regionProfile.terms();
+  }
+
+  toggleShowAllRegionGateways(): void {
+    this.showAllRegionGateways = !this.showAllRegionGateways;
+    this.regionProfile.showAllRegionGateways.set(this.showAllRegionGateways);
+    this.cdr.markForCheck();
+  }
+
+  onComplianceProfileUpdated(profile: SchoolComplianceProfileState): void {
+    this.complianceProfile = profile;
+    this.cdr.markForCheck();
+  }
+
+  isStudentBiometricConsented(studentId: string): boolean {
+    if (!this.regionProfile.requiresBiometricConsent()) return true;
+    if (this.complianceProfile?.requireBiometricConsentInIntl === false) return true;
+    return Boolean(this.complianceProfile?.studentConsents?.[studentId]?.biometricGranted);
+  }
+
   constructor() {
     this.tableSchemaService.registerPersistHook(() => this.saveStateToStorage());
+    effect(() => {
+      this.regionProfile.activeRegionStandard();
+      this.loc.currentCurrencyCode();
+      this.loc.currentCountry();
+      this.cdr.markForCheck();
+    });
     effect(() => {
       const req = this.tableSchemaService.addRowRequest();
       if (req && req.tableId && this.isOwnerPortal) {
@@ -2835,8 +2878,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   formatCurrency(val: number | string | undefined | null): string {
-    const num = Number(val);
-    return (Number.isFinite(num) ? num : 0).toLocaleString();
+    return this.regionProfile.formatNumericFromPKR(val);
   }
 
   get voucherTuitionFee(): number {
@@ -4241,6 +4283,9 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     feeValue: 0,
     verificationMode: 'slip_review',
     instructions: '',
+    regionScope: 'PK',
+    currency: 'PKR',
+    taxRate: 0,
     branchId: 'ALL',
     wingId: 'ALL',
     allowedPortals: ['owner', 'principal', 'accountant', 'student', 'parent'],
@@ -12717,7 +12762,7 @@ INSTRUCTIONS:
   async loadStateFromBackend(): Promise<void> {
     try {
       await this.flushOfflineSyncQueue();
-      const [wsRes, brandingRes, stuRes, tchRes, admRes, feeRes, hwRes, hwSubRes, matRes, msgRes, lvRes, conRes, cmpRes, lpRes, subRes, audRes, recRes, pvRes, monRes, stfRes, priRes, polRes, fpRes, fgRes, attRes, _tsRes, pgGwRes, pgTxRes] = await Promise.all([
+      const [wsRes, brandingRes, stuRes, tchRes, admRes, feeRes, hwRes, hwSubRes, matRes, msgRes, lvRes, conRes, cmpRes, lpRes, subRes, audRes, recRes, pvRes, monRes, stfRes, priRes, polRes, fpRes, fgRes, attRes, _tsRes, pgGwRes, pgTxRes, compProfRes] = await Promise.all([
         this.backend.getSchoolWorkspace().catch(() => null),
         this.backend.getSchoolPrintBranding().catch(() => null),
         this.backend.getSchoolStudents().catch(() => null),
@@ -12745,8 +12790,13 @@ INSTRUCTIONS:
         this.backend.getSchoolAttendance().catch(() => null),
         this.tableSchemaService.loadFromBackend().catch(() => null),
         this.backend.getSchoolPaymentGateways(true).catch(() => null),
-        this.backend.getSchoolPaymentTransactions().catch(() => null)
+        this.backend.getSchoolPaymentTransactions().catch(() => null),
+        this.backend.getSchoolComplianceProfile().catch(() => null)
       ]);
+
+      if (compProfRes?.ok && compProfRes.profile) {
+        this.complianceProfile = compProfRes.profile;
+      }
 
       if (wsRes?.ok && wsRes.workspace && typeof wsRes.workspace === 'object') {
         const w = wsRes.workspace;
@@ -17620,7 +17670,7 @@ INSTRUCTIONS:
       if (this.effectiveWingScope !== 'ALL' && gw.wingId && gw.wingId !== 'ALL' && gw.wingId !== this.effectiveWingScope) {
         return false;
       }
-      return true;
+      return this.regionProfile.gatewayMatchesRegion(gw, this.showAllRegionGateways);
     });
   }
 
@@ -17629,9 +17679,14 @@ INSTRUCTIONS:
   }
 
   getEnabledGatewaysForPortal(portalRole: string): SchoolPaymentGateway[] {
-    return this.enabledSchoolPaymentGateways.filter(gw =>
-      !Array.isArray(gw.allowedPortals) || gw.allowedPortals.length === 0 || gw.allowedPortals.includes(portalRole)
-    );
+    const strictRegional = portalRole === 'student' || portalRole === 'parent';
+    return (this.schoolPaymentGateways || []).filter(gw => {
+      if (gw.isEnabled === false) return false;
+      if (this.effectiveBranchScope !== 'ALL' && gw.branchId && gw.branchId !== 'ALL' && gw.branchId !== this.effectiveBranchScope) return false;
+      if (this.effectiveWingScope !== 'ALL' && gw.wingId && gw.wingId !== 'ALL' && gw.wingId !== this.effectiveWingScope) return false;
+      if (!this.regionProfile.gatewayMatchesRegion(gw, strictRegional ? false : this.showAllRegionGateways)) return false;
+      return !Array.isArray(gw.allowedPortals) || gw.allowedPortals.length === 0 || gw.allowedPortals.includes(portalRole);
+    });
   }
 
   get studentEnabledPaymentGateways(): SchoolPaymentGateway[] {
@@ -18654,31 +18709,74 @@ INSTRUCTIONS:
     this.cdr.detectChanges();
   }
 
+  get allSupportedCountries() {
+    return this.loc.countries;
+  }
+
+  onGatewayRegionScopeChange(scope: string): void {
+    const clean = String(scope || '').trim().toUpperCase();
+    const matched = this.loc.countries.find((c) => c.code.toUpperCase() === clean);
+    if (matched) {
+      this.gatewayConfigForm.currency = matched.currencyCode;
+    } else if (clean === 'EU_UK') {
+      this.gatewayConfigForm.currency = 'EUR';
+    } else if (clean === 'GCC') {
+      this.gatewayConfigForm.currency = this.activeCurrencyCode === 'SAR' ? 'SAR' : 'AED';
+    } else if (clean === 'NORTH_AMERICA' || clean === 'INTL') {
+      this.gatewayConfigForm.currency = this.activeCurrencyCode === 'PKR' ? 'USD' : this.activeCurrencyCode;
+    }
+  }
+
   onGatewayProviderPresetChange(providerKey: string): void {
+    const activeCountryCode = String(this.regionProfile.country()?.code || 'PK').toUpperCase();
+    const activeCountryName = String(this.regionProfile.country()?.name || 'Local Country');
     const presets: Record<string, Partial<SchoolPaymentGateway>> = {
-      jazzcash: { displayName: 'JazzCash Merchant & Wallet', category: 'mobile_wallet', bankName: 'JazzCash Mobilink Microfinance', verificationMode: 'slip_review', instructions: 'Open JazzCash App -> Till Pay or Send Money -> Enter 11-digit TID below.' },
-      easypaisa: { displayName: 'Easypaisa Merchant & QR', category: 'mobile_wallet', bankName: 'Easypaisa Telenor Microfinance', verificationMode: 'slip_review', instructions: 'Open Easypaisa App -> Send Money / QR Pay -> Submit TRX ID below.' },
-      raast: { displayName: 'Raast Instant IBFT', category: 'raast_ibft', bankName: 'State Bank Raast', verificationMode: 'slip_review', instructions: 'Send zero-fee instant Raast transfer from any Pakistani banking app & enter TRX ID.' },
-      onebill: { displayName: '1Link / 1Bill Fee Voucher (KuickPay)', category: '1link_1bill', bankName: '1Link / KuickPay', verificationMode: 'auto_instant', billerCode: this.schoolGatewaySettings.oneBillPrefix || '10089', instructions: 'Bill Payment -> 1Bill Invoice -> Enter Biller Prefix + Challan Number.' },
-      meezan_bank: { displayName: 'Meezan Bank (Islamic Banking)', category: 'bank_challan', bankName: 'Meezan Bank Limited', branchCode: '0102', verificationMode: 'slip_review', instructions: 'Deposit 3-copy fee challan at Meezan Bank counter or transfer via Meezan App.' },
-      hbl_bank: { displayName: 'HBL (Habib Bank Limited)', category: 'bank_challan', bankName: 'Habib Bank Limited (HBL)', branchCode: '0042', verificationMode: 'slip_review', instructions: 'Deposit challan at HBL Branch or pay via HBL Mobile / Konnect.' },
-      sadapay_nayapay: { displayName: 'SadaPay / NayaPay Wallet', category: 'mobile_wallet', bankName: 'SadaPay / NayaPay PK', verificationMode: 'slip_review', instructions: 'Send instant transfer via SadaPay or NayaPay and enter Transaction Ref.' },
-      payfast: { displayName: 'PayFast / Visa & MasterCard PK', category: 'card_gateway', bankName: 'PayFast Pakistan', verificationMode: 'auto_instant', instructions: 'Pay via Pakistani or International Visa / MasterCard / UnionPay Debit or Credit Card.' },
-      cash_counter: { displayName: 'Cash at School Fee Counter', category: 'cash_counter', bankName: 'Campus Fee Desk', verificationMode: 'counter_cash', instructions: 'Pay cash directly at the School Accountant or Principal Desk and collect receipt.' },
-      custom: { displayName: '', category: 'custom', bankName: '', verificationMode: 'slip_review', instructions: '' }
+      jazzcash: { displayName: 'JazzCash Merchant & Wallet', category: 'mobile_wallet', bankName: 'JazzCash Mobilink Microfinance', regionScope: 'PK', currency: 'PKR', verificationMode: 'slip_review', instructions: 'Open JazzCash App -> Till Pay or Send Money -> Enter 11-digit TID below.' },
+      easypaisa: { displayName: 'Easypaisa Merchant & QR', category: 'mobile_wallet', bankName: 'Easypaisa Telenor Microfinance', regionScope: 'PK', currency: 'PKR', verificationMode: 'slip_review', instructions: 'Open Easypaisa App -> Send Money / QR Pay -> Submit TRX ID below.' },
+      raast: { displayName: 'Raast Instant IBFT', category: 'raast_ibft', bankName: 'State Bank Raast', regionScope: 'PK', currency: 'PKR', verificationMode: 'slip_review', instructions: 'Send zero-fee instant Raast transfer from any Pakistani banking app & enter TRX ID.' },
+      onebill: { displayName: '1Link / 1Bill Fee Voucher (KuickPay)', category: '1link_1bill', bankName: '1Link / KuickPay', regionScope: 'PK', currency: 'PKR', verificationMode: 'auto_instant', billerCode: this.schoolGatewaySettings.oneBillPrefix || '10089', instructions: 'Bill Payment -> 1Bill Invoice -> Enter Biller Prefix + Challan Number.' },
+      meezan_bank: { displayName: 'Meezan Bank (Islamic Banking)', category: 'bank_challan', bankName: 'Meezan Bank Limited', regionScope: 'PK', currency: 'PKR', branchCode: '0102', verificationMode: 'slip_review', instructions: 'Deposit 3-copy fee challan at Meezan Bank counter or transfer via Meezan App.' },
+      hbl_bank: { displayName: 'HBL (Habib Bank Limited)', category: 'bank_challan', bankName: 'Habib Bank Limited (HBL)', regionScope: 'PK', currency: 'PKR', branchCode: '0042', verificationMode: 'slip_review', instructions: 'Deposit challan at HBL Branch or pay via HBL Mobile / Konnect.' },
+      sadapay_nayapay: { displayName: 'SadaPay / NayaPay Wallet', category: 'mobile_wallet', bankName: 'SadaPay / NayaPay PK', regionScope: 'PK', currency: 'PKR', verificationMode: 'slip_review', instructions: 'Send instant transfer via SadaPay or NayaPay and enter Transaction Ref.' },
+      payfast: { displayName: 'PayFast / Visa & MasterCard PK', category: 'card_gateway', bankName: 'PayFast Pakistan', regionScope: 'PK', currency: 'PKR', verificationMode: 'auto_instant', instructions: 'Pay via Pakistani or International Visa / MasterCard / UnionPay Debit or Credit Card.' },
+      stripe: { displayName: 'Stripe Cards, Apple Pay & Google Pay', category: 'card_gateway', bankName: 'Stripe Global Inc.', regionScope: 'INTL', currency: this.activeCurrencyCode === 'PKR' ? 'USD' : this.activeCurrencyCode, verificationMode: 'auto_instant', feeType: 'percent', feeValue: 2.9, instructions: 'Pay securely via Visa, Mastercard, American Express, Apple Pay, or Google Pay.' },
+      paypal: { displayName: 'PayPal Checkout & Venmo / Pay Later', category: 'card_gateway', bankName: 'PayPal Holdings', regionScope: 'INTL', currency: this.activeCurrencyCode === 'PKR' ? 'USD' : this.activeCurrencyCode, verificationMode: 'auto_instant', feeType: 'percent', feeValue: 2.9, instructions: 'Pay using PayPal balance, debit/credit card, or Pay Later and enter Transaction ID.' },
+      ach_sepa: { displayName: 'ACH Direct Debit / SEPA Instant', category: 'bank_challan', bankName: 'Clearing House ACH / SEPA', regionScope: 'INTL', currency: this.regionProfile.isEuUk() ? 'EUR' : 'USD', verificationMode: 'slip_review', instructions: 'Initiate low-fee ACH (USA) or SEPA IBAN (Europe/UK) bank transfer and submit Trace / Reference ID.' },
+      swift_wire: { displayName: 'SWIFT / International Wire Transfer', category: 'bank_challan', bankName: 'SWIFT Wire Desk', regionScope: 'GLOBAL', currency: this.activeCurrencyCode, verificationMode: 'slip_review', instructions: 'Send international wire via SWIFT / BIC and upload wire confirmation receipt.' },
+      mada_gcc: { displayName: 'Mada / Apple Pay GCC', category: 'card_gateway', bankName: 'Saudi Payments Mada / GCC Net', regionScope: 'GCC', currency: this.activeCurrencyCode === 'SAR' ? 'SAR' : 'AED', verificationMode: 'auto_instant', instructions: 'Pay with Mada Debit, Benefit, KNET, or Apple Pay.' },
+      zelle_venmo_us: { displayName: 'Zelle / Venmo / Cash App Business (USA)', category: 'mobile_wallet', bankName: 'Early Warning Zelle / Venmo US', regionScope: 'US', currency: 'USD', verificationMode: 'slip_review', instructions: 'Send instant Zelle or Venmo payment to the official school handle & enter Confirmation ID.' },
+      ach_us: { displayName: 'US Bank ACH / FedNow Transfer', category: 'bank_challan', bankName: 'US Clearing House / FedNow', regionScope: 'US', currency: 'USD', verificationMode: 'slip_review', instructions: 'Send ACH or FedNow transfer using ABA Routing # & Account # and submit Trace ID.' },
+      faster_payments_uk: { displayName: 'UK Faster Payments / BACS Bank', category: 'bank_challan', bankName: 'UK Faster Payments Service', regionScope: 'GB', currency: 'GBP', verificationMode: 'slip_review', instructions: 'Send GBP via UK Sort Code & Account Number (Faster Payments) and attach reference.' },
+      revolut_monzo_uk: { displayName: 'Revolut / Monzo Business (UK)', category: 'mobile_wallet', bankName: 'Revolut / Monzo UK', regionScope: 'GB', currency: 'GBP', verificationMode: 'slip_review', instructions: 'Pay via Revolut Pay / Monzo link and enter transfer reference.' },
+      sepa_klarna_eu: { displayName: 'Klarna / iDEAL / SEPA Instant (Europe)', category: 'card_gateway', bankName: 'SEPA / Klarna / iDEAL EU', regionScope: 'EU_UK', currency: 'EUR', verificationMode: 'auto_instant', instructions: 'Pay via SEPA Instant IBAN, Klarna, iDEAL, or Bancontact and submit payment ref.' },
+      interac_ca: { displayName: 'Interac e-Transfer (Canada)', category: 'raast_ibft', bankName: 'Interac Corp Canada', regionScope: 'CA', currency: 'CAD', verificationMode: 'slip_review', instructions: 'Send Interac e-Transfer to school finance email/autodeposit and enter reference number.' },
+      payid_bpay_au: { displayName: 'PayID / NPP / BPAY (Australia)', category: 'raast_ibft', bankName: 'NPP Australia / BPAY', regionScope: 'AU', currency: 'AUD', verificationMode: 'slip_review', instructions: 'Pay instantly via PayID / BSB or BPAY Biller Code and submit receipt ID.' },
+      stcpay_sa: { displayName: 'STC Pay / SADAD (Saudi Arabia)', category: 'mobile_wallet', bankName: 'STC Bank / SADAD KSA', regionScope: 'SA', currency: 'SAR', verificationMode: 'slip_review', instructions: 'Pay via STC Pay wallet or SADAD Biller ID and attach confirmation reference.' },
+      tabby_uae: { displayName: 'Tabby / Emirates NBD / Telr (UAE)', category: 'card_gateway', bankName: 'UAE Local Banking & Tabby', regionScope: 'AE', currency: 'AED', verificationMode: 'auto_instant', instructions: 'Pay via UAE local bank transfer, Apple Pay, or Tabby installments.' },
+      upi_razorpay_in: { displayName: 'UPI / Razorpay / PhonePe (India)', category: 'mobile_wallet', bankName: 'NPCI UPI / Razorpay', regionScope: 'IN', currency: 'INR', verificationMode: 'auto_instant', instructions: 'Scan UPI QR or pay via Razorpay / PhonePe / Google Pay UPI and enter UTR.' },
+      iyzico_tr: { displayName: 'Iyzico / Papara / FAST (Turkey)', category: 'card_gateway', bankName: 'Iyzico / BKM FAST TR', regionScope: 'TR', currency: 'TRY', verificationMode: 'auto_instant', instructions: 'Pay via Turkish FAST IBAN, Troy Card, Iyzico, or Papara and enter reference.' },
+      paynow_sg: { displayName: 'PayNow / GrabPay (Singapore)', category: 'mobile_wallet', bankName: 'ABS PayNow Singapore', regionScope: 'SG', currency: 'SGD', verificationMode: 'slip_review', instructions: 'Scan UEN PayNow QR or pay via GrabPay and enter reference.' },
+      duitnow_my: { displayName: 'DuitNow QR / FPX (Malaysia)', category: 'mobile_wallet', bankName: 'PayNet DuitNow Malaysia', regionScope: 'MY', currency: 'MYR', verificationMode: 'slip_review', instructions: 'Pay via DuitNow QR or FPX online banking and enter transaction reference.' },
+      custom_local_country: { displayName: `${activeCountryName} Local Payment / Bank`, category: 'custom', bankName: `${activeCountryName} Local Merchant`, regionScope: activeCountryCode, currency: this.activeCurrencyCode, verificationMode: 'slip_review', instructions: `Pay via ${activeCountryName} local bank or wallet and upload confirmation slip.` },
+      cash_counter: { displayName: 'Cash at School Fee Counter', category: 'cash_counter', bankName: 'Campus Fee Desk', regionScope: 'GLOBAL', currency: this.activeCurrencyCode, verificationMode: 'counter_cash', instructions: 'Pay cash directly at the School Accountant or Principal Desk and collect receipt.' },
+      custom: { displayName: '', category: 'custom', bankName: '', regionScope: activeCountryCode, currency: this.activeCurrencyCode, verificationMode: 'slip_review', instructions: '' }
     };
     const preset = presets[providerKey];
     if (preset && !this.editingGateway) {
       this.gatewayConfigForm = {
         ...this.gatewayConfigForm,
         providerKey,
-        displayName: preset.displayName || this.gatewayConfigForm.displayName,
+        displayName: preset.displayName ?? this.gatewayConfigForm.displayName,
         category: preset.category || 'custom',
-        bankName: preset.bankName || '',
+        bankName: preset.bankName ?? '',
+        regionScope: preset.regionScope || activeCountryCode,
+        currency: preset.currency || this.activeCurrencyCode,
         branchCode: preset.branchCode || this.gatewayConfigForm.branchCode,
         billerCode: preset.billerCode || this.gatewayConfigForm.billerCode,
+        feeType: preset.feeType || this.gatewayConfigForm.feeType,
+        feeValue: preset.feeValue !== undefined ? preset.feeValue : this.gatewayConfigForm.feeValue,
         verificationMode: preset.verificationMode || 'slip_review',
-        instructions: preset.instructions || this.gatewayConfigForm.instructions
+        instructions: preset.instructions ?? this.gatewayConfigForm.instructions
       };
     }
   }
@@ -18689,6 +18787,7 @@ INSTRUCTIONS:
       return;
     }
     this.editingGateway = gw || null;
+    const activeCountryCode = String(this.regionProfile.country()?.code || 'PK').toUpperCase();
     if (gw) {
       this.gatewayConfigForm = {
         providerKey: gw.providerKey,
@@ -18710,6 +18809,9 @@ INSTRUCTIONS:
         feeValue: Number(gw.feeValue || 0),
         verificationMode: gw.verificationMode || 'slip_review',
         instructions: gw.instructions || '',
+        regionScope: gw.regionScope || 'PK',
+        currency: gw.currency || 'PKR',
+        taxRate: Number(gw.taxRate || 0),
         branchId: gw.branchId || 'ALL',
         wingId: gw.wingId || 'ALL',
         allowedPortals: Array.isArray(gw.allowedPortals) ? [...gw.allowedPortals] : ['owner', 'principal', 'accountant', 'student', 'parent'],
@@ -18739,6 +18841,9 @@ INSTRUCTIONS:
         feeValue: 0,
         verificationMode: 'slip_review',
         instructions: 'Send fee payment and enter Transaction / Slip Reference ID below for school confirmation.',
+        regionScope: activeCountryCode,
+        currency: this.activeCurrencyCode,
+        taxRate: 0,
         branchId: this.effectiveBranchScope !== 'ALL' ? this.effectiveBranchScope : 'ALL',
         wingId: this.effectiveWingScope !== 'ALL' ? this.effectiveWingScope : 'ALL',
         allowedPortals: ['owner', 'principal', 'accountant', 'student', 'parent'],
@@ -23981,6 +24086,10 @@ INSTRUCTIONS:
   }
 
   async onFaceProfileEnrolled(profile: FaceProfileRecord): Promise<void> {
+    if (profile.memberCategory === 'student' && !this.isStudentBiometricConsented(profile.memberId)) {
+      this.showToast('GDPR/FERPA Consent Required: Document parent/guardian biometric consent in Settings -> Global Region Compliance before enrolling student face data.', 'warning');
+      return;
+    }
     const scopedProfile: FaceProfileRecord = this.resolveBiometricMemberScope(
       profile.memberCategory,
       profile.memberId,
@@ -24029,6 +24138,10 @@ INSTRUCTIONS:
   }
 
   async onFingerprintProfileEnrolled(profile: FingerprintProfileRecord): Promise<void> {
+    if (profile.memberCategory === 'student' && !this.isStudentBiometricConsented(profile.memberId)) {
+      this.showToast('GDPR/FERPA Consent Required: Document parent/guardian biometric consent in Settings -> Global Region Compliance before enrolling student fingerprints.', 'warning');
+      return;
+    }
     const scopedProfile: FingerprintProfileRecord = this.resolveBiometricMemberScope(
       profile.memberCategory,
       profile.memberId,
