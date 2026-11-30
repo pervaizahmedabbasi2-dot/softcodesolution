@@ -2717,10 +2717,6 @@
                                 <button (click)="openEditStudentModal(student); $event.stopPropagation()" title="Edit Student Profile" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
                                   <lucide-icon [name]="'pencil'" class="w-3.5 h-3.5 text-indigo-600"></lucide-icon>
                                 </button>
-                                <button (click)="openStudentDossierModal(student); $event.stopPropagation()" title="View Full 20-Field Student Dossier" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-black text-[10px] cursor-pointer flex items-center gap-1">
-                                  <lucide-icon [name]="'file-text'" class="w-3 h-3"></lucide-icon>
-                                  <span>Dossier</span>
-                                </button>
                                 <button (click)="openBranchTransferModal('student', student); $event.stopPropagation()" title="Transfer Student Branch / Wing" class="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 cursor-pointer">
                                   <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">swap_horiz</mat-icon>
                                 </button>
@@ -3897,11 +3893,6 @@
                                 <lucide-icon [name]="'qr-code'" class="w-3 h-3"></lucide-icon>
                                 <span>ID Card</span>
                               </button>
-                              <button type="button" (click)="openStaffDossierModal(p, 'all_staff')" title="View Complete Executive Staff Dossier"
-                                class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-black text-[10px] cursor-pointer inline-flex items-center gap-1">
-                                <lucide-icon [name]="'file-text'" class="w-3 h-3"></lucide-icon>
-                                <span>Dossier</span>
-                              </button>
                               @if (p.sourceKind === 'principal') {
                                 <button type="button" (click)="switchPortal('principal', p.rawRef?.id || p.uid)" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10px] cursor-pointer">Portal</button>
                                 <button type="button" (click)="openEditExecutiveStaffModal(p.rawRef, 'principal')" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
@@ -4042,11 +4033,6 @@
                                 <lucide-icon [name]="'qr-code'" class="w-3 h-3"></lucide-icon>
                                 <span>ID Card</span>
                               </button>
-                              <button type="button" (click)="openStaffDossierModal(pr, 'principal')" title="View Complete Principal Dossier"
-                                class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-black text-[10px] cursor-pointer inline-flex items-center gap-1">
-                                <lucide-icon [name]="'file-text'" class="w-3 h-3"></lucide-icon>
-                                <span>Dossier</span>
-                              </button>
                               <button type="button" (click)="switchPortal('principal', pr.id)" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10px] cursor-pointer">
                                 Principal Portal
                               </button>
@@ -4173,11 +4159,6 @@
                                 <lucide-icon [name]="'qr-code'" class="w-3 h-3"></lucide-icon>
                                 <span>ID Card</span>
                               </button>
-                              <button type="button" (click)="openStaffDossierModal(acc, 'accountant')" title="View Complete Accountant Dossier"
-                                class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-black text-[10px] cursor-pointer inline-flex items-center gap-1">
-                                <lucide-icon [name]="'file-text'" class="w-3 h-3"></lucide-icon>
-                                <span>Dossier</span>
-                              </button>
                               <button type="button" (click)="switchPortal('accountant', acc.portalUserId || acc.id)" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold text-[10px] cursor-pointer">
                                 Accountant Desk
                               </button>
@@ -4278,11 +4259,6 @@
                                 class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-black text-[10px] cursor-pointer inline-flex items-center gap-1">
                                 <lucide-icon [name]="'qr-code'" class="w-3 h-3"></lucide-icon>
                                 <span>ID Card</span>
-                              </button>
-                              <button type="button" (click)="openStaffDossierModal(sf, 'support_staff')" title="View Complete Staff Dossier"
-                                class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-black text-[10px] cursor-pointer inline-flex items-center gap-1">
-                                <lucide-icon [name]="'file-text'" class="w-3 h-3"></lucide-icon>
-                                <span>Dossier</span>
                               </button>
                               <button type="button" (click)="openEditExecutiveStaffModal(sf, 'support_staff')" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
                                 <lucide-icon [name]="'pencil'" class="w-3.5 h-3.5"></lucide-icon>
@@ -4406,7 +4382,7 @@
                       <span class="px-2 py-0.5 rounded-md bg-emerald-100/80 text-[10px] font-mono text-emerald-800 border border-emerald-200/70 whitespace-nowrap">{{ filteredTeachers.length }} Records</span>
                     </div>
                     <div class="text-[11px] text-slate-500">
-                      Swipe horizontally for all fields · Click Dossier or any row for Executive Staff Record
+                      Swipe horizontally for all fields · Click any row for Executive Staff Record
                     </div>
                   </div>
                   <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
@@ -4493,11 +4469,6 @@
                                 class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 font-black text-[10px] cursor-pointer inline-flex items-center gap-1">
                                 <lucide-icon [name]="'qr-code'" class="w-3 h-3"></lucide-icon>
                                 <span>ID Card</span>
-                              </button>
-                              <button type="button" (click)="openStaffDossierModal(t, 'teacher')" title="View Complete Faculty Dossier"
-                                class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-black text-[10px] cursor-pointer inline-flex items-center gap-1">
-                                <lucide-icon [name]="'file-text'" class="w-3 h-3"></lucide-icon>
-                                <span>Dossier</span>
                               </button>
                               <button (click)="switchPortal('teacher', t.id)" title="Simulate Teacher Portal" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[10px] cursor-pointer">
                                 Portal
@@ -14835,11 +14806,7 @@
                               {{ s.feeStatus }}
                             </span>
                           </td>
-                          <td class="py-3 px-4 text-right whitespace-nowrap">
-                            <button (click)="openStudentDossierModal(s)" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-black text-[10px] cursor-pointer shadow-2xs">
-                              View Dossier
-                            </button>
-                          </td>
+                          <td class="py-3 px-4 text-right whitespace-nowrap"></td>
                         </tr>
                       }
                     </tbody>

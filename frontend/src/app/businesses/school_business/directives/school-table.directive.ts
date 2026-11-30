@@ -871,7 +871,7 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
     return td;
   }
 
-  private createToolbarIcon(kind: 'csv' | 'table' | 'cards' | 'statement' | 'dossier' | 'qr' | 'columns', sizeClass = 'w-3.5 h-3.5'): SVGSVGElement {
+  private createToolbarIcon(kind: 'csv' | 'table' | 'cards' | 'statement' | 'qr' | 'columns', sizeClass = 'w-3.5 h-3.5'): SVGSVGElement {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
@@ -885,7 +885,7 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
     const paths: string[] =
       kind === 'csv'
         ? ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3']
-        : kind === 'table' || kind === 'dossier'
+        : kind === 'table'
           ? ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', 'M14 2v6h6', 'M16 13H8', 'M16 17H8', 'M10 9H8']
           : kind === 'statement'
             ? ['M6 9V2h12v7', 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2', 'M6 14h12v8H6z']
@@ -1030,40 +1030,18 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
       .map((b) => ((b.getAttribute('title') || '') + ' ' + (b.getAttribute('aria-label') || '')).toLowerCase())
       .join(' ');
 
-    const hasNativeDossier = /\b(dossier|details?)\b/.test(existingText) || /\b(dossier|detail)\b/.test(existingTitles);
     const hasNativeQr = /\bid\s*card\b/.test(existingText) || /\b(id\s*card|qr)\b/.test(existingTitles);
     const hasNativePrintSlip =
       /\bstatement\b/.test(existingText) ||
       /statement\s*&\s*print|record\s*slip\s*\(a4/.test(existingTitles);
 
-    if (hasNativeDossier && hasNativeQr && hasNativePrintSlip) return;
-
-    const isExpanded = this.expandedRowKey === rowKey;
+    if (hasNativeQr && hasNativePrintSlip) return;
 
     const quickBar = document.createElement('div');
     quickBar.setAttribute('data-scs-row-quick-actions', '1');
     quickBar.setAttribute('data-scs-ignore-export', '1');
     quickBar.setAttribute('data-scs-ignore-detail', '1');
     quickBar.className = 'inline-flex items-center justify-end gap-1 align-middle whitespace-nowrap';
-
-    if (!hasNativeDossier) {
-      const dossierBtn = document.createElement('button');
-      dossierBtn.type = 'button';
-      dossierBtn.title = isExpanded ? 'Hide Record Dossier & Details' : 'View Full Record Dossier & Details';
-      dossierBtn.className = isExpanded
-        ? 'px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-black text-[10px] inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs'
-        : 'px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-black text-[10px] inline-flex items-center gap-1 cursor-pointer transition-colors';
-      dossierBtn.appendChild(this.createToolbarIcon('dossier', 'w-3 h-3'));
-      const dTxt = document.createElement('span');
-      dTxt.textContent = isExpanded ? 'Hide' : 'Dossier';
-      dossierBtn.appendChild(dTxt);
-      dossierBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.expandedRowKey = this.expandedRowKey === rowKey ? null : rowKey;
-        this.scheduleApply();
-      });
-      quickBar.appendChild(dossierBtn);
-    }
 
     if (!hasNativeQr) {
       const qrBtn = document.createElement('button');
