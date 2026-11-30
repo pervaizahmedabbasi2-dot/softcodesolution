@@ -140,6 +140,7 @@ import { SchoolLiveRoomService } from '../services/school-live-room.service';
 import { UltraFastDownloadService } from '../services/ultra-fast-download.service';
 import { SchoolLiveStageComponent } from '../components/school-live-stage/school-live-stage.component';
 import { OfflineRecordingsVaultComponent } from '../components/offline-recordings-vault/offline-recordings-vault.component';
+import { CourseTimetableComponent } from '../components/course-timetable/course-timetable.component';
 import {
   LiveAccessGrantRecord,
   LiveCampusOperatingMode,
@@ -804,6 +805,11 @@ export interface TimetableRecord {
   teacher: string;
   room: string;
   grade: string;
+  day?: string;
+  teacherId?: string;
+  topic?: string;
+  deliveryMode?: 'auto' | 'physical' | 'hybrid' | 'online';
+  lastHeldDate?: string;
   branchId?: string;
   branchName?: string;
   wingId?: string;
@@ -818,6 +824,10 @@ export interface AnnouncementRecord {
   author: string;
   content: string;
   priority: 'High' | 'Normal' | 'Urgent';
+  branchId?: string;
+  branchName?: string;
+  wingId?: string;
+  wingName?: string;
 }
 
 export interface PortalUserRecord {
@@ -932,7 +942,7 @@ export interface TeacherStudyMaterialRecord {
 
 export interface TeacherPeriodScheduleRecord {
   id: string;
-  day: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | string;
+  day: 'Daily' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | string;
   periodCode: string;
   timeSlot: string;
   subject: string;
@@ -940,6 +950,12 @@ export interface TeacherPeriodScheduleRecord {
   room: string;
   topic: string;
   status: 'Completed' | 'Current' | 'Upcoming' | string;
+  teacher?: string;
+  deliveryMode?: 'auto' | 'physical' | 'hybrid' | 'online' | string;
+  effectiveDeliveryMode?: 'physical' | 'hybrid' | 'online';
+  deliveryModeLabel?: string;
+  liveRoom?: LiveRoomRecord;
+  timetableRef?: TimetableRecord;
   branchId?: string;
   branchName?: string;
   wingId?: string;
@@ -1174,7 +1190,7 @@ export interface PrincipalFeeCollectionRecord {
 @Component({
   selector: 'app-school-dashboard',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, FormsModule, MatIconModule, DataTableComponent, AuditReconciliationTrendsComponent, AnalyticsDashboardComponent, SchoolAttendanceHubComponent, SchoolAttendanceAnalyticsComponent, SchoolPrintStudioComponent, SchoolQrScannerComponent, SchoolLiveStageComponent, OfflineRecordingsVaultComponent, SchoolTableDirective, SchoolTableColumnModalComponent, SchoolTableStatementModalComponent, SchoolCustomFormFieldsComponent, SchoolBarcodeComponent, SchoolQrCodeComponent, PasskeyManagerComponent],
+  imports: [CommonModule, LucideAngularModule, FormsModule, MatIconModule, DataTableComponent, AuditReconciliationTrendsComponent, AnalyticsDashboardComponent, SchoolAttendanceHubComponent, SchoolAttendanceAnalyticsComponent, SchoolPrintStudioComponent, SchoolQrScannerComponent, SchoolLiveStageComponent, OfflineRecordingsVaultComponent, CourseTimetableComponent, SchoolTableDirective, SchoolTableColumnModalComponent, SchoolTableStatementModalComponent, SchoolCustomFormFieldsComponent, SchoolBarcodeComponent, SchoolQrCodeComponent, PasskeyManagerComponent],
   templateUrl: './school-dashboard.component.html',
   host: {
     '(window:keydown)': 'onHardwareScannerKeydown($event)'
@@ -2203,9 +2219,196 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     };
   }
 
+  private computeDefaultWeekday(): string {
+    const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const name = names[new Date().getDay()] || 'Monday';
+    return name === 'Sunday' ? 'Monday' : name;
+  }
+
+  get todayWeekdayName(): string {
+    const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    return names[new Date().getDay()] || 'Monday';
+  }
+
+  get defaultSchoolWeekdayName(): string {
+    return this.todayWeekdayName === 'Sunday' ? 'Monday' : this.todayWeekdayName;
+  }
+
+  normalizeGradeForMatch(grade?: string): string {
+    return String(grade || '')
+      .toLowerCase()
+      .replace(/^(class|grade)\s+/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  gradesLooselyMatch(a?: string, b?: string): boolean {
+    const na = this.normalizeGradeForMatch(a);
+    const nb = this.normalizeGradeForMatch(b);
+    if (!na || !nb) return false;
+    return na === nb || na.includes(nb) || nb.includes(na);
+  }
+
+  getEffectiveTimetableDeliveryMode(tt?: Partial<TimetableRecord> | null): 'physical' | 'hybrid' | 'online' {
+    const explicit = String(tt?.deliveryMode || 'auto').toLowerCase();
+    if (explicit === 'physical' || explicit === 'hybrid' || explicit === 'online') {
+      return explicit;
+    }
+    const campusMode = this.livePolicy?.campusOperatingMode || 'hybrid';
+    if (campusMode === 'on_campus') return 'physical';
+    if (campusMode === 'full_remote') return 'online';
+    return 'hybrid';
+  }
+
+  getEffectiveDeliveryModeLabel(tt?: Partial<TimetableRecord> | null): string {
+    const mode = this.getEffectiveTimetableDeliveryMode(tt);
+    if (mode === 'physical') return 'Physical (On-Campus)';
+    if (mode === 'online') return 'Online Live';
+    return 'Hybrid (Class + Live)';
+  }
+
+  getCampusOperatingModeLabel(): string {
+    const campusMode = this.livePolicy?.campusOperatingMode || 'hybrid';
+    if (campusMode === 'on_campus') return 'On-Campus Physical';
+    if (campusMode === 'full_remote') return 'Full Remote Online';
+    return 'Hybrid (On-Campus + Live)';
+  }
+
+  isTimetableSlotMatchingDay(tt?: Partial<TimetableRecord> | null, day?: string): boolean {
+    const target = String(day || '').trim().toLowerCase();
+    if (!target || target === 'all') return true;
+    const resolvedTarget = target === 'today' ? this.defaultSchoolWeekdayName.toLowerCase() : target;
+    const slotDay = String(tt?.day || 'Daily').trim().toLowerCase();
+    if (!slotDay || slotDay === 'daily' || slotDay === 'all') return true;
+    return slotDay === resolvedTarget || slotDay.includes(resolvedTarget);
+  }
+
+  isTimetableSlotForCurrentTeacher(tt?: Partial<TimetableRecord> | null): boolean {
+    if (!tt) return false;
+    const profile = this.currentTeacherProfile;
+    const slotTid = String(tt.teacherId || '').trim().toLowerCase();
+    if (slotTid && (slotTid === String(profile?.id || '').toLowerCase() || slotTid === String(profile?.empCode || '').toLowerCase())) {
+      return true;
+    }
+    const slotTeacher = String(tt.teacher || '').trim().toLowerCase();
+    const myName = String(profile?.name || '').trim().toLowerCase();
+    if (!slotTeacher || !myName) return false;
+    const stripTitle = (n: string) => n.replace(/^(prof\.|dr\.|ms\.|mr\.|mrs\.|engr\.|miss)\s*/gi, '').trim();
+    const cleanSlot = stripTitle(slotTeacher);
+    const cleanMe = stripTitle(myName);
+    return slotTeacher === myName || (cleanSlot.length > 2 && cleanMe.length > 2 && (cleanSlot.includes(cleanMe) || cleanMe.includes(cleanSlot)));
+  }
+
+  isTimetableSlotForCurrentStudent(tt?: Partial<TimetableRecord> | null): boolean {
+    if (!tt) return false;
+    const stuGrade = this.currentStudentProfile?.grade;
+    if (!stuGrade) return true;
+    return this.gradesLooselyMatch(tt.grade, stuGrade);
+  }
+
+  findLiveRoomForTimetableSlot(tt?: Partial<TimetableRecord> | null): LiveRoomRecord | undefined {
+    if (!tt) return undefined;
+    const rooms = this.liveRooms || [];
+    const slotId = String(tt.id || '').trim();
+    if (slotId) {
+      const exactLive = rooms.find((r) => r.status === 'live' && r.timetableId === slotId);
+      if (exactLive) return exactLive;
+      const exactScheduled = rooms.find((r) => r.status === 'scheduled' && r.timetableId === slotId);
+      if (exactScheduled) return exactScheduled;
+    }
+    const slotSubject = String(tt.subject || '').trim().toLowerCase();
+    const matchSubjectGrade = (r: LiveRoomRecord) => {
+      const rSubj = String(r.subject || r.title || '').trim().toLowerCase();
+      const subjMatch = slotSubject && rSubj && (rSubj.includes(slotSubject) || slotSubject.includes(rSubj));
+      const gradeMatch = !tt.grade || !r.targetGrade || this.gradesLooselyMatch(tt.grade, r.targetGrade);
+      return Boolean(subjMatch && gradeMatch);
+    };
+    return rooms.find((r) => r.status === 'live' && matchSubjectGrade(r))
+      || rooms.find((r) => r.status === 'scheduled' && matchSubjectGrade(r));
+  }
+
+  private formatCompactPeriodCode(period?: string): string {
+    const raw = String(period || '').trim();
+    if (!raw) return 'P1';
+    const m = raw.match(/^(?:Period|P)\s*[-#:]?\s*(\d+)/i);
+    if (m) return `P${m[1]}`;
+    return raw.length <= 4 ? raw : raw.slice(0, 4).toUpperCase();
+  }
+
+  private toUnifiedTeacherPeriod(tt: TimetableRecord, fallbackDay?: string): TeacherPeriodScheduleRecord {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const liveRoom = this.findLiveRoomForTimetableSlot(tt);
+    const effectiveMode = this.getEffectiveTimetableDeliveryMode(tt);
+    const modeLabel = this.getEffectiveDeliveryModeLabel(tt);
+    const isHeldToday = tt.lastHeldDate === todayIso;
+    const status: 'Completed' | 'Current' | 'Upcoming' = isHeldToday
+      ? 'Completed'
+      : (liveRoom?.status === 'live' ? 'Current' : 'Upcoming');
+    return {
+      id: tt.id,
+      day: tt.day || fallbackDay || this.defaultSchoolWeekdayName,
+      periodCode: this.formatCompactPeriodCode(tt.period),
+      timeSlot: tt.time,
+      subject: tt.subject,
+      grade: tt.grade,
+      room: effectiveMode === 'online' ? `Online Live Stage (${tt.room || 'Virtual'})` : tt.room,
+      topic: tt.topic || modeLabel,
+      status,
+      teacher: tt.teacher,
+      deliveryMode: tt.deliveryMode || 'auto',
+      effectiveDeliveryMode: effectiveMode,
+      deliveryModeLabel: modeLabel,
+      liveRoom,
+      timetableRef: tt,
+      branchId: tt.branchId,
+      branchName: tt.branchName,
+      wingId: tt.wingId,
+      wingName: tt.wingName
+    };
+  }
+
+  get teacherUnifiedTimetableSlots(): TimetableRecord[] {
+    const day = this.teacherScheduleDayFilter || this.defaultSchoolWeekdayName;
+    return (this.scopedTimetables || []).filter((tt) => {
+      if (!this.isTimetableSlotMatchingDay(tt, day)) return false;
+      if (this.teacherScheduleShowAllFaculty) return true;
+      return this.isTimetableSlotForCurrentTeacher(tt);
+    });
+  }
+
+  get teacherCourseTimetableSlots(): TimetableRecord[] {
+    return (this.scopedTimetables || []).filter((tt) => {
+      if (this.teacherScheduleShowAllFaculty) return true;
+      return this.isTimetableSlotForCurrentTeacher(tt);
+    });
+  }
+
+  get studentCourseTimetableSlots(): TimetableRecord[] {
+    return (this.scopedTimetables || []).filter((tt) =>
+      this.isTimetableSlotForCurrentStudent(tt)
+    );
+  }
+
+  get studentWeeklyTimetableSlots(): TimetableRecord[] {
+    return (this.scopedTimetables || []).filter((tt) =>
+      this.isTimetableSlotForCurrentStudent(tt) &&
+      this.isTimetableSlotMatchingDay(tt, this.studentRoutineDayFilter)
+    );
+  }
+
   get teacherTodayPeriods(): TeacherPeriodScheduleRecord[] {
-    const day = this.teacherScheduleDayFilter || 'Wednesday';
-    return (this.scopedTeacherSelfSchedule || []).filter((p) => p.day === day);
+    const day = this.teacherScheduleDayFilter || this.defaultSchoolWeekdayName;
+    return this.teacherUnifiedTimetableSlots.map((tt) => this.toUnifiedTeacherPeriod(tt, day));
+  }
+
+  toggleTimetableSlotHeld(slot: TimetableRecord) {
+    const period = this.toUnifiedTeacherPeriod(slot, this.teacherScheduleDayFilter || this.defaultSchoolWeekdayName);
+    this.markTeacherPeriodCompleted(period);
+  }
+
+  assignHomeworkFromTimetableSlot(slot: TimetableRecord) {
+    const period = this.toUnifiedTeacherPeriod(slot, this.teacherScheduleDayFilter || this.defaultSchoolWeekdayName);
+    this.assignHomeworkFromPeriod(period);
   }
 
   get teacherAllTodayPeriodsCount(): number {
@@ -2222,13 +2425,16 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   get teacherAverageSyllabusPercentage(): number {
-    if (!this.syllabusTracker || this.syllabusTracker.length === 0) return 0;
-    const sum = this.syllabusTracker.reduce((acc, s) => acc + Number(s.percentage ?? s.completedPercentage ?? 0), 0);
-    return Math.round(sum / this.syllabusTracker.length);
+    const list = this.scopedSyllabusTracker || [];
+    if (list.length === 0) return 0;
+    const sum = list.reduce((acc, s) => acc + Number(s.percentage ?? s.completedPercentage ?? 0), 0);
+    return Math.round(sum / list.length);
   }
 
   get teacherPendingSubmissionsToReviewCount(): number {
-    return (this.homeworkSubmissions || []).filter((s) => s.status === 'Submitted').length;
+    return (this.homeworkSubmissions || []).filter(
+      (s) => s.status === 'Submitted' && this.matchesActiveBranchWing(s, s.grade)
+    ).length;
   }
 
   get teacherRosterPresentCounts(): { present: number; absent: number; total: number; rate: string } {
@@ -4349,6 +4555,10 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     attachedFileUrl?: string;
     acknowledgedByStudent?: boolean;
     acknowledgedByParent?: boolean;
+    branchId?: string;
+    branchName?: string;
+    wingId?: string;
+    wingName?: string;
   }> = [
     {
       id: 'FEED-101',
@@ -4555,6 +4765,10 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       avatarText: string;
       avatarBg: string;
     }>;
+    branchId?: string;
+    branchName?: string;
+    wingId?: string;
+    wingName?: string;
   }> = [
     {
       id: 'EVT-2026-01',
@@ -4800,6 +5014,13 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     else if (this.feedForm.targetClass.includes('Nursery') || this.feedForm.targetClass.includes('KG')) expected = 32;
     else if (this.feedForm.targetAudience.includes('Teachers')) expected = 38;
 
+    const scopeBranchId = this.effectiveBranchScope !== 'ALL' ? this.effectiveBranchScope : 'ALL';
+    const targetWingObj = scopeBranchId !== 'ALL'
+      ? (this.effectiveWingScope !== 'ALL'
+        ? (this.schoolWingRecords || []).find(w => w.id === this.effectiveWingScope)
+        : this.inferWingForBranch(scopeBranchId, this.feedForm.targetClass))
+      : undefined;
+
     const newPost: any = {
       id: 'FEED-' + Math.floor(1000 + Math.random() * 9000),
       authorName: this.feedForm.authorName,
@@ -4817,6 +5038,10 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       urgency: this.feedForm.urgency,
       postedAt: postedTimeStr,
       createdInPortalRole: this.currentPortalRole,
+      branchId: scopeBranchId,
+      branchName: this.resolveBranchName(scopeBranchId),
+      wingId: targetWingObj?.id || (this.effectiveWingScope !== 'ALL' ? this.effectiveWingScope : undefined),
+      wingName: targetWingObj?.name || (this.effectiveWingScope !== 'ALL' ? this.resolveWingName(this.effectiveWingScope) : undefined),
       readReceipts: [
         {
           id: 'RR-' + Date.now(),
@@ -5213,6 +5438,7 @@ All students, faculty & parents are requested to adhere to instructions.
     const sponsors = Number(this.eventForm.sponsorCollections) || 0;
     const tickets = Number(this.eventForm.ticketCollections) || 0;
 
+    const scopeBranchId = this.effectiveBranchScope !== 'ALL' ? this.effectiveBranchScope : 'ALL';
     const newEvent = {
       id: 'EVT-' + Math.floor(1000 + Math.random() * 9000),
       title: this.eventForm.title,
@@ -5240,7 +5466,11 @@ All students, faculty & parents are requested to adhere to instructions.
       attendingStudentsCount: 0,
       attendingParentsCount: 0,
       studentRsvpd: false,
-      parentRsvpd: false
+      parentRsvpd: false,
+      branchId: scopeBranchId,
+      branchName: this.resolveBranchName(scopeBranchId),
+      wingId: this.effectiveWingScope !== 'ALL' ? this.effectiveWingScope : undefined,
+      wingName: this.effectiveWingScope !== 'ALL' ? this.resolveWingName(this.effectiveWingScope) : undefined
     };
 
     this.schoolEventsList.unshift(newEvent as any);
@@ -5403,14 +5633,26 @@ INSTRUCTIONS:
   }
 
   get filteredNoticeHistory(): any[] {
+    const activeStudentGrade = this.currentStudentProfile?.grade || 'Class 10-A';
+    const activeWardGrade = this.selectedParentChild?.grade || activeStudentGrade;
+    const isUniversalClassTarget = (raw?: string) => {
+      const low = String(raw || '').trim().toLowerCase();
+      return !low || low === 'all' || low.includes('all classes') || low.includes('entire campus') || low.includes('all campus');
+    };
+
     return (this.campusFeedPosts || []).filter(p => {
-      // Role Isolation:
+      // Campus / Wing Scope Isolation (allows HQ group-wide posts with branchId === 'ALL' or unset legacy posts):
+      if (this.effectiveBranchScope !== 'ALL' && p.branchId && p.branchId !== 'ALL') {
+        if (!this.matchesActiveBranchWing(p, p.targetClass)) return false;
+      }
+
+      // Role & Dynamic Class Isolation:
       if (this.currentPortalRole === 'student') {
         if (p.targetAudience && (p.targetAudience.includes('Teachers') || p.targetAudience.includes('Staff') || p.targetAudience.includes('Parents Only'))) return false;
-        if (p.targetClass && p.targetClass !== 'All Classes' && !p.targetClass.includes('All Classes') && !p.targetClass.includes('10-A') && !p.targetClass.includes('Class 10')) return false;
+        if (!isUniversalClassTarget(p.targetClass) && !this.gradesLooselyMatch(p.targetClass, activeStudentGrade)) return false;
       } else if (this.currentPortalRole === 'parent') {
         if (p.targetAudience && (p.targetAudience.includes('Teachers') || p.targetAudience.includes('Staff'))) return false;
-        if (p.targetClass && p.targetClass !== 'All Classes' && !p.targetClass.includes('All Classes') && !p.targetClass.includes('10-A') && !p.targetClass.includes('Class 10')) return false;
+        if (!isUniversalClassTarget(p.targetClass) && !this.gradesLooselyMatch(p.targetClass, activeWardGrade)) return false;
       }
 
       const q = (this.feedSearchQuery || '').toLowerCase().trim();
@@ -5471,6 +5713,9 @@ INSTRUCTIONS:
 
   get filteredSchoolEvents(): any[] {
     return (this.schoolEventsList || []).filter(e => {
+      if (this.effectiveBranchScope !== 'ALL' && e.branchId && e.branchId !== 'ALL') {
+        if (!this.matchesActiveBranchWing(e)) return false;
+      }
       const matchCat = !this.selectedEventCategoryFilter || this.selectedEventCategoryFilter === 'All' || e.category === this.selectedEventCategoryFilter;
       const matchStat = !this.selectedEventStatusFilter || this.selectedEventStatusFilter === 'All' || e.status === this.selectedEventStatusFilter;
       const q = (this.eventSearchQuery || '').toLowerCase().trim();
@@ -5774,13 +6019,24 @@ INSTRUCTIONS:
     averageGPA: '3.75 / 4.0'
   };
 
-  timetableForm: Partial<TimetableRecord> = {
-    period: 'Period 5',
-    time: '11:30 AM - 12:15 PM',
-    subject: 'Computer AI & Robotics',
-    teacher: 'Mr. David Miller',
-    room: 'Lab 3',
-    grade: 'Class 10-A'
+  activeTimetableForEdit: TimetableRecord | null = null;
+  timetableForm: Partial<TimetableRecord> & { customGradeInput?: string; customTeacherInput?: string } = {
+    period: 'Period 1',
+    time: '08:00 AM - 08:45 AM',
+    subject: 'Mathematics',
+    teacher: 'Prof. Tariq Mehmood',
+    teacherId: 'TCH-001',
+    room: 'Room 101',
+    grade: 'Class 10',
+    customGradeInput: '',
+    customTeacherInput: '',
+    day: 'Daily',
+    topic: '',
+    deliveryMode: 'auto',
+    branchId: 'BR-LHR-01',
+    branchName: 'Lahore Main Campus',
+    wingId: 'WNG-LHR-SNR',
+    wingName: 'Senior & O-Level Wing'
   };
 
   announcementForm: Partial<AnnouncementRecord> = {
@@ -5856,7 +6112,10 @@ INSTRUCTIONS:
   studentHomeworkScopeFilter: 'my_class' | 'all' = 'my_class';
   studentHomeworkSubjectFilter: string = 'All';
   studentHomeworkStatusFilter: string = 'All';
-  teacherScheduleDayFilter: string = 'Wednesday';
+  teacherScheduleDayFilter: string = this.computeDefaultWeekday();
+  ownerTimetableDayFilter: string = 'All';
+  studentRoutineDayFilter: string = 'Today';
+  teacherScheduleShowAllFaculty: boolean = false;
   teacherRosterSearch: string = '';
   teacherRosterGradeFilter: string = 'All';
   gradebookClassFilter: string = 'All';
@@ -5897,13 +6156,15 @@ INSTRUCTIONS:
 
   isTeacherPeriodModalOpen: boolean = false;
   teacherPeriodForm = {
-    day: 'Wednesday',
+    day: this.computeDefaultWeekday(),
     periodCode: 'P6',
     timeSlot: '12:15 PM - 01:00 PM',
     subject: 'Advanced Mathematics',
-    grade: 'Class 10-A',
+    grade: 'Class 10',
+    customGradeInput: '',
     room: 'Room 204',
-    topic: ''
+    topic: '',
+    deliveryMode: 'auto' as 'auto' | 'physical' | 'hybrid' | 'online'
   };
 
   isTeacherLeaveModalOpen: boolean = false;
@@ -7181,12 +7442,71 @@ INSTRUCTIONS:
     return branches[index % branches.length];
   }
 
+  private migrateTeacherScheduleIntoTimetable(): void {
+    if (!Array.isArray(this.timetables)) this.timetables = [];
+    if (!Array.isArray(this.teacherSelfSchedule) || this.teacherSelfSchedule.length === 0) return;
+    const defaultSeedIds = new Set(['SCH-01', 'SCH-02', 'SCH-03', 'SCH-04', 'SCH-05', 'SCH-06', 'SCH-07', 'SCH-08', 'SCH-09', 'SCH-10']);
+    for (const p of this.teacherSelfSchedule) {
+      if (!p || !p.subject) continue;
+      if (defaultSeedIds.has(String(p.id || '').trim())) continue;
+      const alreadyExists = this.timetables.some((tt) =>
+        tt.id === p.id ||
+        (
+          String(tt.subject || '').toLowerCase() === String(p.subject || '').toLowerCase() &&
+          this.gradesLooselyMatch(tt.grade, p.grade) &&
+          String(tt.time || '').toLowerCase() === String(p.timeSlot || '').toLowerCase() &&
+          this.isTimetableSlotMatchingDay(tt, p.day)
+        )
+      );
+      if (!alreadyExists) {
+        this.timetables.push({
+          id: p.id || `TT-${Date.now()}`,
+          period: p.periodCode || 'Period 1',
+          time: p.timeSlot || '08:00 AM - 08:45 AM',
+          subject: p.subject,
+          teacher: p.teacher || this.currentTeacherProfile?.name || 'Prof. Tariq Mehmood',
+          room: p.room || 'Room 204',
+          grade: p.grade || 'Class 10-A',
+          day: p.day || 'Daily',
+          topic: p.topic || '',
+          deliveryMode: 'auto',
+          branchId: p.branchId,
+          branchName: p.branchName,
+          wingId: p.wingId,
+          wingName: p.wingName
+        });
+      }
+    }
+  }
+
   normalizeBranchWingAssignments(): void {
+    this.migrateTeacherScheduleIntoTimetable();
     if (!Array.isArray(this.schoolBranchRecords) || this.schoolBranchRecords.length === 0) {
       this.schoolBranchRecords = this.getDefaultBranches();
     }
     if (!Array.isArray(this.schoolWingRecords) || this.schoolWingRecords.length === 0) {
       this.schoolWingRecords = this.getDefaultWings();
+    }
+
+    // Upgrade legacy 6-teacher seed if still uncustomized and lacks explicit multi-branch diversity
+    if (
+      Array.isArray(this.teachers) &&
+      this.teachers.length === 6 &&
+      this.teachers.every(t => /^TCH-00[1-6]$/.test(String(t?.id || '')))
+    ) {
+      const uniqueBranches = new Set(this.teachers.map(t => t.branchId).filter(Boolean));
+      if (uniqueBranches.size <= 1) {
+        this.teachers = this.getInitialTeachers();
+      }
+    }
+
+    // Upgrade legacy 13-slot timetable seed if still uncustomized (missing Nursery..Class 7)
+    if (
+      Array.isArray(this.timetables) &&
+      this.timetables.length === 13 &&
+      this.timetables.every(tt => /^TT-(0[1-9]|1[0-3])$/.test(String(tt?.id || '')))
+    ) {
+      this.timetables = this.getInitialTimetables();
     }
 
     const branchMap = new Map(this.schoolBranchRecords.map(b => [b.id, b]));
@@ -7212,7 +7532,12 @@ INSTRUCTIONS:
     (this.schoolStaff || []).forEach((s, idx) => ensureRecordScope(s, idx, s.department, `${s.department || ''} ${s.roleTitle || ''}`));
     (this.portalUsers || []).forEach((u, idx) => ensureRecordScope(u, idx, u.linkedEntity, `${u.department || ''} ${u.linkedEntity || ''}`));
     (this.teachers || []).forEach((t, idx) => ensureRecordScope(t, idx, t.assignedGrade || t.inchargeClass, t.address));
-    (this.activeStudents || []).forEach((st, idx) => ensureRecordScope(st, idx, st.grade, st.address));
+    (this.activeStudents || []).forEach((st, idx) => {
+      if (st?.id === 'ST-1001' && !st.branchId && branchMap.has('BR-LHR-01')) {
+        st.branchId = 'BR-LHR-01';
+      }
+      ensureRecordScope(st, idx, st.grade, st.address);
+    });
     (this.admissionsList || []).forEach((adm, idx) => ensureRecordScope(adm, idx, adm.appliedFor, adm.address));
 
     const stuByName = new Map((this.activeStudents || []).map(s => [String(s.name || '').trim().toLowerCase(), s]));
@@ -7281,7 +7606,10 @@ INSTRUCTIONS:
     };
 
     (this.examsList || []).forEach((ex, idx) => ensureRecordScope(ex, idx, ex.class, ex.examName));
-    (this.timetables || []).forEach((tt, idx) => ensureRecordScope(tt, idx, tt.grade, `${tt.subject || ''} ${tt.room || ''}`));
+    (this.timetables || []).forEach((tt, idx) => {
+      const tch = (tt.teacherId ? tchById.get(String(tt.teacherId).trim()) : undefined) || matchTeacherByName(tt.teacher);
+      adoptMemberOrScope(tt, idx, tch, tt.grade, `${tt.subject || ''} ${tt.room || ''}`);
+    });
     (this.transportRoutes || []).forEach((tr, idx) => ensureRecordScope(tr, idx, 'Senior', `${tr.routeName || ''} ${tr.vehicleNo || ''}`));
     (this.libraryBooks || []).forEach((bk, idx) => ensureRecordScope(bk, idx, bk.academicGradeLevel || bk.category, `${bk.title || ''} ${bk.rackNo || ''}`));
     (this.libraryDigitalResources || []).forEach((dr, idx) => ensureRecordScope(dr, idx, dr.grade, `${dr.title || ''} ${dr.category || ''}`));
@@ -7382,6 +7710,12 @@ INSTRUCTIONS:
     (this.syllabusTracker || []).forEach((syl, idx) => {
       const tch = matchTeacherByName(syl.teacher || syl.teacherName);
       adoptMemberOrScope(syl, idx, tch, syl.grade, syl.subject);
+    });
+    (this.homeworkSubmissions || []).forEach((sub, idx) => {
+      const stu = (sub.studentId ? stuById.get(String(sub.studentId).trim()) : undefined)
+        || (sub.studentName ? stuByName.get(String(sub.studentName).trim().toLowerCase()) : undefined);
+      const hw = (this.teacherHomeworks || []).find((h) => h.id === sub.homeworkId);
+      adoptMemberOrScope(sub, idx, stu, sub.grade, hw?.subject);
     });
 
     if (this.selectedBranchScope !== 'ALL' && !branchMap.has(this.selectedBranchScope)) {
@@ -7584,7 +7918,7 @@ INSTRUCTIONS:
   }
 
   get scopedTeacherSelfSchedule(): TeacherPeriodScheduleRecord[] {
-    return (this.teacherSelfSchedule || []).filter(p => this.matchesActiveBranchWing(p, p.grade));
+    return (this.scopedTimetables || []).map((tt) => this.toUnifiedTeacherPeriod(tt));
   }
 
   get scopedExamModerationList(): any[] {
@@ -7876,10 +8210,30 @@ INSTRUCTIONS:
     if (this.selectedBranchScope !== 'ALL') {
       const wingValid = (this.schoolWingRecords || []).some(w => w.id === this.selectedWingScope && w.branchId === this.selectedBranchScope);
       if (!wingValid) this.selectedWingScope = 'ALL';
+
+      const firstBranchTeacher = (this.teachers || []).find(t => t.branchId === this.selectedBranchScope);
+      const currentTeacher = (this.teachers || []).find(t => t.id === this.activeTeacherId);
+      if (firstBranchTeacher && currentTeacher?.branchId !== this.selectedBranchScope) {
+        this.activeTeacherId = firstBranchTeacher.id;
+      }
+
+      const firstBranchStudent = (this.activeStudents || []).find(s => s.branchId === this.selectedBranchScope);
+      const currentStudent = (this.activeStudents || []).find(s => s.id === this.activeStudentId);
+      if (firstBranchStudent && currentStudent?.branchId !== this.selectedBranchScope) {
+        this.activeStudentId = firstBranchStudent.id;
+      }
+
+      const currentChild = (this.activeStudents || []).find(s => s.id === this.activeParentChildId);
+      if (firstBranchStudent && currentChild?.branchId !== this.selectedBranchScope) {
+        this.activeParentChildId = firstBranchStudent.id;
+      }
     }
     this.currentPage['students'] = 1;
     this.currentPage['finance'] = 1;
     this.saveStateToStorage();
+    if ((this.liveRooms && this.liveRooms.length > 0) || this.currentTab === 'live_classes' || this.currentTab === 'timetable' || this.teacherTab === 'schedule' || this.teacherTab === 'live_classes' || this.studentTab === 'routine' || this.studentTab === 'live_classes') {
+      void this.refreshLiveWorkspace();
+    }
     this.cdr.detectChanges();
   }
 
@@ -10125,8 +10479,15 @@ INSTRUCTIONS:
     };
   }
 
+  get scopedAnnouncements(): AnnouncementRecord[] {
+    return (this.announcements || []).filter(a => {
+      if (this.effectiveBranchScope === 'ALL' || !a.branchId || a.branchId === 'ALL') return true;
+      return this.matchesActiveBranchWing(a);
+    });
+  }
+
   get overviewNoticesPanel() {
-    const all = this.announcements || [];
+    const all = this.scopedAnnouncements || [];
     const filter = this.overviewNoticeFilter;
     const filtered = filter === 'ALL'
       ? all
@@ -10609,37 +10970,37 @@ INSTRUCTIONS:
   }
 
   get activeTeacherPersona(): TeacherRecord {
-    return this.teachers[0] || {
-      id: 'TCH-101',
-      name: 'Prof. Sarah Ahmed',
-      subject: 'Physics & Mathematics',
-      qualification: 'M.Phil Physics (NUST)',
-      classes: 5,
+    return this.scopedTeachers[0] || this.teachers[0] || {
+      id: 'TCH-001',
+      name: 'Prof. Tariq Mehmood',
+      subject: 'Advanced Mathematics',
+      qualification: 'Ph.D. Applied Mathematics',
+      classes: 6,
       status: 'Active',
       rating: 4.9,
-      email: 'sarah.ahmed@campus.edu',
-      phone: '+92 300 5551234',
+      email: 'tariq.math@campus.edu',
+      phone: '+92 311 9988776',
       image: '',
       salaryStatus: 'Disbursed',
-      monthlySalary: 125000
+      monthlySalary: 185000
     };
   }
 
   get activeStudentPersona(): StudentRecord {
-    return this.activeStudents[0] || {
-      id: 'STU-1024',
-      name: 'Muhammad Rayyan Ahmed',
-      grade: 'Class 10',
-      section: 'A',
+    return this.scopedActiveStudents[0] || this.activeStudents[0] || {
+      id: 'ST-1001',
+      name: 'Zayan Ahmed Khan',
+      grade: 'Class 10-A',
+      section: 'Science',
       status: 'Present',
-      attendance: '98%',
+      attendance: '98.5%',
       image: '',
-      guardian: 'Tariq Mahmood Ahmed',
-      guardianPhone: '+92 301 9876543',
+      guardian: 'Tariq Ahmed Khan',
+      guardianPhone: '+92 300 8472910',
       feeStatus: 'Paid',
-      feeAmount: 22500,
-      rollNo: '10-A-42',
-      admissionDate: '15-Aug-2022'
+      feeAmount: 28500,
+      rollNo: '1001',
+      admissionDate: '2024-08-15'
     };
   }
 
@@ -12878,9 +13239,13 @@ INSTRUCTIONS:
         previousSchool: 'Army Public School (APS) F-8',
         score: '94% Entrance Assessment',
         medicalConditions: 'Normal health / No known allergies',
-        address: 'House 42, Sector F-8/2, Islamabad',
+        address: 'House 42, Gulberg III Main Boulevard, Lahore',
         emergencyContact: '+92 321 8472911',
-        lastPaymentDate: 'Oct 02, 2026'
+        lastPaymentDate: 'Oct 02, 2026',
+        branchId: 'BR-LHR-01',
+        branchName: 'Lahore Main Campus',
+        wingId: 'WNG-LHR-SNR',
+        wingName: 'Senior & O-Level Wing'
       },
       {
         id: 'ST-1004',
@@ -13821,12 +14186,19 @@ INSTRUCTIONS:
 
   getInitialTeachers(): TeacherRecord[] {
     return [
-      { id: 'TCH-001', empCode: 'EMP-2021-01', name: 'Prof. Tariq Mehmood', fatherName: 'Ch. Mehmood Ahmed', designation: 'Senior Faculty', department: 'Mathematics', subject: 'Advanced Mathematics', qualification: 'Ph.D. Applied Mathematics', classes: 6, status: 'Active', rating: 4.95, email: 'tariq.math@campus.edu', phone: '+92 311 9988776', emergencyContact: '+92 311 9988700', address: 'Sector F-8/2, Street 11, Islamabad', image: '', salaryStatus: 'Disbursed', monthlySalary: 185000, appointmentDate: '2021-08-15', tenureDuration: '5 Yrs 2 Mos', unpaidSalaryMonths: 0, remainingSalaryArrears: 0, cnic: '35202-1829102-1', passportNo: 'PK-9284112', nationality: 'Pakistani', gender: 'Male', dob: '1984-03-14', bloodGroup: 'B+' },
-      { id: 'TCH-002', empCode: 'EMP-2020-02', name: 'Dr. Sarah Jenkins', fatherName: 'Edward Jenkins', designation: 'Head of English', department: 'Humanities', subject: 'English Literature & Rhetoric', qualification: 'M.Phil Oxford University', classes: 5, status: 'Active', rating: 4.88, email: 'sarah.eng@campus.edu', phone: '+92 300 7766554', emergencyContact: '+92 300 7766500', address: 'Diplomatic Enclave, Sector G-5, Islamabad', image: '', salaryStatus: 'Disbursed', monthlySalary: 165000, appointmentDate: '2022-09-01', tenureDuration: '4 Yrs 1 Mo', unpaidSalaryMonths: 0, remainingSalaryArrears: 0, cnic: '35202-9988112-2', passportNo: 'UK-88392014', nationality: 'British / Dual', gender: 'Female', dob: '1987-07-22', bloodGroup: 'O+' },
-      { id: 'TCH-003', empCode: 'EMP-2022-03', name: 'Prof. Rehan Alvi', fatherName: 'Shaukat Ali Alvi', designation: 'Senior Lecturer', department: 'Physics', subject: 'Physics & Quantum Mechanics', qualification: 'M.S. Nuclear Physics', classes: 5, status: 'Active', rating: 4.92, email: 'rehan.phy@campus.edu', phone: '+92 321 4455667', emergencyContact: '+92 321 4455600', address: 'Sector G-10/3, Islamabad', image: '', salaryStatus: 'Pending Arrears', monthlySalary: 155000, appointmentDate: '2023-01-10', tenureDuration: '3 Yrs 9 Mos', unpaidSalaryMonths: 1, remainingSalaryArrears: 155000, cnic: '35202-4455667-3', passportNo: '', nationality: 'Pakistani', gender: 'Male', dob: '1988-11-05', bloodGroup: 'A+' },
-      { id: 'TCH-004', empCode: 'EMP-2023-04', name: 'Ms. Hira Naeem', fatherName: 'Naeemuddin Siddiqui', designation: 'Biology Coordinator', department: 'Sciences', subject: 'Biochemistry & Genetics', qualification: 'M.Phil Molecular Biology', classes: 4, status: 'Active', rating: 4.79, email: 'hira.bio@campus.edu', phone: '+92 333 1122334', emergencyContact: '+92 333 1122300', address: 'Sector I-8/4, Islamabad', image: '', salaryStatus: 'Pending Arrears', monthlySalary: 140000, appointmentDate: '2024-03-01', tenureDuration: '2 Yrs 7 Mos', unpaidSalaryMonths: 2, remainingSalaryArrears: 280000, cnic: '35202-1122334-4', passportNo: '', nationality: 'Pakistani', gender: 'Female', dob: '1992-01-19', bloodGroup: 'AB+' },
-      { id: 'TCH-005', empCode: 'EMP-2019-05', name: 'Engr. Bilal Hashmi', fatherName: 'Tariq Hashmi', designation: 'STEM Chair', department: 'Computer Science', subject: 'Computer Science & AI', qualification: 'M.S. Computer Science', classes: 6, status: 'Active', rating: 4.97, email: 'bilal.cs@campus.edu', phone: '+92 312 9900112', emergencyContact: '+92 312 9900100', address: 'Bahria Town Phase 4, Islamabad', image: '', salaryStatus: 'Disbursed', monthlySalary: 175000, appointmentDate: '2020-10-01', tenureDuration: '6 Yrs 0 Mos', unpaidSalaryMonths: 0, remainingSalaryArrears: 0, cnic: '35202-9900112-5', passportNo: 'PK-8834210', nationality: 'Pakistani', gender: 'Male', dob: '1986-06-11', bloodGroup: 'B-' },
-      { id: 'TCH-006', empCode: 'EMP-2018-06', name: 'Prof. Asadullah Qazi', fatherName: 'Maulana Hamid Qazi', designation: 'Senior Faculty', department: 'Islamic Studies', subject: 'Islamic History & Arabic', qualification: 'M.A. Islamic Studies Al-Azhar', classes: 0, status: 'Resigned', rating: 4.85, email: 'asad.qazi@campus.edu', phone: '+92 301 4433221', emergencyContact: '+92 301 4433200', address: 'Sector E-11/2, Islamabad', image: '', salaryStatus: 'Pending Arrears', monthlySalary: 120000, appointmentDate: '2022-01-15', resignationDate: '2026-06-30', tenureDuration: 'Served 4 Yrs 5 Mos', unpaidSalaryMonths: 1, remainingSalaryArrears: 120000, cnic: '35202-4433221-6', passportNo: '', nationality: 'Pakistani', gender: 'Male', dob: '1980-09-25', bloodGroup: 'O-' }
+      { id: 'TCH-001', empCode: 'EMP-2021-01', name: 'Prof. Tariq Mehmood', fatherName: 'Ch. Mehmood Ahmed', designation: 'Senior Faculty', department: 'Mathematics', subject: 'Advanced Mathematics', qualification: 'Ph.D. Applied Mathematics', classes: 6, assignedGrade: 'Class 10', inchargeClass: 'Class 10-A', status: 'Active', rating: 4.95, email: 'tariq.math@campus.edu', phone: '+92 311 9988776', emergencyContact: '+92 311 9988700', address: 'Gulberg III Block D, Lahore', image: '', salaryStatus: 'Disbursed', monthlySalary: 185000, appointmentDate: '2021-08-15', tenureDuration: '5 Yrs 2 Mos', unpaidSalaryMonths: 0, remainingSalaryArrears: 0, cnic: '35202-1829102-1', passportNo: 'PK-9284112', nationality: 'Pakistani', gender: 'Male', dob: '1984-03-14', bloodGroup: 'B+', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-SNR', wingName: 'Senior & O-Level Wing' },
+      { id: 'TCH-002', empCode: 'EMP-2020-02', name: 'Dr. Sarah Jenkins', fatherName: 'Edward Jenkins', designation: 'Head of English', department: 'Humanities', subject: 'English Literature & Rhetoric', qualification: 'M.Phil Oxford University', classes: 5, assignedGrade: 'Class 9', inchargeClass: 'Class 9-C', status: 'Active', rating: 4.88, email: 'sarah.eng@campus.edu', phone: '+92 300 7766554', emergencyContact: '+92 300 7766500', address: 'Sector F-10/3 Street 8, Islamabad', image: '', salaryStatus: 'Disbursed', monthlySalary: 165000, appointmentDate: '2022-09-01', tenureDuration: '4 Yrs 1 Mo', unpaidSalaryMonths: 0, remainingSalaryArrears: 0, cnic: '35202-9988112-2', passportNo: 'UK-88392014', nationality: 'British / Dual', gender: 'Female', dob: '1987-07-22', bloodGroup: 'O+', branchId: 'BR-ISB-02', branchName: 'Islamabad F-10 Campus', wingId: 'WNG-ISB-GRL', wingName: 'F-10 Girls Wing' },
+      { id: 'TCH-003', empCode: 'EMP-2022-03', name: 'Prof. Rehan Alvi', fatherName: 'Shaukat Ali Alvi', designation: 'Senior Lecturer', department: 'Physics', subject: 'Physics & Quantum Mechanics', qualification: 'M.S. Nuclear Physics', classes: 5, assignedGrade: 'Class 10', inchargeClass: 'Class 10-A Science', status: 'Active', rating: 4.92, email: 'rehan.phy@campus.edu', phone: '+92 321 4455667', emergencyContact: '+92 321 4455600', address: 'Model Town Extension, Lahore', image: '', salaryStatus: 'Pending Arrears', monthlySalary: 155000, appointmentDate: '2023-01-10', tenureDuration: '3 Yrs 9 Mos', unpaidSalaryMonths: 1, remainingSalaryArrears: 155000, cnic: '35202-4455667-3', passportNo: '', nationality: 'Pakistani', gender: 'Male', dob: '1988-11-05', bloodGroup: 'A+', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-SNR', wingName: 'Senior & O-Level Wing' },
+      { id: 'TCH-004', empCode: 'EMP-2023-04', name: 'Ms. Hira Naeem', fatherName: 'Naeemuddin Siddiqui', designation: 'Montessori Coordinator', department: 'Early Years', subject: 'Phonics, Numbers & Art', qualification: 'M.Ed Montessori AMI', classes: 4, assignedGrade: 'Nursery', inchargeClass: 'Nursery', status: 'Active', rating: 4.79, email: 'hira.mont@campus.edu', phone: '+92 333 1122334', emergencyContact: '+92 333 1122300', address: 'Garden Town Civic Center, Lahore', image: '', salaryStatus: 'Pending Arrears', monthlySalary: 140000, appointmentDate: '2024-03-01', tenureDuration: '2 Yrs 7 Mos', unpaidSalaryMonths: 2, remainingSalaryArrears: 280000, cnic: '35202-1122334-4', passportNo: '', nationality: 'Pakistani', gender: 'Female', dob: '1992-01-19', bloodGroup: 'AB+', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-MON', wingName: 'Montessori & Early Years Wing' },
+      { id: 'TCH-005', empCode: 'EMP-2019-05', name: 'Engr. Bilal Hashmi', fatherName: 'Tariq Hashmi', designation: 'STEM Chair', department: 'Computer Science', subject: 'Computer Science & AI', qualification: 'M.S. Computer Science', classes: 6, assignedGrade: 'Class 10', inchargeClass: 'Class 10-B', status: 'Active', rating: 4.97, email: 'bilal.cs@campus.edu', phone: '+92 312 9900112', emergencyContact: '+92 312 9900100', address: 'DHA Phase 5 Sector K, Lahore', image: '', salaryStatus: 'Disbursed', monthlySalary: 175000, appointmentDate: '2020-10-01', tenureDuration: '6 Yrs 0 Mos', unpaidSalaryMonths: 0, remainingSalaryArrears: 0, cnic: '35202-9900112-5', passportNo: 'PK-8834210', nationality: 'Pakistani', gender: 'Male', dob: '1986-06-11', bloodGroup: 'B-', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-SNR', wingName: 'Senior & O-Level Wing' },
+      { id: 'TCH-006', empCode: 'EMP-2018-06', name: 'Prof. Asadullah Qazi', fatherName: 'Maulana Hamid Qazi', designation: 'Senior Faculty', department: 'Islamic & Humanities', subject: 'Islamic History & Urdu', qualification: 'M.A. Islamic Studies', classes: 4, assignedGrade: 'Class 10', inchargeClass: 'Class 10-C', status: 'Active', rating: 4.85, email: 'asad.qazi@campus.edu', phone: '+92 301 4433221', emergencyContact: '+92 301 4433200', address: 'Block 4 Clifton Marine Promenade, Karachi', image: '', salaryStatus: 'Disbursed', monthlySalary: 148000, appointmentDate: '2022-01-15', tenureDuration: '4 Yrs 5 Mos', unpaidSalaryMonths: 0, remainingSalaryArrears: 0, cnic: '35202-4433221-6', passportNo: '', nationality: 'Pakistani', gender: 'Male', dob: '1980-09-25', bloodGroup: 'O-', branchId: 'BR-KHI-03', branchName: 'Karachi Clifton Campus', wingId: 'WNG-KHI-SNR', wingName: 'Clifton Senior & Cambridge Wing' },
+      { id: 'TCH-007', empCode: 'EMP-2023-07', name: 'Ms. Amna Tariq', fatherName: 'Tariq Saeed', designation: 'Junior Wing Lead', department: 'Primary Education', subject: 'English, Math & General Knowledge', qualification: 'M.A. Elementary Education', classes: 5, assignedGrade: 'Class 3', inchargeClass: 'Class 3', status: 'Active', rating: 4.91, email: 'amna.junior@campus.edu', phone: '+92 322 6611223', emergencyContact: '+92 322 6611200', address: 'Johar Town Block G, Lahore', image: '', salaryStatus: 'Disbursed', monthlySalary: 118000, appointmentDate: '2023-04-01', tenureDuration: '3 Yrs 6 Mos', unpaidSalaryMonths: 0, remainingSalaryArrears: 0, cnic: '35202-6611223-2', passportNo: '', nationality: 'Pakistani', gender: 'Female', dob: '1993-05-12', bloodGroup: 'A+', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-JNR', wingName: 'Junior Primary Wing' },
+      { id: 'TCH-008', empCode: 'EMP-2022-08', name: 'Sir Farhan Iqbal', fatherName: 'Iqbal Hussain', designation: 'Middle Wing Coordinator', department: 'Science & Math', subject: 'General Science & Algebra', qualification: 'M.Sc. Mathematics', classes: 5, assignedGrade: 'Class 7', inchargeClass: 'Class 7', status: 'Active', rating: 4.89, email: 'farhan.mid@campus.edu', phone: '+92 334 7788991', emergencyContact: '+92 334 7788900', address: 'Wapda Town Block E, Lahore', image: '', salaryStatus: 'Disbursed', monthlySalary: 132000, appointmentDate: '2022-08-20', tenureDuration: '4 Yrs 2 Mos', unpaidSalaryMonths: 0, remainingSalaryArrears: 0, cnic: '35202-7788991-1', passportNo: '', nationality: 'Pakistani', gender: 'Male', dob: '1989-12-03', bloodGroup: 'B+', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-MID', wingName: 'Middle School Wing' },
+      { id: 'TCH-009', empCode: 'EMP-2023-09', name: 'Ms. Sana Khalid', fatherName: 'Khalid Mehmood', designation: 'Early Years Educator', department: 'Montessori', subject: 'Early Reading & Activity Play', qualification: 'M.Ed Early Childhood', classes: 4, assignedGrade: 'KG', inchargeClass: 'KG', status: 'Active', rating: 4.94, email: 'sana.isb@campus.edu', phone: '+92 300 4411882', emergencyContact: '+92 300 4411800', address: 'Sector F-11/2 Street 19, Islamabad', image: '', salaryStatus: 'Disbursed', monthlySalary: 115000, appointmentDate: '2023-09-01', tenureDuration: '3 Yrs 1 Mo', unpaidSalaryMonths: 0, remainingSalaryArrears: 0, cnic: '61101-4411882-2', passportNo: '', nationality: 'Pakistani', gender: 'Female', dob: '1994-02-18', bloodGroup: 'O+', branchId: 'BR-ISB-02', branchName: 'Islamabad F-10 Campus', wingId: 'WNG-ISB-MON', wingName: 'F-10 Montessori Wing' },
+      { id: 'TCH-010', empCode: 'EMP-2021-10', name: 'Ms. Zunaira Raza', fatherName: 'Raza ul Haq', designation: 'Primary Faculty', department: 'Junior Wing', subject: 'Mathematics & Social Studies', qualification: 'B.S. Education', classes: 5, assignedGrade: 'Class 4', inchargeClass: 'Class 4', status: 'Active', rating: 4.86, email: 'zunaira.isb@campus.edu', phone: '+92 331 9922334', emergencyContact: '+92 331 9922300', address: 'Sector G-11/1, Islamabad', image: '', salaryStatus: 'Disbursed', monthlySalary: 122000, appointmentDate: '2021-10-12', tenureDuration: '5 Yrs 0 Mos', unpaidSalaryMonths: 0, remainingSalaryArrears: 0, cnic: '61101-9922334-6', passportNo: '', nationality: 'Pakistani', gender: 'Female', dob: '1991-08-09', bloodGroup: 'A-', branchId: 'BR-ISB-02', branchName: 'Islamabad F-10 Campus', wingId: 'WNG-ISB-JNR', wingName: 'F-10 Junior Wing' },
+      { id: 'TCH-011', empCode: 'EMP-2020-11', name: 'Dr. Kamran Siddiqui', fatherName: 'Aftab Siddiqui', designation: 'Senior Science Head', department: 'Physics & Chemistry', subject: 'Applied Physics & Chemistry', qualification: 'Ph.D. Physical Chemistry', classes: 5, assignedGrade: 'Class 10', inchargeClass: 'Class 10', status: 'Active', rating: 4.93, email: 'kamran.isb@campus.edu', phone: '+92 321 5500991', emergencyContact: '+92 321 5500900', address: 'Sector E-11/3, Islamabad', image: '', salaryStatus: 'Disbursed', monthlySalary: 178000, appointmentDate: '2020-07-15', tenureDuration: '6 Yrs 3 Mos', unpaidSalaryMonths: 0, remainingSalaryArrears: 0, cnic: '61101-5500991-3', passportNo: '', nationality: 'Pakistani', gender: 'Male', dob: '1983-04-21', bloodGroup: 'B+', branchId: 'BR-ISB-02', branchName: 'Islamabad F-10 Campus', wingId: 'WNG-ISB-SNR', wingName: 'F-10 Senior Science Wing' },
+      { id: 'TCH-012', empCode: 'EMP-2023-12', name: 'Ms. Mahnoor Shah', fatherName: 'Syed Amir Shah', designation: 'Early Years Lead', department: 'Montessori', subject: 'Montessori Numeracy & Storytelling', qualification: 'B.Ed Montessori', classes: 4, assignedGrade: 'Nursery', inchargeClass: 'Nursery', status: 'Active', rating: 4.9, email: 'mahnoor.khi@campus.edu', phone: '+92 300 3311775', emergencyContact: '+92 300 3311700', address: 'DHA Phase 6 Khayaban-e-Ittehad, Karachi', image: '', salaryStatus: 'Disbursed', monthlySalary: 120000, appointmentDate: '2023-02-01', tenureDuration: '3 Yrs 8 Mos', unpaidSalaryMonths: 0, remainingSalaryArrears: 0, cnic: '42301-3311775-2', passportNo: '', nationality: 'Pakistani', gender: 'Female', dob: '1993-11-30', bloodGroup: 'O+', branchId: 'BR-KHI-03', branchName: 'Karachi Clifton Campus', wingId: 'WNG-KHI-MON', wingName: 'Clifton Early Years Wing' },
+      { id: 'TCH-013', empCode: 'EMP-2022-13', name: 'Ms. Rabia Qureshi', fatherName: 'Salim Qureshi', designation: 'Primary & Middle Faculty', department: 'Sciences & Computing', subject: 'Science, Math & Coding', qualification: 'M.Sc. Computer Education', classes: 5, assignedGrade: 'Class 5', inchargeClass: 'Class 5', status: 'Active', rating: 4.87, email: 'rabia.khi@campus.edu', phone: '+92 332 8844110', emergencyContact: '+92 332 8844100', address: 'Block 2 Clifton, Karachi', image: '', salaryStatus: 'Disbursed', monthlySalary: 129000, appointmentDate: '2022-05-10', tenureDuration: '4 Yrs 4 Mos', unpaidSalaryMonths: 0, remainingSalaryArrears: 0, cnic: '42301-8844110-4', passportNo: '', nationality: 'Pakistani', gender: 'Female', dob: '1990-07-14', bloodGroup: 'A+', branchId: 'BR-KHI-03', branchName: 'Karachi Clifton Campus', wingId: 'WNG-KHI-JNR', wingName: 'Clifton Junior Wing' }
     ];
   }
 
@@ -14007,11 +14379,37 @@ INSTRUCTIONS:
 
   getInitialTimetables(): TimetableRecord[] {
     return [
-      { id: 'TT-01', period: 'Period 1', time: '08:00 AM - 08:45 AM', subject: 'Advanced Mathematics', teacher: 'Prof. Tariq Mehmood', room: 'Hall 204', grade: 'Grade 10-A' },
-      { id: 'TT-02', period: 'Period 2', time: '08:45 AM - 09:30 AM', subject: 'Physics & Labs', teacher: 'Prof. Rehan Alvi', room: 'Lab 1', grade: 'Grade 10-A' },
-      { id: 'TT-03', period: 'Period 3', time: '09:30 AM - 10:15 AM', subject: 'Computer Science & AI', teacher: 'Engr. Bilal Hashmi', room: 'CS Lab 3', grade: 'Grade 10-A' },
-      { id: 'TT-04', period: 'Period 4', time: '10:15 AM - 11:00 AM', subject: 'English Literature', teacher: 'Dr. Sarah Jenkins', room: 'Room 102', grade: 'Grade 10-A' },
-      { id: 'TT-05', period: 'Period 5', time: '11:30 AM - 12:15 PM', subject: 'Biochemistry', teacher: 'Ms. Hira Naeem', room: 'Bio Lab', grade: 'Grade 11-C' }
+      // Pre-Primary (Nursery & KG) across Campuses
+      { id: 'TT-14', day: 'Daily', period: 'Period 1', time: '08:30 AM - 09:15 AM', subject: 'Phonics & Early Numeracy', teacher: 'Ms. Hira Naeem', teacherId: 'TCH-004', room: 'Montessori Pod 1', grade: 'Nursery', topic: 'Alphabet Sounds & Counting 1-20', deliveryMode: 'physical', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-MON', wingName: 'Montessori & Early Years Wing' },
+      { id: 'TT-15', day: 'Daily', period: 'Period 2', time: '09:15 AM - 10:00 AM', subject: 'Reading Readiness & Shapes', teacher: 'Ms. Hira Naeem', teacherId: 'TCH-004', room: 'Montessori Pod 2', grade: 'KG', topic: 'Sight Words & Geometric Patterns', deliveryMode: 'hybrid', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-MON', wingName: 'Montessori & Early Years Wing' },
+      { id: 'TT-16', day: 'Daily', period: 'Period 1', time: '08:30 AM - 09:15 AM', subject: 'Montessori Practical Life & Counting', teacher: 'Ms. Sana Khalid', teacherId: 'TCH-009', room: 'F-10 Joy Room 1', grade: 'KG', topic: 'Two-Digit Number Bonds', deliveryMode: 'physical', branchId: 'BR-ISB-02', branchName: 'Islamabad F-10 Campus', wingId: 'WNG-ISB-MON', wingName: 'F-10 Montessori Wing' },
+      { id: 'TT-17', day: 'Daily', period: 'Period 1', time: '08:30 AM - 09:15 AM', subject: 'Early Reading & Activity Play', teacher: 'Ms. Mahnoor Shah', teacherId: 'TCH-012', room: 'Clifton Kids Studio', grade: 'Nursery', topic: 'Picture Storytelling & Vowels', deliveryMode: 'physical', branchId: 'BR-KHI-03', branchName: 'Karachi Clifton Campus', wingId: 'WNG-KHI-MON', wingName: 'Clifton Early Years Wing' },
+
+      // Junior Primary Wing (Class 1 to Class 5)
+      { id: 'TT-18', day: 'Daily', period: 'Period 1', time: '08:00 AM - 08:45 AM', subject: 'Foundation Mathematics', teacher: 'Ms. Amna Tariq', teacherId: 'TCH-007', room: 'Junior Room 101', grade: 'Class 1', topic: 'Addition & Place Value', deliveryMode: 'hybrid', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-JNR', wingName: 'Junior Primary Wing' },
+      { id: 'TT-19', day: 'Daily', period: 'Period 2', time: '08:45 AM - 09:30 AM', subject: 'English Comprehension & Grammar', teacher: 'Ms. Amna Tariq', teacherId: 'TCH-007', room: 'Junior Room 102', grade: 'Class 2', topic: 'Sentence Construction & Nouns', deliveryMode: 'hybrid', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-JNR', wingName: 'Junior Primary Wing' },
+      { id: 'TT-20', day: 'Daily', period: 'Period 3', time: '09:30 AM - 10:15 AM', subject: 'Primary General Science', teacher: 'Ms. Amna Tariq', teacherId: 'TCH-007', room: 'Junior Room 103', grade: 'Class 3', topic: 'Plant Life Cycles & Habitats', deliveryMode: 'auto', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-JNR', wingName: 'Junior Primary Wing' },
+      { id: 'TT-21', day: 'Daily', period: 'Period 2', time: '08:45 AM - 09:30 AM', subject: 'Elementary Mathematics & Fractions', teacher: 'Ms. Zunaira Raza', teacherId: 'TCH-010', room: 'F-10 Junior 4', grade: 'Class 4', topic: 'Equivalent Fractions & Decimals', deliveryMode: 'auto', branchId: 'BR-ISB-02', branchName: 'Islamabad F-10 Campus', wingId: 'WNG-ISB-JNR', wingName: 'F-10 Junior Wing' },
+      { id: 'TT-22', day: 'Daily', period: 'Period 3', time: '09:30 AM - 10:15 AM', subject: 'Primary Science & Computing', teacher: 'Ms. Rabia Qureshi', teacherId: 'TCH-013', room: 'Clifton Junior 5', grade: 'Class 5', topic: 'Electricity Circuits & Scratch', deliveryMode: 'hybrid', branchId: 'BR-KHI-03', branchName: 'Karachi Clifton Campus', wingId: 'WNG-KHI-JNR', wingName: 'Clifton Junior Wing' },
+
+      // Middle School Wing (Class 6 to Class 8)
+      { id: 'TT-23', day: 'Daily', period: 'Period 1', time: '08:00 AM - 08:45 AM', subject: 'Integrated General Science', teacher: 'Sir Farhan Iqbal', teacherId: 'TCH-008', room: 'Middle Room 201', grade: 'Class 6', topic: 'Cell Structure & States of Matter', deliveryMode: 'auto', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-MID', wingName: 'Middle School Wing' },
+      { id: 'TT-24', day: 'Daily', period: 'Period 3', time: '09:30 AM - 10:15 AM', subject: 'Middle Algebra & Geometry', teacher: 'Sir Farhan Iqbal', teacherId: 'TCH-008', room: 'Middle Room 202', grade: 'Class 7', topic: 'Linear Equations & Triangles', deliveryMode: 'auto', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-MID', wingName: 'Middle School Wing' },
+      { id: 'TT-07', day: 'Tuesday', period: 'Period 2', time: '08:45 AM - 09:30 AM', subject: 'Statistics & Probability', teacher: 'Sir Farhan Iqbal', teacherId: 'TCH-008', room: 'Middle Room 203', grade: 'Class 8-A', topic: 'Random Variables & Variance', deliveryMode: 'auto', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-MID', wingName: 'Middle School Wing' },
+      { id: 'TT-13', day: 'Daily', period: 'Period 2', time: '08:45 AM - 09:30 AM', subject: 'Middle Physics & Mechanics', teacher: 'Ms. Rabia Qureshi', teacherId: 'TCH-013', room: 'Clifton Lab 2', grade: 'Class 8-B', topic: 'Kinematics & Force Laws', deliveryMode: 'auto', branchId: 'BR-KHI-03', branchName: 'Karachi Clifton Campus', wingId: 'WNG-KHI-MID', wingName: 'Clifton Middle Wing' },
+
+      // Senior & O-Level Wing (Class 9 to Class 10)
+      { id: 'TT-06', day: 'Monday', period: 'Period 5', time: '11:30 AM - 12:15 PM', subject: 'Applied Mathematics', teacher: 'Prof. Tariq Mehmood', teacherId: 'TCH-001', room: 'Math Lab 1', grade: 'Class 9-B', topic: 'Matrix Determinants & Systems', deliveryMode: 'auto', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-SNR', wingName: 'Senior & O-Level Wing' },
+      { id: 'TT-08', day: 'Wednesday', period: 'Period 5', time: '11:30 AM - 12:15 PM', subject: 'Applied Mathematics Lab Session', teacher: 'Prof. Tariq Mehmood', teacherId: 'TCH-001', room: 'Math Lab 1', grade: 'Class 9-B', topic: '3x3 Linear Systems', deliveryMode: 'auto', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-SNR', wingName: 'Senior & O-Level Wing' },
+      { id: 'TT-12', day: 'Daily', period: 'Period 1', time: '08:00 AM - 08:45 AM', subject: 'English Literature & Rhetoric', teacher: 'Dr. Sarah Jenkins', teacherId: 'TCH-002', room: 'F-10 Hall 1', grade: 'Class 9-C', topic: 'Shakespearean Drama & Essays', deliveryMode: 'auto', branchId: 'BR-ISB-02', branchName: 'Islamabad F-10 Campus', wingId: 'WNG-ISB-GRL', wingName: 'F-10 Girls Wing' },
+      { id: 'TT-01', day: 'Daily', period: 'Period 1', time: '08:00 AM - 08:45 AM', subject: 'Advanced Mathematics', teacher: 'Prof. Tariq Mehmood', teacherId: 'TCH-001', room: 'Hall 204', grade: 'Class 10-A', topic: 'Quadratic Equations & Complex Roots', deliveryMode: 'auto', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-SNR', wingName: 'Senior & O-Level Wing' },
+      { id: 'TT-02', day: 'Daily', period: 'Period 2', time: '08:45 AM - 09:30 AM', subject: 'Physics & Labs', teacher: 'Prof. Rehan Alvi', teacherId: 'TCH-003', room: 'Lab 1', grade: 'Class 10-A', topic: 'Optics, Wavefront & Dynamics', deliveryMode: 'auto', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-SNR', wingName: 'Senior & O-Level Wing' },
+      { id: 'TT-03', day: 'Daily', period: 'Period 3', time: '09:30 AM - 10:15 AM', subject: 'Calculus & Vector Analysis', teacher: 'Prof. Tariq Mehmood', teacherId: 'TCH-001', room: 'Lecture Hall 3', grade: 'Class 10-B', topic: 'Vector Projections & Planes', deliveryMode: 'auto', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-SNR', wingName: 'Senior & O-Level Wing' },
+      { id: 'TT-04', day: 'Daily', period: 'Period 4', time: '10:15 AM - 11:00 AM', subject: 'Computer Science & AI', teacher: 'Engr. Bilal Hashmi', teacherId: 'TCH-005', room: 'CS Lab 3', grade: 'Class 10-A', topic: 'Algorithms & Python Logic', deliveryMode: 'auto', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-SNR', wingName: 'Senior & O-Level Wing' },
+      { id: 'TT-09', day: 'Thursday', period: 'Period 2', time: '08:45 AM - 09:30 AM', subject: 'Advanced Mathematics Drills', teacher: 'Prof. Tariq Mehmood', teacherId: 'TCH-001', room: 'Hall 204', grade: 'Class 10-A', topic: 'Synthetic Division & Roots', deliveryMode: 'auto', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-SNR', wingName: 'Senior & O-Level Wing' },
+      { id: 'TT-10', day: 'Friday', period: 'Period 5', time: '11:30 AM - 12:15 PM', subject: 'Math Olympiad Prep', teacher: 'Prof. Tariq Mehmood', teacherId: 'TCH-001', room: 'Seminar Room 2', grade: 'Class 10-A', topic: 'Past Olympiad Papers', deliveryMode: 'hybrid', branchId: 'BR-LHR-01', branchName: 'Lahore Main Campus', wingId: 'WNG-LHR-SNR', wingName: 'Senior & O-Level Wing' },
+      { id: 'TT-25', day: 'Daily', period: 'Period 2', time: '08:45 AM - 09:30 AM', subject: 'Applied Physics & Chemistry', teacher: 'Dr. Kamran Siddiqui', teacherId: 'TCH-011', room: 'F-10 Physics Lab', grade: 'Class 10', topic: 'Thermodynamics & Equilibrium', deliveryMode: 'hybrid', branchId: 'BR-ISB-02', branchName: 'Islamabad F-10 Campus', wingId: 'WNG-ISB-SNR', wingName: 'F-10 Senior Science Wing' },
+      { id: 'TT-26', day: 'Daily', period: 'Period 3', time: '09:30 AM - 10:15 AM', subject: 'Islamic History & Urdu', teacher: 'Prof. Asadullah Qazi', teacherId: 'TCH-006', room: 'Clifton Hall 10', grade: 'Class 10', topic: 'Classical Literature & Analysis', deliveryMode: 'auto', branchId: 'BR-KHI-03', branchName: 'Karachi Clifton Campus', wingId: 'WNG-KHI-SNR', wingName: 'Clifton Senior & Cambridge Wing' }
     ];
   }
 
@@ -16115,23 +16513,35 @@ INSTRUCTIONS:
     }
   }
 
-  // --- TEACHER WEEKLY SCHEDULE ---
+  // --- TEACHER WEEKLY SCHEDULE (UNIFIED WITH MASTER TIMETABLE) ---
   markTeacherPeriodCompleted(period: TeacherPeriodScheduleRecord) {
-    period.status = period.status === 'Completed' ? 'Current' : 'Completed';
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const targetTt = (this.timetables || []).find((tt) => tt.id === period.id) || period.timetableRef;
+    if (targetTt) {
+      targetTt.lastHeldDate = targetTt.lastHeldDate === todayIso ? '' : todayIso;
+    } else {
+      period.status = period.status === 'Completed' ? 'Current' : 'Completed';
+    }
+    const nextStatus = targetTt ? (targetTt.lastHeldDate === todayIso ? 'Completed' : 'Upcoming') : period.status;
     this.saveStateToStorage();
-    this.showToast(`${period.periodCode} (${period.subject}) marked ${period.status}.`, 'success');
+    this.showToast(`${period.periodCode} (${period.subject}) marked ${nextStatus}.`, 'success');
   }
 
-  openTeacherPeriodModal() {
+  openTeacherPeriodModal(prefillGrade?: string) {
+    const profileGrade = this.normalizeSchoolClassLabel(prefillGrade || this.currentTeacherProfile?.assignedGrade || 'Class 10');
+    const knownClasses = this.dynamicSchoolClasses;
+    const isKnown = knownClasses.some((c) => c.toLowerCase() === profileGrade.toLowerCase());
     this.teacherPeriodForm = {
-      day: this.teacherScheduleDayFilter || 'Wednesday',
-      periodCode: `P${this.teacherTodayPeriods.length + 1}`,
+      day: this.teacherScheduleDayFilter && this.teacherScheduleDayFilter !== 'All' ? this.teacherScheduleDayFilter : this.defaultSchoolWeekdayName,
+      periodCode: `Period ${this.teacherTodayPeriods.length + 1}`,
       timeSlot: '12:15 PM - 01:00 PM',
       subject: this.currentTeacherProfile?.subject || 'Advanced Mathematics',
-      grade: this.currentTeacherProfile?.assignedGrade || 'Class 10-A',
+      grade: isKnown ? (knownClasses.find((c) => c.toLowerCase() === profileGrade.toLowerCase()) || profileGrade) : 'Custom Class / Grade Write-In...',
+      customGradeInput: isKnown ? '' : profileGrade,
       room: 'Room 204',
-      topic: ''
-    };
+      topic: '',
+      deliveryMode: 'auto'
+    } as any;
     this.isTeacherPeriodModalOpen = true;
     this.cdr.detectChanges();
   }
@@ -16142,26 +16552,40 @@ INSTRUCTIONS:
   }
 
   addTeacherPeriod() {
-    if (!this.teacherPeriodForm.subject.trim() || !this.teacherPeriodForm.grade.trim()) {
+    const rawGrade = (this.teacherPeriodForm as any).grade === 'Custom Class / Grade Write-In...'
+      ? String((this.teacherPeriodForm as any).customGradeInput || '').trim()
+      : String(this.teacherPeriodForm.grade || '').trim();
+    if (!this.teacherPeriodForm.subject.trim() || !rawGrade) {
       this.showToast('Subject and Class/Grade are required.', 'warning');
       return;
     }
-    const newPeriod: TeacherPeriodScheduleRecord = this.stampActiveBranchWing({
-      id: `SCH-${Date.now()}`,
-      day: this.teacherPeriodForm.day,
-      periodCode: this.teacherPeriodForm.periodCode || 'P1',
-      timeSlot: this.teacherPeriodForm.timeSlot || '08:00 AM - 08:45 AM',
+    const gradeClean = this.normalizeSchoolClassLabel(rawGrade) || rawGrade;
+    this.registerCustomSchoolClass(gradeClean);
+    const branchId = this.currentTeacherProfile?.branchId || this.resolveDefaultFormBranchWing(gradeClean).branchId;
+    const branchName = this.resolveBranchName(branchId);
+    const matchedWing = this.inferWingForBranch(branchId, gradeClean);
+    const newTt: TimetableRecord = {
+      id: `TT-${Date.now()}`,
+      day: this.teacherPeriodForm.day || 'Daily',
+      period: this.teacherPeriodForm.periodCode || 'Period 1',
+      time: this.teacherPeriodForm.timeSlot || '08:00 AM - 08:45 AM',
       subject: this.teacherPeriodForm.subject.trim(),
-      grade: this.teacherPeriodForm.grade.trim(),
+      teacher: this.currentTeacherProfile?.name || 'Prof. Tariq Mehmood',
+      teacherId: this.currentTeacherProfile?.id || '',
+      grade: gradeClean,
       room: this.teacherPeriodForm.room.trim() || 'Room 204',
       topic: this.teacherPeriodForm.topic.trim() || 'Core Lecture',
-      status: 'Upcoming'
-    }, this.teacherPeriodForm.grade.trim());
-    this.teacherSelfSchedule.push(newPeriod);
-    this.teacherScheduleDayFilter = newPeriod.day;
+      deliveryMode: this.teacherPeriodForm.deliveryMode || 'auto',
+      branchId,
+      branchName,
+      wingId: matchedWing?.id || this.currentTeacherProfile?.wingId,
+      wingName: matchedWing?.name || this.currentTeacherProfile?.wingName
+    };
+    this.timetables.push(newTt);
+    this.teacherScheduleDayFilter = (newTt.day && newTt.day !== 'Daily') ? newTt.day : this.defaultSchoolWeekdayName;
     this.saveStateToStorage();
     this.closeTeacherPeriodModal();
-    this.showToast(`Added ${newPeriod.periodCode} (${newPeriod.subject}) to ${newPeriod.day} schedule!`, 'success');
+    this.showToast(`Added ${newTt.period} (${newTt.subject} · ${newTt.grade}) for ${branchName}!`, 'success');
   }
 
   assignHomeworkFromPeriod(period: TeacherPeriodScheduleRecord) {
@@ -17620,11 +18044,16 @@ INSTRUCTIONS:
 
   get filteredTimetables(): TimetableRecord[] {
     return this.scopedTimetables.filter(tt => {
+      if (this.ownerTimetableDayFilter && this.ownerTimetableDayFilter !== 'All') {
+        if (!this.isTimetableSlotMatchingDay(tt, this.ownerTimetableDayFilter)) return false;
+      }
       const q = (this.timetableSearchQuery || '').toLowerCase();
       return !q ||
         tt.subject.toLowerCase().includes(q) ||
         tt.teacher.toLowerCase().includes(q) ||
-        tt.grade.toLowerCase().includes(q);
+        tt.grade.toLowerCase().includes(q) ||
+        String(tt.day || '').toLowerCase().includes(q) ||
+        String(tt.topic || '').toLowerCase().includes(q);
     });
   }
 
@@ -21368,40 +21797,253 @@ INSTRUCTIONS:
     this.showToast('Examination record removed.', 'info');
   }
 
-  // --- TIMETABLE CRUD ---
-  openAddTimetableModal() {
+  // --- TIMETABLE CRUD (CAMPUS -> WING -> CLASS NURSERY-10 -> CAMPUS TEACHER CHANNEL) ---
+  get teachersForTimetableBranch(): TeacherRecord[] {
+    const branchId = this.timetableForm.branchId || this.resolveDefaultFormBranchWing(this.timetableForm.grade).branchId;
+    const wingId = this.timetableForm.wingId || '';
+    const gradeHint = this.timetableForm.grade === 'Custom Class / Grade Write-In...'
+      ? (this.timetableForm.customGradeInput || '')
+      : (this.timetableForm.grade || '');
+    const list = (this.teachers || []).filter(t => t && t.status !== 'Resigned' && (!t.branchId || t.branchId === branchId));
+    return [...list].sort((a, b) => {
+      const aWing = wingId && a.wingId === wingId ? 0 : 1;
+      const bWing = wingId && b.wingId === wingId ? 0 : 1;
+      if (aWing !== bWing) return aWing - bWing;
+      const aGrade = gradeHint && this.gradesLooselyMatch(a.assignedGrade || a.inchargeClass, gradeHint) ? 0 : 1;
+      const bGrade = gradeHint && this.gradesLooselyMatch(b.assignedGrade || b.inchargeClass, gradeHint) ? 0 : 1;
+      if (aGrade !== bGrade) return aGrade - bGrade;
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    });
+  }
+
+  private resolveBestTeacherForTimetableScope(branchId: string, wingId: string, gradeHint: string): TeacherRecord | undefined {
+    const candidates = (this.teachers || []).filter(t => t && t.status !== 'Resigned' && t.branchId === branchId);
+    if (candidates.length === 0) return undefined;
+    return (
+      candidates.find(t => t.wingId === wingId && this.gradesLooselyMatch(t.assignedGrade || t.inchargeClass, gradeHint)) ||
+      candidates.find(t => this.gradesLooselyMatch(t.assignedGrade || t.inchargeClass, gradeHint)) ||
+      candidates.find(t => t.wingId === wingId) ||
+      candidates[0]
+    );
+  }
+
+  openAddTimetableModal(prefillGrade?: string) {
+    this.activeTimetableForEdit = null;
+    const normalizedPrefill = prefillGrade ? this.normalizeSchoolClassLabel(prefillGrade) : 'Class 10';
+    const defScope = this.resolveDefaultFormBranchWing(normalizedPrefill);
+    const bestTeacher = this.resolveBestTeacherForTimetableScope(defScope.branchId, defScope.wingId, normalizedPrefill);
+    const knownClasses = this.dynamicSchoolClasses;
+    const matchedKnown = knownClasses.find(c => c.toLowerCase() === normalizedPrefill.toLowerCase());
+
     this.timetableForm = {
-      period: 'Period 6',
-      time: '12:15 PM - 01:00 PM',
-      subject: 'Robotics & AI',
-      teacher: 'Engr. Bilal Hashmi',
-      room: 'CS Lab 2',
-      grade: 'Grade 10-A'
+      day: this.ownerTimetableDayFilter && this.ownerTimetableDayFilter !== 'All' && this.ownerTimetableDayFilter !== 'Today'
+        ? this.ownerTimetableDayFilter
+        : 'Daily',
+      period: 'Period 1',
+      time: '08:00 AM - 08:45 AM',
+      subject: bestTeacher?.subject || 'Mathematics',
+      teacher: bestTeacher?.name || 'Custom / Visiting Faculty...',
+      teacherId: bestTeacher?.id || '',
+      customTeacherInput: bestTeacher ? '' : '',
+      room: 'Room 101',
+      grade: matchedKnown || 'Custom Class / Grade Write-In...',
+      customGradeInput: matchedKnown ? '' : normalizedPrefill,
+      topic: '',
+      deliveryMode: 'auto',
+      branchId: defScope.branchId,
+      branchName: this.resolveBranchName(defScope.branchId),
+      wingId: defScope.wingId,
+      wingName: this.resolveWingName(defScope.wingId)
     };
     this.formCustomValues['timetable'] = {};
     this.isTimetableModalOpen = true;
     this.cdr.detectChanges();
   }
 
+  openEditTimetableModal(tt: TimetableRecord) {
+    this.activeTimetableForEdit = tt;
+    const defScope = this.resolveDefaultFormBranchWing(tt.grade);
+    const branchId = tt.branchId || defScope.branchId;
+    const branchWings = this.getWingsForBranch(branchId);
+    const wingId = (tt.wingId && branchWings.some(w => w.id === tt.wingId))
+      ? tt.wingId
+      : (this.inferWingForBranch(branchId, tt.grade)?.id || branchWings[0]?.id || '');
+    const normalizedGrade = this.normalizeSchoolClassLabel(tt.grade);
+    const knownClasses = this.dynamicSchoolClasses;
+    const exactKnown = knownClasses.find(c => c.toLowerCase() === String(tt.grade || '').trim().toLowerCase())
+      || knownClasses.find(c => c.toLowerCase() === normalizedGrade.toLowerCase());
+    const campusTeachers = (this.teachers || []).filter(t => t.branchId === branchId);
+    const matchedTeacher = (tt.teacherId && campusTeachers.find(t => t.id === tt.teacherId))
+      || campusTeachers.find(t => String(t.name || '').trim().toLowerCase() === String(tt.teacher || '').trim().toLowerCase());
+
+    this.timetableForm = {
+      ...tt,
+      grade: exactKnown || 'Custom Class / Grade Write-In...',
+      customGradeInput: exactKnown ? '' : (tt.grade || ''),
+      teacher: matchedTeacher ? matchedTeacher.name : 'Custom / Visiting Faculty...',
+      teacherId: matchedTeacher?.id || tt.teacherId || '',
+      customTeacherInput: matchedTeacher ? '' : (tt.teacher || ''),
+      branchId,
+      branchName: this.resolveBranchName(branchId),
+      wingId,
+      wingName: this.resolveWingName(wingId)
+    };
+    const existingCells = this.tableSchemaService.getSchema('owner_timetable').customCells[tt.id] || {};
+    this.formCustomValues['timetable'] = { ...existingCells };
+    this.isTimetableModalOpen = true;
+    this.cdr.detectChanges();
+  }
+
+  onTimetableBranchChange(): void {
+    const gradeHint = this.timetableForm.grade === 'Custom Class / Grade Write-In...'
+      ? (this.timetableForm.customGradeInput || '')
+      : (this.timetableForm.grade || '');
+    const branchId = this.timetableForm.branchId || this.resolveDefaultFormBranchWing(gradeHint).branchId;
+    this.timetableForm.branchId = branchId;
+    this.timetableForm.branchName = this.resolveBranchName(branchId);
+    const suggestedWing = this.inferWingForBranch(branchId, gradeHint);
+    const wingId = suggestedWing?.id || this.getWingsForBranch(branchId)[0]?.id || '';
+    this.timetableForm.wingId = wingId;
+    this.timetableForm.wingName = this.resolveWingName(wingId);
+
+    const campusTeachers = (this.teachers || []).filter(t => t.branchId === branchId && t.status !== 'Resigned');
+    const stillValid = campusTeachers.find(t => t.id === this.timetableForm.teacherId || t.name === this.timetableForm.teacher);
+    if (!stillValid) {
+      const best = this.resolveBestTeacherForTimetableScope(branchId, wingId, gradeHint);
+      if (best) {
+        this.timetableForm.teacher = best.name;
+        this.timetableForm.teacherId = best.id;
+        this.timetableForm.customTeacherInput = '';
+      } else {
+        this.timetableForm.teacher = 'Custom / Visiting Faculty...';
+        this.timetableForm.teacherId = '';
+      }
+    }
+    this.cdr.detectChanges();
+  }
+
+  onTimetableGradeChange(): void {
+    const branchId = this.timetableForm.branchId || this.resolveDefaultFormBranchWing(this.timetableForm.grade).branchId;
+    const gradeHint = this.timetableForm.grade === 'Custom Class / Grade Write-In...'
+      ? (this.timetableForm.customGradeInput || '')
+      : (this.timetableForm.grade || '');
+    const suggested = this.inferWingForBranch(branchId, gradeHint);
+    if (suggested?.id) {
+      this.timetableForm.wingId = suggested.id;
+      this.timetableForm.wingName = suggested.name;
+    }
+    const best = this.resolveBestTeacherForTimetableScope(branchId, this.timetableForm.wingId || '', gradeHint);
+    if (best && (!this.activeTimetableForEdit || !this.teachersForTimetableBranch.some(t => t.name === this.timetableForm.teacher))) {
+      this.timetableForm.teacher = best.name;
+      this.timetableForm.teacherId = best.id;
+      this.timetableForm.customTeacherInput = '';
+    }
+    this.cdr.detectChanges();
+  }
+
+  onTimetableTeacherChange(): void {
+    const selectedName = String(this.timetableForm.teacher || '').trim();
+    if (selectedName === 'Custom / Visiting Faculty...') {
+      this.timetableForm.teacherId = '';
+      return;
+    }
+    const branchId = this.timetableForm.branchId;
+    const matched = (this.teachers || []).find(t =>
+      (!branchId || t.branchId === branchId) &&
+      String(t.name || '').trim().toLowerCase() === selectedName.toLowerCase()
+    ) || (this.teachers || []).find(t => String(t.name || '').trim().toLowerCase() === selectedName.toLowerCase());
+    this.timetableForm.teacherId = matched?.id || '';
+  }
+
   closeTimetableModal() {
     this.isTimetableModalOpen = false;
+    this.activeTimetableForEdit = null;
     this.cdr.detectChanges();
   }
 
   saveTimetable() {
-    if (!this.timetableForm.subject || !this.timetableForm.teacher) {
-      this.showToast('Please enter Subject and Teacher.', 'warning');
+    const finalGradeRaw = (this.timetableForm.grade === 'Custom Class / Grade Write-In...')
+      ? String(this.timetableForm.customGradeInput || '').trim()
+      : String(this.timetableForm.grade || '').trim();
+    const finalTeacher = (this.timetableForm.teacher === 'Custom / Visiting Faculty...')
+      ? String(this.timetableForm.customTeacherInput || '').trim()
+      : String(this.timetableForm.teacher || '').trim();
+
+    if (!this.timetableForm.subject?.trim() || !finalTeacher || !finalGradeRaw) {
+      this.showToast('Please select Class, Subject, and Campus Teacher.', 'warning');
       return;
     }
-    const newTt: TimetableRecord = this.stampActiveBranchWing({
-      id: `TT-${Math.floor(10 + Math.random() * 90)}`,
+
+    const finalGrade = this.normalizeSchoolClassLabel(finalGradeRaw) || finalGradeRaw;
+    this.registerCustomSchoolClass(finalGrade);
+
+    const defScope = this.resolveDefaultFormBranchWing(finalGrade);
+    const branchId = this.timetableForm.branchId || defScope.branchId;
+    const branchName = this.resolveBranchName(branchId);
+    const branchWings = this.getWingsForBranch(branchId);
+    const wingId = (this.timetableForm.wingId && branchWings.some(w => w.id === this.timetableForm.wingId))
+      ? this.timetableForm.wingId
+      : (this.inferWingForBranch(branchId, finalGrade)?.id || branchWings[0]?.id || '');
+    const wingName = this.resolveWingName(wingId);
+
+    const matchedTeacher = (this.teachers || []).find(
+      (t) => t.branchId === branchId && String(t.name || '').trim().toLowerCase() === finalTeacher.toLowerCase()
+    ) || (this.teachers || []).find(
+      (t) => String(t.name || '').trim().toLowerCase() === finalTeacher.toLowerCase()
+    );
+
+    if (this.activeTimetableForEdit) {
+      Object.assign(this.activeTimetableForEdit, {
+        day: this.timetableForm.day || 'Daily',
+        period: this.timetableForm.period || 'Period 1',
+        time: this.timetableForm.time || '08:00 AM - 08:45 AM',
+        subject: this.timetableForm.subject.trim(),
+        teacher: finalTeacher,
+        teacherId: matchedTeacher?.id || this.timetableForm.teacherId || '',
+        room: this.timetableForm.room || 'Room 101',
+        grade: finalGrade,
+        topic: this.timetableForm.topic || '',
+        deliveryMode: this.timetableForm.deliveryMode || 'auto',
+        branchId,
+        branchName,
+        wingId,
+        wingName
+      });
+      this.tableSchemaService.submitFormCustomInputs(
+        'owner_timetable',
+        [this.activeTimetableForEdit.id],
+        this.formCustomValues['timetable'],
+        {
+          rowLabel: `${this.activeTimetableForEdit.period} - ${this.activeTimetableForEdit.subject}`,
+          submittedByName: 'School Business Owner',
+          submittedByRole: this.currentPortalRole
+        }
+      );
+      this.formCustomValues['timetable'] = {};
+      this.saveStateToStorage();
+      const updatedSubject = this.activeTimetableForEdit.subject;
+      this.closeTimetableModal();
+      this.showToast(`Updated ${updatedSubject} (${finalGrade} · ${branchName})`, 'success');
+      return;
+    }
+
+    const newTt: TimetableRecord = {
+      id: `TT-${Date.now().toString().slice(-4)}-${Math.floor(10 + Math.random() * 89)}`,
+      day: this.timetableForm.day || 'Daily',
       period: this.timetableForm.period || 'Period 1',
-      time: this.timetableForm.time || '08:00 AM',
-      subject: this.timetableForm.subject || '',
-      teacher: this.timetableForm.teacher || '',
+      time: this.timetableForm.time || '08:00 AM - 08:45 AM',
+      subject: this.timetableForm.subject.trim(),
+      teacher: finalTeacher,
+      teacherId: matchedTeacher?.id || this.timetableForm.teacherId || '',
       room: this.timetableForm.room || 'Room 101',
-      grade: this.timetableForm.grade || 'Grade 10-A'
-    }, this.timetableForm.grade);
+      grade: finalGrade,
+      topic: this.timetableForm.topic || '',
+      deliveryMode: this.timetableForm.deliveryMode || 'auto',
+      branchId,
+      branchName,
+      wingId,
+      wingName
+    };
     this.timetables.push(newTt);
     this.tableSchemaService.submitFormCustomInputs(
       'owner_timetable',
@@ -21416,7 +22058,7 @@ INSTRUCTIONS:
     this.formCustomValues['timetable'] = {};
     this.saveStateToStorage();
     this.closeTimetableModal();
-    this.showToast(`Timetable Period added for ${newTt.subject}`, 'success');
+    this.showToast(`Timetable added: ${newTt.subject} (${finalGrade} · ${branchName})`, 'success');
   }
 
   deleteTimetable(tt: TimetableRecord) {
@@ -21454,14 +22096,19 @@ INSTRUCTIONS:
       this.showToast('Please enter Title and Announcement Content.', 'warning');
       return;
     }
+    const scopeBranchId = this.effectiveBranchScope !== 'ALL' ? this.effectiveBranchScope : 'ALL';
     const newAnn: AnnouncementRecord = {
       id: `ANN-${Math.floor(100 + Math.random() * 900)}`,
       title: this.announcementForm.title || '',
       target: (this.announcementForm.target as any) || 'All',
-      date: 'Oct 15, 2026',
+      date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       author: this.announcementForm.author || 'Principal Office',
       content: this.announcementForm.content || '',
-      priority: (this.announcementForm.priority as any) || 'Normal'
+      priority: (this.announcementForm.priority as any) || 'Normal',
+      branchId: scopeBranchId,
+      branchName: this.resolveBranchName(scopeBranchId),
+      wingId: this.effectiveWingScope !== 'ALL' ? this.effectiveWingScope : undefined,
+      wingName: this.effectiveWingScope !== 'ALL' ? this.resolveWingName(this.effectiveWingScope) : undefined
     };
     this.announcements.unshift(newAnn);
     this.tableSchemaService.submitFormCustomInputs(
@@ -26036,14 +26683,19 @@ INSTRUCTIONS:
       this.showToast('Please enter Title and Announcement Content', 'warning');
       return;
     }
+    const scopeBranchId = this.effectiveBranchScope !== 'ALL' ? this.effectiveBranchScope : 'ALL';
     const newNotice: AnnouncementRecord = {
       id: `NOT-${Math.floor(100 + Math.random() * 899)}`,
       title: this.noticeForm.title,
       target: this.noticeForm.target,
       priority: this.noticeForm.priority,
       content: this.noticeForm.content,
-      author: 'Principal Office',
-      date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+      author: this.activePrincipalProfile?.name || 'Principal Office',
+      date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      branchId: scopeBranchId,
+      branchName: this.resolveBranchName(scopeBranchId),
+      wingId: this.effectiveWingScope !== 'ALL' ? this.effectiveWingScope : undefined,
+      wingName: this.effectiveWingScope !== 'ALL' ? this.resolveWingName(this.effectiveWingScope) : undefined
     };
     this.announcements.unshift(newNotice);
     this.tableSchemaService.submitFormCustomInputs(
@@ -27235,6 +27887,7 @@ INSTRUCTIONS:
       this.showToast('Please enter Directive Title and Notice Body', 'warning');
       return;
     }
+    const scopeBranchId = this.effectiveBranchScope !== 'ALL' ? this.effectiveBranchScope : 'ALL';
     const newPost: any = {
       id: `DIR-${Date.now().toString().slice(-4)}`,
       title: this.newDirectiveForm.title,
@@ -27245,15 +27898,19 @@ INSTRUCTIONS:
       purposeCategory: 'Principal Circular',
       issuerRole: 'Principal',
       authorRole: 'Principal',
-      selectedFacultyAuthor: 'Dr. Tahir Malik',
-      authorName: 'Dr. Tahir Malik',
+      selectedFacultyAuthor: this.activePrincipalProfile?.name || 'Dr. Tahir Malik',
+      authorName: this.activePrincipalProfile?.name || 'Dr. Tahir Malik',
       authorDesignation: 'Principal & Academic Director',
       authorDepartment: 'Executive Directorate',
-      authorStaffId: 'DIR-AHA-001',
+      authorStaffId: this.activePrincipalProfile?.id || 'DIR-AHA-001',
       urgency: 'Official Circular',
       attachedFileUrl: '',
       postedAt: 'Just now',
       totalExpectedRecipients: 1250,
+      branchId: scopeBranchId,
+      branchName: this.resolveBranchName(scopeBranchId),
+      wingId: this.effectiveWingScope !== 'ALL' ? this.effectiveWingScope : undefined,
+      wingName: this.effectiveWingScope !== 'ALL' ? this.resolveWingName(this.effectiveWingScope) : undefined,
       readReceipts: []
     };
     this.campusFeedPosts.unshift(newPost);
@@ -29880,12 +30537,15 @@ INSTRUCTIONS:
       title: 'Class Timetable Slot',
       tableId: 'owner_timetable',
       fields: [
+        { key: 'day', label: 'Day', type: 'select', options: ['Daily', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] },
         { key: 'period', label: 'Period', type: 'text' },
         { key: 'time', label: 'Time Slot', type: 'text' },
         { key: 'grade', label: 'Class', type: 'text' },
         { key: 'subject', label: 'Subject', type: 'text' },
         { key: 'teacher', label: 'Faculty Teacher', type: 'text' },
-        { key: 'room', label: 'Classroom / Lab', type: 'text' }
+        { key: 'room', label: 'Classroom / Lab', type: 'text' },
+        { key: 'topic', label: 'Lecture Topic', type: 'text' },
+        { key: 'deliveryMode', label: 'Session Mode', type: 'select', options: ['auto', 'physical', 'hybrid', 'online'] }
       ]
     },
     lab_schedule: {
@@ -30138,6 +30798,14 @@ INSTRUCTIONS:
       this.showToast('Access Restricted: Only School Business Owner can create or edit records.', 'warning');
       return;
     }
+    if (entity === 'timetable') {
+      if (mode === 'edit' && item) {
+        this.openEditTimetableModal(item);
+      } else {
+        this.openAddTimetableModal();
+      }
+      return;
+    }
     const spec = this.ownerCrudEntitySpecs[entity];
     if (!spec) return;
     const draft: Record<string, any> = {};
@@ -30251,31 +30919,31 @@ INSTRUCTIONS:
     } else if (entity === 'library_book') {
       this.insertItemAtPosition(this.libraryBooks, { id: uid, tags: ['Catalog'], ...coerced } as any, rowPos, idxOffset);
     } else if (entity === 'exam') {
-      this.insertItemAtPosition(this.examsList, { id: uid, ...coerced } as any, rowPos, idxOffset);
+      this.insertItemAtPosition(this.examsList, this.stampActiveBranchWing({ id: uid, ...coerced } as any, coerced['class']), rowPos, idxOffset);
     } else if (entity === 'subject') {
-      this.insertItemAtPosition(this.schoolSubjectsList, { id: uid, type: 'Core', ...coerced } as any, rowPos, idxOffset);
+      this.insertItemAtPosition(this.schoolSubjectsList, this.stampActiveBranchWing({ id: uid, type: 'Core', ...coerced } as any, coerced['grade']), rowPos, idxOffset);
     } else if (entity === 'timetable') {
-      this.insertItemAtPosition(this.timetables, { id: uid, ...coerced } as any, rowPos, idxOffset);
+      this.insertItemAtPosition(this.timetables, this.stampActiveBranchWing({ id: uid, ...coerced } as any, coerced['grade']), rowPos, idxOffset);
     } else if (entity === 'lab_schedule') {
-      this.insertItemAtPosition(this.labSchedules, { id: uid, ...coerced } as any, rowPos, idxOffset);
+      this.insertItemAtPosition(this.labSchedules, this.stampActiveBranchWing({ id: uid, ...coerced } as any, coerced['grade']), rowPos, idxOffset);
     } else if (entity === 'waiver') {
-      this.insertItemAtPosition(this.auditWaiversList, { id: uid, ...coerced } as any, rowPos, idxOffset);
+      this.insertItemAtPosition(this.auditWaiversList, this.stampActiveBranchWing({ id: uid, ...coerced } as any, coerced['grade']), rowPos, idxOffset);
     } else if (entity === 'compliance') {
-      this.insertItemAtPosition(this.complianceAuditList, { id: uid, ...coerced } as any, rowPos, idxOffset);
+      this.insertItemAtPosition(this.complianceAuditList, this.stampActiveBranchWing({ id: uid, ...coerced } as any), rowPos, idxOffset);
     } else if (entity === 'slc') {
-      this.insertItemAtPosition(this.studentLeavingCertificates, { id: uid, securityHash: 'sha256:sealed', studentId: uid, rollNo: uid, admissionDate: '2023-08-15', academicAchievement: 'Good Standing', accountsClearance: true, libraryClearance: true, labClearance: true, sportsClearance: true, issuedBy: 'School Business Owner', ...coerced } as any, rowPos, idxOffset);
+      this.insertItemAtPosition(this.studentLeavingCertificates, this.stampActiveBranchWing({ id: uid, securityHash: 'sha256:sealed', studentId: uid, rollNo: uid, admissionDate: '2023-08-15', academicAchievement: 'Good Standing', accountsClearance: true, libraryClearance: true, labClearance: true, sportsClearance: true, issuedBy: 'School Business Owner', ...coerced } as any, coerced['grade']), rowPos, idxOffset);
     } else if (entity === 'transport') {
-      this.insertItemAtPosition(this.transportRoutes, { id: uid, enrolledStudents: 0, status: 'Active', ...coerced } as any, rowPos, idxOffset);
+      this.insertItemAtPosition(this.transportRoutes, this.stampActiveBranchWing({ id: uid, enrolledStudents: 0, status: 'Active', ...coerced } as any), rowPos, idxOffset);
     } else if (entity === 'hostel') {
-      this.insertItemAtPosition(this.hostelRooms, { id: uid, occupied: 0, status: 'Available', residentStudents: [], ...coerced } as any, rowPos, idxOffset);
+      this.insertItemAtPosition(this.hostelRooms, this.stampActiveBranchWing({ id: uid, occupied: 0, status: 'Available', residentStudents: [], ...coerced } as any), rowPos, idxOffset);
     } else if (entity === 'alumni') {
       this.insertItemAtPosition(this.alumniList, { id: uid, ...coerced } as any, rowPos, idxOffset);
     } else if (entity === 'visitor') {
-      this.insertItemAtPosition(this.visitorGatePasses, { id: uid, gatePassNo: `GP-${Math.floor(1000 + Math.random() * 9000)}`, checkInTime: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }), status: 'In-School', ...coerced } as any, rowPos, idxOffset);
+      this.insertItemAtPosition(this.visitorGatePasses, this.stampActiveBranchWing({ id: uid, gatePassNo: `GP-${Math.floor(1000 + Math.random() * 9000)}`, checkInTime: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }), status: 'In-School', ...coerced } as any), rowPos, idxOffset);
     } else if (entity === 'asset') {
-      this.insertItemAtPosition(this.schoolAssets, { id: uid, assetCode: `AST-${Math.floor(100 + Math.random() * 899)}`, lastServiced: 'Today', ...coerced } as any, rowPos, idxOffset);
+      this.insertItemAtPosition(this.schoolAssets, this.stampActiveBranchWing({ id: uid, assetCode: `AST-${Math.floor(100 + Math.random() * 899)}`, lastServiced: 'Today', ...coerced } as any), rowPos, idxOffset);
     } else if (entity === 'event') {
-      this.insertItemAtPosition(this.schoolEventsList, { id: uid, status: 'Planning', sponsorCollections: 0, ticketCollections: 0, totalExpenses: 0, netSurplusOrDeficit: Number(coerced['allocatedBudget']) || 0, assignedTeachers: [], subTasks: [], expenseItems: [], isPublishedToPortals: false, attendingStudentsCount: 0, attendingParentsCount: 0, ...coerced } as any, rowPos, idxOffset);
+      this.insertItemAtPosition(this.schoolEventsList, this.stampActiveBranchWing({ id: uid, status: 'Planning', sponsorCollections: 0, ticketCollections: 0, totalExpenses: 0, netSurplusOrDeficit: Number(coerced['allocatedBudget']) || 0, assignedTeachers: [], subTasks: [], expenseItems: [], isPublishedToPortals: false, attendingStudentsCount: 0, attendingParentsCount: 0, ...coerced } as any), rowPos, idxOffset);
     }
 
     if (tableId) {
@@ -32322,21 +32990,21 @@ INSTRUCTIONS:
 
   get liveOverrideCandidateUsers(): Array<{ id: string; name: string; subLabel: string }> {
     if (this.filhalGrantForm.role === 'principal') {
-      return (this.schoolPrincipals || []).map((p: any) => ({
+      return (this.scopedPrincipals || []).map((p: any) => ({
         id: String(p.id),
         name: String(p.name),
         subLabel: String(p.branchName || p.wingName || 'Campus Principal')
       }));
     }
-    return (this.teachers || []).map((t: any) => ({
+    return (this.scopedTeachers || []).map((t: any) => ({
       id: String(t.id || t.empCode || t.name),
       name: String(t.name),
-      subLabel: `${t.subject || 'Faculty'} • ${t.assignedGrade || 'All Classes'}`
+      subLabel: `${t.subject || 'Faculty'} • ${t.assignedGrade || 'All Classes'} (${t.branchName || 'Campus'})`
     }));
   }
 
   get availableSubstituteTeachers(): Array<{ id: string; name: string; subject: string }> {
-    return (this.teachers || []).map((t: any) => ({
+    return (this.scopedTeachers || []).map((t: any) => ({
       id: String(t.id || t.empCode || t.name),
       name: String(t.name),
       subject: String(t.subject || 'Faculty')
@@ -32679,18 +33347,30 @@ INSTRUCTIONS:
 
   async syncLiveRoomsFromTimetable(): Promise<void> {
     const ctx = this.getLiveRequestContext('owner');
-    const source = (this.timetables || []).slice(0, 60);
-    if (source.length === 0) {
-      this.showToast('No timetable periods found to sync.', 'warning');
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayWeekday = this.todayWeekdayName;
+    const allSlots = this.scopedTimetables || [];
+    if (allSlots.length === 0) {
+      this.showToast(`No timetable periods found for ${this.activeScopeSummaryLabel} to sync.`, 'warning');
       return;
     }
-    const res = await this.liveRoomService.syncTimetable(ctx, source, new Date().toISOString().slice(0, 10));
+    const todayEligible = allSlots.filter((tt) =>
+      this.isTimetableSlotMatchingDay(tt, todayWeekday) && tt.deliveryMode !== 'physical'
+    );
+    if (todayEligible.length === 0) {
+      this.showToast(`No online/hybrid periods scheduled for ${todayWeekday} (all slots are Physical Only or another day).`, 'warning');
+      return;
+    }
+    const res = await this.liveRoomService.syncTimetable(ctx, todayEligible.slice(0, 120), todayIso);
     if (!res.ok) {
       this.showToast(res.message || 'Timetable sync failed.', 'warning');
       return;
     }
     await this.refreshLiveWorkspace();
-    this.showToast(`Timetable Synced: ${res.createdCount || 0} new period live rooms prepared.`, 'success');
+    const physicalNotice = this.livePolicy?.campusOperatingMode === 'on_campus'
+      ? ' (Campus is currently Physical On-Campus — switch to Hybrid/Remote when going live)'
+      : '';
+    this.showToast(`${todayWeekday} Timetable Synced: ${res.createdCount || 0} live period room(s) ready${physicalNotice}.`, 'success');
   }
 
   openSubstitutePicker(roomId: string): void {
@@ -33203,13 +33883,26 @@ INSTRUCTIONS:
 
   async launchClassFromTimetableRow(row: any): Promise<void> {
     if (!row) return;
+    if (String(row.deliveryMode || '').toLowerCase() === 'physical') {
+      this.showToast(`${row.subject || 'Class'} is set to Physical Only (On-Campus). Change Session Mode to Auto/Hybrid/Online in Timetable to launch a live stage.`, 'warning');
+      return;
+    }
+    const existingRoom = this.findLiveRoomForTimetableSlot(row);
+    if (existingRoom && existingRoom.status === 'live') {
+      await this.joinLiveRoomById(existingRoom.id, 'visible');
+      return;
+    }
+    if (existingRoom && existingRoom.status === 'scheduled') {
+      await this.startLiveRoomById(existingRoom.id);
+      return;
+    }
     const today = new Date().toISOString().slice(0, 10);
     const ctx = this.getLiveRequestContext();
     const res = await this.liveRoomService.createRoom(ctx, {
       title: `${row.subject || 'Class Lecture'} — ${row.grade || ''} ${row.section || ''}`.trim(),
       roomType: 'scheduled_class',
       targetRole: 'student',
-      targetGrade: row.grade || 'Class 10',
+      targetGrade: row.grade || 'Class 10-A',
       targetSection: row.section || '',
       subject: row.subject || 'Subject',
       timetableId: row.id || '',

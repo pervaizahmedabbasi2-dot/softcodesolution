@@ -877,3 +877,31 @@ test('School Live Recording Vault Quota, Auto-Eviction, Auto-Expiry & Manual Del
   }
 });
 
+test('Unified Timetable Sync: weekday matching and physical-only slot exclusion', async () => {
+  const tid = 'tenant-unified-tt-sync';
+  const mondayDate = '2026-11-30'; // Monday
+  const res = await fetch(`${baseUrl}/api/school/live-classes/rooms/sync-timetable`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-tenant-id': tid, 'x-user-role': 'owner' },
+    body: JSON.stringify({
+      scheduledDate: mondayDate,
+      timetables: [
+        { id: 'TT-U-DAILY', day: 'Daily', period: 'Period 1', time: '08:00 AM - 08:45 AM', grade: 'Class 10-A', subject: 'Advanced Mathematics', teacherId: 'TCH-001', teacher: 'Prof. Tariq Mehmood', deliveryMode: 'auto' },
+        { id: 'TT-U-MON', day: 'Monday', period: 'Period 2', time: '08:45 AM - 09:30 AM', grade: 'Class 10-A', subject: 'Applied Mathematics', teacherId: 'TCH-001', teacher: 'Prof. Tariq Mehmood', deliveryMode: 'hybrid' },
+        { id: 'TT-U-TUE', day: 'Tuesday', period: 'Period 3', time: '09:30 AM - 10:15 AM', grade: 'Class 10-A', subject: 'Statistics', teacherId: 'TCH-001', teacher: 'Prof. Tariq Mehmood', deliveryMode: 'auto' },
+        { id: 'TT-U-PHYS', day: 'Monday', period: 'Period 4', time: '10:15 AM - 11:00 AM', grade: 'Class 10-A', subject: 'Chemistry Lab', teacherId: 'TCH-004', teacher: 'Ms. Hira Naeem', deliveryMode: 'physical' }
+      ]
+    })
+  });
+  assert.equal(res.status, 201);
+  const json = await res.json();
+  assert.equal(json.ok, true);
+  assert.equal(json.createdCount, 2);
+  assert.equal(json.skippedDayCount, 1);
+  assert.equal(json.skippedPhysicalCount, 1);
+  const subjects = json.rooms.map((r) => r.subject);
+  assert.ok(subjects.includes('Advanced Mathematics'));
+  assert.ok(subjects.includes('Applied Mathematics'));
+  assert.equal(subjects.includes('Statistics'), false);
+  assert.equal(subjects.includes('Chemistry Lab'), false);
+});

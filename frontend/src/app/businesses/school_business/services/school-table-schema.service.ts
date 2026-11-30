@@ -1004,12 +1004,14 @@ export const SCHOOL_FORM_FIELD_ANCHORS: Record<string, FormFieldAnchorOption[]> 
     { key: 'totalMarks', label: 'Total Marks' }
   ],
   owner_timetable: [
+    { key: 'day', label: 'Day' },
     { key: 'period', label: 'Period' },
     { key: 'time', label: 'Time Slot' },
     { key: 'grade', label: 'Class' },
     { key: 'subject', label: 'Subject' },
     { key: 'teacher', label: 'Faculty Teacher' },
-    { key: 'room', label: 'Classroom / Lab' }
+    { key: 'room', label: 'Classroom / Lab' },
+    { key: 'deliveryMode', label: 'Session Mode' }
   ],
   owner_labs_schedule: [
     { key: 'day', label: 'Day' },
@@ -2350,12 +2352,14 @@ export class SchoolTableSchemaService {
         status: 'built:Status'
       },
       owner_timetable: {
+        day: 'built:Period & Time',
         period: 'built:Period & Time',
         time: 'built:Period & Time',
         grade: 'built:Class',
         subject: 'built:Subject',
         teacher: 'built:Faculty Teacher',
-        room: 'built:Classroom / Lab'
+        room: 'built:Classroom / Lab',
+        deliveryMode: 'built:Session Mode'
       },
       owner_labs_schedule: {
         day: 'built:Day & Period',

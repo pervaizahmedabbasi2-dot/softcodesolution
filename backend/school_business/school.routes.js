@@ -10469,13 +10469,29 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
 
     const body = req.body || {};
     const scheduledDate = String(body.scheduledDate || new Date().toISOString().slice(0, 10)).trim().slice(0, 20);
+    const parsedDate = new Date(`${scheduledDate}T12:00:00Z`);
+    const weekdayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const targetWeekday = Number.isNaN(parsedDate.getTime()) ? '' : weekdayNames[parsedDate.getUTCDay()];
+    const ignoreDayFilter = body.ignoreDayFilter === true;
     const periods = Array.isArray(body.timetables) ? body.timetables : [];
     const createdRooms = [];
+    let skippedPhysicalCount = 0;
+    let skippedDayCount = 0;
     const nowIso = new Date().toISOString();
 
-    for (const tt of periods.slice(0, 80)) {
+    for (const tt of periods.slice(0, 120)) {
       const ttId = String(tt?.id || '').trim();
       if (!ttId) continue;
+      const slotDay = String(tt?.day || '').trim().toLowerCase();
+      if (!ignoreDayFilter && slotDay && slotDay !== 'daily' && slotDay !== 'all' && targetWeekday && slotDay !== targetWeekday) {
+        skippedDayCount++;
+        continue;
+      }
+      const deliveryMode = String(tt?.deliveryMode || 'auto').trim().toLowerCase();
+      if (deliveryMode === 'physical') {
+        skippedPhysicalCount++;
+        continue;
+      }
       const exists = sqliteDb.prepare(
         'SELECT id FROM local_school_live_rooms WHERE tenant_id = ? AND timetable_id = ? AND scheduled_date = ?'
       ).get(tid, ttId, scheduledDate);
@@ -10518,7 +10534,7 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       createdRooms.push(mapLiveRoomRow(sqliteDb.prepare('SELECT * FROM local_school_live_rooms WHERE id = ?').get(id), tid));
     }
 
-    res.status(201).json({ ok: true, createdCount: createdRooms.length, rooms: createdRooms });
+    res.status(201).json({ ok: true, createdCount: createdRooms.length, skippedPhysicalCount, skippedDayCount, rooms: createdRooms });
   });
 
   // POST /api/school/live-classes/rooms/:id/start — Host starts scheduled classroom or meeting
