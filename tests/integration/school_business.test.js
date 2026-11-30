@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import crypto from 'node:crypto';
 import { createApp } from '../../server.js';
 
 let server;
@@ -3081,11 +3082,118 @@ test('School International Compliance Profile: Owner governance, student biometr
   assert.equal(dsarJson.consentRecord.biometricGranted, true);
 });
 
+test('School Production Infra: Signed Payment Gateway Merchant Webhook (HMAC-SHA256) & Infra Readiness Status', async () => {
+  const tenantId = `tenant-infra-webhook-${Date.now()}`;
+  const ownerHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'owner', 'x-user-name': 'Owner Ops' };
+  const studentHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'student', 'x-user-name': 'Hina Tariq' };
 
+  // 1. Create student & open fee challan
+  const stuRes = await fetch(`${baseUrl}/api/school/students`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({ fullName: 'Hina Tariq', rollNumber: 'WH-201', grade: 'Grade 9-A', monthlyTuition: 9500, dueBakaya: 9500 })
+  });
+  assert.equal(stuRes.status, 201);
+  const student = (await stuRes.json()).student;
 
+  const feeRes = await fetch(`${baseUrl}/api/school/fees`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      challanNo: 'CH-WH-201',
+      studentId: student.id,
+      studentName: 'Hina Tariq',
+      rollNo: 'WH-201',
+      grade: 'Grade 9-A',
+      month: 'November 2026',
+      tuition: 9500,
+      status: 'PENDING'
+    })
+  });
+  assert.equal(feeRes.status, 201);
 
+  // 2. Owner configures a signed gateway with integritySalt & webhookUrl
+  const gwRes = await fetch(`${baseUrl}/api/school/payment-gateways`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      providerKey: 'jazzcash_mwallet',
+      displayName: 'JazzCash Merchant IPN',
+      category: 'mobile_wallet',
+      merchantId: 'MC-JAZZ-991',
+      integritySalt: 'super-secret-salt-2026',
+      webhookUrl: 'https://school.example.com/api/school/payment-gateways/webhook/jazzcash_mwallet',
+      verificationMode: 'slip_review',
+      isEnabled: true
+    })
+  });
+  assert.equal(gwRes.status, 201);
+  const gateway = (await gwRes.json()).gateway;
 
+  // 3. Student submits pending payment transaction
+  const txRes = await fetch(`${baseUrl}/api/school/payment-transactions`, {
+    method: 'POST',
+    headers: studentHeaders,
+    body: JSON.stringify({
+      gatewayId: gateway.id,
+      studentId: student.id,
+      studentName: 'Hina Tariq',
+      rollNo: 'WH-201',
+      grade: 'Grade 9-A',
+      challanNo: 'CH-WH-201',
+      baseAmount: 9500,
+      proofReference: 'JC-PENDING-01'
+    })
+  });
+  assert.equal(txRes.status, 201);
+  const tx = (await txRes.json()).transaction;
+  assert.equal(tx.status, 'PENDING_VERIFICATION');
 
+  // 4. Invalid webhook HMAC signature MUST be rejected with 401
+  const badWebhookRes = await fetch(`${baseUrl}/api/school/payment-gateways/webhook/jazzcash_mwallet`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-webhook-signature': '0'.repeat(64) },
+    body: JSON.stringify({ txnRef: tx.txnRef, amount: tx.totalAmount, status: 'PAID' })
+  });
+  assert.equal(badWebhookRes.status, 401);
+  assert.equal((await badWebhookRes.json()).error, 'INVALID_WEBHOOK_SIGNATURE');
 
+  // 5. Valid HMAC-SHA256 webhook signature settles fee atomically & is idempotent on replay
+  const canonicalPayload = JSON.stringify({
+    txnRef: tx.txnRef,
+    amount: Number(tx.totalAmount),
+    status: 'PAID',
+    providerKey: 'jazzcash_mwallet'
+  });
+  const validSig = crypto.createHmac('sha256', 'super-secret-salt-2026').update(canonicalPayload).digest('hex');
 
+  const okWebhookRes = await fetch(`${baseUrl}/api/school/payment-gateways/webhook/jazzcash_mwallet`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-webhook-signature': validSig },
+    body: JSON.stringify({ txnRef: tx.txnRef, amount: tx.totalAmount, status: 'PAID', gatewayRef: 'IPN-JC-8812' })
+  });
+  assert.equal(okWebhookRes.status, 200);
+  const okWebhookJson = await okWebhookRes.json();
+  assert.equal(okWebhookJson.ok, true);
+  assert.equal(okWebhookJson.status, 'VERIFIED');
+  assert.ok(okWebhookJson.linkedFeeId);
 
+  const replayWebhookRes = await fetch(`${baseUrl}/api/school/payment-gateways/webhook/jazzcash_mwallet`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-webhook-signature': validSig },
+    body: JSON.stringify({ txnRef: tx.txnRef, amount: tx.totalAmount, status: 'PAID', gatewayRef: 'IPN-JC-8812' })
+  });
+  assert.equal(replayWebhookRes.status, 200);
+  assert.equal((await replayWebhookRes.json()).idempotent, true);
+
+  // 6. Infra readiness status reports non-secret booleans and blocks student role
+  const blockedInfraRes = await fetch(`${baseUrl}/api/school/infra/status`, { headers: studentHeaders });
+  assert.equal(blockedInfraRes.status, 403);
+
+  const infraRes = await fetch(`${baseUrl}/api/school/infra/status`, { headers: ownerHeaders });
+  assert.equal(infraRes.status, 200);
+  const infraJson = await infraRes.json();
+  assert.equal(infraJson.ok, true);
+  assert.equal(infraJson.infra.paymentWebhooksConfigured, true);
+  assert.equal(infraJson.infra.sqliteReady, true);
+});

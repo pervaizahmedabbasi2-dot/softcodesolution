@@ -7281,9 +7281,10 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
     } else {
       // Preserve Owner-controlled branding, identity & tableSchemas when non-owner operational portals sync workspace state
       const existing = await readWorkspaceSnapshot(tid);
+      const preservedSchoolName = existing.payload.schoolName || (typeof incomingSchoolName === 'string' ? incomingSchoolName.trim() : '');
       workspacePayload = {
         ...restBody,
-        ...(existing.payload.schoolName ? { schoolName: existing.payload.schoolName } : {}),
+        ...(preservedSchoolName ? { schoolName: preservedSchoolName } : {}),
         ...(existing.payload.settingsForm ? { settingsForm: existing.payload.settingsForm } : {}),
         ...(existing.payload.printBranding ? { printBranding: existing.payload.printBranding } : {})
       };
@@ -8463,6 +8464,195 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
       severity: 'Compliance Flag'
     });
     res.json({ ok: true, id });
+  });
+
+  // --- PRODUCTION PAYMENT GATEWAY MERCHANT WEBHOOK RECEIVER (HMAC-SHA256 VERIFIED) ---
+  const handlePaymentGatewayWebhook = async (req, res) => {
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const b = req.body || {};
+    const providerKeyParam = String(req.params?.providerKey || b.providerKey || b.provider || '').trim().toLowerCase();
+    const txnRef = String(b.txnRef || b.transactionRef || b.pp_TxnRefNo || b.orderId || '').trim();
+    const txnId = String(b.transactionId || b.id || '').trim();
+    let tid = String(req.headers['x-tenant-id'] || b.tenantId || b.tenant_id || '').trim();
+
+    let txRow = null;
+    if (txnId && tid) {
+      txRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(txnId, tid);
+    } else if (txnRef && tid) {
+      txRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE txn_ref = ? AND tenant_id = ?').get(txnRef, tid);
+    } else if (txnId) {
+      txRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? LIMIT 1').get(txnId);
+    } else if (txnRef) {
+      txRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE txn_ref = ? LIMIT 1').get(txnRef);
+    }
+
+    if (!txRow) {
+      return res.status(404).json({ ok: false, error: 'TXN_NOT_FOUND', message: 'Matching payment transaction not found for webhook payload.' });
+    }
+    tid = txRow.tenant_id;
+    const resolvedProvider = providerKeyParam || String(txRow.provider_key || '').toLowerCase();
+
+    const gwRow = sqliteDb.prepare(
+      'SELECT * FROM local_school_payment_gateways WHERE id = ? AND tenant_id = ?'
+    ).get(txRow.gateway_id, tid) || sqliteDb.prepare(
+      'SELECT * FROM local_school_payment_gateways WHERE LOWER(provider_key) = ? AND tenant_id = ? LIMIT 1'
+    ).get(resolvedProvider, tid);
+
+    if (!gwRow) {
+      return res.status(404).json({ ok: false, error: 'GATEWAY_NOT_FOUND', message: 'Configured payment gateway not found.' });
+    }
+
+    const integritySalt = gwRow.integrity_salt_enc ? dec(tid, gwRow.integrity_salt_enc) : '';
+    const merchantSecret = gwRow.merchant_secret_enc ? dec(tid, gwRow.merchant_secret_enc) : '';
+    const signingSecret = integritySalt || merchantSecret || '';
+
+    if (signingSecret) {
+      const incomingSig = String(
+        req.headers['x-webhook-signature'] ||
+        req.headers['x-signature'] ||
+        b.signature ||
+        b.pp_SecureHash ||
+        ''
+      ).trim().toLowerCase();
+      const canonicalPayload = JSON.stringify({
+        txnRef: txRow.txn_ref,
+        amount: Number(b.amount ?? txRow.total_amount ?? 0),
+        status: String(b.status || b.paymentStatus || 'PAID').trim().toUpperCase(),
+        providerKey: resolvedProvider
+      });
+      const expectedSig = crypto.createHmac('sha256', signingSecret).update(canonicalPayload).digest('hex').toLowerCase();
+      const altPayload = JSON.stringify(b);
+      const expectedAltSig = crypto.createHmac('sha256', signingSecret).update(altPayload).digest('hex').toLowerCase();
+
+      const sigValid = incomingSig.length === expectedSig.length && (
+        crypto.timingSafeEqual(Buffer.from(incomingSig, 'utf8'), Buffer.from(expectedSig, 'utf8')) ||
+        crypto.timingSafeEqual(Buffer.from(incomingSig, 'utf8'), Buffer.from(expectedAltSig, 'utf8'))
+      );
+
+      if (!sigValid) {
+        return res.status(401).json({ ok: false, error: 'INVALID_WEBHOOK_SIGNATURE', message: 'Merchant webhook HMAC signature verification failed.' });
+      }
+    } else if (!process.env.SCS_ALLOW_UNSIGNED_WEBHOOKS && String(req.headers['x-webhook-secret'] || '') !== String(gwRow.merchant_id || '')) {
+      return res.status(401).json({ ok: false, error: 'WEBHOOK_SECRET_REQUIRED', message: 'Gateway integrity salt or merchant secret is required for webhook verification.' });
+    }
+
+    const rawEventStatus = String(b.status || b.paymentStatus || 'PAID').trim().toUpperCase();
+    const isPaidEvent = ['PAID', 'SUCCESS', 'SUCCEEDED', 'VERIFIED', 'SETTLED', 'COMPLETED', '000'].includes(rawEventStatus);
+    const isFailedEvent = ['FAILED', 'REJECTED', 'CANCELLED', 'DECLINED'].includes(rawEventStatus);
+    const nextStatus = isPaidEvent ? 'VERIFIED' : (isFailedEvent ? 'REJECTED' : txRow.status);
+    const now = new Date().toISOString();
+    const verifierLabel = `${gwRow.display_name} Webhook`;
+    const proofRef = String(b.gatewayRef || b.pp_RetreivalReferenceNo || txRow.proof_reference || txRow.txn_ref).trim();
+
+    let linkedFeeId = txRow.linked_fee_id || '';
+    if (nextStatus === 'VERIFIED' && !linkedFeeId) {
+      linkedFeeId = settleFeeForGatewayTransaction(tid, { ...txRow, proof_reference: proofRef }, verifierLabel, 'gateway_webhook', null);
+    }
+
+    sqliteDb.prepare(`
+      UPDATE local_school_payment_transactions
+      SET status = ?, proof_reference = ?, verified_by = ?, verified_at = ?, rejection_reason = ?, linked_fee_id = ?, is_synced = 0, updated_at = ?
+      WHERE id = ? AND tenant_id = ?
+    `).run(
+      nextStatus,
+      proofRef,
+      nextStatus === 'VERIFIED' ? verifierLabel : (txRow.verified_by || ''),
+      nextStatus === 'VERIFIED' ? now : (txRow.verified_at || ''),
+      nextStatus === 'REJECTED' ? String(b.failureReason || b.message || 'Gateway reported failed transaction.') : (txRow.rejection_reason || ''),
+      linkedFeeId,
+      now,
+      txRow.id,
+      tid
+    );
+
+    const updated = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(txRow.id, tid);
+    const nameMaps = getBranchWingNameMaps(tid);
+    const transaction = mapPaymentTransactionRow(updated, tid, nameMaps);
+
+    recordAudit(tid, {
+      branchId: updated.branch_id || DEFAULT_BRANCH_ID,
+      wingId: updated.wing_id || DEFAULT_WING_ID,
+      operatorName: verifierLabel,
+      operatorRole: 'Payment Gateway IPN',
+      actionType: 'Fee Collection Receipt',
+      category: 'Financial',
+      entityId: updated.txn_ref,
+      entityDescription: `Webhook ${nextStatus}: ${transaction.studentName}`,
+      details: `Merchant webhook (${resolvedProvider}) updated txn ${updated.txn_ref} to ${nextStatus}.${linkedFeeId ? ` Settled fee ${linkedFeeId}.` : ''}`,
+      severity: nextStatus === 'REJECTED' ? 'Compliance Flag' : 'Normal Audit'
+    });
+
+    if (db) {
+      try {
+        await setDoc(doc(db, 'school_payment_transactions', txRow.id), {
+          ...transaction,
+          proofScreenshot: (transaction.proofScreenshot && transaction.proofScreenshot.length <= 450000) ? transaction.proofScreenshot : '',
+          hasProofScreenshot: Boolean(transaction.proofScreenshot),
+          tenant_id: tid,
+          is_synced: 1,
+          synced_at: now
+        }, { merge: true });
+      } catch {}
+    }
+
+    res.json({ ok: true, idempotent: Boolean(txRow.linked_fee_id && linkedFeeId === txRow.linked_fee_id), status: nextStatus, linkedFeeId, transaction });
+  };
+
+  router.post('/payment-gateways/webhook/:providerKey', handlePaymentGatewayWebhook);
+  router.post('/payment-gateways/webhook', handlePaymentGatewayWebhook);
+
+  // --- PRODUCTION INFRASTRUCTURE READINESS STATUS (LiveKit / TURN / SMTP / Payment Webhooks) ---
+  router.get('/infra/status', rejectRestrictedRole(['student', 'parent', 'teacher']), (req, res) => {
+    const tid = resolveTenantId(req);
+    const policy = readLiveClassPolicy(tid);
+    const mediaMeta = resolveLiveMediaConfig(policy, {});
+
+    let dbSmtpConfigured = false;
+    if (sqliteDb) {
+      try {
+        const smtpRow = sqliteDb.prepare('SELECT smtp_host, smtp_user, smtp_pass_enc FROM support_smtp_settings LIMIT 1').get();
+        dbSmtpConfigured = Boolean(smtpRow?.smtp_host && smtpRow?.smtp_user && smtpRow?.smtp_pass_enc);
+      } catch {}
+    }
+    const envSmtpConfigured = Boolean(
+      String(process.env.SMTP_HOST || '').trim() &&
+      String(process.env.SMTP_USER || '').trim() &&
+      String(process.env.SMTP_PASS || '').trim()
+    );
+
+    let webhookGatewaysTotal = 0;
+    let webhookGatewaysSigned = 0;
+    if (sqliteDb) {
+      try {
+        const gws = sqliteDb.prepare(
+          'SELECT is_enabled, webhook_url, merchant_secret_enc, integrity_salt_enc FROM local_school_payment_gateways WHERE tenant_id = ?'
+        ).all(tid);
+        for (const gw of gws) {
+          if (gw.is_enabled === 1) {
+            if (gw.webhook_url) webhookGatewaysTotal += 1;
+            if (gw.merchant_secret_enc || gw.integrity_salt_enc) webhookGatewaysSigned += 1;
+          }
+        }
+      } catch {}
+    }
+
+    res.json({
+      ok: true,
+      tenantId: tid,
+      infra: {
+        livekitConfigured: mediaMeta.livekitConfigured,
+        turnConfigured: mediaMeta.turnConfigured,
+        mediaProvider: mediaMeta.provider,
+        sfuThreshold: mediaMeta.sfuThreshold,
+        smtpConfigured: envSmtpConfigured || dbSmtpConfigured,
+        smtpSource: envSmtpConfigured ? 'env' : (dbSmtpConfigured ? 'db' : 'none'),
+        paymentWebhooksConfigured: webhookGatewaysSigned > 0,
+        webhookGatewaysWithUrl: webhookGatewaysTotal,
+        webhookGatewaysSigned,
+        sqliteReady: Boolean(sqliteDb),
+        firestoreReady: Boolean(db)
+      }
+    });
   });
 
   // --- HARDWARE BARCODE SCANNER UNIFIED LOOKUP (Challan #, Txn Ref, Student ID / Roll #, EMP- Staff/Teacher/Principal ID) ---

@@ -1,0 +1,1286 @@
+    <main class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 space-y-6">
+
+      <!-- Accountant 3D Hero Bar -->
+      <div class="rounded-2xl sm:rounded-[28px] p-4 sm:p-5 lg:p-6 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden flex flex-col xl:flex-row xl:items-center justify-between gap-4 sm:gap-5 transition-all duration-300 group max-w-full min-w-0">
+        <!-- 3D Architectural Soft Ambient Glow & Specular Lighting -->
+        <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
+        <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none group-hover:scale-110 transition-transform duration-700"></div>
+        <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
+        <div class="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 flex-1 w-full relative z-10">
+          <div class="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl sm:rounded-[22px] bg-gradient-to-br from-teal-600 via-emerald-600 to-cyan-700 text-white flex items-center justify-center font-black text-base sm:text-xl shadow-[0_12px_28px_-6px_rgba(13,148,136,0.45)] ring-4 ring-white/90 border border-white/50 shrink-0">
+            {{ d.activeAccountantProfile.initials }}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-teal-500/10 text-teal-800 border border-teal-300/60">Accountant / Fee Clerk Desk</span>
+              <span class="text-[11px] sm:text-xs text-emerald-700 font-extrabold bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-300/60">Fee Counter &amp; Closing Only</span>
+            </div>
+            <h2 class="text-base sm:text-lg lg:text-xl font-black text-slate-900 mt-1 break-words">{{ d.activeAccountantProfile.name }} — {{ d.activeAccountantProfile.title }}</h2>
+            <p class="text-[11px] sm:text-xs text-slate-600 font-medium break-words">
+              Branch Scope: <strong class="text-slate-900">{{ d.activePersonaBranchLabel }}</strong> · Generate challans, receive receipts &amp; submit Daily Closing to School Owner.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 w-full xl:w-auto xl:shrink-0 xl:justify-end relative z-20">
+          <button (click)="d.setAccountantTab('collect')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-teal-600/20 active:scale-95 whitespace-nowrap">
+            <lucide-icon [name]="'wallet'" class="w-4 h-4 shrink-0"></lucide-icon>
+            <span>Receive Fee Payment</span>
+          </button>
+          <button (click)="d.setAccountantTab('daily_closing')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md active:scale-95 whitespace-nowrap">
+            <lucide-icon [name]="'shield-check'" class="w-4 h-4 text-white shrink-0"></lucide-icon>
+            <span>Submit Daily Closing to Owner</span>
+          </button>
+          <button (click)="d.openPasskeyProfileModal()" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs active:scale-95 whitespace-nowrap">
+            <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-indigo-600 shrink-0">fingerprint</mat-icon>
+            <span>Passkey</span>
+          </button>
+          <button (click)="d.openHardwareTerminalModal('fee')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs active:scale-95 whitespace-nowrap">
+            <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-emerald-400 shrink-0">qr_code_scanner</mat-icon>
+            <span>Printer &amp; Scanner</span>
+          </button>
+          @if (d.isOwnerSession) {
+            <button (click)="d.exitToOwner()" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md active:scale-95 whitespace-nowrap">
+              <lucide-icon [name]="'arrow-left'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
+              <span>Exit to School Owner</span>
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Layout: Left Docked Sidebar + Right Main Canvas -->
+      <div class="flex items-start gap-5">
+        @if (d.isSidebarDocked) {
+          <aside class="hidden xl:flex flex-col justify-between w-64 xl:w-72 shrink-0 scs-sidebar-hero-bg text-slate-800 rounded-[24px] shadow-sm border border-slate-200/70 sticky top-4 overflow-hidden max-h-[calc(100vh-2rem)] select-none">
+            <div class="p-4 border-b border-slate-200/70 flex items-center justify-between bg-white">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center font-black shadow-[0_8px_18px_-4px_rgba(16,185,129,0.38)] border border-white/30 shrink-0">
+                  <lucide-icon [name]="'wallet'" class="w-5 h-5"></lucide-icon>
+                </div>
+                <div class="min-w-0">
+                  <h2 class="text-xs font-black text-slate-900 leading-tight truncate">{{ d.schoolName }}</h2>
+                  <p class="text-[10px] text-emerald-700 font-bold truncate">Fee Clerk Desk</p>
+                </div>
+              </div>
+              <button (click)="d.toggleSidebarDock()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-emerald-50/80 cursor-pointer" title="Toggle sidebar">
+                <lucide-icon [name]="'chevron-left'" class="w-4 h-4"></lucide-icon>
+              </button>
+            </div>
+
+            <!-- Accountant Profile Card (Frosted Emerald-White Apple Standard) -->
+            <div class="p-3.5 scs-tile-3d mx-3 mt-3 rounded-[20px] flex items-center gap-3 relative overflow-hidden">
+              <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center font-black text-xs shadow-[0_8px_18px_-4px_rgba(16,185,129,0.42)] border border-white/30 shrink-0 relative z-10">
+                MR
+              </div>
+              <div class="min-w-0 flex-1 relative z-10">
+                <h4 class="text-xs font-black text-slate-900 truncate">Muhammad Rizwan</h4>
+                <span class="text-[10px] font-bold text-emerald-700 truncate block">★ Fee Counter Desk</span>
+              </div>
+            </div>
+
+            <div class="p-3 space-y-1.5 text-xs font-bold flex-1 overflow-y-auto custom-scrollbar">
+              <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">FEE COUNTER OPERATIONS</span>
+              <button (click)="d.setAccountantTab('overview')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
+                [class]="d.accountantTab === 'overview' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
+                <lucide-icon [name]="'layout-dashboard'" class="w-4 h-4"></lucide-icon>
+                <span>Fee Counter Overview</span>
+              </button>
+              <button (click)="d.setAccountantTab('challans')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
+                [class]="d.accountantTab === 'challans' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
+                <lucide-icon [name]="'receipt'" class="w-4 h-4"></lucide-icon>
+                <span>Generate Fee Challans</span>
+              </button>
+              <button (click)="d.setAccountantTab('collect')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
+                [class]="d.accountantTab === 'collect' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
+                <lucide-icon [name]="'credit-card'" class="w-4 h-4"></lucide-icon>
+                <span>Receive Cash &amp; Bank Slips</span>
+              </button>
+              <button (click)="d.setAccountantTab('defaulters')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
+                [class]="d.accountantTab === 'defaulters' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
+                <lucide-icon [name]="'alert-circle'" class="w-4 h-4"></lucide-icon>
+                <span>Defaulters &amp; Reminders</span>
+              </button>
+              <button (click)="d.setAccountantTab('daily_closing')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
+                [class]="d.accountantTab === 'daily_closing' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
+                <div class="flex items-center gap-2.5">
+                  <lucide-icon [name]="'shield-check'" class="w-4 h-4"></lucide-icon>
+                  <span>Daily Closing &amp; Owner Report</span>
+                </div>
+                @if (d.pendingOwnerClosingsCount > 0) {
+                  <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-amber-100 text-amber-800">{{ d.pendingOwnerClosingsCount }}</span>
+                }
+              </button>
+              <button type="button" (click)="d.setAccountantTab('live_classes')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
+                [class]="d.accountantTab === 'live_classes' ? 'bg-gradient-to-r from-[#1D8EFF] via-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30 border border-blue-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
+                <div class="flex items-center gap-2.5">
+                  <mat-icon class="!w-4 !h-4 !text-[16px]">video_camera_front</mat-icon>
+                  <span>Live Briefings</span>
+                </div>
+                @if (d.liveRoomsRunningCount > 0) {
+                  <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black" [class]="d.accountantTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-700'">{{ d.liveRoomsRunningCount }}</span>
+                }
+              </button>
+              @if (d.canAccountantUseQrScanner) {
+                <button (click)="d.setAccountantTab('qr_scanner')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
+                  [class]="d.accountantTab === 'qr_scanner' ? 'bg-gradient-to-r from-[#1D8EFF] via-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30 border border-blue-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
+                  <div class="flex items-center gap-2.5">
+                    <lucide-icon [name]="'qr-code'" class="w-4 h-4"></lucide-icon>
+                    <span>QR Scanner</span>
+                  </div>
+                  <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black" [class]="d.accountantTab === 'qr_scanner' ? 'bg-white/20 text-white' : 'bg-blue-50 text-blue-700'">Verify</span>
+                </button>
+              }
+            </div>
+
+            <div class="p-3 border-t border-slate-200/70 text-center bg-white">
+              <span class="text-[10px] text-slate-500 font-bold block">Dual-Control Financial Isolation Active</span>
+            </div>
+          </aside>
+        }
+
+        <div class="flex-1 min-w-0 space-y-6">
+          <!-- Sub-Tabs Navigation Bar -->
+          <div class="apple-card scs-surface-3d rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto custom-scrollbar">
+            <button (click)="d.setAccountantTab('overview')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              [class]="d.accountantTab === 'overview' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'">
+              <lucide-icon [name]="'layout-dashboard'" class="w-3.5 h-3.5"></lucide-icon>
+              <span>Overview</span>
+            </button>
+            <button (click)="d.setAccountantTab('challans')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              [class]="d.accountantTab === 'challans' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'">
+              <lucide-icon [name]="'receipt'" class="w-3.5 h-3.5"></lucide-icon>
+              <span>Fee Challans</span>
+            </button>
+            <button (click)="d.setAccountantTab('collect')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              [class]="d.accountantTab === 'collect' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'">
+              <lucide-icon [name]="'wallet'" class="w-3.5 h-3.5"></lucide-icon>
+              <span>Receive Fee Receipts</span>
+            </button>
+            <button (click)="d.setAccountantTab('defaulters')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              [class]="d.accountantTab === 'defaulters' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'">
+              <lucide-icon [name]="'alert-circle'" class="w-3.5 h-3.5"></lucide-icon>
+              <span>Defaulters ({{ d.filteredAccountantDefaulters.length }})</span>
+            </button>
+            <button (click)="d.setAccountantTab('daily_closing')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              [class]="d.accountantTab === 'daily_closing' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'">
+              <lucide-icon [name]="'shield-check'" class="w-3.5 h-3.5"></lucide-icon>
+              <span>Daily Closing &amp; Owner Approval</span>
+            </button>
+            <button type="button" (click)="d.setAccountantTab('live_classes')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              [class]="d.accountantTab === 'live_classes' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'">
+              <mat-icon class="!w-4 !h-4 !text-[16px]">video_camera_front</mat-icon>
+              <span>Live Briefings</span>
+            </button>
+            @if (d.canAccountantUseQrScanner) {
+              <button (click)="d.setAccountantTab('qr_scanner')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                [class]="d.accountantTab === 'qr_scanner' ? 'bg-[#1D8EFF] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'">
+                <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5"></lucide-icon>
+                <span>QR Scanner</span>
+              </button>
+            }
+          </div>
+
+          <!-- ACCOUNTANT TAB 1: OVERVIEW -->
+          @if (d.accountantTab === 'overview') {
+            @let accChart = d.accountantOverviewCharts;
+            <div class="space-y-6">
+              <!-- TOP 4 ACCOUNTANT KPI CARDS (Standardized Owner-Style Executive Layout) -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4 items-stretch">
+                <div (click)="d.setAccountantTab('collect')" class="h-full apple-card rounded-2xl p-4 sm:p-5 scs-tile-3d border border-slate-200/90 flex items-center gap-3 sm:gap-3.5 cursor-pointer group min-w-0 overflow-hidden">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-teal-600 to-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-teal-600/20 border border-white/30 group-hover:scale-105 transition-transform">
+                    <lucide-icon [name]="'wallet'" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <span class="text-lg sm:text-xl 2xl:text-2xl font-black text-slate-900 font-mono tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ d.activeCurrencyCode }} {{ d.formatCurrency(d.accountantCollectedTotal) }}</span>
+                    <p class="text-xs font-bold text-slate-600 mt-1 truncate">Accountant Collected</p>
+                    <p class="text-[11px] font-bold text-teal-700 mt-0.5 truncate">Tagged to Accountant Desk</p>
+                  </div>
+                </div>
+
+                <div (click)="d.setAccountantTab('collect')" class="h-full apple-card rounded-2xl p-4 sm:p-5 scs-tile-3d border border-slate-200/90 flex items-center gap-3 sm:gap-3.5 cursor-pointer group min-w-0 overflow-hidden">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20 border border-white/30 group-hover:scale-105 transition-transform">
+                    <lucide-icon [name]="'credit-card'" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <span class="text-lg sm:text-xl 2xl:text-2xl font-black text-slate-900 font-mono tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ d.activeCurrencyCode }} {{ d.formatCurrency(d.principalCollectedTotal) }}</span>
+                    <p class="text-xs font-bold text-slate-600 mt-1 truncate">Principal Desk Synced</p>
+                    <p class="text-[11px] font-bold text-amber-700 mt-0.5 truncate">Live synced with Owner ERP</p>
+                  </div>
+                </div>
+
+                <div (click)="d.setAccountantTab('challans')" class="h-full apple-card rounded-2xl p-4 sm:p-5 scs-tile-3d border border-slate-200/90 flex items-center gap-3 sm:gap-3.5 cursor-pointer group min-w-0 overflow-hidden">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-600/20 border border-white/30 group-hover:scale-105 transition-transform">
+                    <lucide-icon [name]="'receipt'" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <span class="text-lg sm:text-xl 2xl:text-2xl font-black text-indigo-700 font-mono tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ d.scopedAccountantGeneratedChallans.length }}</span>
+                    <p class="text-xs font-bold text-slate-600 mt-1 truncate">Generated Challans</p>
+                    <p class="text-[11px] font-bold text-indigo-700 mt-0.5 truncate">3-Copy Bank Vouchers</p>
+                  </div>
+                </div>
+
+                <div (click)="d.setAccountantTab('daily_closing')" class="h-full apple-card rounded-2xl p-4 sm:p-5 scs-tile-3d border border-slate-200/90 flex items-center gap-3 sm:gap-3.5 cursor-pointer group min-w-0 overflow-hidden">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-rose-600 to-pink-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-rose-600/20 border border-white/30 group-hover:scale-105 transition-transform">
+                    <lucide-icon [name]="'shield-check'" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <span class="text-lg sm:text-xl 2xl:text-2xl font-black text-rose-700 font-mono tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ d.pendingOwnerClosingsCount }} Closings</span>
+                    <p class="text-xs font-bold text-slate-600 mt-1 truncate">Pending Owner Review</p>
+                    <p class="text-[11px] font-bold text-rose-700 mt-0.5 truncate">Awaiting School Owner sign-off</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Quick Counter Cards -->
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+                <button (click)="d.setAccountantTab('challans')" class="h-full rounded-2xl p-5 scs-tile-3d border border-slate-200/90 text-left space-y-2 cursor-pointer transition-all flex flex-col justify-start">
+                  <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
+                    <lucide-icon [name]="'receipt'" class="w-5 h-5"></lucide-icon>
+                  </div>
+                  <h4 class="font-black text-slate-900 text-sm">1. Generate &amp; Print Fee Challan</h4>
+                  <p class="text-xs text-slate-500">Issue single or class-wide bank challans with instant 3-copy voucher printing.</p>
+                </button>
+                <button (click)="d.setAccountantTab('collect')" class="h-full rounded-2xl p-5 scs-tile-3d border border-slate-200/90 text-left space-y-2 cursor-pointer transition-all flex flex-col justify-start">
+                  <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                    <lucide-icon [name]="'wallet'" class="w-5 h-5"></lucide-icon>
+                  </div>
+                  <h4 class="font-black text-slate-900 text-sm">2. Receive Cash / Bank Slip</h4>
+                  <p class="text-xs text-slate-500">Record cash, Meezan Bank, HBL, JazzCash, EasyPaisa or Raast IBFT receipts.</p>
+                </button>
+                <button (click)="d.setAccountantTab('daily_closing')" class="h-full rounded-2xl p-5 scs-tile-3d border border-slate-200/90 text-left space-y-2 cursor-pointer transition-all flex flex-col justify-start">
+                  <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                    <lucide-icon [name]="'shield-check'" class="w-5 h-5"></lucide-icon>
+                  </div>
+                  <h4 class="font-black text-slate-900 text-sm">3. Submit Daily Closing to Owner</h4>
+                  <p class="text-xs text-slate-500">Reconcile cash drawer, deposit slip &amp; petty vouchers and send directly to Owner.</p>
+                </button>
+              </div>
+
+              <!-- ACCOUNTANT FINANCIAL ANALYTICS CHARTS ROW -->
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                <!-- Left Chart: Payment Channel Mix -->
+                <div class="h-full apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d flex flex-col justify-between gap-4 min-w-0 overflow-hidden">
+                  <div class="space-y-4">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="space-y-0.5">
+                        <div class="flex items-center gap-2">
+                          <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-teal-600">payments</mat-icon>
+                          <h3 class="font-bold text-slate-950 text-base tracking-tight">Payment Channel Mix</h3>
+                        </div>
+                        <p class="text-xs text-slate-500">Live collection distribution across Cash, Bank IBFT &amp; Mobile Wallets</p>
+                      </div>
+                      <div class="text-right tabular-nums shrink-0">
+                        <span class="text-lg font-black text-teal-700 font-mono block leading-none">{{ accChart.receiptsCount }}</span>
+                        <span class="text-[10px] font-semibold text-slate-400">Logged Receipts</span>
+                      </div>
+                    </div>
+
+                    <div class="space-y-3 pt-2 border-t border-slate-100 tabular-nums">
+                      @for (ch of accChart.channels; track ch.label) {
+                        <div class="space-y-1.5">
+                          <div class="flex items-center justify-between text-xs gap-2">
+                            <span class="font-bold text-slate-800 truncate">{{ ch.label }}</span>
+                            <span class="font-mono font-black shrink-0" [class]="ch.textClass">{{ d.activeCurrencyCode }} {{ d.formatCurrency(ch.amount) }} · {{ ch.pct }}%</span>
+                          </div>
+                          <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                            <div class="h-full rounded-full transition-all duration-500" [class]="ch.barClass" [style.width.%]="ch.pct"></div>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                  <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 mt-auto">
+                    <span>Cash &amp; Bank Reconciliation Ready</span>
+                    <button type="button" (click)="d.setAccountantTab('collect')" class="font-bold text-teal-700 hover:underline cursor-pointer">Open Receipt Counter →</button>
+                  </div>
+                </div>
+
+                <!-- Right Chart: Recovery vs Defaulter Exposure -->
+                <div class="h-full apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d flex flex-col justify-between gap-4 min-w-0 overflow-hidden">
+                  <div class="space-y-4">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="space-y-0.5">
+                        <div class="flex items-center gap-2">
+                          <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-rose-600">account_balance_wallet</mat-icon>
+                          <h3 class="font-bold text-slate-950 text-base tracking-tight">Collection Recovery vs Defaulters</h3>
+                        </div>
+                        <p class="text-xs text-slate-500">Realized counter recovery rate against pending student fee arrears</p>
+                      </div>
+                      <div class="text-right tabular-nums shrink-0">
+                        <span class="text-lg font-black text-emerald-700 font-mono block leading-none">{{ accChart.recoveryPct }}%</span>
+                        <span class="text-[10px] font-semibold text-slate-400">Recovery Rate</span>
+                      </div>
+                    </div>
+
+                    <div class="space-y-3 pt-2 border-t border-slate-100 tabular-nums">
+                      <div class="space-y-1.5">
+                        <div class="flex items-center justify-between text-xs">
+                          <span class="font-bold text-slate-800">Collected vs Remaining Exposure</span>
+                          <span class="font-mono font-black text-emerald-700">{{ accChart.recoveryPct }}% Collected</span>
+                        </div>
+                        <div class="w-full h-3 rounded-full bg-rose-100 overflow-hidden">
+                          <div class="h-full rounded-full bg-emerald-600 transition-all duration-500" [style.width.%]="accChart.recoveryPct"></div>
+                        </div>
+                      </div>
+
+                      <div class="grid grid-cols-2 gap-3 pt-1">
+                        <div class="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3">
+                          <span class="text-[10px] font-bold uppercase text-emerald-700 block">Total Collected</span>
+                          <span class="text-sm font-mono font-black text-emerald-900">{{ d.activeCurrencyCode }} {{ d.formatCurrency(accChart.totalCollected) }}</span>
+                        </div>
+                        <div class="rounded-xl bg-rose-50/70 border border-rose-200/80 p-3">
+                          <span class="text-[10px] font-bold uppercase text-rose-700 block">Pending Arrears ({{ accChart.defaultersCount }})</span>
+                          <span class="text-sm font-mono font-black text-rose-900">{{ d.activeCurrencyCode }} {{ d.formatCurrency(accChart.defaultersTotal) }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 mt-auto">
+                    <span>Fee Defaulter Watchlist Active</span>
+                    <button type="button" (click)="d.setAccountantTab('defaulters')" class="font-bold text-rose-700 hover:underline cursor-pointer">Open Defaulters &amp; Reminders →</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Recent Fee Receipts Across Desks -->
+              <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
+                <div class="flex items-center justify-between flex-wrap gap-3">
+                  <div>
+                    <h3 class="font-black text-slate-900 text-sm">Live Counter Receipts Ledger (Accountant &amp; Principal Synced)</h3>
+                    <p class="text-xs text-slate-500">Petty Cash Outflow Today: <strong class="font-mono text-rose-700">{{ d.activeCurrencyCode }} {{ d.formatCurrency(d.totalAccountantPettyVouchers) }}</strong> ({{ d.scopedAccountantPettyVouchers.length }} vouchers)</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button (click)="d.printAccountantShiftHandover()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5">
+                      <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
+                      <span>Print Shift Handover</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                  <table appSchoolTable="accountant_recent_receipts" tableTitle="Accountant Recent Receipts" class="w-full text-left text-xs">
+                    <thead class="bg-white text-slate-600 uppercase font-black text-[10px] border-b border-slate-200">
+                      <tr>
+                        <th class="px-3 py-2.5">Receipt #</th>
+                        <th class="px-3 py-2.5">Student</th>
+                        <th class="px-3 py-2.5">Channel</th>
+                        <th class="px-3 py-2.5">Desk Role</th>
+                        <th class="px-3 py-2.5 text-right">Amount</th>
+                        <th class="px-3 py-2.5 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 font-medium">
+                      @for (r of d.scopedPrincipalFeeCollections.slice(0, 12); track r.id) {
+                        <tr [attr.data-row-key]="r.id" class="hover:bg-slate-50/70">
+                          <td class="px-3 py-2.5 font-mono font-black text-teal-700">{{ r.receiptNo }}</td>
+                          <td class="px-3 py-2.5 font-bold text-slate-900">{{ r.studentName }} ({{ r.grade }})</td>
+                          <td class="px-3 py-2.5 text-slate-700">{{ r.paymentResource }}</td>
+                          <td class="px-3 py-2.5">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase"
+                              [class]="r.collectorRole === 'accountant' ? 'bg-teal-100 text-teal-800' : 'bg-amber-100 text-amber-800'">
+                              {{ r.collectorRole === 'accountant' ? 'Accountant Desk' : 'Principal Desk' }}
+                            </span>
+                          </td>
+                          <td class="px-3 py-2.5 text-right font-mono font-black text-emerald-700">{{ d.activeCurrencyCode }} {{ d.formatCurrency(r.amount) }}</td>
+                          <td class="px-3 py-2.5 text-right">
+                            <button (click)="d.viewCashieringReceipt(r)" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] cursor-pointer">
+                              View Receipt
+                            </button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          }
+
+          <!-- ACCOUNTANT TAB 2: FEE CHALLANS -->
+          @if (d.accountantTab === 'challans') {
+            <div class="space-y-6">
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <!-- Single Challan Generator -->
+                <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <h3 class="font-black text-slate-900 text-sm flex items-center gap-2">
+                      <lucide-icon [name]="'receipt'" class="w-4 h-4 text-teal-600"></lucide-icon>
+                      Generate Individual Student Fee Challan
+                    </h3>
+                    <button type="button" (click)="d.openFeeStructureModal()"
+                      class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-black text-[11px] cursor-pointer flex items-center gap-1.5 shrink-0">
+                      <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5"></lucide-icon>
+                      <span>Branch Fee Plans</span>
+                    </button>
+                  </div>
+                  <div class="space-y-3 text-xs">
+                    @if (d.hasCustomFieldsAtSlot('fee_challans_invoices', '__first__')) {
+                      <app-school-custom-form-fields
+                        [tableId]="'fee_challans_invoices'"
+                        [slotAnchor]="'__first__'"
+                        [values]="d.formCustomValues['accountantChallan']"
+                        [allowSchemaEdit]="d.isOwnerPortal"
+                        (valuesChange)="d.updateFormCustomValues('accountantChallan', $event)" />
+                    }
+                    @if (!d.isFormFieldHidden('fee_challans_invoices', 'ch_student')) {
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Select Student</label>
+                        <select [(ngModel)]="d.accountantChallanForm.studentId" (ngModelChange)="d.onAccountantChallanStudentSelect($event)"
+                          class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
+                          <option value="">-- Choose Enrolled Student --</option>
+                          @for (st of d.scopedActiveStudents; track st.id) {
+                            <option [value]="st.id">Roll #{{ st.rollNo }} — {{ st.name }} ({{ st.grade }})</option>
+                          }
+                        </select>
+                      </div>
+                      <div class="grid grid-cols-2 gap-3">
+                        <div>
+                          <label class="block font-bold text-slate-700 mb-1">Student Name</label>
+                          <input type="text" [(ngModel)]="d.accountantChallanForm.studentName" placeholder="Student Full Name"
+                            class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                        </div>
+                        <div>
+                          <label class="block font-bold text-slate-700 mb-1">Class / Grade</label>
+                          <input type="text" [(ngModel)]="d.accountantChallanForm.grade" placeholder="Class 10-A"
+                            class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                        </div>
+                      </div>
+                    }
+                    @if (d.hasCustomFieldsAtSlot('fee_challans_invoices', 'ch_student')) {
+                      <app-school-custom-form-fields
+                        [tableId]="'fee_challans_invoices'"
+                        [slotAnchor]="'ch_student'"
+                        [values]="d.formCustomValues['accountantChallan']"
+                        [allowSchemaEdit]="d.isOwnerPortal"
+                        (valuesChange)="d.updateFormCustomValues('accountantChallan', $event)" />
+                    }
+                    @if (!d.isFormFieldHidden('fee_challans_invoices', 'ch_amounts')) {
+                      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div>
+                          <label class="block font-bold text-slate-700 mb-1">Month</label>
+                          <input type="text" [(ngModel)]="d.accountantChallanForm.month" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                        </div>
+                        <div>
+                          <label class="block font-bold text-slate-700 mb-1">Tuition (PKR)</label>
+                          <input type="number" [(ngModel)]="d.accountantChallanForm.tuition" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                        </div>
+                        <div>
+                          <label class="block font-bold text-slate-700 mb-1">Lab / Misc</label>
+                          <input type="number" [(ngModel)]="d.accountantChallanForm.labFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                        </div>
+                        <div>
+                          <label class="block font-bold text-slate-700 mb-1">Due Date</label>
+                          <input type="date" [(ngModel)]="d.accountantChallanForm.dueDate" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                        </div>
+                      </div>
+                    }
+                    @if (d.hasCustomFieldsAtSlot('fee_challans_invoices', 'ch_amounts')) {
+                      <app-school-custom-form-fields
+                        [tableId]="'fee_challans_invoices'"
+                        [slotAnchor]="'ch_amounts'"
+                        [values]="d.formCustomValues['accountantChallan']"
+                        [allowSchemaEdit]="d.isOwnerPortal"
+                        (valuesChange)="d.updateFormCustomValues('accountantChallan', $event)" />
+                    }
+                    <app-school-custom-form-fields
+                      [tableId]="'fee_challans_invoices'"
+                      [values]="d.formCustomValues['accountantChallan']"
+                      [allowSchemaEdit]="d.isOwnerPortal"
+                      [defaultTitle]="'Challan & Invoice Custom Fields'"
+                      (valuesChange)="d.updateFormCustomValues('accountantChallan', $event)" />
+                    <div class="flex items-center gap-2 pt-2">
+                      <button (click)="d.generateAccountantChallan(false)" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-black text-xs cursor-pointer flex items-center gap-1.5">
+                        <lucide-icon [name]="'plus'" class="w-3.5 h-3.5"></lucide-icon>
+                        <span>Save Challan</span>
+                      </button>
+                      <button (click)="d.generateAccountantChallan(true)" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs cursor-pointer flex items-center gap-1.5">
+                        <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
+                        <span>Generate &amp; Print 3-Copy Voucher</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Bulk Class Challan Generator -->
+                <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
+                  <h3 class="font-black text-slate-900 text-sm flex items-center gap-2">
+                    <lucide-icon [name]="'file-text'" class="w-4 h-4 text-indigo-600"></lucide-icon>
+                    Bulk Class-Wide Monthly Challan Batch
+                  </h3>
+                  <div class="space-y-3 text-xs">
+                    @if (d.hasCustomFieldsAtSlot('fee_challans_invoices', '__first__')) {
+                      <app-school-custom-form-fields
+                        [tableId]="'fee_challans_invoices'"
+                        [slotAnchor]="'__first__'"
+                        [values]="d.formCustomValues['accountantBulk']"
+                        [allowSchemaEdit]="d.isOwnerPortal"
+                        (valuesChange)="d.updateFormCustomValues('accountantBulk', $event)" />
+                    }
+                    @if (!d.isFormFieldHidden('fee_challans_invoices', 'ch_student')) {
+                      <div class="grid grid-cols-2 gap-3">
+                        <div>
+                          <label class="block font-bold text-slate-700 mb-1">Target Grade / Campus</label>
+                          <input type="text" [(ngModel)]="d.accountantBulkForm.grade" placeholder="All Classes or Class 10"
+                            class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                        </div>
+                        <div>
+                          <label class="block font-bold text-slate-700 mb-1">Billing Month</label>
+                          <input type="text" [(ngModel)]="d.accountantBulkForm.month" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                        </div>
+                      </div>
+                    }
+                    @if (d.hasCustomFieldsAtSlot('fee_challans_invoices', 'ch_student')) {
+                      <app-school-custom-form-fields
+                        [tableId]="'fee_challans_invoices'"
+                        [slotAnchor]="'ch_student'"
+                        [values]="d.formCustomValues['accountantBulk']"
+                        [allowSchemaEdit]="d.isOwnerPortal"
+                        (valuesChange)="d.updateFormCustomValues('accountantBulk', $event)" />
+                    }
+                    @if (!d.isFormFieldHidden('fee_challans_invoices', 'ch_amounts')) {
+                      <div class="grid grid-cols-3 gap-3">
+                        <div>
+                          <label class="block font-bold text-slate-700 mb-1">Default Tuition</label>
+                          <input type="number" [(ngModel)]="d.accountantBulkForm.tuition" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                        </div>
+                        <div>
+                          <label class="block font-bold text-slate-700 mb-1">Lab / Exam Fee</label>
+                          <input type="number" [(ngModel)]="d.accountantBulkForm.labFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                        </div>
+                        <div>
+                          <label class="block font-bold text-slate-700 mb-1">Due Date</label>
+                          <input type="date" [(ngModel)]="d.accountantBulkForm.dueDate" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                        </div>
+                      </div>
+                    }
+                    @if (d.hasCustomFieldsAtSlot('fee_challans_invoices', 'ch_amounts')) {
+                      <app-school-custom-form-fields
+                        [tableId]="'fee_challans_invoices'"
+                        [slotAnchor]="'ch_amounts'"
+                        [values]="d.formCustomValues['accountantBulk']"
+                        [allowSchemaEdit]="d.isOwnerPortal"
+                        (valuesChange)="d.updateFormCustomValues('accountantBulk', $event)" />
+                    }
+                    <app-school-custom-form-fields
+                      [tableId]="'fee_challans_invoices'"
+                      [values]="d.formCustomValues['accountantBulk']"
+                      [allowSchemaEdit]="d.isOwnerPortal"
+                      [defaultTitle]="'Bulk Challan Batch Custom Fields'"
+                      (valuesChange)="d.updateFormCustomValues('accountantBulk', $event)" />
+                    <button (click)="d.runAccountantBulkChallans()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs cursor-pointer flex items-center justify-center gap-2 shadow-sm">
+                      <lucide-icon [name]="'receipt'" class="w-4 h-4"></lucide-icon>
+                      <span>Run Bulk Challan Generation Batch</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Challans Ledger -->
+              <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <h3 class="font-black text-slate-900 text-sm">Generated Bank Challans Register</h3>
+                  <div class="relative w-full sm:w-72">
+                    <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
+                    <input type="text" [(ngModel)]="d.accountantChallanSearch" placeholder="Search challan #, student, roll, class..."
+                      class="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold">
+                  </div>
+                </div>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                  <table appSchoolTable="accountant_challans" tableTitle="Accountant Challans Register" class="w-full text-left text-xs">
+                    <thead class="bg-white text-slate-600 uppercase font-black text-[10px] border-b border-slate-200">
+                      <tr>
+                        <th class="px-3 py-2.5">Challan #</th>
+                        <th class="px-3 py-2.5">Student</th>
+                        <th class="px-3 py-2.5">Month</th>
+                        <th class="px-3 py-2.5">Due Date</th>
+                        <th class="px-3 py-2.5 text-right">Total</th>
+                        <th class="px-3 py-2.5">Status</th>
+                        <th class="px-3 py-2.5 text-right">Print Voucher</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 font-medium">
+                      @for (ch of d.filteredAccountantChallans; track ch.id) {
+                        <tr [attr.data-row-key]="ch.id" class="hover:bg-slate-50/70">
+                          <td class="px-3 py-2.5 font-mono font-black text-indigo-700">{{ ch.challanNo }}</td>
+                          <td class="px-3 py-2.5 font-bold text-slate-900">{{ ch.studentName }} ({{ ch.grade }})</td>
+                          <td class="px-3 py-2.5">{{ ch.month }}</td>
+                          <td class="px-3 py-2.5 font-mono text-slate-500">{{ ch.dueDate }}</td>
+                          <td class="px-3 py-2.5 text-right font-mono font-black text-slate-900">{{ d.activeCurrencyCode }} {{ d.formatCurrency(ch.total) }}</td>
+                          <td class="px-3 py-2.5">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase"
+                              [class]="ch.status === 'PAID' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'">
+                              {{ ch.status }}
+                            </span>
+                          </td>
+                          <td class="px-3 py-2.5 text-right">
+                            <button (click)="d.printAccountantChallan(ch)" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] cursor-pointer">
+                              Print 3-Copy
+                            </button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          }
+
+          <!-- ACCOUNTANT TAB 3: RECEIVE FEE RECEIPTS -->
+          @if (d.accountantTab === 'collect') {
+            <div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+              <div class="lg:col-span-2 apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 class="font-black text-slate-900 text-sm flex items-center gap-2">
+                    <lucide-icon [name]="'wallet'" class="w-4 h-4 text-emerald-600"></lucide-icon>
+                    Receive Cash / Bank Slip at Accountant Counter
+                  </h3>
+                  <button type="button" (click)="d.openHardwareTerminalModal('fee')"
+                    class="px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-[10px] cursor-pointer inline-flex items-center gap-1">
+                    <mat-icon class="!text-[13px] !w-[13px] !h-[13px] text-emerald-400">qr_code_scanner</mat-icon>
+                    <span>Scan Challan</span>
+                  </button>
+                </div>
+                <div class="space-y-3 text-xs">
+                  @if (d.hasCustomFieldsAtSlot('fee_receipts_cashiering', '__first__')) {
+                    <app-school-custom-form-fields
+                      [tableId]="'fee_receipts_cashiering'"
+                      [slotAnchor]="'__first__'"
+                      [values]="d.formCustomValues['accountantCollect']"
+                      [allowSchemaEdit]="d.isOwnerPortal"
+                      (valuesChange)="d.updateFormCustomValues('accountantCollect', $event)" />
+                  }
+                  @if (!d.isFormFieldHidden('fee_receipts_cashiering', 'fee_student')) {
+                    <div>
+                      <label class="block font-bold text-slate-700 mb-1">Select Student</label>
+                      <select [(ngModel)]="d.accountantCollectForm.studentId" (ngModelChange)="d.onAccountantCollectStudentSelect($event)"
+                        class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
+                        <option value="">-- Select Student from Register --</option>
+                        @for (st of d.scopedActiveStudents; track st.id) {
+                          <option [value]="st.id">Roll #{{ st.rollNo }} — {{ st.name }} ({{ st.grade }})</option>
+                        }
+                      </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Student Name</label>
+                        <input type="text" [(ngModel)]="d.accountantCollectForm.studentName" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Challan # (Optional)</label>
+                        <input type="text" [(ngModel)]="d.accountantCollectForm.challanNo" placeholder="CHLN-2026-..." class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                      </div>
+                    </div>
+                  }
+                  @if (d.hasCustomFieldsAtSlot('fee_receipts_cashiering', 'fee_student')) {
+                    <app-school-custom-form-fields
+                      [tableId]="'fee_receipts_cashiering'"
+                      [slotAnchor]="'fee_student'"
+                      [values]="d.formCustomValues['accountantCollect']"
+                      [allowSchemaEdit]="d.isOwnerPortal"
+                      (valuesChange)="d.updateFormCustomValues('accountantCollect', $event)" />
+                  }
+                  @if (!d.isFormFieldHidden('fee_receipts_cashiering', 'fee_payment')) {
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Amount Received (PKR)</label>
+                        <input type="number" [(ngModel)]="d.accountantCollectForm.amount" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-black text-emerald-700">
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Payment Channel (Owner Configured)</label>
+                        <select [(ngModel)]="d.accountantCollectForm.paymentResource" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                          @for (gw of d.accountantEnabledPaymentGateways; track gw.id) {
+                            <option [value]="gw.displayName">{{ gw.displayName }}</option>
+                          }
+                          <option value="Cash at Accountant Fee Counter">Cash at Accountant Fee Counter</option>
+                          <option value="Meezan Bank Challan">Meezan Bank Deposit Slip</option>
+                          <option value="HBL Bank Challan">HBL Bank Deposit Slip</option>
+                        </select>
+                      </div>
+                    </div>
+                  }
+                  @if (d.hasCustomFieldsAtSlot('fee_receipts_cashiering', 'fee_payment')) {
+                    <app-school-custom-form-fields
+                      [tableId]="'fee_receipts_cashiering'"
+                      [slotAnchor]="'fee_payment'"
+                      [values]="d.formCustomValues['accountantCollect']"
+                      [allowSchemaEdit]="d.isOwnerPortal"
+                      (valuesChange)="d.updateFormCustomValues('accountantCollect', $event)" />
+                  }
+                  @if (!d.isFormFieldHidden('fee_receipts_cashiering', 'fee_notes')) {
+                    <div class="rounded-xl p-3 bg-white border border-slate-200/80 space-y-1.5">
+                      <label class="flex items-center justify-between cursor-pointer">
+                        <span class="font-bold text-slate-800">Partial / Installment Payment</span>
+                        <input type="checkbox" [(ngModel)]="d.accountantCollectForm.isPartialPayment" class="w-4 h-4 accent-teal-600 rounded cursor-pointer">
+                      </label>
+                      @if (d.accountantCollectForm.isPartialPayment) {
+                        <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-200/70">
+                          <span class="text-slate-600 font-semibold">Expected Due: {{ d.activeCurrencyCode }} {{ d.formatCurrency(d.accountantCollectForm.expectedDueAmount || 0) }}</span>
+                          <span class="font-mono font-black text-amber-700 tabular-nums">Remaining Bakaya: {{ d.activeCurrencyCode }} {{ d.formatCurrency(d.accountantRemainingBakayaPreview) }}</span>
+                        </div>
+                      }
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Bank Slip / Txn Ref #</label>
+                        <input type="text" [(ngModel)]="d.accountantCollectForm.resourceReference" placeholder="e.g. MEZN-9012" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Months / Term Covered</label>
+                        <input type="text" [(ngModel)]="d.accountantCollectForm.monthsPaid" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                      </div>
+                    </div>
+                    <div>
+                      <label class="block font-bold text-slate-700 mb-1">Counter Remarks</label>
+                      <input type="text" [(ngModel)]="d.accountantCollectForm.notes" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-medium">
+                    </div>
+                  }
+                  @if (d.hasCustomFieldsAtSlot('fee_receipts_cashiering', 'fee_notes')) {
+                    <app-school-custom-form-fields
+                      [tableId]="'fee_receipts_cashiering'"
+                      [slotAnchor]="'fee_notes'"
+                      [values]="d.formCustomValues['accountantCollect']"
+                      [allowSchemaEdit]="d.isOwnerPortal"
+                      (valuesChange)="d.updateFormCustomValues('accountantCollect', $event)" />
+                  }
+                  <app-school-custom-form-fields
+                    [tableId]="'fee_receipts_cashiering'"
+                    [values]="d.formCustomValues['accountantCollect']"
+                    [allowSchemaEdit]="d.isOwnerPortal"
+                    [defaultTitle]="'Fee Receipt Custom Fields'"
+                    (valuesChange)="d.updateFormCustomValues('accountantCollect', $event)" />
+                  <div class="rounded-xl p-3 bg-emerald-50/70 border border-emerald-200/80">
+                    <label class="flex items-center justify-between gap-3 cursor-pointer">
+                      <span class="flex items-center gap-2 text-xs font-bold text-slate-800">
+                        <lucide-icon [name]="'printer'" class="w-4 h-4 text-emerald-600 shrink-0"></lucide-icon>
+                        <span>Auto-print 80mm thermal receipt immediately after collecting fee</span>
+                      </span>
+                      <input type="checkbox" [(ngModel)]="d.accountantAutoPrintThermal" (ngModelChange)="d.saveStateToStorage()" class="w-4 h-4 accent-emerald-600 rounded cursor-pointer shrink-0">
+                    </label>
+                  </div>
+                  <button (click)="d.submitAccountantFeeReceipt()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-black text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md">
+                    <lucide-icon [name]="'check-circle-2'" class="w-4 h-4"></lucide-icon>
+                    <span>Confirm Receipt &amp; Print Official Voucher</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="lg:col-span-3 apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
+                <h3 class="font-black text-slate-900 text-sm">Posted Counter Receipts Ledger</h3>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                  <table appSchoolTable="accountant_posted_receipts" tableTitle="Accountant Posted Receipts" class="w-full text-left text-xs">
+                    <thead class="bg-white text-slate-600 uppercase font-black text-[10px] border-b border-slate-200">
+                      <tr>
+                        <th class="px-3 py-2.5">Receipt #</th>
+                        <th class="px-3 py-2.5">Student</th>
+                        <th class="px-3 py-2.5">Channel &amp; Ref</th>
+                        <th class="px-3 py-2.5">Desk</th>
+                        <th class="px-3 py-2.5 text-right">Amount</th>
+                        <th class="px-3 py-2.5 text-right">Voucher</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 font-medium">
+                      @for (r of d.scopedPrincipalFeeCollections; track r.id) {
+                        <tr [attr.data-row-key]="r.id" class="hover:bg-slate-50/70">
+                          <td class="px-3 py-2.5 font-mono font-black text-teal-700">{{ r.receiptNo }}</td>
+                          <td class="px-3 py-2.5 font-bold text-slate-900">{{ r.studentName }}</td>
+                          <td class="px-3 py-2.5">
+                            <div class="font-bold">{{ r.paymentResource }}</div>
+                            <div class="font-mono text-[10px] text-slate-400">{{ r.resourceReference }}</div>
+                          </td>
+                          <td class="px-3 py-2.5">
+                            <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase"
+                              [class]="r.collectorRole === 'accountant' ? 'bg-teal-100 text-teal-800' : 'bg-amber-100 text-amber-800'">
+                              {{ r.collectorRole === 'accountant' ? 'Accountant' : 'Principal' }}
+                            </span>
+                          </td>
+                          <td class="px-3 py-2.5 text-right font-mono font-black text-emerald-700">{{ d.activeCurrencyCode }} {{ d.formatCurrency(r.amount) }}</td>
+                          <td class="px-3 py-2.5 text-right">
+                            <button (click)="d.viewCashieringReceipt(r)" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] cursor-pointer">
+                              Print
+                            </button>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+
+                <!-- Pending Online Payment Slips Verification Queue -->
+                <div class="pt-3 border-t border-slate-200 space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <h4 class="font-black text-slate-900 text-xs uppercase tracking-wider">Pending Online Payment Slips Verification ({{ d.pendingVerificationGatewayTransactions.length }})</h4>
+                    <button type="button" (click)="d.refreshPaymentGatewayData()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-[10px] cursor-pointer">Sync Queue</button>
+                  </div>
+                  @if (d.pendingVerificationGatewayTransactions.length > 0) {
+                    <div data-scs-table-scroll="1" class="overflow-x-auto border border-slate-200 rounded-xl">
+                      <table appSchoolTable="accountant_pending_slips" tableTitle="Pending Online Payment Slips" class="w-full text-left text-xs">
+                        <thead class="bg-slate-50 text-slate-600 uppercase font-black text-[10px] border-b border-slate-200">
+                          <tr>
+                            <th class="px-3 py-2">Date &amp; TXN</th>
+                            <th class="px-3 py-2">Student &amp; Depositor</th>
+                            <th class="px-3 py-2">Channel &amp; TID</th>
+                            <th class="px-3 py-2">Slip Image</th>
+                            <th class="px-3 py-2 text-right">Amount</th>
+                            <th class="px-3 py-2 text-right">Verify</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 bg-white">
+                          @for (tx of d.pendingVerificationGatewayTransactions; track tx.id) {
+                            <tr [attr.data-row-key]="tx.txnRef || tx.id">
+                              <td class="px-3 py-2">
+                                <span class="font-mono font-bold text-slate-800 block">{{ tx.txnRef }}</span>
+                                <span class="text-[10px] text-slate-400">{{ d.formatTxnDate(tx.createdAt) }}</span>
+                              </td>
+                              <td class="px-3 py-2">
+                                <span class="font-bold text-slate-900 block">{{ tx.studentName }} ({{ tx.grade }})</span>
+                                <span class="text-[10px] uppercase text-slate-500">{{ tx.submittedByRole || 'portal' }} · {{ tx.payerAccountTitle || tx.submittedByName || '—' }}</span>
+                              </td>
+                              <td class="px-3 py-2">
+                                <span class="font-bold text-indigo-700">{{ tx.gatewayName }}</span>
+                                <span class="block font-mono text-[10px] text-slate-500">TID: {{ tx.proofReference || '—' }}</span>
+                              </td>
+                              <td class="px-3 py-2">
+                                @if (tx.proofScreenshot) {
+                                  <button type="button" (click)="d.openSlipScreenshotModal(tx)" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-[10px] cursor-pointer">
+                                    <img [src]="tx.proofScreenshot" alt="Deposit slip thumbnail" referrerpolicy="no-referrer" class="w-5 h-5 rounded object-cover">
+                                    <span>View Slip</span>
+                                  </button>
+                                } @else {
+                                  <span class="text-[10px] text-slate-400">No Image</span>
+                                }
+                              </td>
+                              <td class="px-3 py-2 text-right font-mono font-black text-emerald-700">{{ d.activeCurrencyCode }} {{ d.formatCurrency(tx.totalAmount) }}</td>
+                              <td class="px-3 py-2 text-right">
+                                <div class="flex items-center justify-end gap-1">
+                                  <button type="button" (click)="d.verifyGatewayTransaction(tx, 'VERIFIED')" class="px-2 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[10px] cursor-pointer">Verify</button>
+                                  <button type="button" (click)="d.verifyGatewayTransaction(tx, 'REJECTED')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold text-[10px] cursor-pointer">Reject</button>
+                                </div>
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  } @else {
+                    <p class="text-[11px] text-slate-500">No pending student/parent payment slips in queue.</p>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+
+          <!-- ACCOUNTANT TAB 4: DEFAULTERS & REMINDERS -->
+          @if (d.accountantTab === 'defaulters') {
+            <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 class="font-black text-slate-900 text-sm">Outstanding Fee Defaulters (Bakaya) &amp; Parent Follow-Up</h3>
+                  <p class="text-xs text-slate-500">Collect overdue balances, export call sheet CSV, or dispatch official WhatsApp/SMS payment reminders.</p>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <div class="relative w-full sm:w-64">
+                    <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
+                    <input type="text" [(ngModel)]="d.accountantDefaulterSearch" placeholder="Search defaulter student, roll, class..."
+                      class="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold">
+                  </div>
+                  <button (click)="d.exportAccountantDefaultersCsv()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5 shrink-0">
+                    <lucide-icon [name]="'download'" class="w-3.5 h-3.5"></lucide-icon>
+                    <span>Export Call Sheet</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                <table appSchoolTable="accountant_defaulters" tableTitle="Accountant Fee Defaulters" class="w-full text-left text-xs">
+                  <thead class="bg-white text-slate-600 uppercase font-black text-[10px] border-b border-slate-200">
+                    <tr>
+                      <th class="px-3 py-2.5">Student &amp; Roll #</th>
+                      <th class="px-3 py-2.5">Guardian Contact</th>
+                      <th class="px-3 py-2.5">Unpaid Months</th>
+                      <th class="px-3 py-2.5 text-right">Remaining Bakaya</th>
+                      <th class="px-3 py-2.5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 font-medium">
+                    @for (d of d.filteredAccountantDefaulters; track d.studentId) {
+                      <tr [attr.data-row-key]="d.studentId" class="hover:bg-rose-50/20">
+                        <td class="px-3 py-2.5 font-bold text-slate-900">{{ d.studentName }} ({{ d.grade }} · Roll #{{ d.rollNo }})</td>
+                        <td class="px-3 py-2.5">
+                          <div class="font-bold">{{ d.guardianName }}</div>
+                          <div class="font-mono text-[10px] text-slate-500">{{ d.guardianPhone }}</div>
+                        </td>
+                        <td class="px-3 py-2.5 text-rose-700 font-bold">{{ d.unpaidMonthsCount }} Months</td>
+                        <td class="px-3 py-2.5 text-right font-mono font-black text-rose-700">{{ d.activeCurrencyCode }} {{ d.formatCurrency(d.totalRemainingBakaya) }}</td>
+                        <td class="px-3 py-2.5 text-right space-x-1.5 whitespace-nowrap">
+                          <button (click)="d.collectFromAccountantDefaulter(d)" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-white font-black text-[10px] cursor-pointer">
+                            Collect Fee
+                          </button>
+                          <button (click)="d.openSendAlertModal(d)" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-black text-[10px] cursor-pointer">
+                            Send Reminder
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          }
+
+          <!-- ACCOUNTANT TAB 5: DAILY CLOSING & OWNER APPROVAL TRACKER -->
+          @if (d.accountantTab === 'daily_closing') {
+            <div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+              <!-- Closing Submission Form (Unified Borderless Card) -->
+              <div class="lg:col-span-2 rounded-2xl p-5 sm:p-6 bg-white space-y-4 scs-tile-3d border border-slate-200/90">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="font-black text-slate-950 text-sm flex items-center gap-2">
+                    <lucide-icon [name]="'shield-check'" class="w-4 h-4 text-teal-600"></lucide-icon>
+                    Prepare Day-End Rooznama Closing
+                  </h3>
+                  <button (click)="d.populateAccountantClosingFromReceipts()" class="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 font-bold text-[10px] cursor-pointer">
+                    Auto-Fill from Receipts
+                  </button>
+                </div>
+
+                <div class="space-y-3 text-xs">
+                  @if (d.hasCustomFieldsAtSlot('daily_closing_reconciliation', '__first__')) {
+                    <app-school-custom-form-fields
+                      [tableId]="'daily_closing_reconciliation'"
+                      [slotAnchor]="'__first__'"
+                      [values]="d.formCustomValues['accountantDailyClosing']"
+                      [allowSchemaEdit]="d.isOwnerPortal"
+                      (valuesChange)="d.updateFormCustomValues('accountantDailyClosing', $event)" />
+                  }
+                  @if (!d.isFormFieldHidden('daily_closing_reconciliation', 'dc_date')) {
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Closing Date</label>
+                        <input type="date" [(ngModel)]="d.accountantDailyClosingForm.date" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200/70 font-mono font-bold">
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Opening Vault Cash</label>
+                        <input type="number" [(ngModel)]="d.accountantDailyClosingForm.openingVaultCash" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200/70 font-mono font-bold">
+                      </div>
+                    </div>
+                  }
+                  @if (d.hasCustomFieldsAtSlot('daily_closing_reconciliation', 'dc_date')) {
+                    <app-school-custom-form-fields
+                      [tableId]="'daily_closing_reconciliation'"
+                      [slotAnchor]="'dc_date'"
+                      [values]="d.formCustomValues['accountantDailyClosing']"
+                      [allowSchemaEdit]="d.isOwnerPortal"
+                      (valuesChange)="d.updateFormCustomValues('accountantDailyClosing', $event)" />
+                  }
+                  @if (!d.isFormFieldHidden('daily_closing_reconciliation', 'dc_channels')) {
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Counter Cash Received</label>
+                        <input type="number" [(ngModel)]="d.accountantDailyClosingForm.counterCashReceived" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200/70 font-mono font-bold text-emerald-700">
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Meezan Bank Deposits</label>
+                        <input type="number" [(ngModel)]="d.accountantDailyClosingForm.bankDepositedMeezan" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200/70 font-mono font-bold">
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">HBL Bank Deposits</label>
+                        <input type="number" [(ngModel)]="d.accountantDailyClosingForm.bankDepositedHBL" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200/70 font-mono font-bold">
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">JazzCash / EasyPaisa / Raast</label>
+                        <input type="number" [(ngModel)]="d.accountantDailyClosingForm.onlineDigitalKuickPay" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200/70 font-mono font-bold">
+                      </div>
+                    </div>
+                  }
+                  @if (d.hasCustomFieldsAtSlot('daily_closing_reconciliation', 'dc_channels')) {
+                    <app-school-custom-form-fields
+                      [tableId]="'daily_closing_reconciliation'"
+                      [slotAnchor]="'dc_channels'"
+                      [values]="d.formCustomValues['accountantDailyClosing']"
+                      [allowSchemaEdit]="d.isOwnerPortal"
+                      (valuesChange)="d.updateFormCustomValues('accountantDailyClosing', $event)" />
+                  }
+                  @if (!d.isFormFieldHidden('daily_closing_reconciliation', 'dc_notes')) {
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Petty Expenses (Vouchers)</label>
+                        <input type="number" [(ngModel)]="d.accountantDailyClosingForm.pettyExpenses" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200/70 font-mono font-bold text-rose-700">
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-700 mb-1">Bank Deposit Slip #</label>
+                        <input type="text" [(ngModel)]="d.accountantDailyClosingForm.bankDepositSlipNo" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200/70 font-mono font-bold">
+                      </div>
+                    </div>
+                    <div>
+                      <label class="block font-bold text-slate-700 mb-1">Cashier Handover Note for School Owner</label>
+                      <textarea [(ngModel)]="d.accountantDailyClosingForm.notes" rows="2" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200/70 font-medium"></textarea>
+                    </div>
+                  }
+                  @if (d.hasCustomFieldsAtSlot('daily_closing_reconciliation', 'dc_notes')) {
+                    <app-school-custom-form-fields
+                      [tableId]="'daily_closing_reconciliation'"
+                      [slotAnchor]="'dc_notes'"
+                      [values]="d.formCustomValues['accountantDailyClosing']"
+                      [allowSchemaEdit]="d.isOwnerPortal"
+                      (valuesChange)="d.updateFormCustomValues('accountantDailyClosing', $event)" />
+                  }
+
+                  <app-school-custom-form-fields
+                    [tableId]="'daily_closing_reconciliation'"
+                    [values]="d.formCustomValues['accountantDailyClosing']"
+                    [allowSchemaEdit]="d.isOwnerPortal"
+                    [defaultTitle]="'Daily Closing Custom Fields'"
+                    (valuesChange)="d.updateFormCustomValues('accountantDailyClosing', $event)" />
+
+                  <!-- Single Cohesive Highlight Strip -->
+                  <div class="rounded-xl p-3.5 bg-white border border-slate-200/80 flex items-center justify-between">
+                    <span class="text-[11px] font-black text-slate-900">Closing Vault Balance:</span>
+                    <span class="font-mono font-black text-base text-emerald-800">
+                      {{ d.activeCurrencyCode }} {{ d.formatCurrency((d.accountantDailyClosingForm.openingVaultCash || 0) + (d.accountantDailyClosingForm.counterCashReceived || 0) - (d.accountantDailyClosingForm.pettyExpenses || 0)) }}
+                    </span>
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    <button (click)="d.submitAccountantDailyClosing()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md">
+                      <lucide-icon [name]="'send'" class="w-4 h-4"></lucide-icon>
+                      <span>Submit Closing to Owner</span>
+                    </button>
+                    <button (click)="d.printAccountantShiftHandover()" class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-900 font-black text-xs cursor-pointer flex items-center gap-1.5 shrink-0">
+                      <lucide-icon [name]="'printer'" class="w-4 h-4"></lucide-icon>
+                      <span>Handover Slip</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Owner Review Status Tracker & Petty Cash Voucher Logger -->
+              <div class="lg:col-span-3 space-y-5">
+                <!-- Itemized Petty Cash Voucher Logger -->
+                <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
+                  <div class="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                      <h3 class="font-black text-slate-900 text-sm">Itemized Petty Cash Voucher Register</h3>
+                      <p class="text-xs text-slate-500">Auto-sums directly into Daily Closing Petty Expenses &amp; Owner Financial Monitoring outflow.</p>
+                    </div>
+                    <span class="font-mono font-black text-xs text-rose-700 tabular-nums">Total: {{ d.activeCurrencyCode }} {{ d.formatCurrency(d.totalAccountantPettyVouchers) }}</span>
+                  </div>
+
+                  @if (d.hasCustomFieldsAtSlot('petty_vouchers', '__first__')) {
+                    <app-school-custom-form-fields
+                      [tableId]="'petty_vouchers'"
+                      [slotAnchor]="'__first__'"
+                      [values]="d.formCustomValues['accountantPetty']"
+                      [allowSchemaEdit]="d.isOwnerPortal"
+                      (valuesChange)="d.updateFormCustomValues('accountantPetty', $event)" />
+                  }
+
+                  @if (!d.isFormFieldHidden('petty_vouchers', 'pv_fields')) {
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
+                      <select [(ngModel)]="d.accountantPettyForm.category" class="px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                        <option value="Stationery & Printing">Stationery &amp; Printing</option>
+                        <option value="Generator & Utility Fuel">Generator &amp; Fuel</option>
+                        <option value="Campus Hospitality">Tea &amp; Hospitality</option>
+                        <option value="Maintenance & Repairs">Minor Repairs</option>
+                        <option value="Misc Counter Expense">Misc Expense</option>
+                      </select>
+                      <input type="text" [(ngModel)]="d.accountantPettyForm.paidTo" placeholder="Paid To (Vendor)" class="px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+                      <input type="text" [(ngModel)]="d.accountantPettyForm.description" placeholder="Expense Description" class="px-3 py-2 rounded-xl bg-white border border-slate-200 font-medium">
+                      <div class="flex items-center gap-2">
+                        <input type="number" [(ngModel)]="d.accountantPettyForm.amount" placeholder="PKR" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                        <button (click)="d.addAccountantPettyVoucher()" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black cursor-pointer shrink-0">
+                          + Add
+                        </button>
+                      </div>
+                    </div>
+                  }
+
+                  @if (d.hasCustomFieldsAtSlot('petty_vouchers', 'pv_fields')) {
+                    <app-school-custom-form-fields
+                      [tableId]="'petty_vouchers'"
+                      [slotAnchor]="'pv_fields'"
+                      [values]="d.formCustomValues['accountantPetty']"
+                      [allowSchemaEdit]="d.isOwnerPortal"
+                      (valuesChange)="d.updateFormCustomValues('accountantPetty', $event)" />
+                  }
+
+                  <app-school-custom-form-fields
+                    [tableId]="'petty_vouchers'"
+                    [values]="d.formCustomValues['accountantPetty']"
+                    [allowSchemaEdit]="d.isOwnerPortal"
+                    [defaultTitle]="'Petty Cash Voucher Custom Fields'"
+                    (valuesChange)="d.updateFormCustomValues('accountantPetty', $event)" />
+
+                  <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table appSchoolTable="accountant_petty_vouchers" tableTitle="Accountant Petty Vouchers" class="w-full text-left text-xs">
+                      <thead class="bg-white text-slate-600 uppercase font-black text-[10px] border-b border-slate-200">
+                        <tr>
+                          <th class="px-3 py-2">Voucher #</th>
+                          <th class="px-3 py-2">Category</th>
+                          <th class="px-3 py-2">Description &amp; Payee</th>
+                          <th class="px-3 py-2 text-right">Amount</th>
+                          @if (d.isOwnerPortal) {
+                            <th class="px-3 py-2 text-right">Remove</th>
+                          }
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100 font-medium">
+                        @for (pv of d.scopedAccountantPettyVouchers; track pv.id) {
+                          <tr [attr.data-row-key]="pv.id" class="hover:bg-slate-50/70">
+                            <td class="px-3 py-2 font-mono font-bold text-slate-900">{{ pv.voucherNo }}</td>
+                            <td class="px-3 py-2 text-slate-600">{{ pv.category }}</td>
+                            <td class="px-3 py-2">
+                              <div class="font-bold text-slate-900">{{ pv.description }}</div>
+                              <div class="text-[10px] text-slate-500">{{ pv.date }} · Paid to {{ pv.paidTo }}</div>
+                            </td>
+                            <td class="px-3 py-2 text-right font-mono font-black text-rose-700 tabular-nums">{{ d.activeCurrencyCode }} {{ d.formatCurrency(pv.amount) }}</td>
+                            @if (d.isOwnerPortal) {
+                              <td class="px-3 py-2 text-right">
+                                <button (click)="d.deleteAccountantPettyVoucher(pv)" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer">
+                                  <lucide-icon [name]="'trash-2'" class="w-3.5 h-3.5"></lucide-icon>
+                                </button>
+                              </td>
+                            }
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- Submitted Closings Tracker -->
+                <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
+                  <div>
+                    <h3 class="font-black text-slate-900 text-sm">Submitted Closings — Principal &amp; Owner Approval Chain ({{ d.activeScopeSummaryLabel }})</h3>
+                    <p class="text-xs text-slate-500">3-Tier verification: Accountant submits → Branch Principal endorses → School Owner approves &amp; locks.</p>
+                  </div>
+                  <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table appSchoolTable="accountant_closings" tableTitle="Accountant Day-End Closings" class="w-full text-left text-xs">
+                      <thead class="bg-white text-slate-600 uppercase font-black text-[10px] border-b border-slate-200">
+                        <tr>
+                          <th class="px-3 py-2.5">Closing ID &amp; Campus</th>
+                          <th class="px-3 py-2.5 text-right">Cash</th>
+                          <th class="px-3 py-2.5 text-right">Bank / Digital</th>
+                          <th class="px-3 py-2.5 text-right">Total</th>
+                          <th class="px-3 py-2.5">Principal Review</th>
+                          <th class="px-3 py-2.5">Owner Decision</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100 font-medium">
+                        @for (rec of d.scopedFeeReconciliations; track rec.id) {
+                          <tr [attr.data-row-key]="rec.id" class="hover:bg-slate-50/70">
+                            <td class="px-3 py-2.5">
+                              <div class="font-mono font-black text-slate-900">{{ rec.id }}</div>
+                              <div class="font-mono text-[10px] text-slate-500">{{ rec.date }} · {{ rec.branchName || d.activeScopeSummaryLabel }} · Slip: {{ rec.bankDepositSlipNo || 'N/A' }}</div>
+                            </td>
+                            <td class="px-3 py-2.5 text-right font-mono">{{ d.activeCurrencyCode }} {{ d.formatCurrency(rec.counterCashReceived) }}</td>
+                            <td class="px-3 py-2.5 text-right font-mono text-indigo-700">{{ d.activeCurrencyCode }} {{ d.formatCurrency((rec.bankDepositedMeezan || 0) + (rec.bankDepositedHBL || 0) + (rec.onlineDigitalKuickPay || 0)) }}</td>
+                            <td class="px-3 py-2.5 text-right font-mono font-black text-emerald-700">{{ d.activeCurrencyCode }} {{ d.formatCurrency(rec.actualCollected) }}</td>
+                            <td class="px-3 py-2.5">
+                              <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase inline-block"
+                                [class]="rec.principalApprovalStatus === 'Principal Flagged' ? 'bg-rose-100 text-rose-800' : (rec.principalApprovalStatus === 'Pending Principal Review' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800')">
+                                {{ rec.principalApprovalStatus || 'Principal Approved' }}
+                              </span>
+                              @if (rec.principalRemarks) {
+                                <div class="text-[10px] text-slate-500 mt-0.5">{{ rec.principalRemarks }}</div>
+                              }
+                            </td>
+                            <td class="px-3 py-2.5">
+                              <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase inline-block"
+                                [class]="rec.ownerApprovalStatus === 'Pending Owner Review' ? 'bg-amber-100 text-amber-800' : (rec.ownerApprovalStatus === 'Flagged by Owner' ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800')">
+                                {{ rec.ownerApprovalStatus || 'Verified & Approved by Owner' }}
+                              </span>
+                              @if (rec.ownerRemarks) {
+                                <div class="text-[10px] text-slate-500 mt-0.5">{{ rec.ownerRemarks }}</div>
+                              }
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          }
+
+          <!-- ACCOUNTANT TAB 6: QR SCANNER (OWNER DELEGATED) -->
+          @if (d.accountantTab === 'qr_scanner' && d.canAccountantUseQrScanner) {
+            <app-school-qr-scanner
+              [schoolName]="d.schoolName"
+              [portalRole]="'accountant'"
+              [actorName]="d.activeQrActorName"
+              [branchId]="d.selectedBranchScope"
+              [wingId]="d.selectedWingScope"
+              [accessPolicy]="d.qrScannerAccessPolicy"
+              (jumpToRecord)="d.handleQrScannerJump($event)"
+              (accessPolicyChanged)="d.onQrScannerAccessChanged($event)"
+              (toast)="d.showToast($event.message, $event.type === 'error' ? 'warning' : $event.type)" />
+          }
+
+          <!-- ACCOUNTANT TAB 7: LIVE EXECUTIVE & FINANCE BRIEFINGS (INVITE-ONLY SCOPED) -->
+          @if (d.accountantTab === 'live_classes') {
+            <div class="space-y-6">
+
+              @if (d.liveRoomService.activeRoom()) {
+                <app-school-live-stage
+                  [context]="d.getLiveRequestContext('accountant')"
+                  (switchToVisible)="d.onSwitchToVisibleCoHost($event)"
+                  (attendanceCommitted)="d.onLiveAttendanceCommitted($event)"
+                  (recordingArchived)="d.onLiveRecordingArchived()"
+                  (roomClosed)="d.onLiveRoomClosed()" />
+              }
+
+              <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 class="text-base font-black text-slate-900">Accountant &amp; Finance Desk — Executive Live Briefings</h3>
+                    <p class="text-xs text-slate-500">Join Owner Fee-Audit Meetings, Daily Closing Syncs &amp; All-Staff Briefings. Student academic classrooms remain isolated for privacy.</p>
+                  </div>
+                  <button type="button" (click)="d.refreshLiveWorkspace()" class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">
+                    <mat-icon class="!w-4 !h-4 !text-[16px]">refresh</mat-icon>
+                    <span>Refresh Invites</span>
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  @for (room of d.liveRooms; track room.id) {
+                    <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                          <span class="text-[10px] font-black uppercase text-teal-700">{{ room.roomType.replace('_', ' ') }} · {{ room.startTime }}</span>
+                          <h4 class="text-sm font-black text-slate-900 truncate">{{ room.title }}</h4>
+                          <p class="text-xs text-slate-500">Host: {{ room.hostName }} · {{ room.activeParticipantsCount || 0 }} online</p>
+                        </div>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase shrink-0"
+                          [class]="room.status === 'live' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'">
+                          {{ room.status }}
+                        </span>
+                      </div>
+                      <div class="flex flex-wrap gap-2">
+                        @if (room.status === 'live') {
+                          <button type="button" (click)="d.joinLiveRoomById(room.id, 'visible', 'accountant')" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-black cursor-pointer inline-flex items-center gap-1.5">
+                            <mat-icon class="!w-4 !h-4 !text-[16px]">podcasts</mat-icon>
+                            <span>Join Executive Briefing</span>
+                          </button>
+                        } @else if (room.status === 'scheduled') {
+                          <span class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold">Scheduled by Owner · Starts at {{ room.startTime }}</span>
+                        } @else {
+                          <span class="text-xs text-slate-400 font-semibold">Briefing ended</span>
+                        }
+                      </div>
+                    </div>
+                  } @empty {
+                    <div class="col-span-full p-8 text-center rounded-2xl bg-white border border-dashed border-slate-300 text-xs text-slate-500 font-semibold">
+                      No active Finance Briefings right now. When the School Owner launches an Accountant Briefing or All-Portal Briefing, it appears here automatically.
+                    </div>
+                  }
+                </div>
+              </div>
+
+              <app-offline-recordings-vault />
+            </div>
+          }
+        </div>
+      </div>
+    </main>
