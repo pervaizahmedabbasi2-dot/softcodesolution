@@ -1297,6 +1297,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     this.tableSchemaService.registerPersistHook(() => this.saveStateToStorage());
     effect(() => {
       this.regionProfile.activeRegionStandard();
+      this.regionProfile.businessCountryCode();
       this.loc.currentCurrencyCode();
       this.loc.currentCountry();
       this.cdr.markForCheck();

@@ -63,7 +63,7 @@ export interface SchoolComplianceProfileState {
           @for (preset of quickCountries; track preset.code) {
             <button type="button" (click)="switchCountry(preset.code)"
               class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5"
-              [class]="loc.currentCountry().code === preset.code
+              [class]="region.country().code === preset.code
                 ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'">
               <span>{{ preset.flag }}</span>
@@ -85,8 +85,8 @@ export interface SchoolComplianceProfileState {
         <!-- Active Auto-Adapt Summary Strip -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
           <div class="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-1">
-            <span class="text-[11px] font-medium text-slate-500">Active Country Standard</span>
-            <p class="text-sm font-bold text-slate-900">{{ loc.currentCountry().name }} ({{ region.currencyCode() }})</p>
+            <span class="text-[11px] font-medium text-slate-500">Business Jurisdiction Standard</span>
+            <p class="text-sm font-bold text-slate-900">{{ region.country().name }} ({{ region.businessCurrencyCode() }})</p>
             <p class="text-[11px] text-slate-500">{{ region.standardLabel() }}</p>
           </div>
           <div class="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-1">
@@ -385,8 +385,8 @@ export class SchoolInternationalComplianceComponent implements OnInit {
   }
 
   switchCountry(code: string): void {
-    this.loc.setCountry(code);
-    this.flash(`Active region switched to ${this.loc.currentCountry().name} (${this.region.currencyCode()}).`);
+    this.region.setBusinessCountry(code, undefined, { syncDisplayCurrency: true });
+    this.flash(`Business jurisdiction standard set to ${this.region.country().name} (${this.region.businessCurrencyCode()}).`);
   }
 
   togglePolicyBool(

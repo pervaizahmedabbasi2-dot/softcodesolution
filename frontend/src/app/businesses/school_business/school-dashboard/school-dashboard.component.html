@@ -9738,7 +9738,7 @@
               </div>
               <h2 class="text-lg font-black text-slate-900 mt-1">Gateway Setting &amp; Online Fee Collection Hub</h2>
               <p class="text-xs text-slate-600 max-w-2xl mt-0.5">
-                Auto-adapts banks, cards &amp; wallets to your selected country ({{ loc.currentCountry().name }}), supports custom local/international merchants, and verifies payment slips into official {{ regionTerms.receiptLabel }}.
+                Auto-adapts banks, cards &amp; wallets to your registered business country ({{ regionProfile.country().name }}), supports custom local/international merchants, and verifies payment slips into official {{ regionTerms.receiptLabel }}.
               </p>
             </div>
             <div class="flex items-center gap-2 flex-wrap relative z-10">
@@ -9774,7 +9774,7 @@
             <div class="apple-card scs-tile-3d rounded-2xl p-4 space-y-1">
               <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Active {{ regionProfile.isPakistan() ? 'PK' : regionProfile.activeRegionStandard() }} Channels</span>
               <p class="text-xl font-black text-slate-900 font-mono">{{ enabledSchoolPaymentGateways.length }} / {{ scopedSchoolPaymentGateways.length }}</p>
-              <span class="text-[11px] text-emerald-700 font-bold">Auto-filtered for {{ loc.currentCountry().name }}</span>
+              <span class="text-[11px] text-emerald-700 font-bold">Auto-filtered for {{ regionProfile.country().name }}</span>
             </div>
             <div class="apple-card scs-tile-3d rounded-2xl p-4 space-y-1">
               <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Verified Gateway Volume</span>
@@ -9797,7 +9797,7 @@
             <div class="rounded-2xl bg-indigo-50/90 border border-indigo-200 p-4 flex items-center justify-between flex-wrap gap-3">
               <div class="text-xs">
                 <div class="font-black text-indigo-950">
-                  {{ loc.currentCountry().flag }} {{ loc.currentCountry().name }} Local Default Payment Rail Ready
+                  {{ regionProfile.country().flag }} {{ regionProfile.country().name }} Local Default Payment Rail Ready
                 </div>
                 <div class="text-indigo-700 mt-0.5">
                   International gateways (Stripe, PayPal, ACH/SEPA, SWIFT) are active. You can also activate <strong>{{ recommendedSchoolLocalPreset.label }}</strong> as your country's local default.
@@ -9805,7 +9805,7 @@
               </div>
               <button type="button" (click)="activateRecommendedSchoolLocalGateway()"
                 class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer shrink-0 shadow-sm">
-                + Activate {{ loc.currentCountry().code }} Local Default
+                + Activate {{ regionProfile.country().code }} Local Default
               </button>
             </div>
           }
@@ -28290,7 +28290,7 @@
           </div>
 
           <div>
-            <label class="block font-bold text-slate-700 mb-1">Choose Payment Gateway ({{ loc.currentCountry().name }}) *</label>
+            <label class="block font-bold text-slate-700 mb-1">Choose Payment Gateway ({{ regionProfile.country().name }}) *</label>
             <select [(ngModel)]="portalCheckoutForm.gatewayId" class="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 font-black text-slate-900">
               @for (gw of getEnabledGatewaysForPortal(portalCheckoutContext); track gw.id) {
                 <option [value]="gw.id">{{ gw.displayName }} ({{ gw.feeType === 'none' || !gw.feeValue ? '0 Fee' : (gw.feeType === 'percent' ? '+' + gw.feeValue + '%' : '+' + (gw.currency || activeCurrencyCode) + ' ' + gw.feeValue) }})</option>

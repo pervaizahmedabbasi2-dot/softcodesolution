@@ -2,6 +2,7 @@ import { Component, OnInit, OnDestroy, ChangeDetectorRef, ViewChild, ViewContain
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LocalizationService, CountryInfo, LanguageInfo } from '../services/localization.service';
+import { RegionProfileService } from '../services/region-profile.service';
 import { DashboardAnalyticsComponent } from '../softcodesolution_platform/analytics/analytics.component';
 import { SecurityComponent } from '../auth_security/security/security.component';
 import { FeatureFlagsComponent } from '../softcodesolution_platform/feature-flags/feature-flags.component';
@@ -2453,6 +2454,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   readonly loc = inject(LocalizationService);
+  readonly regionProfile = inject(RegionProfileService);
 
   isSidebarOpen = typeof window !== 'undefined' ? window.innerWidth >= 768 : false;
   activeView: string = 'home';
@@ -2513,7 +2515,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   changeCurrency(countryCode: string): void {
     this.loc.setCountry(countryCode);
     const country = this.loc.currentCountry();
-    this.showDynamicIsland(`Currency updated to ${country.currencyCode} (${country.currencySymbol}) ${country.flag}`, true);
+    this.showDynamicIsland(`Display currency: ${country.currencyCode} (${country.currencySymbol}) ${country.flag} — business rules unchanged`, true);
   }
 
   toggleProfileMenu(event?: MouseEvent): void {
@@ -4149,6 +4151,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.tenantId = user.tenant_id || '';
       this.backendRole = user.role;
       this.userRole = user.role === 'super_admin' ? 'SUPER_ADMIN' : 'CLIENT';
+      this.regionProfile.syncBusinessCountryFromUser(user as any, false);
       this.userName = this.nameFromEmail(user.email);
       if (user.company_name) {
         this.companyName = user.company_name;
@@ -4494,6 +4497,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.activeSimulatedRole = roleKey;
     this.previewClient = client;
     this.previewMode = true;
+    if (client.country || client.country_code) {
+      this.regionProfile.setBusinessCountry(client.country, client.country_code, {
+        tenantId: client.tenant_id,
+        syncDisplayCurrency: true
+      });
+    }
 
     if (matchedBusiness.suiteId) {
       this.selectedBusinessSuiteId = matchedBusiness.suiteId;
@@ -4784,6 +4793,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.previewMode = false;
     this.previewClient = null;
     this.activeSimulatedBusiness = null;
+    if (this.userRole === 'SUPER_ADMIN') {
+      this.regionProfile.setBusinessCountry('PK');
+    }
     this.showDynamicIsland('Exited Client Preview Mode', true);
     this.cdr.detectChanges();
   }

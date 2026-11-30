@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterModule, ActivatedRoute } from '@angular/router';
 import { NotificationService } from '../../services/notification.service';
 import { BackendService } from '../../services/backend.service';
+import { RegionProfileService } from '../../services/region-profile.service';
 import { PwaInstallComponent } from '../../pwa-install.component';
 import { LegalComponent } from '../../softcodesolution_platform/landing-page/legal/legal.component';
 import { CurrencyLanguageSelectorComponent } from '../../components/currency-language-selector/currency-language-selector.component';
@@ -62,6 +63,7 @@ export class LoginComponent implements OnInit {
   private cdr = inject(ChangeDetectorRef);
   private notification = inject(NotificationService);
   private backendService = inject(BackendService);
+  private regionProfile = inject(RegionProfileService);
 
   loginForm!: FormGroup;
   isLoading = false;
@@ -540,6 +542,7 @@ export class LoginComponent implements OnInit {
         } else {
           localStorage.removeItem('scs_tenant_id');
         }
+        this.regionProfile.syncBusinessCountryFromUser(result.user, false);
         const backendRole = String(result.user.role || '').toLowerCase();
         const backendPortal = String(result.user.portal_type || '').toLowerCase();
         const resolvedSchoolRole = ['principal', 'teacher', 'student', 'parent', 'accountant'].includes(backendRole)
@@ -742,6 +745,7 @@ export class LoginComponent implements OnInit {
         if (result.user.tenant_id) {
           localStorage.setItem('scs_tenant_id', result.user.tenant_id);
         }
+        this.regionProfile.syncBusinessCountryFromUser(result.user, false);
         const pkPortal = String(result.portalType || result.user.portal_type || '').toLowerCase();
         const pkRole = String(result.user.role || '').toLowerCase();
         const resolvedPkRole = ['principal', 'teacher', 'student', 'parent', 'accountant'].includes(pkRole)

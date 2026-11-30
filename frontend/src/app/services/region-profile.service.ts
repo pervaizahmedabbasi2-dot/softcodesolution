@@ -51,6 +51,39 @@ const INTL_ONLY_PROVIDERS = new Set([
   'mada_gcc'
 ]);
 
+const DIAL_TO_ISO: Record<string, string> = {
+  '+92': 'PK', '92': 'PK',
+  '+1': 'US', '1': 'US',
+  '+44': 'GB', '44': 'GB',
+  '+971': 'AE', '971': 'AE',
+  '+966': 'SA', '966': 'SA',
+  '+974': 'QA', '974': 'QA',
+  '+965': 'KW', '965': 'KW',
+  '+968': 'OM', '968': 'OM',
+  '+973': 'BH', '973': 'BH',
+  '+91': 'IN', '91': 'IN',
+  '+90': 'TR', '90': 'TR',
+  '+49': 'DE', '49': 'DE',
+  '+33': 'FR', '33': 'FR',
+  '+39': 'IT', '39': 'IT',
+  '+34': 'ES', '34': 'ES',
+  '+31': 'NL', '31': 'NL',
+  '+41': 'CH', '41': 'CH',
+  '+61': 'AU', '61': 'AU',
+  '+64': 'NZ', '64': 'NZ',
+  '+65': 'SG', '65': 'SG',
+  '+60': 'MY', '60': 'MY',
+  '+81': 'JP', '81': 'JP',
+  '+86': 'CN', '86': 'CN',
+  '+20': 'EG', '20': 'EG',
+  '+234': 'NG', '234': 'NG',
+  '+27': 'ZA', '27': 'ZA',
+  '+880': 'BD', '880': 'BD',
+  '+94': 'LK', '94': 'LK',
+  '+977': 'NP', '977': 'NP',
+  '+93': 'AF', '93': 'AF'
+};
+
 @Injectable({
   providedIn: 'root'
 })
@@ -60,9 +93,124 @@ export class RegionProfileService {
   /** Optional tenant/admin override for showing gateways from all regions */
   readonly showAllRegionGateways = signal<boolean>(false);
 
-  readonly country = this.loc.currentCountry;
+  /**
+   * Registered Business Legal Jurisdiction (ISO country code, e.g. 'PK', 'US', 'GB', 'SA').
+   * Bound to the tenant's registered account country / Compliance profile — NEVER overwritten
+   * by switching header UI Language or Display Currency.
+   */
+  readonly businessCountryCode = signal<string>(this.loadInitialBusinessCountryCode());
+
+  readonly country = computed(() => {
+    const code = this.businessCountryCode();
+    return this.loc.countries.find((c) => c.code.toUpperCase() === code) || this.loc.countries[0];
+  });
+
+  /** Base currency belonging to the registered business jurisdiction */
+  readonly businessCurrencyCode = computed(() => this.country().currencyCode);
+
+  /** Display currency & language stay controlled by the top header LocalizationService */
   readonly currencyCode = this.loc.currentCurrencyCode;
   readonly currencySymbol = this.loc.currentCurrencySymbol;
+
+  private loadInitialBusinessCountryCode(): string {
+    if (typeof window === 'undefined' || !window.localStorage) return 'PK';
+    try {
+      const tenantId = (localStorage.getItem('scs_tenant_id') || '').trim();
+      const rawUser = localStorage.getItem('user_data');
+      if (rawUser) {
+        const u = JSON.parse(rawUser);
+        if (u && (u.country || u.country_code) && u.role !== 'super_admin') {
+          return this.resolveCountryIso(u.country, u.country_code);
+        }
+      }
+      if (tenantId) {
+        const perTenant = localStorage.getItem(`scs_business_country_${tenantId}`);
+        if (perTenant) return this.resolveCountryIso(perTenant);
+      }
+      const saved = localStorage.getItem('scs_business_country');
+      if (saved) return this.resolveCountryIso(saved);
+    } catch {}
+    return 'PK';
+  }
+
+  resolveCountryIso(countryInput?: string | null, dialCode?: string | null): string {
+    const raw = String(countryInput || '').trim();
+    if (raw) {
+      const upper = raw.toUpperCase();
+      const byCode = this.loc.countries.find((c) => c.code.toUpperCase() === upper);
+      if (byCode) return byCode.code;
+
+      const lower = raw.toLowerCase();
+      const byName = this.loc.countries.find(
+        (c) => c.name.toLowerCase() === lower || (c.nativeName && c.nativeName.toLowerCase() === lower)
+      );
+      if (byName) return byName.code;
+
+      const byPartial = this.loc.countries.find(
+        (c) => c.name.toLowerCase().includes(lower) || lower.includes(c.name.toLowerCase())
+      );
+      if (byPartial) return byPartial.code;
+    }
+
+    const cleanDial = String(dialCode || '').trim().replace(/\s+/g, '');
+    if (cleanDial && DIAL_TO_ISO[cleanDial]) {
+      return DIAL_TO_ISO[cleanDial];
+    }
+    return 'PK';
+  }
+
+  getDialCodeForIso(isoCode?: string | null): string {
+    const code = String(isoCode || 'PK').toUpperCase();
+    const matched = Object.entries(DIAL_TO_ISO).find(([dial, iso]) => dial.startsWith('+') && iso === code);
+    return matched ? matched[0] : '+92';
+  }
+
+  setBusinessCountry(
+    countryOrNameOrCode?: string | null,
+    dialCode?: string | null,
+    options?: { tenantId?: string; syncDisplayCurrency?: boolean }
+  ): string {
+    const iso = this.resolveCountryIso(countryOrNameOrCode, dialCode);
+    this.businessCountryCode.set(iso);
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        localStorage.setItem('scs_business_country', iso);
+        const tid = (options?.tenantId || localStorage.getItem('scs_tenant_id') || '').trim();
+        if (tid) {
+          localStorage.setItem(`scs_business_country_${tid}`, iso);
+        }
+      } catch {}
+    }
+    if (options?.syncDisplayCurrency) {
+      this.loc.setCountry(iso);
+    }
+    return iso;
+  }
+
+  syncBusinessCountryFromUser(
+    user: { country?: string; country_code?: string; tenant_id?: string; role?: string } | null | undefined,
+    syncDisplayCurrency = false
+  ): void {
+    if (!user) return;
+    if (user.role === 'super_admin' && !user.country && !user.country_code) {
+      // Root SuperAdmin keeps explicitly selected or default business country without locking to demo fallback
+      return;
+    }
+    if (user.country || user.country_code) {
+      this.setBusinessCountry(user.country, user.country_code, {
+        tenantId: user.tenant_id,
+        syncDisplayCurrency
+      });
+    } else if (user.tenant_id && typeof window !== 'undefined' && window.localStorage) {
+      const savedTenantCountry = localStorage.getItem(`scs_business_country_${user.tenant_id}`);
+      if (savedTenantCountry) {
+        this.setBusinessCountry(savedTenantCountry, undefined, {
+          tenantId: user.tenant_id,
+          syncDisplayCurrency
+        });
+      }
+    }
+  }
 
   readonly activeRegionStandard = computed<RegionStandard>(() => {
     const code = String(this.country()?.code || 'PK').toUpperCase();

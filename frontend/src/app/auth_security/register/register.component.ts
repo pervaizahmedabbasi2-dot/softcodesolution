@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef, HostListener } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, HostListener, inject } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractControl, ValidationErrors } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule, ActivatedRoute } from '@angular/router';
@@ -6,6 +6,8 @@ import { LegalComponent } from '../../softcodesolution_platform/landing-page/leg
 import { NotificationService } from '../../services/notification.service';
 import { PwaInstallComponent } from '../../pwa-install.component';
 import { CurrencyLanguageSelectorComponent } from '../../components/currency-language-selector/currency-language-selector.component';
+import { RegionProfileService } from '../../services/region-profile.service';
+import { LocalizationService } from '../../services/localization.service';
 import {
   base64UrlToArrayBuffer,
   bufferToBase64Url,
@@ -221,6 +223,9 @@ export class RegisterComponent implements OnInit {
   private pendingSuite = '';
   private pendingPlan = '';
   private pendingRedirect = '';
+
+  readonly regionProfile = inject(RegionProfileService);
+  readonly loc = inject(LocalizationService);
 
   constructor(
     private fb: FormBuilder,
@@ -464,8 +469,56 @@ export class RegisterComponent implements OnInit {
   }
 
   onCountryChange(): void {
-    const code = this.registerForm.get('country')?.value;
-    this.selectedCurrency = this.currencyMap[code] || { code: 'USD', symbol: '$', label: 'US Dollar' };
+    const code = String(this.registerForm.get('country')?.value || '').trim().toUpperCase();
+    const locCountry = this.loc.countries.find((c) => c.code.toUpperCase() === code);
+    if (locCountry) {
+      this.selectedCurrency = {
+        code: locCountry.currencyCode,
+        symbol: locCountry.currencySymbol,
+        label: `${locCountry.name} (${locCountry.currencyCode})`
+      };
+    } else {
+      this.selectedCurrency = this.currencyMap[code] || { code: 'USD', symbol: '$', label: 'US Dollar' };
+    }
+    const dial = this.regionProfile.getDialCodeForIso(code);
+    if (dial && this.registerForm.get('countryCode')?.value !== dial) {
+      this.registerForm.get('countryCode')?.setValue(dial, { emitEvent: false });
+    }
+  }
+
+  onDialCodeChange(): void {
+    const dial = String(this.registerForm.get('countryCode')?.value || '').trim();
+    const matchedIso = this.regionProfile.resolveCountryIso(undefined, dial);
+    const currentCountry = String(this.registerForm.get('country')?.value || '').trim();
+    if (matchedIso && currentCountry !== matchedIso) {
+      this.registerForm.get('country')?.setValue(matchedIso, { emitEvent: false });
+      const locCountry = this.loc.countries.find((c) => c.code.toUpperCase() === matchedIso);
+      if (locCountry) {
+        this.selectedCurrency = {
+          code: locCountry.currencyCode,
+          symbol: locCountry.currencySymbol,
+          label: `${locCountry.name} (${locCountry.currencyCode})`
+        };
+      }
+    }
+  }
+
+  get selectedJurisdictionPreview(): string {
+    const rawCountry = String(this.registerForm?.get('country')?.value || '').trim();
+    const rawDial = String(this.registerForm?.get('countryCode')?.value || '').trim();
+    const iso = rawCountry
+      ? this.regionProfile.resolveCountryIso(rawCountry, rawDial)
+      : this.regionProfile.resolveCountryIso(undefined, rawDial);
+    if (iso === 'US' || iso === 'CA') return 'USA / North America · FERPA, COPPA, 4.0 GPA & Stripe/ACH/PayPal';
+    if (['GB', 'DE', 'FR', 'IT', 'ES', 'NL', 'BE', 'AT', 'CH', 'SE', 'NO', 'DK', 'FI', 'IE', 'PL', 'PT'].includes(iso)) {
+      return 'UK & Europe · GDPR, UPN, GCSE/ECTS, Faster Payments / SEPA / Stripe';
+    }
+    if (['SA', 'AE', 'QA', 'KW', 'BH', 'OM'].includes(iso)) {
+      return 'GCC Enterprise · MOE/KHDA, ZATCA VAT, Mada / Tabby / STC Pay / IBAN';
+    }
+    if (iso === 'PK') return 'Pakistan Standard · NADRA B-Form, 3-Copy Challan, Raast / JazzCash / Easypaisa';
+    const c = this.loc.countries.find((x) => x.code === iso);
+    return `${c ? c.name : iso} Enterprise · Local Currency (${c?.currencyCode || 'USD'}), ISO Privacy & Local + Global Rails`;
   }
 
   toggleTermsCheckbox(): void {
@@ -907,6 +960,9 @@ export class RegisterComponent implements OnInit {
   }
 
   private handleSuccess(result?: any): void {
+    const submittedCountry = String(this.registerForm?.value?.country || result?.data?.user?.country || '').trim();
+    const submittedDialCode = String(this.registerForm?.value?.countryCode || result?.data?.user?.country_code || '').trim();
+
     this.showSuccessAlert = true;
     localStorage.setItem('scs_auth_mock', 'true');
     localStorage.setItem('scs_auth_session', result?.token || ('scs_token_' + Date.now()));
@@ -916,9 +972,19 @@ export class RegisterComponent implements OnInit {
     if (result?.data?.user) {
       const userObj = {
         ...result.data.user,
+        country: result.data.user.country || submittedCountry,
+        country_code: result.data.user.country_code || submittedDialCode,
         role: result.data.user.role || 'client_admin'
       };
       localStorage.setItem('user_data', JSON.stringify(userObj));
+      this.regionProfile.setBusinessCountry(userObj.country, userObj.country_code, {
+        tenantId: userObj.tenant_id,
+        syncDisplayCurrency: true
+      });
+    } else if (submittedCountry || submittedDialCode) {
+      this.regionProfile.setBusinessCountry(submittedCountry, submittedDialCode, {
+        syncDisplayCurrency: true
+      });
     }
     this.notification.success(result?.message || 'Account created. Proceeding to your selected plan.');
     this.registerForm.reset({ countryCode: '+92', termsAccepted: false, enablePasskey: false, hpWebsite: '' });

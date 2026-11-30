@@ -646,6 +646,8 @@ export function createAuthRouter(sqliteDb, db) {
             full_name: cleanFullName,
             company_name: cleanCompanyName,
             business_type: safeBusinessType,
+            country: safeCountry,
+            country_code: safeCountryCode,
             role: 'client_admin',
             status: 'PENDING',
             created_at: nowIso
@@ -786,13 +788,20 @@ export function createAuthRouter(sqliteDb, db) {
           const stmt = sqliteDb.prepare('SELECT * FROM auth_users WHERE email_blind_idx = ? OR LOWER(email) = ? LIMIT 1');
           const row = stmt.get ? stmt.get(emailBlindIdx, emailLower) : null;
           if (row) {
+            let tenantMeta = null;
+            try {
+              tenantMeta = sqliteDb.prepare('SELECT country, country_code, company_name, business_type FROM local_tenants WHERE tenant_id = ? LIMIT 1').get(row.tenant_id);
+            } catch {}
             foundUser = {
               id: row.id,
               tenant_id: row.tenant_id,
               email: vault.decryptField(row.tenant_id, row.email),
               role: row.role || 'client_admin',
               status: row.status || 'active',
-              company_name: row.company_name || 'Enterprise Client'
+              company_name: row.company_name || tenantMeta?.company_name || 'Enterprise Client',
+              business_type: row.business_type || tenantMeta?.business_type || '',
+              country: tenantMeta?.country || '',
+              country_code: tenantMeta?.country_code || ''
             };
             storedHash = row.password_hash;
             authSource = 'LOCAL_SQLITE_AUTH_USERS';
@@ -814,6 +823,8 @@ export function createAuthRouter(sqliteDb, db) {
                 phone: dec.phone,
                 address: dec.address,
                 business_type: dec.business_type,
+                country: dec.country || '',
+                country_code: dec.country_code || '',
                 role: 'client_admin',
                 status: dec.status || 'ACTIVE'
               };
@@ -2007,6 +2018,8 @@ export function createAuthRouter(sqliteDb, db) {
               full_name: dec.full_name,
               company_name: dec.company_name,
               business_type: dec.business_type,
+              country: dec.country || '',
+              country_code: dec.country_code || '',
               role,
               portal_type: portalType,
               status: 'ACTIVE',
