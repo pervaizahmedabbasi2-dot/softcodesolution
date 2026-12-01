@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { BackendService } from '../../../../services/backend.service';
 import { RegionProfileService } from '../../../../services/region-profile.service';
 import { LocalizationService } from '../../../../services/localization.service';
+import { SchoolTableDirective } from '../../directives/school-table.directive';
 
 export interface ComplianceStudentSummary {
   id: string;
@@ -38,7 +39,7 @@ export interface SchoolComplianceProfileState {
 @Component({
   selector: 'app-school-international-compliance',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, MatIconModule],
+  imports: [CommonModule, MatIconModule, SchoolTableDirective],
   template: `
     <div class="rounded-2xl bg-white border border-slate-200/90 shadow-sm overflow-hidden">
       <!-- Top Regional Standard Switcher & Status -->
@@ -270,8 +271,8 @@ export interface SchoolComplianceProfileState {
               class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs w-full sm:w-64" />
           </div>
 
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs border-collapse tabular-nums">
+          <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
+            <table appSchoolTable="compliance_dsar_ledger" tableTitle="Guardian Biometric Consent & GDPR DSAR Ledger" class="w-full text-left text-xs border-collapse tabular-nums">
               <thead>
                 <tr class="bg-white border-b border-slate-200 text-slate-500 font-semibold text-[11px]">
                   <th class="py-2.5 px-4">Student</th>
@@ -284,7 +285,7 @@ export interface SchoolComplianceProfileState {
               <tbody class="divide-y divide-slate-100">
                 @for (st of filteredStudents(); track st.id) {
                   @let c = getConsentFor(st.id);
-                  <tr class="hover:bg-slate-50/70">
+                  <tr [attr.data-row-key]="st.id" class="hover:bg-slate-50/70">
                     <td class="py-2.5 px-4 font-semibold text-slate-900">
                       {{ st.name }}
                       <span class="text-[11px] text-slate-400 font-mono ml-1">#{{ st.rollNo }}</span>

@@ -502,18 +502,6 @@
       <!-- VIEW 1: DAILY RFID, FACE, BIOMETRIC & MANUAL GATE LOG TABLE -->
       @if (activeView() === 'daily') {
         <div class="rounded-[20px] border border-slate-200 bg-white overflow-hidden shadow-2xs">
-          <div class="px-4 py-2.5 bg-white text-slate-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs font-bold border-b border-slate-200/70">
-            <div class="flex items-center gap-2 min-w-0 flex-wrap">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-              <span class="truncate">Daily Attendance &amp; Multi-Source Verification Log</span>
-              <span class="px-2 py-0.5 rounded-md bg-emerald-100/80 text-[10px] font-mono text-emerald-800 border border-emerald-200/70 whitespace-nowrap">
-                {{ totalRowsCount() }} Records
-              </span>
-            </div>
-            <div class="text-[11px] text-slate-500">
-              Swipe horizontally for all columns · Click row for details
-            </div>
-          </div>
 
           <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
             <table appSchoolTable="attendance_history_daily_log" tableTitle="Daily Attendance & Multi-Source Verification Log" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
@@ -628,18 +616,6 @@
       <!-- VIEW 2: MONTHLY ATTENDANCE SUMMARY TABLE -->
       @if (activeView() === 'monthly') {
         <div class="rounded-[20px] border border-slate-200 bg-white overflow-hidden shadow-2xs">
-          <div class="px-4 py-2.5 bg-white text-slate-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs font-bold border-b border-slate-200/70">
-            <div class="flex items-center gap-2 min-w-0 flex-wrap">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-              <span class="truncate">Monthly Attendance Breakdown Register</span>
-              <span class="px-2 py-0.5 rounded-md bg-emerald-100/80 text-[10px] font-mono text-emerald-800 border border-emerald-200/70 whitespace-nowrap">
-                {{ totalRowsCount() }} Months
-              </span>
-            </div>
-            <div class="text-[11px] text-slate-500">
-              Swipe horizontally for all columns · Click row for details
-            </div>
-          </div>
 
           <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
             <table appSchoolTable="attendance_history_monthly" tableTitle="Monthly & 6-Month Attendance Summary" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
@@ -713,18 +689,6 @@
       <!-- VIEW 4: MULTI-YEAR HISTORICAL BREAKDOWN TABLE -->
       @if (activeView() === 'yearly') {
         <div class="rounded-[20px] border border-slate-200 bg-white overflow-hidden shadow-2xs">
-          <div class="px-4 py-2.5 bg-white text-slate-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs font-bold border-b border-slate-200/70">
-            <div class="flex items-center gap-2 min-w-0 flex-wrap">
-              <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 shrink-0"></span>
-              <span class="truncate">Multi-Year Attendance History &amp; Min/Max Extremes</span>
-              <span class="px-2 py-0.5 rounded-md bg-indigo-100/80 text-[10px] font-mono text-indigo-800 border border-indigo-200/70 whitespace-nowrap">
-                {{ totalRowsCount() }} Years
-              </span>
-            </div>
-            <div class="text-[11px] text-slate-500">
-              Swipe horizontally for all columns · Click row for details
-            </div>
-          </div>
 
           <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
             <table appSchoolTable="attendance_history_yearly" tableTitle="Multi-Year Attendance History & Min/Max Extremes" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
@@ -778,18 +742,6 @@
       <!-- VIEW 5: ALL CAMPUS / CLASS MEMBERS MATRIX (OWNER, PRINCIPAL, TEACHER ONLY) -->
       @if (!isSinglePersonPortal() && activeView() === 'members') {
         <div class="rounded-[20px] border border-slate-200 bg-white overflow-hidden shadow-2xs">
-          <div class="px-4 py-2.5 bg-white text-slate-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs font-bold border-b border-slate-200/70">
-            <div class="flex items-center gap-2 min-w-0 flex-wrap">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-              <span class="truncate">Role-Scoped Campus Member Attendance Matrix</span>
-              <span class="px-2 py-0.5 rounded-md bg-emerald-100/80 text-[10px] font-mono text-emerald-800 border border-emerald-200/70 whitespace-nowrap">
-                {{ totalRowsCount() }} Members
-              </span>
-            </div>
-            <div class="text-[11px] text-slate-500">
-              Swipe horizontally for all columns · Click View History to inspect member logs
-            </div>
-          </div>
 
           <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
             <table appSchoolTable="attendance_history_members" tableTitle="Role-Scoped Campus Member Attendance Matrix" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">

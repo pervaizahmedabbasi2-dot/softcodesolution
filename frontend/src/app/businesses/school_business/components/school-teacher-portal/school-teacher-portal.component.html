@@ -1695,16 +1695,6 @@
 
             @if (vm.homeworkViewMode === 'table') {
               <div class="rounded-[20px] scs-surface-3d overflow-hidden">
-                <div class="px-4 py-2.5 bg-white text-slate-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs font-bold border-b border-slate-200/70">
-                  <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-                    <span class="truncate">Class Homework &amp; Submission Checking Register</span>
-                    <span class="px-2 py-0.5 rounded-md bg-emerald-100/80 text-[10px] font-mono text-emerald-800 border border-emerald-200/70 whitespace-nowrap">{{ vm.getFilteredTeacherHomeworks().length }} Tasks</span>
-                  </div>
-                  <div class="text-[11px] text-slate-500">
-                    Swipe horizontally for all fields · Same complete columns synced live to Student &amp; Parent Portals
-                  </div>
-                </div>
                 <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
                   <table appSchoolTable="owner_homework_log" tableTitle="Teacher Homework Assignments" [canAddRow]="vm.isOwnerPortal" addRowLabel="Post Homework" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
                     <thead class="bg-white text-slate-600 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">

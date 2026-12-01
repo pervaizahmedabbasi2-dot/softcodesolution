@@ -16515,7 +16515,14 @@ INSTRUCTIONS:
   toggleStudentRow(studentId: string, event?: MouseEvent): void {
     if (event) {
       const target = event.target as HTMLElement;
-      if (target.closest('button') || target.closest('a') || target.closest('input') || target.closest('select')) {
+      if (
+        target.closest('button') ||
+        target.closest('a') ||
+        target.closest('input') ||
+        target.closest('select') ||
+        target.closest('[data-scs-custom-cell]') ||
+        target.closest('[data-scs-ignore-detail]')
+      ) {
         return;
       }
     }
@@ -16525,6 +16532,225 @@ INSTRUCTIONS:
 
   isStudentExpanded(studentId: string): boolean {
     return this.expandedStudentId === studentId;
+  }
+
+  openStudentSingleRecordSlip(student: StudentRecord): void {
+    const stuSchema = this.tableSchemaService.getSchema('owner_students_roster');
+    const detectedBuiltIns = [
+      { index: 0, originalLabel: 'Roll #' },
+      { index: 1, originalLabel: 'Student ID' },
+      { index: 2, originalLabel: 'Student Name' },
+      { index: 3, originalLabel: 'Gender' },
+      { index: 4, originalLabel: 'Date of Birth' },
+      { index: 5, originalLabel: 'B-Form / CNIC' },
+      { index: 6, originalLabel: 'Blood Group' },
+      { index: 7, originalLabel: 'Class / Grade' },
+      { index: 8, originalLabel: 'Section' },
+      { index: 9, originalLabel: 'Previous School' },
+      { index: 10, originalLabel: 'Merit Score' },
+      { index: 11, originalLabel: 'Father / Guardian' },
+      { index: 12, originalLabel: 'Relation' },
+      { index: 13, originalLabel: 'Guardian CNIC' },
+      { index: 14, originalLabel: 'Mobile & WhatsApp' },
+      { index: 15, originalLabel: 'Guardian Email' },
+      { index: 16, originalLabel: 'Occupation' },
+      { index: 17, originalLabel: 'Residential Address' },
+      { index: 18, originalLabel: 'Emergency Contact' },
+      { index: 19, originalLabel: 'Admission Fee' },
+      { index: 20, originalLabel: 'Monthly Tuition' },
+      { index: 21, originalLabel: 'Concession %' },
+      { index: 22, originalLabel: 'Due Bakaya' },
+      { index: 23, originalLabel: 'Fee Status' },
+      { index: 24, originalLabel: 'Attendance' },
+      { index: 25, originalLabel: 'Medical Notes' },
+      { index: 26, originalLabel: 'Admission Date' }
+    ];
+    const resolved = this.tableSchemaService.resolveOrderedColumns('owner_students_roster', detectedBuiltIns, stuSchema);
+    const existingCustomIds = new Set(
+      resolved.filter((r): r is { kind: 'custom'; col: SchoolCustomColumn } => r.kind === 'custom').map((r) => r.col.id)
+    );
+    const extraAdmCols = this.getMergedStudentCustomColumns().filter((c) => !existingCustomIds.has(c.id));
+    const fullOrder = [
+      ...resolved.filter((r) => r.kind === 'custom' || !r.hidden),
+      ...extraAdmCols.map((col) => ({ kind: 'custom' as const, col }))
+    ];
+    const cur = this.activeCurrencyCode || 'PKR';
+    const customVals = this.getStudentCustomCellValues(student);
+    const builtInValue = (idx: number): string => {
+      switch (idx) {
+        case 0: return `#${student.rollNo}`;
+        case 1: return student.id;
+        case 2: return student.name;
+        case 3: return student.gender || 'Male';
+        case 4: return student.dob || '—';
+        case 5: return student.studentBForm || '—';
+        case 6: return student.bloodGroup || 'B+';
+        case 7: return student.grade;
+        case 8: return student.section || 'A';
+        case 9: return student.previousSchool || 'Direct Admission';
+        case 10: return student.score || '—';
+        case 11: return student.guardian;
+        case 12: return student.guardianRelation || 'Father';
+        case 13: return student.guardianCnic || '—';
+        case 14: return student.guardianPhone;
+        case 15: return student.guardianEmail || '—';
+        case 16: return student.guardianOccupation || '—';
+        case 17: return student.address || '—';
+        case 18: return student.emergencyContact || student.guardianPhone || '—';
+        case 19: {
+          const admFee = this.getStudentAdmissionFee(student);
+          return admFee !== null ? `${cur} ${this.formatCurrency(admFee)}` : '—';
+        }
+        case 20: return `${cur} ${this.formatCurrency(student.feeAmount || 18000)}`;
+        case 21: return `${this.getStudentDiscount(student)}%`;
+        case 22: return `${cur} ${this.formatCurrency(student.dueBakaya || 0)}`;
+        case 23: return student.feeStatus;
+        case 24: return `${student.attendance} (${student.status})`;
+        case 25: return student.medicalConditions || 'Normal health';
+        case 26: return student.admissionDate || '—';
+        default: return '—';
+      }
+    };
+    const headers = fullOrder.map((item) => (item.kind === 'builtin' ? item.displayLabel : item.col.label));
+    const values = fullOrder.map((item) => {
+      if (item.kind === 'builtin') {
+        return builtInValue(item.header.index);
+      }
+      const raw = customVals[item.col.id];
+      return raw !== undefined && String(raw).trim() !== '' ? String(raw).trim() : (item.col.defaultValue || '—');
+    });
+
+    this.tableSchemaService.openSingleRecordStatement({
+      tableId: 'owner_students_roster',
+      tableTitle: 'Enrolled Student Body Directory',
+      recordLabel: `${student.name} (#${student.rollNo})`,
+      headers,
+      values
+    });
+  }
+
+  openStaffSingleRecordSlip(
+    item: any,
+    kind: 'principal' | 'accountant' | 'teacher' | 'support_staff' | 'all_staff'
+  ): void {
+    const resolvedKind = kind === 'all_staff' ? (item?.sourceKind || 'support_staff') : kind;
+    const raw = kind === 'all_staff' ? (item?.rawRef || item) : item;
+    if (!raw) return;
+    const cur = this.activeCurrencyCode || 'PKR';
+
+    if (resolvedKind === 'teacher') {
+      const headers = [
+        'Emp ID', 'Faculty Member', 'Gender', 'CNIC', 'Phone', 'Email', 'Address',
+        'Emergency Contact', 'Qualification', 'Previous Institute', 'Experience',
+        'Designation / Role', 'Subject & Dept', 'Assigned Grade', 'In-Charge Class',
+        'Weekly Periods', 'Contract Type', 'Monthly Salary', 'Bank & IBAN', 'Status'
+      ];
+      const values = [
+        raw.empCode || raw.id || '—',
+        raw.name || '—',
+        raw.gender || 'Male',
+        raw.cnic || '—',
+        raw.phone || '—',
+        raw.email || '—',
+        raw.address || '—',
+        raw.emergencyContact || '—',
+        raw.qualification || '—',
+        raw.previousInstitute || '—',
+        `${raw.experienceYears || 0} yrs`,
+        raw.role || raw.designation || 'Faculty Lecturer',
+        raw.subject || '—',
+        raw.assignedGrade || 'All Grades',
+        raw.inchargeClass || 'None',
+        `${raw.weeklyPeriods || raw.classes || 0} periods / week`,
+        raw.employmentType || 'Permanent',
+        `${cur} ${this.formatCurrency(raw.monthlySalary || 0)}`,
+        `${raw.bankName || 'Meezan Bank'} (${raw.accountNo || '—'})`,
+        raw.status || 'Active'
+      ];
+      this.tableSchemaService.openSingleRecordStatement({
+        tableId: 'owner_teachers_faculty',
+        tableTitle: 'Faculty Directory',
+        recordLabel: `${raw.name || 'Teacher'} (${raw.empCode || raw.id || ''})`,
+        headers,
+        values
+      });
+      return;
+    }
+
+    const tableId = resolvedKind === 'principal'
+      ? 'owner_principals_directory'
+      : (resolvedKind === 'accountant' ? 'owner_accountants_directory' : 'owner_support_staff_directory');
+    const tableTitle = resolvedKind === 'principal'
+      ? 'Principals Executive Directory'
+      : (resolvedKind === 'accountant' ? 'Accountants & Fee Clerks Directory' : 'Campus Support & Admin Staff');
+    const headers = ['Emp Code', 'Full Name', 'Role & Department', 'CNIC', 'Phone', 'Email', 'Shift', 'Monthly Salary', 'Duty Status'];
+    const values = [
+      raw.empCode || raw.id || '—',
+      raw.name || '—',
+      `${raw.roleTitle || resolvedKind} · ${raw.department || 'Campus'}`,
+      raw.cnic || '—',
+      raw.phone || '—',
+      raw.email || '—',
+      raw.shift || 'Full Day',
+      `${cur} ${this.formatCurrency(raw.monthlySalary || 0)}`,
+      raw.attendanceStatus || 'Present'
+    ];
+    this.tableSchemaService.openSingleRecordStatement({
+      tableId,
+      tableTitle,
+      recordLabel: `${raw.name || 'Staff'} (${raw.empCode || raw.id || ''})`,
+      headers,
+      values
+    });
+  }
+
+  openAdmissionSingleRecordSlip(adm: AdmissionRecord): void {
+    if (!adm) return;
+    const cur = this.activeCurrencyCode || 'PKR';
+    const headers = [
+      'Ref ID', 'Date', 'Roll #', 'Student Name', 'Gender', 'Date of Birth',
+      this.regionTerms.studentIdLabel, 'Blood Group', 'Class / Grade', 'Section',
+      'Previous School', 'Merit Score', 'Father / Guardian', 'Relation', 'Guardian CNIC',
+      'Mobile & WhatsApp', 'Guardian Email', 'Occupation', 'Residential Address',
+      'Emergency Contact', 'Admission Fee', 'Monthly Tuition', 'Concession %',
+      'Payment Status', 'Source', 'Medical Notes', 'Pipeline Status'
+    ];
+    const values = [
+      `#${adm.id}`,
+      adm.date || '—',
+      adm.rollNo ? `#${adm.rollNo}` : 'Auto',
+      adm.applicant || '—',
+      adm.gender || 'Male',
+      adm.dob || '—',
+      adm.studentBForm || 'Pending',
+      adm.bloodGroup || 'B+',
+      adm.appliedFor || '—',
+      adm.section || 'Section A',
+      adm.previousSchool || '—',
+      adm.score || 'Pending',
+      adm.fatherName || '—',
+      adm.relation || 'Father',
+      adm.fatherCnic || '—',
+      adm.phone || '—',
+      adm.email || '—',
+      adm.fatherOccupation || '—',
+      adm.address || '—',
+      adm.emergencyContact || adm.phone || '—',
+      `${cur} ${this.formatCurrency(adm.admissionFee || 25000)}`,
+      `${cur} ${this.formatCurrency(adm.tuitionFee || 18000)}`,
+      `${adm.discount || 0}%`,
+      adm.initialPaymentStatus || 'Paid',
+      adm.source || 'Office Direct',
+      adm.medicalNotes || 'Normal health',
+      adm.status || 'Under Review'
+    ];
+    this.tableSchemaService.openSingleRecordStatement({
+      tableId: 'owner_admissions',
+      tableTitle: 'Admissions & Enrollment Inquiries',
+      recordLabel: `${adm.applicant} (#${adm.id})`,
+      headers,
+      values
+    });
   }
 
   onStudentSearchInput(event: Event): void {
@@ -19599,8 +19825,9 @@ INSTRUCTIONS:
       this.schoolPrincipals = this.schoolPrincipals.map(p => p.id === item.id ? { ...p, attendanceStatus: nextStatus } : p);
       void this.backend.updateSchoolPrincipal(item.id, { attendanceStatus: nextStatus });
     } else if (kind === 'teacher') {
-      this.teachers = this.teachers.map(t => t.id === item.id ? { ...t, attendanceStatus: nextStatus } : t);
-      void this.backend.updateSchoolTeacher(item.id, { attendanceStatus: nextStatus });
+      const nextTeacherStatus: TeacherRecord['status'] = nextStatus === 'Present' ? 'Active' : 'On Leave';
+      this.teachers = this.teachers.map(t => t.id === item.id ? { ...t, attendanceStatus: nextStatus, status: nextTeacherStatus } : t);
+      void this.backend.updateSchoolTeacher(item.id, { attendanceStatus: nextStatus, status: nextTeacherStatus });
     } else {
       const staffId = item.staffId || item.id;
       if (staffId && this.schoolStaff.some(s => s.id === staffId)) {
@@ -31207,7 +31434,23 @@ INSTRUCTIONS:
     'owner_invoices',
     'owner_payment_gateway',
     'owner_audit_trail',
-    'owner_stock_movements'
+    'owner_stock_movements',
+    'owner_stage_wise',
+    'principal_stage_wise',
+    'principal_master_students',
+    'principal_master_teachers',
+    'principal_master_parents',
+    'owner_parents_directory',
+    'owner_medical',
+    'owner_discipline',
+    'owner_portal_users',
+    'owner_all_personnel',
+    'owner_principals_directory',
+    'owner_accountants_directory',
+    'owner_support_staff_directory',
+    'owner_library_catalog',
+    'owner_exams',
+    'owner_live_timetable_sync'
   ];
 
   private unregisterStatementProviders(): void {
@@ -31217,26 +31460,26 @@ INSTRUCTIONS:
   }
 
   private registerStatementProviders(): void {
+    const fmtCur = (n: number | undefined | null) => `${this.activeCurrencyCode || 'PKR'} ${this.formatCurrency(Number(n || 0))}`;
     const fmtPkr = (n: number | undefined | null) => `PKR ${this.formatCurrency(Number(n || 0))}`;
 
-    // 1. Master Cash Book & Ledger
+    // 1. Master Cash Book & Ledger (matches DOM columns 0..6, Date at index 6)
     this.tableSchemaService.registerStatementDataProvider('owner_finance_ledger', (): StatementDataset => {
       const list = this.filteredFinances || [];
       return {
         tableId: 'owner_finance_ledger',
         title: `Master Cash Book & Ledger (${this.activeScopeSummaryLabel})`,
-        headers: ['Challan / Ref #', 'Particulars / Student', 'Category', 'Date', 'Channel', 'Credit / Income', 'Debit / Expense', 'Status'],
-        dateColHint: 3,
+        headers: ['Ref / Voucher #', 'Particulars / Description', 'Account Head', 'Payment Mode', 'Debit (Kharcha)', 'Credit (Aamdani)', 'Date'],
+        dateColHint: 6,
         rowKeys: list.map((fin) => String(fin.id || fin.challanNo)),
         rows: list.map((fin) => [
           fin.challanNo || fin.id,
-          fin.studentName ? `${fin.title} (${fin.studentName})` : fin.title,
-          fin.category,
-          fin.date,
-          fin.paymentMethod || 'Counter / Bank',
-          fin.type === 'Income' ? fmtPkr(fin.amount) : '-',
+          fin.studentName ? `${fin.title} (${fin.studentName} · ${fin.grade || ''})` : fin.title,
+          fin.accountHead || fin.category,
+          fin.paymentMethod || 'Meezan Bank',
           fin.type === 'Expense' ? fmtPkr(fin.amount) : '-',
-          fin.status
+          fin.type === 'Income' ? fmtPkr(fin.amount) : '-',
+          fin.date
         ])
       };
     });
@@ -31258,7 +31501,7 @@ INSTRUCTIONS:
           rec.collectedBy,
           rec.paymentResource,
           rec.timestamp,
-          fmtPkr(rec.amount),
+          fmtCur(rec.amount),
           rec.auditStatus
         ])
       };
@@ -31296,7 +31539,7 @@ INSTRUCTIONS:
           `${d.guardianName} (${d.guardianPhone})`,
           `${d.unpaidMonthsCount} Mo (${(d.unpaidMonthsList || []).join(', ')})`,
           d.lastPaymentDate || '-',
-          fmtPkr(d.totalRemainingBakaya),
+          fmtCur(d.totalRemainingBakaya),
           d.alertStatus
         ])
       };
@@ -31324,48 +31567,59 @@ INSTRUCTIONS:
           t.subject,
           t.appointmentDate || '-',
           t.tenureDuration || '-',
-          fmtPkr(t.monthlySalary),
+          fmtCur(t.monthlySalary),
           String(t.unpaidSalaryMonths || 0),
-          fmtPkr(t.remainingSalaryArrears || 0),
+          fmtCur(t.remainingSalaryArrears || 0),
           t.salaryStatus
         ])
       };
     });
 
-    // 5. Profit & Loss Khata
+    // 5. Profit & Loss Khata (matches all 9 DOM cols)
     this.tableSchemaService.registerStatementDataProvider('owner_profit_loss', (): StatementDataset => {
       const list = this.profitLossLedger || [];
       return {
         tableId: 'owner_profit_loss',
         title: 'Monthly Profit & Loss Khata Statement',
-        headers: ['Month & Year', 'Tuition Income', 'Other & Transport', 'Gross Income', 'Operating Expense', 'Net Profit / Loss', 'Status'],
+        headers: [
+          'Month & Session',
+          'Tuition & Admissions Income',
+          'Transport Income',
+          'Gross Income (Aamdani)',
+          'Salaries Expense',
+          'Rent & Utilities',
+          'Operating Expenses (Kharcha)',
+          'Net Margin (Nafa / Naqsan)',
+          'Status'
+        ],
         dateColHint: 0,
         rowKeys: list.map((pl) => String(pl.id || pl.monthYear)),
         rows: list.map((pl) => [
           pl.monthYear,
-          fmtPkr(pl.tuitionFeeIncome),
-          fmtPkr(Number(pl.transportFeeIncome || 0) + Number(pl.otherIncome || 0)),
-          fmtPkr(pl.totalGrossIncome),
-          fmtPkr(pl.totalOperatingExpense),
-          fmtPkr(pl.netProfitOrLoss),
+          fmtCur(pl.tuitionFeeIncome),
+          fmtCur(Number(pl.transportFeeIncome || 0) + Number(pl.otherIncome || 0)),
+          fmtCur(pl.totalGrossIncome),
+          fmtCur(pl.teacherSalariesExpense),
+          fmtCur(pl.campusRentUtilitiesExpense),
+          fmtCur(pl.totalOperatingExpense),
+          fmtCur(pl.netProfitOrLoss),
           pl.status
         ])
       };
     });
 
-    // 6. Alerts History
+    // 6. Alerts History (matches all 6 DOM cols, date at index 4)
     this.tableSchemaService.registerStatementDataProvider('owner_alerts_log', (): StatementDataset => {
       const list = this.dispatchAlertLogs || [];
       return {
         tableId: 'owner_alerts_log',
         title: 'Dispatched WhatsApp & SMS Alerts History',
-        headers: ['Alert Ref #', 'Recipient', 'Phone', 'Channel', 'Message Summary', 'Sent Timestamp', 'Delivery Status'],
-        dateColHint: 5,
+        headers: ['Alert Ref #', 'Recipient & Phone', 'Channel', 'Message Copy', 'Sent Timestamp', 'Delivery Status'],
+        dateColHint: 4,
         rowKeys: list.map((log) => String(log.id)),
         rows: list.map((log) => [
           log.id,
-          `${log.recipientName} (${log.targetRole})`,
-          log.recipientPhone,
+          `${log.recipientName} (${log.recipientPhone})`,
           log.channel,
           log.messageText,
           log.sentAt,
@@ -31390,7 +31644,7 @@ INSTRUCTIONS:
           pv.description,
           pv.paidTo,
           pv.recordedBy,
-          fmtPkr(pv.amount)
+          fmtCur(pv.amount)
         ])
       };
     };
@@ -31407,43 +31661,69 @@ INSTRUCTIONS:
         dateColHint: 0,
         rowKeys: ['opening', 'tuition', 'admissions', 'online_bank', 'digital_wallet', 'petty', 'bank_deposit', 'closing'],
         rows: [
-          [d, 'Opening Vault Balance', 'Carried forward from yesterday closing', 'Physical Vault', fmtPkr(this.dailyOpeningVaultCash), '-'],
-          [d, 'Student Tuition Fees', 'Monthly Tuition Vouchers (Accountant + Principal)', 'Counter Cash', fmtPkr(this.todayFeeCashCollections), '-'],
-          [d, 'New Admissions Desk', 'Admission & Prospectus Fee Collections', 'Counter Cash', fmtPkr(this.todayAdmissionCashCollections), '-'],
-          [d, 'Online & Bank Deposits', 'Meezan, HBL & Raast Transfers', 'Bank / IBFT', fmtPkr(this.todayOnlineBankCollections), '-'],
-          [d, 'Digital Wallets', 'EasyPaisa, JazzCash & KuickPay', 'Digital Wallet', fmtPkr(this.todayEasyPaisaCollections), '-'],
-          [d, 'Petty Counter Expenses', `${this.scopedAccountantPettyVouchers.length} Counter Expense Vouchers`, 'Petty Cash', '-', fmtPkr(this.todayPettyExpensesOutflow)],
-          [d, 'Daily Bank Deposit', 'Cash Remitted to Meezan / HBL Vault', 'Bank Deposit', '-', fmtPkr(this.dailyBankDepositAmount)],
-          [d, 'Physical Cash In Hand', 'Reconciled Closing Drawer Balance', 'Vault Closing', fmtPkr(this.netPhysicalCashInHand), '-']
+          [d, 'Opening Vault Balance', 'Carried forward from yesterday closing', 'Physical Vault', fmtCur(this.dailyOpeningVaultCash), '-'],
+          [d, 'Student Tuition Fees', 'Monthly Tuition Vouchers (Accountant + Principal)', 'Counter Cash', fmtCur(this.todayFeeCashCollections), '-'],
+          [d, 'New Admissions Desk', 'Admission & Prospectus Fee Collections', 'Counter Cash', fmtCur(this.todayAdmissionCashCollections), '-'],
+          [d, 'Online & Bank Deposits', 'Meezan, HBL & Raast Transfers', 'Bank / IBFT', fmtCur(this.todayOnlineBankCollections), '-'],
+          [d, 'Digital Wallets', 'EasyPaisa, JazzCash & KuickPay', 'Digital Wallet', fmtCur(this.todayEasyPaisaCollections), '-'],
+          [d, 'Petty Counter Expenses', `${this.scopedAccountantPettyVouchers.length} Counter Expense Vouchers`, 'Petty Cash', '-', fmtCur(this.todayPettyExpensesOutflow)],
+          [d, 'Daily Bank Deposit', 'Cash Remitted to Meezan / HBL Vault', 'Bank Deposit', '-', fmtCur(this.dailyBankDepositAmount)],
+          [d, 'Physical Cash In Hand', 'Reconciled Closing Drawer Balance', 'Vault Closing', fmtCur(this.netPhysicalCashInHand), '-']
         ]
       };
     });
 
-    // 9. Bank Reconciliation & Accountant Closings
-    const closingQueueProvider = (id: string, title: string) => (): StatementDataset => {
-      const list = this.scopedFeeReconciliations || [];
+    // 9. Bank Reconciliation & Accountant Closings (split to match each table's exact DOM columns)
+    this.tableSchemaService.registerStatementDataProvider('owner_audit_reconciliation', (): StatementDataset => {
+      const list = this.filteredFeeReconciliations || this.scopedFeeReconciliations || [];
       return {
-        tableId: id,
-        title,
-        headers: ['Closing ID', 'Date', 'Campus / Cashier', 'Counter Cash', 'Meezan Bank', 'HBL Bank', 'Digital Wallets', 'Total Collected', 'Variance', 'Owner Status'],
-        dateColHint: 1,
+        tableId: 'owner_audit_reconciliation',
+        title: 'Cash & Bank Reconciliation Statement',
+        headers: [
+          'Closing Date',
+          'Counter Cash',
+          'Meezan Bank',
+          'HBL Branch',
+          'KuickPay Digital',
+          'Total Collected',
+          'System Billed',
+          'Variance',
+          'Owner Status'
+        ],
+        dateColHint: 0,
         rowKeys: list.map((rec) => String(rec.id)),
         rows: list.map((rec) => [
-          rec.id,
           rec.date,
-          `${rec.branchName || 'Main'} · ${rec.cashierName}`,
-          fmtPkr(rec.counterCashReceived),
-          fmtPkr(rec.bankDepositedMeezan),
-          fmtPkr(rec.bankDepositedHBL),
-          fmtPkr(rec.onlineDigitalKuickPay),
-          fmtPkr(rec.actualCollected),
-          fmtPkr(rec.varianceAmount),
+          fmtCur(rec.counterCashReceived),
+          fmtCur(rec.bankDepositedMeezan),
+          fmtCur(rec.bankDepositedHBL),
+          fmtCur(rec.onlineDigitalKuickPay),
+          fmtCur(rec.actualCollected),
+          fmtCur(rec.totalSystemBilled),
+          fmtCur(rec.varianceAmount),
           rec.ownerApprovalStatus || rec.reconciliationStatus
         ])
       };
-    };
-    this.tableSchemaService.registerStatementDataProvider('owner_audit_reconciliation', closingQueueProvider('owner_audit_reconciliation', 'Cash & Bank Reconciliation Statement'));
-    this.tableSchemaService.registerStatementDataProvider('accountant_closings', closingQueueProvider('accountant_closings', 'Accountant Day-End Closings Statement'));
+    });
+
+    this.tableSchemaService.registerStatementDataProvider('accountant_closings', (): StatementDataset => {
+      const list = this.scopedFeeReconciliations || [];
+      return {
+        tableId: 'accountant_closings',
+        title: 'Accountant Day-End Closings Statement',
+        headers: ['Closing ID & Campus', 'Cash', 'Bank / Digital', 'Total', 'Principal Review', 'Owner Decision'],
+        dateColHint: 0,
+        rowKeys: list.map((rec) => String(rec.id)),
+        rows: list.map((rec) => [
+          `${rec.id} (${rec.date} · ${rec.branchName || this.activeScopeSummaryLabel})`,
+          fmtCur(rec.counterCashReceived),
+          fmtCur((rec.bankDepositedMeezan || 0) + (rec.bankDepositedHBL || 0) + (rec.onlineDigitalKuickPay || 0)),
+          fmtCur(rec.actualCollected),
+          rec.principalApprovalStatus || 'Principal Approved',
+          rec.ownerApprovalStatus || 'Verified & Approved by Owner'
+        ])
+      };
+    });
 
     // 10. Accountant Challans Register
     this.tableSchemaService.registerStatementDataProvider('accountant_challans', (): StatementDataset => {
@@ -31461,98 +31741,230 @@ INSTRUCTIONS:
           c.grade,
           c.month,
           c.dueDate,
-          fmtPkr(c.total),
+          fmtCur(c.total),
           c.status
         ])
       };
     });
 
-    // 11. Students Master Roster
+    // 11. Enrolled Student Body Directory (all 27 DOM fields matching owner_students_roster)
     this.tableSchemaService.registerStatementDataProvider('owner_students_roster', (): StatementDataset => {
       const list = this.filteredStudents || [];
       return {
         tableId: 'owner_students_roster',
-        title: 'Students Master Directory Statement',
-        headers: ['Roll #', 'Student Name', 'Class / Section', 'Father / Guardian', 'Phone', 'Admission Date', 'Monthly Fee', 'Due Bakaya', 'Fee Status'],
-        dateColHint: 5,
+        title: 'Enrolled Student Body Directory Statement',
+        headers: [
+          'Roll #',
+          'Student ID',
+          'Student Name',
+          'Gender',
+          'Date of Birth',
+          'B-Form / CNIC',
+          'Blood Group',
+          'Class / Grade',
+          'Section',
+          'Previous School',
+          'Merit Score',
+          'Father / Guardian',
+          'Relation',
+          'Guardian CNIC',
+          'Mobile & WhatsApp',
+          'Guardian Email',
+          'Occupation',
+          'Residential Address',
+          'Emergency Contact',
+          'Admission Fee',
+          'Monthly Tuition',
+          'Concession %',
+          'Due Bakaya',
+          'Fee Status',
+          'Attendance',
+          'Medical Notes',
+          'Admission Date'
+        ],
+        dateColHint: 26,
         rowKeys: list.map((s) => String(s.id || s.rollNo)),
-        rows: list.map((s) => [
-          s.rollNo,
-          s.name,
-          `${s.grade}${s.section ? ' - ' + s.section : ''}`,
-          s.guardian,
-          s.guardianPhone,
-          s.admissionDate,
-          fmtPkr(s.feeAmount),
-          fmtPkr(s.dueBakaya || 0),
-          s.feeStatus
-        ])
+        rows: list.map((s) => {
+          const admFee = this.getStudentAdmissionFee(s);
+          return [
+            `#${s.rollNo}`,
+            s.id,
+            s.name,
+            s.gender || 'Male',
+            s.dob || '—',
+            s.studentBForm || '—',
+            s.bloodGroup || 'B+',
+            s.grade,
+            s.section || 'A',
+            s.previousSchool || 'Direct Admission',
+            s.score || '—',
+            s.guardian,
+            s.guardianRelation || 'Father',
+            s.guardianCnic || '—',
+            s.guardianPhone,
+            s.guardianEmail || '—',
+            s.guardianOccupation || '—',
+            s.address || '—',
+            s.emergencyContact || s.guardianPhone || '—',
+            admFee !== null ? fmtCur(admFee) : '—',
+            fmtCur(s.feeAmount || 18000),
+            `${this.getStudentDiscount(s)}%`,
+            fmtCur(s.dueBakaya || 0),
+            s.feeStatus,
+            `${s.attendance} (${s.status})`,
+            s.medicalConditions || 'Normal health',
+            s.admissionDate || '—'
+          ];
+        })
       };
     });
 
-    // 12. Teachers Faculty Roster
+    // 12. Teachers Faculty Roster (all 20 DOM fields matching owner_teachers_faculty)
     this.tableSchemaService.registerStatementDataProvider('owner_teachers_faculty', (): StatementDataset => {
-      const list = this.scopedTeachers || [];
+      const list = this.filteredTeachers || this.scopedTeachers || [];
       return {
         tableId: 'owner_teachers_faculty',
-        title: 'Faculty & Staff Directory Statement',
-        headers: ['Emp ID', 'Name', 'Designation / Subject', 'Phone', 'Appointment Date', 'Monthly Salary', 'Remaining Arrears', 'Salary Status'],
-        dateColHint: 4,
+        title: 'Faculty & Teaching Staff Directory Statement',
+        headers: [
+          'Emp ID',
+          'Faculty Member',
+          'Gender',
+          'CNIC',
+          'Phone',
+          'Email',
+          'Address',
+          'Emergency Contact',
+          'Qualification',
+          'Previous Institute',
+          'Experience',
+          'Designation / Role',
+          'Subject & Dept',
+          'Assigned Grade',
+          'In-Charge Class',
+          'Weekly Periods',
+          'Contract Type',
+          'Monthly Salary',
+          'Bank & IBAN',
+          'Status'
+        ],
         rowKeys: list.map((t) => String(t.id || t.empCode)),
         rows: list.map((t) => [
           t.empCode || t.id,
           t.name,
-          t.designation || t.subject,
-          t.phone,
-          t.appointmentDate || '-',
-          fmtPkr(t.monthlySalary),
-          fmtPkr(t.remainingSalaryArrears || 0),
-          t.salaryStatus
+          t.gender || 'Male',
+          t.cnic || '—',
+          t.phone || '0300-1234567',
+          t.email || '—',
+          t.address || '—',
+          t.emergencyContact || '—',
+          t.qualification,
+          t.previousInstitute || '—',
+          `${t.experienceYears || 0} yrs`,
+          t.role || t.designation || 'Faculty Lecturer',
+          t.subject,
+          t.assignedGrade || 'All Grades',
+          t.inchargeClass || 'None',
+          `${t.weeklyPeriods || t.classes} periods / week`,
+          t.employmentType || 'Permanent',
+          fmtCur(t.monthlySalary),
+          `${t.bankName || 'Meezan Bank'}${t.accountNo ? ' · ' + t.accountNo : ''}`,
+          t.status
         ])
       };
     });
 
-    // 13. Admissions Pipeline
+    // 13. Admissions Pipeline (all 27 DOM fields matching owner_admissions)
     this.tableSchemaService.registerStatementDataProvider('owner_admissions', (): StatementDataset => {
       const list = this.filteredAdmissions || [];
       return {
         tableId: 'owner_admissions',
         title: 'Admissions & Registration Statement',
-        headers: ['App ID', 'Applicant Name', 'Class Applied', 'Guardian', 'Phone', 'Date', 'Admission Fee', 'Tuition Fee', 'Status'],
-        dateColHint: 5,
+        headers: [
+          'Ref ID',
+          'Date',
+          'Roll #',
+          'Student Name',
+          'Gender',
+          'Date of Birth',
+          'B-Form / CNIC',
+          'Blood Group',
+          'Class / Grade',
+          'Section',
+          'Previous School',
+          'Merit Score',
+          'Father / Guardian',
+          'Relation',
+          'Guardian CNIC',
+          'Mobile & WhatsApp',
+          'Guardian Email',
+          'Occupation',
+          'Residential Address',
+          'Emergency Contact',
+          'Admission Fee',
+          'Monthly Tuition',
+          'Concession %',
+          'Fee Status',
+          'Source',
+          'Medical Notes',
+          'Status'
+        ],
+        dateColHint: 1,
         rowKeys: list.map((a) => String(a.id)),
         rows: list.map((a) => [
-          a.id,
-          a.applicant,
-          a.appliedFor,
-          a.fatherName,
-          a.phone,
+          `#${a.id}`,
           a.date,
-          fmtPkr(a.admissionFee || 0),
-          fmtPkr(a.tuitionFee || 0),
+          a.rollNo ? `#${a.rollNo}` : 'Auto',
+          a.applicant,
+          a.gender || 'Male',
+          a.dob || '—',
+          a.studentBForm || 'Pending',
+          a.bloodGroup || 'B+',
+          a.appliedFor,
+          a.section || 'Section A',
+          a.previousSchool || '—',
+          a.score || 'Pending',
+          a.fatherName || 'Guardian',
+          a.relation || 'Father',
+          a.fatherCnic || '—',
+          a.phone || '+92 300 0000000',
+          a.email || '—',
+          a.fatherOccupation || '—',
+          a.address || '—',
+          a.emergencyContact || a.phone || '—',
+          fmtCur(a.admissionFee || 25000),
+          fmtCur(a.tuitionFee || 18000),
+          `${a.discount || 0}%`,
+          a.initialPaymentStatus || 'Paid',
+          a.source === 'Online Parent Portal' ? 'Online Parent Portal' : 'Office Direct',
+          a.medicalNotes || 'Normal health',
           a.status
         ])
       };
     });
 
-    // 14. Expenses, Payroll & Invoices
+    // 14. Expenses, Payroll & Invoices (aligned 1:1 with DOM headers)
     this.tableSchemaService.registerStatementDataProvider('owner_expenses', (): StatementDataset => {
       const list = this.filteredExpenses || [];
       return {
         tableId: 'owner_expenses',
         title: 'School Expenses & Vendor Bills Statement',
-        headers: ['Receipt #', 'Title & Purpose', 'Category', 'Vendor / Payee', 'Date', 'Mode', 'Amount (PKR)'],
-        dateColHint: 4,
+        headers: ['RECEIPT #', 'TITLE & PURPOSE', 'CATEGORY', 'VENDOR / PAYEE', 'DESCRIPTION', 'DATE', 'MODE', 'AMOUNT', 'STATUS'],
+        dateColHint: 5,
         rowKeys: list.map((e) => String(e.id || e.receiptNo)),
-        rows: list.map((e) => [
-          e.receiptNo,
-          e.title,
-          e.category,
-          e.vendor,
-          e.date,
-          e.paymentMode,
-          fmtPkr(e.amount)
-        ])
+        rows: list.map((e) => {
+          const ext = e as typeof e & { description?: string; status?: string };
+          return [
+            e.receiptNo,
+            e.title,
+            e.category,
+            e.vendor,
+            ext.description || e.title,
+            e.date,
+            e.paymentMode,
+            fmtCur(e.amount),
+            ext.status || 'Paid'
+          ];
+        })
       };
     });
 
@@ -31561,18 +31973,17 @@ INSTRUCTIONS:
       return {
         tableId: 'owner_payroll',
         title: 'Staff Payroll Register Statement',
-        headers: ['Staff Name', 'Role', 'Payroll Month', 'Disbursed Date', 'Base Salary', 'Allowances', 'Deductions', 'Net Payable', 'Status'],
-        dateColHint: 3,
+        headers: ['Staff & Role', 'Payroll Month', 'Base Salary', 'Allowances & Deductions', 'Net Payable', 'Payment Method', 'Disbursed Date', 'Status'],
+        dateColHint: 6,
         rowKeys: list.map((p) => String(p.id || p.staffName)),
         rows: list.map((p) => [
-          p.staffName,
-          p.role,
+          `${p.staffName} (${p.role})`,
           p.month,
+          fmtCur(p.baseSalary),
+          `+${this.formatCurrency(p.allowances)} / -${this.formatCurrency(p.deductions)}`,
+          fmtCur(p.netPayable),
+          p.paymentMethod || 'Bank Transfer',
           p.disbursedDate || 'Pending',
-          fmtPkr(p.baseSalary),
-          fmtPkr(p.allowances),
-          fmtPkr(p.deductions),
-          fmtPkr(p.netPayable),
           p.status
         ])
       };
@@ -31583,18 +31994,30 @@ INSTRUCTIONS:
       return {
         tableId: 'owner_invoices',
         title: 'Master Invoices & Billing Statement',
-        headers: ['Invoice #', 'Type', 'Recipient', 'Issue Date', 'Due Date', 'Subtotal', 'Discount', 'Net Payable', 'Status'],
+        headers: [
+          'Invoice Reference & Type',
+          'Recipient Role',
+          'Recipient & Particulars',
+          'Issue & Due Date',
+          'Gross Subtotal',
+          'Discount',
+          'Tax',
+          'Net Payable Amount',
+          'Notes',
+          'Status'
+        ],
         dateColHint: 3,
         rowKeys: list.map((inv) => String(inv.id || inv.invoiceNo)),
         rows: list.map((inv) => [
-          inv.invoiceNo,
-          inv.type,
-          inv.recipientName,
-          inv.issueDate,
-          inv.dueDate,
-          fmtPkr(inv.amount),
-          fmtPkr(inv.discount),
-          fmtPkr(inv.netPayable),
+          `${inv.invoiceNo} (${inv.type})`,
+          inv.recipientRole || 'Student',
+          `${inv.recipientName} — ${inv.title}`,
+          `Issued: ${inv.issueDate} | Due: ${inv.dueDate}`,
+          fmtCur(inv.amount),
+          inv.discount > 0 ? `-${fmtCur(inv.discount)}` : '—',
+          inv.tax > 0 ? fmtCur(inv.tax) : '—',
+          fmtCur(inv.netPayable),
+          inv.notes || '—',
           inv.status
         ])
       };
@@ -31602,7 +32025,7 @@ INSTRUCTIONS:
 
     // 15. Payment Gateway, Audit Trail & Stock IN/OUT Movements
     this.tableSchemaService.registerStatementDataProvider('owner_payment_gateway', (): StatementDataset => {
-      const list = this.schoolPaymentTransactions || [];
+      const list = this.filteredSchoolPaymentTransactions || this.schoolPaymentTransactions || [];
       return {
         tableId: 'owner_payment_gateway',
         title: 'Online Fee & Digital Gateway Statement',
@@ -31617,7 +32040,7 @@ INSTRUCTIONS:
           tx.gatewayName,
           tx.proofReference || '-',
           tx.createdAt || '-',
-          fmtPkr(tx.totalAmount),
+          fmtCur(tx.totalAmount),
           tx.status
         ])
       };
@@ -31656,8 +32079,335 @@ INSTRUCTIONS:
           `${log.assetName} (${log.assetCode} · ${log.location})`,
           log.direction === 'IN' ? 'STOCK IN (+)' : 'STOCK OUT (-)',
           `${log.direction === 'IN' ? '+' : '-'}${log.qtyChange} (${log.previousQty} -> ${log.newQty})`,
-          fmtPkr(log.totalValue),
+          fmtCur(log.totalValue),
           `${log.handledBy} · ${log.timestamp}`
+        ])
+      };
+    });
+
+    // 16. Stage-Wise & Principal Master Paginated Registries (full filtered datasets)
+    const stageProvider = (id: string, title: string, getStage: () => string) => (): StatementDataset => {
+      const list = this.getFilteredStageStudents(getStage()) || [];
+      return {
+        tableId: id,
+        title,
+        headers: ['Roll #', 'Student Profile & Class', 'Guardian Particulars', 'Emergency Contact', 'Attendance', 'Monthly Fee & Dues', 'Fee Status'],
+        rowKeys: list.map((s) => String(s.id || s.rollNo)),
+        rows: list.map((s) => [
+          `#${s.rollNo}`,
+          `${s.name} · ${s.grade} (${s.section || 'General'})`,
+          `${s.guardian}${s.guardianCnic ? ' · ' + s.guardianCnic : ''}`,
+          s.guardianPhone || '—',
+          `${s.attendance || '96%'} (${s.status || 'Present'})`,
+          `${fmtCur(s.feeAmount || 0)}/mo${s.dueBakaya && s.dueBakaya > 0 ? ' · Bakaya: ' + fmtCur(s.dueBakaya) : ''}`,
+          s.feeStatus
+        ])
+      };
+    };
+    this.tableSchemaService.registerStatementDataProvider(
+      'owner_stage_wise',
+      stageProvider('owner_stage_wise', 'Stage-Wise Students Registry', () => this.ownerSelectedStage)
+    );
+    this.tableSchemaService.registerStatementDataProvider(
+      'principal_stage_wise',
+      stageProvider('principal_stage_wise', 'Principal Stage-Wise Roster', () => this.principalSelectedStage)
+    );
+
+    this.tableSchemaService.registerStatementDataProvider('principal_master_students', (): StatementDataset => {
+      const list = this.getFilteredPrincipalStudents() || [];
+      return {
+        tableId: 'principal_master_students',
+        title: 'Principal Master Students Registry',
+        headers: ['Roll #', 'Student Name & Class', 'Father / Guardian', 'Emergency Contact', 'Monthly Fee & Dues', 'Fee Status'],
+        rowKeys: list.map((s) => String(s.id || s.rollNo)),
+        rows: list.map((s) => [
+          `#${s.rollNo}`,
+          `${s.name} · ${s.grade} (${s.section || 'General'})`,
+          s.guardian,
+          s.guardianPhone,
+          fmtCur(s.feeAmount || 0),
+          s.feeStatus
+        ])
+      };
+    });
+
+    this.tableSchemaService.registerStatementDataProvider('principal_master_teachers', (): StatementDataset => {
+      const list = this.getFilteredPrincipalTeachers() || [];
+      return {
+        tableId: 'principal_master_teachers',
+        title: 'Principal Master Teachers Registry',
+        headers: ['Staff ID', 'Faculty Member', 'Subject', 'Class Incharge', 'Monthly Salary', 'Status'],
+        rowKeys: list.map((t) => String(t.id)),
+        rows: list.map((t) => [
+          t.empCode || t.id,
+          t.name,
+          t.subject,
+          t.inchargeClass || t.assignedGrade || 'General',
+          fmtCur(t.monthlySalary || 0),
+          t.status
+        ])
+      };
+    });
+
+    this.tableSchemaService.registerStatementDataProvider('principal_master_parents', (): StatementDataset => {
+      const list = this.getFilteredPrincipalParents() || [];
+      return {
+        tableId: 'principal_master_parents',
+        title: 'Principal Master Parents Directory',
+        headers: ['Guardian Name', 'CNIC', 'Phone', 'Wards Enrolled', 'Status'],
+        rowKeys: list.map((p) => String(p.id)),
+        rows: list.map((p) => [
+          p.guardianName,
+          p.guardianCnic,
+          p.guardianPhone,
+          (p.linkedStudents || []).map((c) => `${c.name} (${c.grade})`).join(', ') || '—',
+          p.familyFeeStatus
+        ])
+      };
+    });
+
+    // 17. Student Medical, Discipline & Parents Directory (full filtered datasets)
+    this.tableSchemaService.registerStatementDataProvider('owner_parents_directory', (): StatementDataset => {
+      const list = this.filteredOwnerParents || [];
+      return {
+        tableId: 'owner_parents_directory',
+        title: 'Parents & Guardians Complete Directory',
+        headers: [
+          'Family ID',
+          'Guardian Name & Relation',
+          'CNIC No',
+          'Phone & Email',
+          'Occupation & Address',
+          'Linked Wards (Click to Open)',
+          'Total Bakaya / Dues',
+          'Fee Status'
+        ],
+        rowKeys: list.map((p) => String(p.id)),
+        rows: list.map((p) => [
+          p.id,
+          `${p.guardianName} (${p.guardianRelation})`,
+          p.guardianCnic || '—',
+          `${p.guardianPhone}${p.guardianEmail ? ' · ' + p.guardianEmail : ''}`,
+          `${p.guardianOccupation || '—'} · ${p.address || '—'}`,
+          (p.linkedStudents || []).map((w) => `${w.name} · ${w.grade} (${w.rollNo})`).join(', ') || '—',
+          fmtCur(p.totalDueBakaya),
+          p.familyFeeStatus
+        ])
+      };
+    });
+
+    this.tableSchemaService.registerStatementDataProvider('owner_medical', (): StatementDataset => {
+      const list = this.filteredStudentMedicalRecords || [];
+      return {
+        tableId: 'owner_medical',
+        title: 'Student Health & Medical Records',
+        headers: ['Roll #', 'Student & Class', 'Blood & Vaccines', 'Allergies & Conditions', 'Emergency Contact & Physician', 'Medical Alert'],
+        rowKeys: list.map((m) => String(m.id)),
+        rows: list.map((m) => [
+          m.rollNo,
+          `${m.studentName} (${m.grade})`,
+          `${m.bloodGroup} · ${m.vaccinationStatus}`,
+          `${m.allergies || 'None'} · ${m.chronicConditions || 'None'}`,
+          `${m.emergencyContact}${m.doctorName ? ' · ' + m.doctorName : ''}`,
+          m.medicalAlert ? 'CRITICAL ALERT' : 'Normal'
+        ])
+      };
+    });
+
+    this.tableSchemaService.registerStatementDataProvider('owner_discipline', (): StatementDataset => {
+      const list = this.filteredDisciplinaryIncidents || [];
+      return {
+        tableId: 'owner_discipline',
+        title: 'Disciplinary & Behavior Incident Log',
+        headers: ['Roll #', 'Student & Grade', 'Category & Severity', 'Violation Details & Action Taken', 'Fine Amount', 'Status'],
+        rowKeys: list.map((d) => String(d.id)),
+        rows: list.map((d) => [
+          d.rollNo,
+          `${d.studentName} (${d.grade})`,
+          `${d.category} · ${d.severity}`,
+          `${d.description} — Action: ${d.actionTaken}`,
+          fmtCur(d.fineAmount),
+          d.status
+        ])
+      };
+    });
+
+    // 18. Portal User Accounts & Executive Personnel Tiers (full filtered datasets)
+    this.tableSchemaService.registerStatementDataProvider('owner_portal_users', (): StatementDataset => {
+      const list = this.filteredPortalUsers || [];
+      return {
+        tableId: 'owner_portal_users',
+        title: 'Portal User Accounts & Credentials',
+        headers: [
+          'User ID',
+          'Full Name',
+          'Portal Role',
+          'Staff / Roll ID',
+          'Designation',
+          'Department',
+          'Clearance Level',
+          'Branch',
+          'Email / Login',
+          'Phone',
+          'Linked Section / Entity',
+          'Login PIN',
+          'Status',
+          'Last Active'
+        ],
+        rowKeys: list.map((u) => String(u.id)),
+        rows: list.map((u) => [
+          u.id,
+          u.name,
+          u.role,
+          u.staffIdOrRoll || '—',
+          u.designation || '—',
+          u.department || '—',
+          u.clearanceLevel || 'Standard Access',
+          `${u.branchName || u.branch || this.resolveBranchName(u.branchId)} · ${u.wingName || this.resolveWingName(u.wingId)}`,
+          u.email,
+          u.phone || '—',
+          u.linkedEntity,
+          `PIN: ${u.pin}`,
+          u.status,
+          u.lastLogin
+        ])
+      };
+    });
+
+    this.tableSchemaService.registerStatementDataProvider('owner_all_personnel', (): StatementDataset => {
+      const list = this.filteredAllCampusPersonnel || [];
+      return {
+        tableId: 'owner_all_personnel',
+        title: 'Complete Campus Personnel Directory',
+        headers: ['Emp Code', 'Full Name', 'Hierarchy Tier', 'Designation & Department', 'Phone & Email', 'CNIC No', 'Shift / Load', 'Monthly Salary', 'Today Status (Click to Toggle)'],
+        rowKeys: list.map((p) => String(p.uid)),
+        rows: list.map((p) => [
+          p.empCode,
+          `${p.name} (${p.branchName || this.resolveBranchName(p.branchId)})`,
+          p.categoryRole,
+          `${p.designation} · ${p.department}`,
+          `${p.phone} · ${p.email}`,
+          p.cnic || '—',
+          p.shift,
+          fmtCur(p.monthlySalary),
+          p.attendanceStatus
+        ])
+      };
+    });
+
+    this.tableSchemaService.registerStatementDataProvider('owner_principals_directory', (): StatementDataset => {
+      const list = this.filteredOwnerPrincipals || [];
+      return {
+        tableId: 'owner_principals_directory',
+        title: 'Principals Executive Directory',
+        headers: ['Emp Code', 'Principal Name', 'Designation & Department', 'CNIC', 'Phone & Email', 'Shift & Clearance', 'Portal PIN', 'Monthly Salary', 'Duty Status'],
+        rowKeys: list.map((pr) => String(pr.id)),
+        rows: list.map((pr) => [
+          pr.empCode,
+          pr.name,
+          `${pr.roleTitle} · ${pr.department}`,
+          pr.cnic || '—',
+          `${pr.phone} · ${pr.email}`,
+          `${pr.shift} · ${pr.clearanceLevel}`,
+          pr.pin || '9900',
+          fmtCur(pr.monthlySalary),
+          pr.attendanceStatus || 'Present'
+        ])
+      };
+    });
+
+    this.tableSchemaService.registerStatementDataProvider('owner_accountants_directory', (): StatementDataset => {
+      const list = this.filteredOwnerAccountants || [];
+      return {
+        tableId: 'owner_accountants_directory',
+        title: 'Accountants & Fee Clerks Directory',
+        headers: ['Emp Code', 'Accountant / Clerk Name', 'Role & Department', 'CNIC', 'Phone & Email', 'Counter Shift & Clearance', 'PIN', 'Monthly Salary', 'Desk Status'],
+        rowKeys: list.map((acc) => String(acc.id)),
+        rows: list.map((acc) => [
+          acc.empCode,
+          acc.name,
+          `${acc.roleTitle} · ${acc.department}`,
+          acc.cnic || '—',
+          `${acc.phone} · ${acc.email}`,
+          `${acc.shift} · ${acc.clearanceLevel}`,
+          acc.pin,
+          fmtCur(acc.monthlySalary),
+          acc.attendanceStatus || 'Present'
+        ])
+      };
+    });
+
+    this.tableSchemaService.registerStatementDataProvider('owner_support_staff_directory', (): StatementDataset => {
+      const list = this.filteredOwnerSupportStaff || [];
+      return {
+        tableId: 'owner_support_staff_directory',
+        title: 'Campus Support & Admin Staff Directory',
+        headers: ['Emp Code', 'Staff Member Name', 'Role & Department', 'CNIC', 'Phone & Email', 'Shift', 'Monthly Salary', 'Today Status'],
+        rowKeys: list.map((sf) => String(sf.id)),
+        rows: list.map((sf) => [
+          sf.empCode,
+          sf.name,
+          `${sf.roleTitle} · ${sf.department}`,
+          sf.cnic || '—',
+          `${sf.phone}${sf.email ? ' · ' + sf.email : ''}`,
+          sf.shift,
+          fmtCur(sf.monthlySalary),
+          sf.attendanceStatus || 'Present'
+        ])
+      };
+    });
+
+    // 19. Library Catalog, Exams & Live Timetable Sync
+    this.tableSchemaService.registerStatementDataProvider('owner_library_catalog', (): StatementDataset => {
+      const list = this.filteredCatalogBooks || [];
+      return {
+        tableId: 'owner_library_catalog',
+        title: 'Library Book Catalog Statement',
+        headers: ['ISBN', 'Book Title & Classification Tags', 'Author', 'Subject & Academic Grade', 'Rack Location', 'Total / Available'],
+        rowKeys: list.map((bk) => String(bk.id)),
+        rows: list.map((bk) => [
+          bk.isbn,
+          `${bk.title}${bk.genre ? ' [' + bk.genre + ']' : ''}`,
+          bk.author,
+          `${bk.category} · ${bk.academicGradeLevel || 'Class 10'}`,
+          bk.rackNo,
+          `${bk.availableCopies} / ${bk.totalCopies} Available`
+        ])
+      };
+    });
+
+    this.tableSchemaService.registerStatementDataProvider('owner_exams', (): StatementDataset => {
+      const list = this.filteredExams || [];
+      return {
+        tableId: 'owner_exams',
+        title: 'Examinations & Datesheets Statement',
+        headers: ['Exam Ref #', 'Examination Title', 'Assigned Class / Grade', 'Start Date', 'Passing Marks', 'Average GPA', 'Status'],
+        dateColHint: 3,
+        rowKeys: list.map((ex) => String(ex.id)),
+        rows: list.map((ex) => [
+          ex.id,
+          ex.examName,
+          ex.class,
+          ex.startDate,
+          '40 / 100 Min',
+          ex.averageGPA,
+          ex.status
+        ])
+      };
+    });
+
+    this.tableSchemaService.registerStatementDataProvider('owner_live_timetable_sync', (): StatementDataset => {
+      const list = this.liveRooms || [];
+      return {
+        tableId: 'owner_live_timetable_sync',
+        title: 'Live Timetable Auto-Sync Statement',
+        headers: ['Period & Time', 'Class & Subject', 'Assigned / Substitute Host', 'Status'],
+        rowKeys: list.map((room) => String(room.id)),
+        rows: list.map((room) => [
+          `${room.startTime} - ${room.endTime} (${room.roomCode})`,
+          `${room.targetGrade || room.targetRole} ${room.targetSection || ''} · ${room.subject || room.title}`,
+          room.substituteTeacherName || room.hostName,
+          this.isLiveRoomLate(room.id) && room.status === 'scheduled' ? 'Late' : room.status
         ])
       };
     });

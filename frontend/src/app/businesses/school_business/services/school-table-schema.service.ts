@@ -276,9 +276,9 @@ export const SCHOOL_TABLE_CATALOG: TableCatalogItem[] = [
     title: 'Teachers & Faculty Directory',
     portals: 'Owner, Principal',
     defaultHeaders: [
-      'Faculty Member', 'Gender', 'CNIC', 'Phone', 'Email', 'Address', 'Emergency Contact',
-      'Qualification', 'Previous Institute', 'Experience', 'Designation / Role', 'Subjects / Dept',
-      'Assigned Grade', 'In-Charge Class', 'Weekly Periods', 'Contract Type', 'Salary', 'Bank & IBAN', 'Status'
+      'Emp ID', 'Faculty Member', 'Gender', 'CNIC', 'Phone', 'Email', 'Address', 'Emergency Contact',
+      'Qualification', 'Previous Institute', 'Experience', 'Designation / Role', 'Subject & Dept',
+      'Assigned Grade', 'In-Charge Class', 'Weekly Periods', 'Contract Type', 'Monthly Salary', 'Bank & IBAN', 'Status'
     ]
   },
   {
@@ -764,6 +764,27 @@ export const SCHOOL_TABLE_CATALOG: TableCatalogItem[] = [
     title: 'Stock IN / OUT Movement Ledger',
     portals: 'Owner',
     defaultHeaders: ['Voucher Ref', 'Asset & Code', 'Direction', 'Qty & Stock Balance', 'Total Value', 'Handled By & Time']
+  },
+  {
+    tableId: 'owner_live_timetable_sync',
+    canonicalId: 'owner_live_timetable_sync',
+    title: 'Live Timetable Auto-Sync',
+    portals: 'Owner, Principal',
+    defaultHeaders: ['Period & Time', 'Class & Subject', 'Assigned / Substitute Host', 'Status']
+  },
+  {
+    tableId: 'attendance_role_access',
+    canonicalId: 'attendance_role_access',
+    title: 'Portal & Role Access Permissions',
+    portals: 'Owner, Principal',
+    defaultHeaders: ['Portal Role', 'Portal Access', 'Scan Students', 'Scan Teachers', 'Scan Staff', 'Scan Principal', 'Enroll Faces', 'Use Lite', 'Manual', 'Export']
+  },
+  {
+    tableId: 'compliance_dsar_ledger',
+    canonicalId: 'compliance_dsar_ledger',
+    title: 'Guardian Biometric Consent & GDPR DSAR Ledger',
+    portals: 'Owner',
+    defaultHeaders: ['Student', 'Class / Grade', 'Guardian', 'Biometric Consent']
   }
 ];
 

@@ -651,16 +651,6 @@
 
           @if (vm.transportViewMode === 'table') {
             <div class="rounded-[20px] scs-surface-3d overflow-hidden">
-              <div class="px-4 py-2.5 bg-white text-slate-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs font-bold border-b border-slate-200/70">
-                <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-                  <span class="truncate">School Bus Routes &amp; Transport Fleet</span>
-                  <span class="px-2 py-0.5 rounded-md bg-emerald-100/80 text-[10px] font-mono text-emerald-800 border border-emerald-200/70 whitespace-nowrap">{{ vm.filteredTransport.length }} Records</span>
-                </div>
-                <div class="text-[11px] text-slate-500">
-                  Swipe horizontally for all fields · Click row for quick Details
-                </div>
-              </div>
               <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
                 <table appSchoolTable="owner_transport" tableTitle="School Bus & Transport Fleet" [canAddRow]="true" addRowLabel="Add Bus Route" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
                   <thead class="bg-white text-slate-600 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
@@ -1236,8 +1226,9 @@
                 </div>
               </div>
 
-              <div class="overflow-x-auto custom-scrollbar rounded-[20px] scs-surface-3d">
-                <table appSchoolTable="owner_library_catalog" tableTitle="Library Book Catalog" [canAddRow]="true" addRowLabel="Catalog Book" class="w-full text-left border-collapse text-xs tabular-nums">
+              <div class="rounded-[20px] scs-surface-3d overflow-hidden">
+                <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
+                  <table appSchoolTable="owner_library_catalog" tableTitle="Library Book Catalog" [canAddRow]="true" addRowLabel="Catalog Book" class="w-full text-left border-collapse text-xs tabular-nums">
                   <thead class="bg-white text-slate-600 uppercase font-black tracking-wider text-[10px] border-b border-slate-200">
                     <tr>
                       <th class="px-4 py-3.5">ISBN</th>
@@ -1298,8 +1289,9 @@
                         </td>
                       </tr>
                     }
-                  </tbody>
-                </table>
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               <!-- Pagination Bar -->
@@ -1456,8 +1448,9 @@
               </div>
 
               <!-- Schedules Table -->
-              <div class="overflow-x-auto custom-scrollbar rounded-[20px] scs-surface-3d">
-                <table appSchoolTable="owner_exams" tableTitle="Examinations & Datesheets" [canAddRow]="true" addRowLabel="Schedule Exam" class="w-full text-left border-collapse text-xs tabular-nums">
+              <div class="rounded-[20px] scs-surface-3d overflow-hidden">
+                <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
+                  <table appSchoolTable="owner_exams" tableTitle="Examinations & Datesheets" [canAddRow]="true" addRowLabel="Schedule Exam" class="w-full text-left border-collapse text-xs tabular-nums">
                   <thead class="bg-white text-slate-700 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
                     <tr>
                       <th class="px-4 py-3.5">Exam Ref #</th>
@@ -1518,8 +1511,9 @@
                         </td>
                       </tr>
                     }
-                  </tbody>
-                </table>
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               <!-- Numbered Pagination Bar -->
@@ -3092,16 +3086,6 @@
 
           @if (vm.hostelViewMode === 'table') {
             <div class="rounded-[20px] scs-surface-3d overflow-hidden">
-              <div class="px-4 py-2.5 bg-white text-slate-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs font-bold border-b border-slate-200/70">
-                <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-                  <span class="truncate">Hostel &amp; Boarding Rooms</span>
-                  <span class="px-2 py-0.5 rounded-md bg-emerald-100/80 text-[10px] font-mono text-emerald-800 border border-emerald-200/70 whitespace-nowrap">{{ vm.hostelRooms.length }} Rooms</span>
-                </div>
-                <div class="text-[11px] text-slate-500">
-                  Swipe horizontally for all fields · Click row for quick Details
-                </div>
-              </div>
               <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
                 <table appSchoolTable="owner_hostel" tableTitle="Hostel & Boarding Rooms" [canAddRow]="true" addRowLabel="Add Hostel Room" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
                   <thead class="bg-white text-slate-600 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
@@ -3286,16 +3270,6 @@
 
           @if (vm.alumniViewMode === 'table') {
             <div class="rounded-[20px] scs-surface-3d overflow-hidden">
-              <div class="px-4 py-2.5 bg-white text-slate-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs font-bold border-b border-slate-200/70">
-                <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-                  <span class="truncate">Alumni &amp; Graduate Archive</span>
-                  <span class="px-2 py-0.5 rounded-md bg-emerald-100/80 text-[10px] font-mono text-emerald-800 border border-emerald-200/70 whitespace-nowrap">{{ vm.filteredAlumni.length }} Graduates</span>
-                </div>
-                <div class="text-[11px] text-slate-500">
-                  Swipe horizontally for all fields · Click row for quick Details
-                </div>
-              </div>
               <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
                 <table appSchoolTable="owner_alumni" tableTitle="Alumni & Graduate Archive" [canAddRow]="true" addRowLabel="Archive Graduate" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
                   <thead class="bg-white text-slate-600 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
@@ -3799,16 +3773,6 @@
 
           @if (vm.eventsViewMode === 'table') {
             <div class="rounded-[20px] scs-surface-3d overflow-hidden">
-              <div class="px-4 py-2.5 bg-white text-slate-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs font-bold border-b border-slate-200/70">
-                <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-                  <span class="truncate">Events &amp; Campus Calendar Register</span>
-                  <span class="px-2 py-0.5 rounded-md bg-emerald-100/80 text-[10px] font-mono text-emerald-800 border border-emerald-200/70 whitespace-nowrap">{{ vm.schoolEventsList.length }} Events</span>
-                </div>
-                <div class="text-[11px] text-slate-500">
-                  Swipe horizontally for all fields · Click row for quick Details
-                </div>
-              </div>
               <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
                 <table appSchoolTable="owner_events" tableTitle="Events & Campus Calendar" [canAddRow]="true" addRowLabel="Plan New Event" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
                   <thead class="bg-white text-slate-600 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
@@ -4232,50 +4196,52 @@
                 </button>
               </div>
 
-              <div class="overflow-x-auto bg-white rounded-2xl border border-slate-200">
-                <table class="w-full text-left text-xs">
-                  <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 font-black uppercase text-[10px]">
-                    <tr>
-                      <th class="px-4 py-3">Period &amp; Time</th>
-                      <th class="px-4 py-3">Class &amp; Subject</th>
-                      <th class="px-4 py-3">Assigned / Substitute Host</th>
-                      <th class="px-4 py-3">Status</th>
-                      <th class="px-4 py-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100">
-                    @for (room of vm.liveRooms; track room.id) {
+              <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
+                  <table appSchoolTable="owner_live_timetable_sync" tableTitle="Live Timetable Auto-Sync" class="w-full text-left text-xs">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 font-black uppercase text-[10px]">
                       <tr>
-                        <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">{{ room.startTime }} - {{ room.endTime }}<div class="text-[10px] text-slate-400">{{ room.roomCode }}</div></td>
-                        <td class="px-4 py-3">
-                          <div class="font-black text-slate-900">{{ room.targetGrade || room.targetRole }} {{ room.targetSection }} · {{ room.subject || room.title }}</div>
-                          <div class="text-[11px] text-slate-500">{{ room.title }}</div>
-                        </td>
-                        <td class="px-4 py-3 font-bold text-slate-800">
-                          {{ room.substituteTeacherName || room.hostName }}
-                          @if (room.substituteTeacherName) {
-                            <span class="ml-1 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 text-[10px] font-black">Sub Active</span>
-                          }
-                        </td>
-                        <td class="px-4 py-3">
-                          <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase"
-                            [class]="room.status === 'live' ? 'bg-emerald-50 text-emerald-700' : (vm.isLiveRoomLate(room.id) ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-700')">
-                            {{ vm.isLiveRoomLate(room.id) && room.status === 'scheduled' ? 'Late' : room.status }}
-                          </span>
-                        </td>
-                        <td class="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
-                          <button type="button" (click)="vm.openSubstitutePicker(room.id)" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold cursor-pointer">Assign Sub</button>
-                          @if (room.status === 'scheduled') {
-                            <button type="button" (click)="vm.startLiveRoomById(room.id)" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold cursor-pointer">Start</button>
-                          }
-                          @if (room.status === 'live') {
-                            <button type="button" (click)="vm.joinLiveRoomById(room.id, 'visible')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">Join</button>
-                          }
-                        </td>
+                        <th class="px-4 py-3">Period &amp; Time</th>
+                        <th class="px-4 py-3">Class &amp; Subject</th>
+                        <th class="px-4 py-3">Assigned / Substitute Host</th>
+                        <th class="px-4 py-3">Status</th>
+                        <th class="px-4 py-3 text-right">Actions</th>
                       </tr>
-                    }
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      @for (room of vm.liveRooms; track room.id) {
+                        <tr [attr.data-row-key]="room.id">
+                          <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">{{ room.startTime }} - {{ room.endTime }}<div class="text-[10px] text-slate-400">{{ room.roomCode }}</div></td>
+                          <td class="px-4 py-3">
+                            <div class="font-black text-slate-900">{{ room.targetGrade || room.targetRole }} {{ room.targetSection }} · {{ room.subject || room.title }}</div>
+                            <div class="text-[11px] text-slate-500">{{ room.title }}</div>
+                          </td>
+                          <td class="px-4 py-3 font-bold text-slate-800">
+                            {{ room.substituteTeacherName || room.hostName }}
+                            @if (room.substituteTeacherName) {
+                              <span class="ml-1 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 text-[10px] font-black">Sub Active</span>
+                            }
+                          </td>
+                          <td class="px-4 py-3">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase"
+                              [class]="room.status === 'live' ? 'bg-emerald-50 text-emerald-700' : (vm.isLiveRoomLate(room.id) ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-700')">
+                              {{ vm.isLiveRoomLate(room.id) && room.status === 'scheduled' ? 'Late' : room.status }}
+                            </span>
+                          </td>
+                          <td class="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                            <button type="button" (click)="vm.openSubstitutePicker(room.id)" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold cursor-pointer">Assign Sub</button>
+                            @if (room.status === 'scheduled') {
+                              <button type="button" (click)="vm.startLiveRoomById(room.id)" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold cursor-pointer">Start</button>
+                            }
+                            @if (room.status === 'live') {
+                              <button type="button" (click)="vm.joinLiveRoomById(room.id, 'visible')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">Join</button>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           }
@@ -5021,8 +4987,9 @@
               </div>
 
               <!-- Audit Trail Data Table -->
-              <div class="overflow-x-auto border border-slate-100 rounded-xl">
-                <table appSchoolTable="owner_audit_trail" tableTitle="System Audit Trail Log" class="w-full text-left text-xs">
+              <div class="border border-slate-100 rounded-xl overflow-hidden">
+                <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
+                  <table appSchoolTable="owner_audit_trail" tableTitle="System Audit Trail Log" class="w-full text-left text-xs">
                   <thead class="bg-white border-b border-slate-200 text-[10px] uppercase font-black text-slate-500 tracking-wider">
                     <tr>
                       <th class="p-3">Audit ID & Time</th>
@@ -5071,8 +5038,9 @@
                         </td>
                       </tr>
                     }
-                  </tbody>
-                </table>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           }
@@ -5112,8 +5080,9 @@
                 </div>
 
                 <!-- Reconciliation Records Table -->
-                <div class="overflow-x-auto border border-slate-100 rounded-xl mt-4">
-                  <table appSchoolTable="owner_audit_reconciliation" tableTitle="Cash & Bank Reconciliation" [canAddRow]="true" addRowLabel="New Reconciliation" class="w-full text-left text-xs">
+                <div class="border border-slate-100 rounded-xl mt-4 overflow-hidden">
+                  <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
+                    <table appSchoolTable="owner_audit_reconciliation" tableTitle="Cash & Bank Reconciliation" [canAddRow]="true" addRowLabel="New Reconciliation" class="w-full text-left text-xs">
                     <thead class="bg-white border-b border-slate-200 text-[10px] uppercase font-black text-slate-500 tracking-wider">
                       <tr>
                         <th class="p-3">Closing Date</th>
@@ -5162,8 +5131,9 @@
                           </td>
                         </tr>
                       }
-                    </tbody>
-                  </table>
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
             </div>

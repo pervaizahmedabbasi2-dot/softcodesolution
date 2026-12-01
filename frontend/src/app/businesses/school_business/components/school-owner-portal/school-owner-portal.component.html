@@ -2349,30 +2349,6 @@
               </button>
             </div>
 
-            @if (vm.studentSubTab === 'parents') {
-              <div class="flex items-center gap-2 flex-wrap">
-                <button (click)="vm.exportOwnerParentsCSV()" class="px-3.5 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-2xs">
-                  <lucide-icon [name]="'download'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>Export Parents CSV</span>
-                </button>
-                <button (click)="vm.openAddStudentModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-xs">
-                  <lucide-icon [name]="'user-plus'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>+ Enroll Family / Student</span>
-                </button>
-              </div>
-            }
-            @if (vm.studentSubTab === 'medical') {
-              <button (click)="vm.openAddMedicalModal()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-xs">
-                <lucide-icon [name]="'plus'" class="w-3.5 h-3.5"></lucide-icon>
-                <span>+ Record Health Entry</span>
-              </button>
-            }
-            @if (vm.studentSubTab === 'disciplinary') {
-              <button (click)="vm.openAddDisciplinaryModal()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-xs">
-                <lucide-icon [name]="'plus'" class="w-3.5 h-3.5"></lucide-icon>
-                <span>+ Log Incident</span>
-              </button>
-            }
           </div>
 
           <!-- SUBTAB 1: DIRECTORY -->
@@ -2447,34 +2423,44 @@
                   </button>
                 </div>
 
-                <!-- Download CSV Button -->
-                <button type="button" (click)="vm.downloadClassStudentsCSV()"
-                  class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
-                  title="Export currently selected class and student data as CSV file for record keeping">
-                  <lucide-icon [name]="'download'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>Download CSV</span>
-                </button>
+                @if (vm.studentViewMode === 'cards') {
+                  <!-- Statement & Print Button (Cards view; Table view uses unified smart toolbar below) -->
+                  <button type="button" (click)="vm.tableSchemaService.openStatementModal('owner_students_roster', 'Enrolled Student Body Directory')"
+                    class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+                    title="Open Statement & Print preview (A4 / 80mm & 58mm Rasheed / WhatsApp / QR)">
+                    <lucide-icon [name]="'printer'" class="w-3.5 h-3.5 text-emerald-300"></lucide-icon>
+                    <span>Statement &amp; Print</span>
+                  </button>
 
-                <!-- Quick PDF Export Buttons (Row-Wise Table vs Widget-Wise Cards) -->
-                <button type="button" (click)="vm.exportStudentsRowWisePdf()"
-                  class="px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
-                  title="Download Row & Column Table PDF including all custom fields">
-                  <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>Table PDF</span>
-                </button>
-                <button type="button" (click)="vm.exportStudentsWidgetCardsPdf()"
-                  class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
-                  title="Download Card / Widget-Wise PDF with full student details and custom fields">
-                  <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>Cards PDF</span>
-                </button>
+                  <!-- Download CSV Button -->
+                  <button type="button" (click)="vm.downloadClassStudentsCSV()"
+                    class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+                    title="Export currently selected class and student data as CSV file for record keeping">
+                    <lucide-icon [name]="'download'" class="w-3.5 h-3.5"></lucide-icon>
+                    <span>Download CSV</span>
+                  </button>
+
+                  <!-- Quick PDF Export Buttons (Row-Wise Table vs Widget-Wise Cards) -->
+                  <button type="button" (click)="vm.exportStudentsRowWisePdf()"
+                    class="px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+                    title="Download Row & Column Table PDF including all custom fields">
+                    <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5"></lucide-icon>
+                    <span>Table PDF</span>
+                  </button>
+                  <button type="button" (click)="vm.exportStudentsWidgetCardsPdf()"
+                    class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+                    title="Download Card / Widget-Wise PDF with full student details and custom fields">
+                    <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
+                    <span>Cards PDF</span>
+                  </button>
+                }
                 <button type="button" (click)="vm.printBulkStudentIdCards(vm.filteredStudents)"
                   class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
                   title="Print A4 Bulk CR80 Gate ID Card Sheet (Front & Back) for filtered students">
                   <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">badge</mat-icon>
                   <span>Bulk ID Cards</span>
                 </button>
-                @if (vm.isOwnerPortal) {
+                @if (vm.isOwnerPortal && vm.studentViewMode === 'cards') {
                   <button type="button" (click)="vm.openAddStudentModal()"
                     class="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
                     title="Enroll a new student into the directory">
@@ -2542,12 +2528,14 @@
                       </div>
 
                       <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
-                        <button type="button" (click)="vm.openStudentDossierModal(student)" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer">
-                          <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5"></lucide-icon>
-                          <span>Full Dossier</span>
+                        <button type="button" (click)="vm.openStudentSingleRecordSlip(student)" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer">
+                          <lucide-icon [name]="'printer'" class="w-3.5 h-3.5 text-emerald-300"></lucide-icon>
+                          <span>Print / Rasheed</span>
                         </button>
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1">
                           <button type="button" (click)="vm.openEditStudentModal(student)" title="Edit Student" class="p-1.5 rounded-lg bg-white border border-slate-200 text-indigo-600 cursor-pointer"><lucide-icon [name]="'pencil'" class="w-3.5 h-3.5"></lucide-icon></button>
+                          <button type="button" (click)="vm.openBranchTransferModal('student', student)" title="Transfer Branch / Wing" class="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 cursor-pointer"><mat-icon class="!text-[14px] !w-[14px] !h-[14px]">swap_horiz</mat-icon></button>
+                          <button type="button" (click)="vm.openFaceEnrollmentModal(student.id, 'Student')" title="Biometrics" class="p-1.5 rounded-lg bg-purple-50 text-purple-700 cursor-pointer"><lucide-icon [name]="'eye'" class="w-3.5 h-3.5"></lucide-icon></button>
                           <button type="button" (click)="vm.openIdCardModal(student)" title="ID Card" class="p-1.5 rounded-lg bg-sky-50 text-sky-700 cursor-pointer"><lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5"></lucide-icon></button>
                           <button type="button" (click)="vm.openFeeChallanVoucher(student)" title="Fee Challan" class="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 cursor-pointer"><lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon></button>
                           <button type="button" (click)="vm.deleteStudent(student)" title="Delete Student" class="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"><lucide-icon [name]="'trash-2'" class="w-3.5 h-3.5"></lucide-icon></button>
@@ -2566,19 +2554,9 @@
               <!-- Row & Column Table View (Works on Mobile & Desktop) -->
               @if (vm.studentViewMode === 'table') {
                 <div id="students-roster-table" class="rounded-[20px] scs-surface-3d overflow-hidden scroll-mt-24">
-                  <div class="px-4 py-2.5 bg-white text-slate-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs font-bold border-b border-slate-200/70">
-                    <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                      <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-                      <span class="truncate">Enrolled Student Body Directory</span>
-                      <span class="px-2 py-0.5 rounded-md bg-emerald-100/80 text-[10px] font-mono text-emerald-800 border border-emerald-200/70 whitespace-nowrap">{{ vm.filteredStudents.length }} Records</span>
-                    </div>
-                    <div class="text-[11px] text-slate-500">
-                      Swipe horizontally for all 27 fields · Click row for quick Dossier
-                    </div>
-                  </div>
 
                   <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
-                    <table appSchoolTable="owner_students_roster" tableTitle="Enrolled Student Body Directory" [canAddRow]="false" [disableRowDetails]="true" [hideToolbarExports]="true" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
+                    <table appSchoolTable="owner_students_roster" tableTitle="Enrolled Student Body Directory" [canAddRow]="true" addRowLabel="Enroll Student" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
                       <thead class="bg-white text-slate-700 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
                         <tr>
                           <th class="px-3.5 py-3.5 whitespace-nowrap">Roll #</th>
@@ -2613,7 +2591,7 @@
                       </thead>
                       <tbody class="divide-y divide-slate-100 font-medium bg-white text-slate-800">
                         @for (student of vm.getPaginatedItems(vm.filteredStudents, 'students'); track student.id) {
-                          <tr [attr.data-row-key]="student.id" (click)="vm.toggleStudentRow(student.id)" class="hover:bg-indigo-50/40 transition-colors duration-150 cursor-pointer"
+                          <tr [attr.data-row-key]="student.id" class="hover:bg-indigo-50/40 transition-colors duration-150"
                               [class.bg-emerald-50]="student.id === vm.newlyEnrolledStudentId">
                             <!-- 1. Roll # -->
                             <td class="px-3.5 py-3.5 font-mono whitespace-nowrap">
@@ -2728,125 +2706,6 @@
                               </div>
                             </td>
                           </tr>
-
-                          <!-- Row Expansion Feature: Detailed View pinned within viewport width -->
-                          @if (vm.isStudentExpanded(student.id)) {
-                            <tr class="bg-white transition-all">
-                              <td [attr.colspan]="vm.getTableColspan('owner_students_roster', 28)" class="p-0 bg-white">
-                                <div class="sticky left-0 w-[min(calc(100vw-2.5rem),60rem)] sm:w-[min(calc(100vw-4rem),64rem)] p-3 sm:p-5">
-                                  <div class="p-4 sm:p-6 rounded-2xl scs-surface-3d space-y-5">
-                                    <!-- Expanded Header -->
-                                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                                      <div class="flex items-center gap-3">
-                                        <img [src]="vm.safeAvatar(student.image, student.name)" [alt]="student.name" referrerpolicy="no-referrer" class="w-12 h-12 rounded-2xl object-cover shadow-xs">
-                                        <div>
-                                          <div class="flex items-center gap-2 flex-wrap">
-                                            <h4 class="text-sm font-black text-slate-950">{{ student.name }}</h4>
-                                            <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black uppercase">Roll #{{ student.rollNo }}</span>
-                                            <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-800 text-[10px] font-bold font-mono">{{ student.id }}</span>
-                                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold"
-                                              [class]="student.status === 'Present' ? 'bg-emerald-100 text-emerald-800' : (student.status === 'Late' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800')">
-                                              ● {{ student.status }} Today ({{ student.attendance }})
-                                            </span>
-                                          </div>
-                                          <p class="text-[11px] text-slate-500 mt-0.5">
-                                            Class: <span class="font-bold text-slate-800">{{ student.grade }} ({{ student.section }})</span> · Admission Date: <span class="font-semibold text-slate-800">{{ student.admissionDate }}</span>
-                                          </p>
-                                        </div>
-                                      </div>
-
-                                      <div class="flex items-center gap-2 self-end sm:self-center flex-wrap">
-                                        <button (click)="vm.openStudentDossierModal(student); $event.stopPropagation()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer">
-                                          <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5"></lucide-icon>
-                                          <span>Full Dossier</span>
-                                        </button>
-                                        <button (click)="vm.openIdCardModal(student); $event.stopPropagation()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
-                                          <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5 text-indigo-600"></lucide-icon>
-                                          <span>ID Card</span>
-                                        </button>
-                                        <button (click)="vm.openFeeChallanVoucher(student); $event.stopPropagation()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer">
-                                          <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
-                                          <span>Fee Challan</span>
-                                        </button>
-                                        <button (click)="vm.toggleStudentRow(student.id); $event.stopPropagation()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer" title="Collapse row">
-                                          <lucide-icon [name]="'x'" class="w-4 h-4"></lucide-icon>
-                                        </button>
-                                      </div>
-                                    </div>
-
-                                    <!-- Borderless 3-Column Student & Parent Particulars inside the Single Card -->
-                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
-                                      <div class="space-y-1.5">
-                                        <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600 block">Candidate &amp; Intake</span>
-                                        <div class="flex justify-between"><span class="text-slate-500 font-bold">Form-B / CNIC:</span><span class="font-mono text-slate-900 font-black">{{ student.studentBForm || 'Pending' }}</span></div>
-                                        <div class="flex justify-between"><span class="text-slate-500 font-bold">Blood Group:</span><span class="font-black text-rose-700">{{ student.bloodGroup || 'B+' }}</span></div>
-                                        <div class="flex justify-between"><span class="text-slate-500 font-bold">Gender &amp; DOB:</span><span class="font-bold text-slate-800">{{ student.gender || 'Male' }}, {{ student.dob || '2010-01-01' }}</span></div>
-                                        <div class="flex justify-between"><span class="text-slate-500 font-bold">Entrance Score:</span><span class="font-mono font-black text-emerald-700">{{ student.score || 'Admitted' }}</span></div>
-                                      </div>
-
-                                      <div class="space-y-1.5">
-                                        <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600 block">Parent &amp; Guardian Details</span>
-                                        <div class="flex justify-between"><span class="text-slate-500 font-bold">Father / Guardian:</span><span class="font-black text-slate-900">{{ student.guardian }} ({{ student.guardianRelation || 'Father' }})</span></div>
-                                        <div class="flex justify-between"><span class="text-slate-500 font-bold">Father's CNIC:</span><span class="font-mono text-slate-800 font-bold">{{ student.guardianCnic || 'On file' }}</span></div>
-                                        <div class="flex justify-between"><span class="text-slate-500 font-bold">Occupation:</span><span class="font-bold text-slate-800 truncate max-w-[140px]">{{ student.guardianOccupation || 'Professional' }}</span></div>
-                                        <div class="flex justify-between"><span class="text-slate-500 font-bold">Email:</span><span class="font-medium text-slate-700 truncate max-w-[140px]">{{ student.guardianEmail || 'guardian@campus.edu' }}</span></div>
-                                      </div>
-
-                                      <div class="space-y-1.5">
-                                        <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600 block">Contact &amp; Medical Record</span>
-                                        <div class="flex justify-between">
-                                          <span class="text-slate-500 font-bold">Primary Phone:</span>
-                                          <a [href]="'tel:' + student.guardianPhone" (click)="$event.stopPropagation()" class="font-mono font-black text-indigo-600 hover:underline">{{ student.guardianPhone }}</a>
-                                        </div>
-                                        <div class="flex justify-between"><span class="text-slate-500 font-bold">Emergency:</span><span class="font-mono font-bold text-slate-800">{{ student.emergencyContact || student.guardianPhone }}</span></div>
-                                        <div class="flex justify-between"><span class="text-slate-500 font-bold">Address:</span><span class="font-medium text-slate-800 truncate max-w-[150px]">{{ student.address || 'Campus Zone' }}</span></div>
-                                        <div class="flex justify-between"><span class="text-slate-500 font-bold">Medical Notes:</span><span class="font-medium text-slate-800 truncate max-w-[150px]">{{ student.medicalConditions || 'Normal health' }}</span></div>
-                                      </div>
-                                    </div>
-
-                                    <!-- Additional Custom Fields from Admission / Student Form -->
-                                    @if (vm.getStudentCardCustomFields(student).length > 0) {
-                                      <div class="pt-2 border-t border-slate-200/70">
-                                        <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600 block mb-2">Additional Enrollment Particulars</span>
-                                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-1.5 text-xs">
-                                          @for (cf of vm.getStudentCardCustomFields(student); track cf.id) {
-                                            <div class="flex justify-between gap-2">
-                                              <span class="text-slate-500 font-bold truncate">{{ cf.label }}:</span>
-                                              <span class="font-black text-slate-900 truncate">{{ cf.value }}</span>
-                                            </div>
-                                          }
-                                        </div>
-                                      </div>
-                                    }
-
-                                    <!-- Single Unified Fee & Attendance Highlight Strip -->
-                                    <div class="rounded-xl p-3.5 bg-white border border-slate-200/80 flex flex-wrap items-center justify-between gap-4 text-xs">
-                                      <div class="flex items-center gap-4 flex-wrap">
-                                        <div>
-                                          <span class="text-[10px] font-black uppercase text-slate-500 block">Attendance Rate</span>
-                                          <span class="font-black text-slate-950">{{ student.status }} ({{ student.attendance }})</span>
-                                        </div>
-                                        <div>
-                                          <span class="text-[10px] font-black uppercase text-slate-500 block">Fee Ledger Status</span>
-                                          <span class="font-black" [class]="student.feeStatus === 'Paid' ? 'text-emerald-700' : (student.feeStatus === 'Pending' ? 'text-amber-700' : 'text-rose-700')">{{ student.feeStatus }}</span>
-                                        </div>
-                                      </div>
-                                      <div class="flex items-center gap-5">
-                                        <div class="text-right">
-                                          <span class="text-[10px] font-black uppercase text-slate-500 block">Monthly Tuition Fee</span>
-                                          <span class="font-mono font-black text-sm text-indigo-950">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(student.feeAmount) }}</span>
-                                        </div>
-                                        <div class="text-right">
-                                          <span class="text-[10px] font-black uppercase text-rose-700 block">{{ vm.regionTerms.balanceDueLabel }}</span>
-                                          <span class="font-mono font-black text-sm text-rose-700">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(student.dueBakaya || (student.feeStatus === 'Paid' ? 0 : student.feeAmount)) }}</span>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                              </td>
-                            </tr>
-                          }
                         }
 
                         @if (vm.filteredStudents.length === 0) {
@@ -3502,8 +3361,9 @@
               </div>
             </div>
 
-            <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl">
-              <table appSchoolTable="owner_portal_users" tableTitle="Portal User Accounts & Credentials" [canAddRow]="true" addRowLabel="Add User Account" class="w-max min-w-full text-left border-collapse text-xs">
+            <div class="border border-slate-200 rounded-xl overflow-hidden">
+              <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
+                <table appSchoolTable="owner_portal_users" tableTitle="Portal User Accounts & Credentials" [canAddRow]="true" addRowLabel="Add User Account" class="w-max min-w-full text-left border-collapse text-xs">
                 <thead class="bg-white text-slate-600 uppercase font-black text-[10px] border-b border-slate-200">
                   <tr>
                     <th class="px-4 py-3">User ID</th>
@@ -3585,8 +3445,9 @@
                       </td>
                     </tr>
                   }
-                </tbody>
-              </table>
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             <!-- Pagination Bar -->
@@ -3724,60 +3585,26 @@
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
-              @if (vm.teacherSubTab === 'all_staff') {
-                <button (click)="vm.exportAllPersonnelCSV()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-2xs">
-                  <lucide-icon [name]="'download'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>Export All Staff CSV</span>
-                </button>
-                <button (click)="vm.openAddExecutiveStaffModal('principal')" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-xs">
-                  <lucide-icon [name]="'plus'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>+ Add Principal / Staff</span>
-                </button>
-              }
               @if (vm.teacherSubTab === 'principals') {
                 <button (click)="vm.switchPortal('principal')" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs cursor-pointer">
                   Open Principal Portal
-                </button>
-                <button (click)="vm.openAddExecutiveStaffModal('principal')" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-xs">
-                  <lucide-icon [name]="'plus'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>+ Add Principal</span>
                 </button>
               }
               @if (vm.teacherSubTab === 'accountants') {
                 <button (click)="vm.switchPortal('accountant')" class="px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-bold text-xs cursor-pointer">
                   Open Accountant Desk
                 </button>
-                <button (click)="vm.openAddExecutiveStaffModal('accountant')" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-xs">
-                  <lucide-icon [name]="'plus'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>+ Add Accountant / Fee Clerk</span>
-                </button>
               }
-              @if (vm.teacherSubTab === 'directory') {
+              @if (vm.teacherSubTab === 'directory' && vm.facultyViewMode === 'cards') {
                 <button (click)="vm.openAddTeacherModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-xs">
                   <lucide-icon [name]="'plus'" class="w-3.5 h-3.5"></lucide-icon>
                   <span>+ Add Faculty Member</span>
-                </button>
-              }
-              @if (vm.teacherSubTab === 'support_staff') {
-                <button (click)="vm.openAddExecutiveStaffModal('support_staff')" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-xs">
-                  <lucide-icon [name]="'plus'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>+ Add Support Staff</span>
                 </button>
               }
               @if (vm.teacherSubTab === 'payroll') {
                 <button (click)="vm.exportBankSalaryAdviceCSV('October 2026')" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs flex items-center gap-2 transition-all cursor-pointer shadow-2xs">
                   <lucide-icon [name]="'download'" class="w-3.5 h-3.5"></lucide-icon>
                   <span>Export Bank Salary Advice (CSV)</span>
-                </button>
-                <button (click)="vm.openAddStaffPayrollModal()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-xs">
-                  <lucide-icon [name]="'plus'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>+ Disburse Monthly Salary</span>
-                </button>
-              }
-              @if (vm.teacherSubTab === 'leaves') {
-                <button (click)="vm.openApplyStaffLeaveModal()" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-xs">
-                  <lucide-icon [name]="'plus'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>+ Apply Staff Leave</span>
                 </button>
               }
             </div>
@@ -3832,7 +3659,7 @@
                   </div>
                 </div>
                 <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
-                  <table appSchoolTable="owner_all_personnel" tableTitle="Complete Campus Personnel Directory" [canAddRow]="true" addRowLabel="Add Staff" [disableRowDetails]="true" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
+                  <table appSchoolTable="owner_all_personnel" tableTitle="Complete Campus Personnel Directory" [canAddRow]="true" addRowLabel="Add Staff" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
                     <thead class="bg-white text-slate-700 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
                       <tr>
                         <th class="px-4 py-3.5">Emp Code</th>
@@ -3843,13 +3670,13 @@
                         <th class="px-4 py-3.5">CNIC No</th>
                         <th class="px-4 py-3.5">Shift / Load</th>
                         <th class="px-4 py-3.5">Monthly Salary</th>
-                        <th class="px-4 py-3.5">Today Status (Click to Toggle)</th>
+                        <th class="px-4 py-3.5">Today Status</th>
                         <th class="px-4 py-3.5 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 font-medium">
                       @for (p of vm.getPaginatedItems(vm.filteredAllCampusPersonnel, 'teachers'); track p.uid) {
-                        <tr [attr.data-row-key]="p.uid" (click)="vm.openStaffDossierModal(p, 'all_staff')" class="hover:bg-slate-50/70 transition-colors cursor-pointer">
+                        <tr [attr.data-row-key]="p.uid" class="hover:bg-slate-50/70 transition-colors">
                           <td class="px-4 py-3 font-mono font-bold text-slate-600">{{ p.empCode }}</td>
                           <td class="px-4 py-3">
                             <div class="font-black text-slate-900">{{ p.name }}</div>
@@ -3873,11 +3700,10 @@
                           <td class="px-4 py-3 text-slate-700 font-semibold">{{ p.shift }}</td>
                           <td class="px-4 py-3 font-mono font-black text-emerald-700">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(p.monthlySalary) }}</td>
                           <td class="px-4 py-3">
-                            <button type="button" (click)="vm.toggleExecutiveAttendanceStatus(p.rawRef, p.sourceKind); $event.stopPropagation()"
-                              class="px-2.5 py-0.5 rounded-full text-[10px] font-black cursor-pointer transition-all hover:opacity-85"
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black inline-block"
                               [class]="p.isActivePresent ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'">
                               {{ p.attendanceStatus }}
-                            </button>
+                            </span>
                           </td>
                           <td class="px-4 py-3 text-right">
                             <div class="flex items-center justify-end gap-1.5" (click)="$event.stopPropagation()">
@@ -3886,26 +3712,35 @@
                                 <lucide-icon [name]="'qr-code'" class="w-3 h-3"></lucide-icon>
                                 <span>ID Card</span>
                               </button>
+                              <button type="button" (click)="vm.toggleExecutiveAttendanceStatus(p.rawRef, p.sourceKind)" title="Toggle Duty Status"
+                                class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10px] cursor-pointer inline-flex items-center gap-1">
+                                <lucide-icon [name]="'user-check'" class="w-3 h-3"></lucide-icon>
+                                <span>Status</span>
+                              </button>
+                              <button type="button" (click)="vm.openBranchTransferModal(p.sourceKind, p.rawRef)" title="Transfer Branch / Wing"
+                                class="p-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 cursor-pointer">
+                                <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">swap_horiz</mat-icon>
+                              </button>
                               @if (p.sourceKind === 'principal') {
                                 <button type="button" (click)="vm.switchPortal('principal', p.rawRef?.id || p.uid)" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10px] cursor-pointer">Portal</button>
-                                <button type="button" (click)="vm.openEditExecutiveStaffModal(p.rawRef, 'principal')" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
+                                <button type="button" (click)="vm.openEditExecutiveStaffModal(p.rawRef, 'principal')" title="Edit" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
                                   <lucide-icon [name]="'pencil'" class="w-3.5 h-3.5"></lucide-icon>
                                 </button>
                               }
                               @if (p.sourceKind === 'accountant') {
                                 <button type="button" (click)="vm.switchPortal('accountant', p.rawRef?.portalUserId || p.rawRef?.id || p.uid)" class="px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold text-[10px] cursor-pointer">Desk</button>
-                                <button type="button" (click)="vm.openEditExecutiveStaffModal(p.rawRef, 'accountant')" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
+                                <button type="button" (click)="vm.openEditExecutiveStaffModal(p.rawRef, 'accountant')" title="Edit" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
                                   <lucide-icon [name]="'pencil'" class="w-3.5 h-3.5"></lucide-icon>
                                 </button>
                               }
                               @if (p.sourceKind === 'teacher') {
                                 <button type="button" (click)="vm.switchPortal('teacher', p.rawRef.id)" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold text-[10px] cursor-pointer">Portal</button>
-                                <button type="button" (click)="vm.openEditTeacherModal(p.rawRef)" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
+                                <button type="button" (click)="vm.openEditTeacherModal(p.rawRef)" title="Edit" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
                                   <lucide-icon [name]="'pencil'" class="w-3.5 h-3.5"></lucide-icon>
                                 </button>
                               }
                               @if (p.sourceKind === 'support_staff') {
-                                <button type="button" (click)="vm.openEditExecutiveStaffModal(p.rawRef, 'support_staff')" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
+                                <button type="button" (click)="vm.openEditExecutiveStaffModal(p.rawRef, 'support_staff')" title="Edit" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
                                   <lucide-icon [name]="'pencil'" class="w-3.5 h-3.5"></lucide-icon>
                                 </button>
                               }
@@ -3973,7 +3808,7 @@
                   </div>
                 </div>
                 <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
-                  <table appSchoolTable="owner_principals_directory" tableTitle="Principals Executive Directory" [canAddRow]="true" addRowLabel="Add Principal" [disableRowDetails]="true" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
+                  <table appSchoolTable="owner_principals_directory" tableTitle="Principals Executive Directory" [canAddRow]="true" addRowLabel="Add Principal" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
                     <thead class="bg-white text-slate-700 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
                       <tr>
                         <th class="px-4 py-3.5">Emp Code</th>
@@ -3990,7 +3825,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100 font-medium">
                       @for (pr of vm.getPaginatedItems(vm.filteredOwnerPrincipals, 'teachers'); track pr.id) {
-                        <tr [attr.data-row-key]="pr.id" (click)="vm.openStaffDossierModal(pr, 'principal')" class="hover:bg-slate-50/70 transition-colors cursor-pointer">
+                        <tr [attr.data-row-key]="pr.id" class="hover:bg-slate-50/70 transition-colors">
                           <td class="px-4 py-3 font-mono font-bold text-slate-600">{{ pr.empCode }}</td>
                           <td class="px-4 py-3">
                             <p class="font-black text-slate-900">{{ pr.name }}</p>
@@ -4013,11 +3848,10 @@
                           <td class="px-4 py-3 font-mono font-black text-indigo-700">{{ pr.pin || '9900' }}</td>
                           <td class="px-4 py-3 font-mono font-black text-emerald-700">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(pr.monthlySalary) }}</td>
                           <td class="px-4 py-3">
-                            <button type="button" (click)="vm.toggleExecutiveAttendanceStatus(pr, 'principal'); $event.stopPropagation()"
-                              class="px-2.5 py-0.5 rounded-full text-[10px] font-black cursor-pointer"
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black inline-block"
                               [class]="(pr.attendanceStatus || 'Present') === 'Present' || pr.attendanceStatus === 'Late' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'">
                               {{ pr.attendanceStatus || 'Present' }}
-                            </button>
+                            </span>
                           </td>
                           <td class="px-4 py-3 text-right">
                             <div class="flex items-center justify-end gap-1.5" (click)="$event.stopPropagation()">
@@ -4026,13 +3860,22 @@
                                 <lucide-icon [name]="'qr-code'" class="w-3 h-3"></lucide-icon>
                                 <span>ID Card</span>
                               </button>
+                              <button type="button" (click)="vm.toggleExecutiveAttendanceStatus(pr, 'principal')" title="Toggle Duty Status"
+                                class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10px] cursor-pointer inline-flex items-center gap-1">
+                                <lucide-icon [name]="'user-check'" class="w-3 h-3"></lucide-icon>
+                                <span>Status</span>
+                              </button>
+                              <button type="button" (click)="vm.openBranchTransferModal('principal', pr)" title="Transfer Branch / Wing"
+                                class="p-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 cursor-pointer">
+                                <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">swap_horiz</mat-icon>
+                              </button>
                               <button type="button" (click)="vm.switchPortal('principal', pr.id)" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10px] cursor-pointer">
                                 Principal Portal
                               </button>
-                              <button type="button" (click)="vm.openEditExecutiveStaffModal(pr, 'principal')" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
+                              <button type="button" (click)="vm.openEditExecutiveStaffModal(pr, 'principal')" title="Edit Principal" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
                                 <lucide-icon [name]="'pencil'" class="w-3.5 h-3.5"></lucide-icon>
                               </button>
-                              <button type="button" (click)="vm.deleteExecutiveStaffRecord(pr, 'principal')" class="p-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer">
+                              <button type="button" (click)="vm.deleteExecutiveStaffRecord(pr, 'principal')" title="Delete Principal" class="p-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer">
                                 <lucide-icon [name]="'trash-2'" class="w-3.5 h-3.5"></lucide-icon>
                               </button>
                             </div>
@@ -4099,7 +3942,7 @@
                   </div>
                 </div>
                 <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
-                  <table appSchoolTable="owner_accountants_directory" tableTitle="Accountants & Fee Clerks Directory" [canAddRow]="true" addRowLabel="Add Accountant" [disableRowDetails]="true" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
+                  <table appSchoolTable="owner_accountants_directory" tableTitle="Accountants & Fee Clerks Directory" [canAddRow]="true" addRowLabel="Add Accountant" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
                     <thead class="bg-white text-slate-700 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
                       <tr>
                         <th class="px-4 py-3.5">Emp Code</th>
@@ -4116,7 +3959,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100 font-medium">
                       @for (acc of vm.getPaginatedItems(vm.filteredOwnerAccountants, 'teachers'); track acc.id) {
-                        <tr [attr.data-row-key]="acc.id" (click)="vm.openStaffDossierModal(acc, 'accountant')" class="hover:bg-slate-50/70 transition-colors cursor-pointer">
+                        <tr [attr.data-row-key]="acc.id" class="hover:bg-slate-50/70 transition-colors">
                           <td class="px-4 py-3 font-mono font-bold text-slate-600">{{ acc.empCode }}</td>
                           <td class="px-4 py-3">
                             <p class="font-black text-slate-900">{{ acc.name }}</p>
@@ -4139,11 +3982,10 @@
                           <td class="px-4 py-3 font-mono font-black text-indigo-700">{{ acc.pin }}</td>
                           <td class="px-4 py-3 font-mono font-black text-emerald-700">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(acc.monthlySalary) }}</td>
                           <td class="px-4 py-3">
-                            <button type="button" (click)="vm.toggleExecutiveAttendanceStatus(acc, 'accountant'); $event.stopPropagation()"
-                              class="px-2.5 py-0.5 rounded-full text-[10px] font-black cursor-pointer"
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black inline-block"
                               [class]="acc.attendanceStatus === 'Present' || acc.attendanceStatus === 'Late' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'">
                               {{ acc.attendanceStatus }}
-                            </button>
+                            </span>
                           </td>
                           <td class="px-4 py-3 text-right">
                             <div class="flex items-center justify-end gap-1.5" (click)="$event.stopPropagation()">
@@ -4152,13 +3994,22 @@
                                 <lucide-icon [name]="'qr-code'" class="w-3 h-3"></lucide-icon>
                                 <span>ID Card</span>
                               </button>
+                              <button type="button" (click)="vm.toggleExecutiveAttendanceStatus(acc, 'accountant')" title="Toggle Desk Status"
+                                class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10px] cursor-pointer inline-flex items-center gap-1">
+                                <lucide-icon [name]="'user-check'" class="w-3 h-3"></lucide-icon>
+                                <span>Status</span>
+                              </button>
+                              <button type="button" (click)="vm.openBranchTransferModal('accountant', acc)" title="Transfer Branch / Wing"
+                                class="p-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 cursor-pointer">
+                                <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">swap_horiz</mat-icon>
+                              </button>
                               <button type="button" (click)="vm.switchPortal('accountant', acc.portalUserId || acc.id)" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold text-[10px] cursor-pointer">
                                 Accountant Desk
                               </button>
-                              <button type="button" (click)="vm.openEditExecutiveStaffModal(acc, 'accountant')" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
+                              <button type="button" (click)="vm.openEditExecutiveStaffModal(acc, 'accountant')" title="Edit Accountant" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
                                 <lucide-icon [name]="'pencil'" class="w-3.5 h-3.5"></lucide-icon>
                               </button>
-                              <button type="button" (click)="vm.deleteExecutiveStaffRecord(acc, 'accountant')" class="p-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer">
+                              <button type="button" (click)="vm.deleteExecutiveStaffRecord(acc, 'accountant')" title="Delete Accountant" class="p-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer">
                                 <lucide-icon [name]="'trash-2'" class="w-3.5 h-3.5"></lucide-icon>
                               </button>
                             </div>
@@ -4206,7 +4057,7 @@
                   </div>
                 </div>
                 <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
-                  <table appSchoolTable="owner_support_staff_directory" tableTitle="Campus Support & Admin Staff" [canAddRow]="true" addRowLabel="Add Staff Member" [disableRowDetails]="true" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
+                  <table appSchoolTable="owner_support_staff_directory" tableTitle="Campus Support & Admin Staff" [canAddRow]="true" addRowLabel="Add Staff Member" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
                     <thead class="bg-white text-slate-700 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
                       <tr>
                         <th class="px-4 py-3.5">Emp Code</th>
@@ -4222,7 +4073,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100 font-medium">
                       @for (sf of vm.getPaginatedItems(vm.filteredOwnerSupportStaff, 'teachers'); track sf.id) {
-                        <tr [attr.data-row-key]="sf.id" (click)="vm.openStaffDossierModal(sf, 'support_staff')" class="hover:bg-slate-50/70 transition-colors cursor-pointer">
+                        <tr [attr.data-row-key]="sf.id" class="hover:bg-slate-50/70 transition-colors">
                           <td class="px-4 py-3 font-mono font-bold text-slate-600">{{ sf.empCode }}</td>
                           <td class="px-4 py-3">
                             <p class="font-black text-slate-900">{{ sf.name }}</p>
@@ -4240,11 +4091,10 @@
                           <td class="px-4 py-3 text-slate-700 font-semibold">{{ sf.shift }}</td>
                           <td class="px-4 py-3 font-mono font-black text-emerald-700">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(sf.monthlySalary) }}</td>
                           <td class="px-4 py-3">
-                            <button type="button" (click)="vm.toggleExecutiveAttendanceStatus(sf, 'support_staff'); $event.stopPropagation()"
-                              class="px-2.5 py-0.5 rounded-full text-[10px] font-black cursor-pointer"
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black inline-block"
                               [class]="(sf.attendanceStatus || 'Present') === 'Present' || sf.attendanceStatus === 'Late' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'">
                               {{ sf.attendanceStatus || 'Present' }}
-                            </button>
+                            </span>
                           </td>
                           <td class="px-4 py-3 text-right">
                             <div class="flex items-center justify-end gap-1.5" (click)="$event.stopPropagation()">
@@ -4253,10 +4103,19 @@
                                 <lucide-icon [name]="'qr-code'" class="w-3 h-3"></lucide-icon>
                                 <span>ID Card</span>
                               </button>
-                              <button type="button" (click)="vm.openEditExecutiveStaffModal(sf, 'support_staff')" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
+                              <button type="button" (click)="vm.toggleExecutiveAttendanceStatus(sf, 'support_staff')" title="Toggle Today Status"
+                                class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10px] cursor-pointer inline-flex items-center gap-1">
+                                <lucide-icon [name]="'user-check'" class="w-3 h-3"></lucide-icon>
+                                <span>Status</span>
+                              </button>
+                              <button type="button" (click)="vm.openBranchTransferModal('support_staff', sf)" title="Transfer Branch / Wing"
+                                class="p-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 cursor-pointer">
+                                <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">swap_horiz</mat-icon>
+                              </button>
+                              <button type="button" (click)="vm.openEditExecutiveStaffModal(sf, 'support_staff')" title="Edit Staff" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
                                 <lucide-icon [name]="'pencil'" class="w-3.5 h-3.5"></lucide-icon>
                               </button>
-                              <button type="button" (click)="vm.deleteExecutiveStaffRecord(sf, 'support_staff')" class="p-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer">
+                              <button type="button" (click)="vm.deleteExecutiveStaffRecord(sf, 'support_staff')" title="Delete Staff" class="p-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer">
                                 <lucide-icon [name]="'trash-2'" class="w-3.5 h-3.5"></lucide-icon>
                               </button>
                             </div>
@@ -4341,12 +4200,18 @@
                           <lucide-icon [name]="'qr-code'" class="w-3 h-3"></lucide-icon>
                           <span>ID Card</span>
                         </button>
-                        <button type="button" (click)="vm.openStaffDossierModal(t, 'teacher')" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-black text-[10px] hover:bg-indigo-100 cursor-pointer inline-flex items-center gap-1">
-                          <lucide-icon [name]="'file-text'" class="w-3 h-3"></lucide-icon>
-                          <span>Dossier</span>
+                        <button type="button" (click)="vm.openStaffSingleRecordSlip(t, 'teacher')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-black text-[10px] hover:bg-slate-800 cursor-pointer inline-flex items-center gap-1">
+                          <lucide-icon [name]="'printer'" class="w-3 h-3 text-emerald-300"></lucide-icon>
+                          <span>Print Slip</span>
+                        </button>
+                        <button type="button" (click)="vm.toggleExecutiveAttendanceStatus(t, 'teacher')" class="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 font-bold text-[10px] hover:bg-amber-100 cursor-pointer">
+                          Status
+                        </button>
+                        <button type="button" (click)="vm.openBranchTransferModal('teacher', t)" title="Transfer Branch / Wing" class="p-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer">
+                          <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">swap_horiz</mat-icon>
                         </button>
                         <button (click)="vm.switchPortal('teacher', t.id)" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-[10px] hover:bg-emerald-100 cursor-pointer">
-                          Open Portal View
+                          Portal
                         </button>
                         <button (click)="vm.openEditTeacherModal(t)" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
                           <lucide-icon [name]="'pencil'" class="w-3.5 h-3.5"></lucide-icon>
@@ -4368,18 +4233,8 @@
               <!-- VIEW MODE 2: COMPREHENSIVE FACULTY TABLE -->
               @if (vm.facultyViewMode === 'table') {
                 <div class="rounded-[20px] scs-surface-3d overflow-hidden">
-                  <div class="px-4 py-2.5 bg-white text-slate-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs font-bold border-b border-slate-200/70">
-                    <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                      <span class="w-2.5 h-2.5 rounded-full bg-teal-500 shrink-0"></span>
-                      <span class="truncate">Faculty &amp; Teaching Staff Directory</span>
-                      <span class="px-2 py-0.5 rounded-md bg-emerald-100/80 text-[10px] font-mono text-emerald-800 border border-emerald-200/70 whitespace-nowrap">{{ vm.filteredTeachers.length }} Records</span>
-                    </div>
-                    <div class="text-[11px] text-slate-500">
-                      Swipe horizontally for all fields · Click any row for Executive Staff Record
-                    </div>
-                  </div>
                   <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
-                    <table appSchoolTable="owner_teachers_faculty" tableTitle="Faculty Directory" [canAddRow]="true" addRowLabel="Add Faculty" [disableRowDetails]="true" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
+                    <table appSchoolTable="owner_teachers_faculty" tableTitle="Faculty Directory" [canAddRow]="true" addRowLabel="Add Faculty" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
                     <thead class="bg-white text-slate-700 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
                       <tr>
                         <th class="px-4 py-3.5">Emp ID</th>
@@ -4407,7 +4262,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100 font-medium">
                       @for (t of vm.getPaginatedItems(vm.filteredTeachers, 'teachers'); track t.id) {
-                        <tr [attr.data-row-key]="t.id" (click)="vm.openStaffDossierModal(t, 'teacher')" [class]="t.id === vm.newlyAddedTeacherId ? 'bg-emerald-50/90 ring-2 ring-emerald-400/60 shadow-sm transition-all cursor-pointer' : 'hover:bg-slate-50/70 transition-colors cursor-pointer'">
+                        <tr [attr.data-row-key]="t.id" [class]="t.id === vm.newlyAddedTeacherId ? 'bg-emerald-50/90 ring-2 ring-emerald-400/60 shadow-sm transition-all' : 'hover:bg-slate-50/70 transition-colors'">
                           <td class="px-4 py-3 font-mono font-bold text-slate-500">{{ t.empCode || t.id }}</td>
                           <td class="px-4 py-3">
                             <div class="flex items-center gap-2.5">
@@ -4463,7 +4318,16 @@
                                 <lucide-icon [name]="'qr-code'" class="w-3 h-3"></lucide-icon>
                                 <span>ID Card</span>
                               </button>
-                              <button (click)="vm.switchPortal('teacher', t.id)" title="Simulate Teacher Portal" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[10px] cursor-pointer">
+                              <button type="button" (click)="vm.toggleExecutiveAttendanceStatus(t, 'teacher')" title="Toggle Active / Leave Status"
+                                class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10px] cursor-pointer inline-flex items-center gap-1">
+                                <lucide-icon [name]="'user-check'" class="w-3 h-3"></lucide-icon>
+                                <span>Status</span>
+                              </button>
+                              <button type="button" (click)="vm.openBranchTransferModal('teacher', t)" title="Transfer Branch / Wing"
+                                class="p-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 cursor-pointer">
+                                <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">swap_horiz</mat-icon>
+                              </button>
+                              <button (click)="vm.switchPortal('teacher', t.id)" title="Open Teacher Portal" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[10px] cursor-pointer">
                                 Portal
                               </button>
                               <button (click)="vm.openEditTeacherModal(t)" title="Edit Faculty" class="p-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer">
@@ -4555,8 +4419,9 @@
               </div>
 
               <!-- Payroll Table -->
-              <div class="overflow-x-auto custom-scrollbar rounded-[20px] scs-surface-3d">
-                <table appSchoolTable="owner_payroll" tableTitle="Staff Payroll Register" [canAddRow]="true" addRowLabel="Disburse Salary" class="w-full text-left border-collapse text-xs tabular-nums">
+              <div class="rounded-[20px] scs-surface-3d overflow-hidden">
+                <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
+                  <table appSchoolTable="owner_payroll" tableTitle="Staff Payroll Register" [canAddRow]="true" addRowLabel="Disburse Salary" class="w-full text-left border-collapse text-xs tabular-nums">
                   <thead class="bg-white text-slate-700 uppercase font-black tracking-wider text-[10px] border-b border-slate-200/80 select-none">
                     <tr>
                       <th class="px-4 py-3.5">Staff &amp; Role</th>
@@ -4621,8 +4486,9 @@
                         </td>
                       </tr>
                     }
-                  </tbody>
-                </table>
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               <!-- Pagination Bar -->
@@ -4691,8 +4557,9 @@
               </div>
 
               <!-- Staff Leaves Table -->
-              <div class="overflow-x-auto custom-scrollbar rounded-[20px] scs-surface-3d">
-                <table appSchoolTable="owner_staff_leaves" tableTitle="Staff Leave Applications" [canAddRow]="true" addRowLabel="Apply Staff Leave" class="w-full text-left border-collapse text-xs tabular-nums">
+              <div class="rounded-[20px] scs-surface-3d overflow-hidden">
+                <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
+                  <table appSchoolTable="owner_staff_leaves" tableTitle="Staff Leave Applications" [canAddRow]="true" addRowLabel="Apply Staff Leave" class="w-full text-left border-collapse text-xs tabular-nums">
                   <thead class="bg-white text-slate-700 uppercase font-black tracking-wider text-[10px] border-b border-slate-200/80 select-none">
                     <tr>
                       <th class="px-4 py-3.5">Staff Name</th>
@@ -4746,8 +4613,9 @@
                         </td>
                       </tr>
                     }
-                  </tbody>
-                </table>
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               <!-- Pagination Bar -->
@@ -4999,39 +4867,47 @@
               </div>
             </div>
 
-            <!-- External Admissions Table Actions & Column Summary (Above Table & Cards) -->
-            <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-white border border-slate-200/80 text-[11px]">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="font-bold text-slate-800">{{ vm.getAdmissionsToolbarTitle() }}</span>
-                <span class="text-[10px] font-semibold text-slate-500 tabular-nums">{{ vm.getAdmissionsToolbarStats() }}</span>
-              </div>
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <button type="button" (click)="vm.exportAdmissionsCsv()"
-                  class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
-                  title="Download visible table records as CSV">
-                  <lucide-icon [name]="'download'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Download CSV</span>
-                </button>
-                <button type="button" (click)="vm.exportAdmissionsTablePdf()"
-                  class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
-                  title="Download Row & Column Table PDF">
-                  <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Table PDF</span>
-                </button>
-                <button type="button" (click)="vm.exportAdmissionsCardsPdf()"
-                  class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
-                  title="Download Card / Widget-Wise PDF">
-                  <lucide-icon [name]="'printer'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Cards PDF</span>
-                </button>
-                @if (vm.isOwnerPortal) {
-                  <button type="button" (click)="vm.openAddAdmissionModal()"
-                    class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-[11px] cursor-pointer transition-colors shadow-2xs whitespace-nowrap">
-                    + Record Application
+            <!-- External Admissions Card-View Actions (Table view uses unified smart toolbar below) -->
+            @if (vm.admissionViewMode === 'cards') {
+              <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-white border border-slate-200/80 text-[11px]">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-bold text-slate-800">{{ vm.getAdmissionsToolbarTitle() }}</span>
+                  <span class="text-[10px] font-semibold text-slate-500 tabular-nums">{{ vm.getAdmissionsToolbarStats() }}</span>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <button type="button" (click)="vm.tableSchemaService.openStatementModal('owner_admissions', 'Admissions & Enrollment Inquiries')"
+                    class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+                    title="Open Statement & Print preview (A4 / 80mm & 58mm Rasheed / WhatsApp / QR)">
+                    <lucide-icon [name]="'printer'" class="w-3.5 h-3.5 text-emerald-300 shrink-0"></lucide-icon>
+                    <span>Statement &amp; Print</span>
                   </button>
-                }
+                  <button type="button" (click)="vm.exportAdmissionsCsv()"
+                    class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+                    title="Download visible table records as CSV">
+                    <lucide-icon [name]="'download'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
+                    <span>Download CSV</span>
+                  </button>
+                  <button type="button" (click)="vm.exportAdmissionsTablePdf()"
+                    class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+                    title="Download Row & Column Table PDF">
+                    <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
+                    <span>Table PDF</span>
+                  </button>
+                  <button type="button" (click)="vm.exportAdmissionsCardsPdf()"
+                    class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+                    title="Download Card / Widget-Wise PDF">
+                    <lucide-icon [name]="'printer'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
+                    <span>Cards PDF</span>
+                  </button>
+                  @if (vm.isOwnerPortal) {
+                    <button type="button" (click)="vm.openAddAdmissionModal()"
+                      class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-[11px] cursor-pointer transition-colors shadow-2xs whitespace-nowrap">
+                      + Record Application
+                    </button>
+                  }
+                </div>
               </div>
-            </div>
+            }
 
             <!-- Segmented Pipeline Status Tray + Record Count -->
             <div class="flex items-center justify-between flex-wrap gap-3">
@@ -5081,7 +4957,7 @@
                         {{ adm.applicant.slice(0, 2).toUpperCase() }}
                       </div>
                       <div class="min-w-0">
-                        <div class="font-black text-slate-900 text-sm leading-tight hover:text-indigo-600 cursor-pointer truncate" (click)="vm.openAdmissionDossierModal(adm)">
+                        <div class="font-black text-slate-900 text-sm leading-tight truncate">
                           {{ adm.applicant }}
                         </div>
                         <div class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 mt-0.5 flex-wrap">
@@ -5151,10 +5027,10 @@
                         <span>Challan</span>
                       </button>
 
-                      <button type="button" (click)="vm.openAdmissionDossierModal(adm)"
-                        class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs cursor-pointer inline-flex items-center gap-1 whitespace-nowrap">
-                        <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5"></lucide-icon>
-                        <span>Form</span>
+                      <button type="button" (click)="vm.openAdmissionSingleRecordSlip(adm)" title="Print / QR Record Slip"
+                        class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1 whitespace-nowrap">
+                        <lucide-icon [name]="'printer'" class="w-3.5 h-3.5 text-emerald-300"></lucide-icon>
+                        <span>Print Slip</span>
                       </button>
 
                       @if (adm.status !== 'Approved') {
@@ -5258,18 +5134,8 @@
 
             <!-- Row & Column Table View (Works on Mobile & Desktop with Click-to-Expand Details) -->
             <div [class.hidden]="vm.admissionViewMode !== 'table'" class="rounded-[20px] scs-surface-3d overflow-hidden">
-                <div class="px-4 py-2.5 bg-white text-slate-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 text-xs font-bold border-b border-slate-200/70">
-                  <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-                    <span class="truncate">Admissions &amp; Enrollment Inquiries</span>
-                    <span class="px-2 py-0.5 rounded-md bg-emerald-100/80 text-[10px] font-mono text-emerald-800 border border-emerald-200/70 whitespace-nowrap">{{ vm.filteredAdmissions.length }} Records</span>
-                  </div>
-                  <div class="text-[11px] text-slate-500">
-                    Swipe horizontally for all fields · Click row for quick Details
-                  </div>
-                </div>
                 <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
-                  <table appSchoolTable="owner_admissions" tableTitle="Admissions & Enrollment Inquiries" [canAddRow]="true" addRowLabel="Record Application" [disableRowDetails]="true" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
+                  <table appSchoolTable="owner_admissions" tableTitle="Admissions & Enrollment Inquiries" [canAddRow]="true" addRowLabel="Record Application" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
                     <thead class="bg-white text-slate-500 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200/80 select-none">
                       <tr>
                         <th class="px-3.5 py-3.5 whitespace-nowrap">Ref ID</th>
@@ -5304,8 +5170,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100 font-medium bg-white text-slate-800">
                       @for (adm of vm.getPaginatedItems(vm.filteredAdmissions, 'admissions'); track adm.id) {
-                        <tr [attr.data-row-key]="adm.id" (click)="vm.toggleAdmissionRow(adm.id, $event)" class="hover:bg-indigo-50/40 transition-colors duration-150 group cursor-pointer"
-                          [class.bg-indigo-50/30]="vm.isAdmissionExpanded(adm.id)">
+                        <tr [attr.data-row-key]="adm.id" class="hover:bg-indigo-50/40 transition-colors duration-150 group">
                           <!-- 1. Ref ID -->
                           <td class="px-3.5 py-3.5 font-mono font-bold text-indigo-700 whitespace-nowrap">#{{ adm.id }}</td>
                           <!-- 2. Date -->
@@ -5319,7 +5184,7 @@
                                 [class]="adm.gender === 'Female' ? 'bg-gradient-to-tr from-pink-500 to-purple-600' : 'bg-gradient-to-tr from-indigo-600 to-blue-600'">
                                 {{ adm.applicant.slice(0, 2).toUpperCase() }}
                               </div>
-                              <span class="font-bold text-slate-900 text-xs hover:text-indigo-600 cursor-pointer" (click)="vm.openAdmissionDossierModal(adm); $event.stopPropagation()">{{ adm.applicant }}</span>
+                              <span class="font-bold text-slate-900 text-xs">{{ adm.applicant }}</span>
                             </div>
                           </td>
                           <!-- 5. Gender -->
@@ -5393,15 +5258,10 @@
                           <!-- 28. Actions -->
                           <td class="px-4 py-3.5 text-right whitespace-nowrap">
                             <div class="flex items-center justify-end gap-1.5" (click)="$event.stopPropagation()">
-                              <button type="button" (click)="vm.toggleAdmissionRow(adm.id)" title="Toggle Quick Row Details"
-                                class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-[11px] cursor-pointer inline-flex items-center gap-1 transition-colors whitespace-nowrap">
-                                <span>{{ vm.isAdmissionExpanded(adm.id) ? 'Hide' : 'Details' }}</span>
-                                <lucide-icon [name]="vm.isAdmissionExpanded(adm.id) ? 'chevron-up' : 'chevron-down'" class="w-3.5 h-3.5"></lucide-icon>
-                              </button>
-                              <button type="button" (click)="vm.openAdmissionDossierModal(adm)" title="View Full 25-Field Application Dossier"
+                              <button type="button" (click)="vm.openScheduleInterviewModal(adm)" title="Schedule / Change Entrance Interview"
                                 class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] cursor-pointer inline-flex items-center gap-1 transition-colors whitespace-nowrap">
-                                <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5"></lucide-icon>
-                                <span>Form</span>
+                                <lucide-icon [name]="'calendar'" class="w-3.5 h-3.5"></lucide-icon>
+                                <span>Interview</span>
                               </button>
                               @if (adm.status !== 'Approved') {
                                 <button type="button" (click)="vm.approveAndEnrollAdmission(adm)" title="Approve & Enroll Student"
@@ -5421,135 +5281,6 @@
                             </div>
                           </td>
                         </tr>
-
-                        <!-- Row Expansion Feature: Detailed View pinned within viewport width -->
-                        @if (vm.isAdmissionExpanded(adm.id)) {
-                          <tr class="bg-white transition-all">
-                            <td [attr.colspan]="vm.getTableColspan('owner_admissions', 28)" class="p-0 bg-white">
-                              <div class="sticky left-0 w-[min(calc(100vw-2.5rem),60rem)] sm:w-[min(calc(100vw-4rem),64rem)] p-3 sm:p-5">
-                                <div class="p-4 sm:p-6 rounded-2xl scs-surface-3d space-y-5">
-                                  <!-- Expanded Header -->
-                                  <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                                    <div class="flex items-center gap-3">
-                                      <div class="w-12 h-12 rounded-2xl font-black text-sm text-white flex items-center justify-center shrink-0 shadow-xs"
-                                        [class]="adm.gender === 'Female' ? 'bg-gradient-to-tr from-pink-500 to-purple-600' : 'bg-gradient-to-tr from-indigo-600 via-blue-600 to-cyan-600'">
-                                        {{ adm.applicant.slice(0, 2).toUpperCase() }}
-                                      </div>
-                                      <div>
-                                        <div class="flex items-center gap-2 flex-wrap">
-                                          <h4 class="text-sm font-black text-slate-950">{{ adm.applicant }}</h4>
-                                          <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black uppercase">#{{ adm.id }}</span>
-                                          <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-800 text-[10px] font-bold font-mono">{{ adm.rollNo ? 'Roll #' + adm.rollNo : 'Roll: Auto' }}</span>
-                                          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold"
-                                            [class]="adm.status === 'Approved' ? 'bg-emerald-100 text-emerald-800' : (adm.status === 'Interview Scheduled' ? 'bg-violet-100 text-violet-800' : (adm.status === 'Rejected' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'))">
-                                            {{ adm.status }}
-                                          </span>
-                                        </div>
-                                        <p class="text-[11px] text-slate-500 mt-0.5">
-                                          Applied Class: <span class="font-bold text-slate-800">{{ adm.appliedFor }} ({{ adm.section || 'Section A' }})</span> · Date: <span class="font-semibold text-slate-800">{{ adm.date }}</span> · Source: <span class="font-semibold text-slate-800">{{ adm.source === 'Online Parent Portal' ? 'Online Parent Portal' : 'Office Direct' }}</span>
-                                        </p>
-                                      </div>
-                                    </div>
-
-                                    <div class="flex items-center gap-2 self-end sm:self-center flex-wrap">
-                                      <button type="button" (click)="vm.openAdmissionDossierModal(adm); $event.stopPropagation()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer">
-                                        <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5"></lucide-icon>
-                                        <span>Full Form</span>
-                                      </button>
-                                      <button type="button" (click)="vm.openScheduleInterviewModal(adm); $event.stopPropagation()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
-                                        <lucide-icon [name]="'calendar'" class="w-3.5 h-3.5 text-indigo-600"></lucide-icon>
-                                        <span>Interview</span>
-                                      </button>
-                                      <button type="button" (click)="vm.printAdmissionChallan(adm); $event.stopPropagation()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer">
-                                        <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
-                                        <span>Bank Challan</span>
-                                      </button>
-                                      @if (adm.status !== 'Approved') {
-                                        <button type="button" (click)="vm.approveAndEnrollAdmission(adm); $event.stopPropagation()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-2xs flex items-center gap-1.5 cursor-pointer">
-                                          <lucide-icon [name]="'check'" class="w-3.5 h-3.5"></lucide-icon>
-                                          <span>Admit</span>
-                                        </button>
-                                      }
-                                      <button type="button" (click)="vm.toggleAdmissionRow(adm.id); $event.stopPropagation()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer" title="Collapse row">
-                                        <lucide-icon [name]="'x'" class="w-4 h-4"></lucide-icon>
-                                      </button>
-                                    </div>
-                                  </div>
-
-                                  <!-- 3-Column Candidate, Guardian & Contact Particulars -->
-                                  <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
-                                    <div class="space-y-1.5">
-                                      <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600 block">01. Candidate &amp; Academic</span>
-                                      <div class="flex justify-between gap-2"><span class="text-slate-500 font-bold">{{ vm.regionTerms.studentIdLabel }}:</span><span class="font-mono text-slate-900 font-black">{{ adm.studentBForm || 'Pending' }}</span></div>
-                                      <div class="flex justify-between gap-2"><span class="text-slate-500 font-bold">Blood Group:</span><span class="font-black text-rose-700">{{ adm.bloodGroup || 'B+' }}</span></div>
-                                      <div class="flex justify-between gap-2"><span class="text-slate-500 font-bold">Gender &amp; DOB:</span><span class="font-bold text-slate-800">{{ adm.gender || 'Male' }}, {{ adm.dob || 'N/A' }}</span></div>
-                                      <div class="flex justify-between gap-2"><span class="text-slate-500 font-bold">Previous School:</span><span class="font-bold text-slate-800 truncate max-w-[150px]">{{ adm.previousSchool || 'Not Specified' }}</span></div>
-                                      <div class="flex justify-between gap-2"><span class="text-slate-500 font-bold">Merit Score:</span><span class="font-mono font-black text-emerald-700">{{ adm.score || 'Pending' }}</span></div>
-                                    </div>
-
-                                    <div class="space-y-1.5">
-                                      <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600 block">02. Guardian &amp; Family</span>
-                                      <div class="flex justify-between gap-2"><span class="text-slate-500 font-bold">Father / Guardian:</span><span class="font-black text-slate-900">{{ adm.fatherName }} ({{ adm.relation || 'Father' }})</span></div>
-                                      <div class="flex justify-between gap-2"><span class="text-slate-500 font-bold">Guardian CNIC:</span><span class="font-mono text-slate-800 font-bold">{{ adm.fatherCnic || 'Not Logged' }}</span></div>
-                                      <div class="flex justify-between gap-2"><span class="text-slate-500 font-bold">Occupation:</span><span class="font-bold text-slate-800 truncate max-w-[150px]">{{ adm.fatherOccupation || '—' }}</span></div>
-                                      <div class="flex justify-between gap-2"><span class="text-slate-500 font-bold">Email:</span><span class="font-medium text-slate-700 truncate max-w-[150px]">{{ adm.email || '—' }}</span></div>
-                                    </div>
-
-                                    <div class="space-y-1.5">
-                                      <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600 block">03. Contact &amp; Medical Record</span>
-                                      <div class="flex justify-between gap-2">
-                                        <span class="text-slate-500 font-bold">Mobile / WhatsApp:</span>
-                                        <a [href]="'tel:' + adm.phone" (click)="$event.stopPropagation()" class="font-mono font-black text-indigo-600 hover:underline">{{ adm.phone }}</a>
-                                      </div>
-                                      <div class="flex justify-between gap-2"><span class="text-slate-500 font-bold">Emergency:</span><span class="font-mono font-bold text-slate-800">{{ adm.emergencyContact || adm.phone || '—' }}</span></div>
-                                      <div class="flex justify-between gap-2"><span class="text-slate-500 font-bold">Address:</span><span class="font-medium text-slate-800 truncate max-w-[160px]" [title]="adm.address || ''">{{ adm.address || '—' }}</span></div>
-                                      <div class="flex justify-between gap-2"><span class="text-slate-500 font-bold">Medical Notes:</span><span class="font-medium text-slate-800 truncate max-w-[160px]">{{ adm.medicalNotes || 'Normal health' }}</span></div>
-                                    </div>
-                                  </div>
-
-                                  <!-- Additional Custom Fields from Admission Form -->
-                                  @if (vm.getAdmissionCustomFields(adm).length > 0) {
-                                    <div class="pt-2 border-t border-slate-200/70">
-                                      <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600 block mb-2">Additional Application Particulars</span>
-                                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-1.5 text-xs">
-                                        @for (cf of vm.getAdmissionCustomFields(adm); track cf.id) {
-                                          <div class="flex justify-between gap-2">
-                                            <span class="text-slate-500 font-bold truncate">{{ cf.label }}:</span>
-                                            <span class="font-black text-slate-900 truncate">{{ cf.value }}</span>
-                                          </div>
-                                        }
-                                      </div>
-                                    </div>
-                                  }
-
-                                  <!-- Financial Ledger Strip -->
-                                  <div class="rounded-xl p-3.5 bg-white border border-slate-200/80 flex flex-wrap items-center justify-between gap-4 text-xs">
-                                    <div class="flex items-center gap-5 flex-wrap">
-                                      <div>
-                                        <span class="text-[10px] font-black uppercase text-slate-500 block">Admission Fee</span>
-                                        <span class="font-mono font-black text-slate-950">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency((adm.admissionFee || 25000)) }}</span>
-                                      </div>
-                                      <div>
-                                        <span class="text-[10px] font-black uppercase text-slate-500 block">Monthly Tuition</span>
-                                        <span class="font-mono font-black text-indigo-950">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency((adm.tuitionFee || 18000)) }}</span>
-                                      </div>
-                                      <div>
-                                        <span class="text-[10px] font-black uppercase text-slate-500 block">Concession</span>
-                                        <span class="font-black text-violet-700">{{ adm.discount || 0 }}% Aid</span>
-                                      </div>
-                                    </div>
-                                    <div class="text-right">
-                                      <span class="text-[10px] font-black uppercase text-slate-500 block">Fee Payment Status</span>
-                                      <span class="font-black text-sm" [class]="adm.initialPaymentStatus === 'Paid' ? 'text-emerald-700' : 'text-amber-700'">
-                                        {{ adm.initialPaymentStatus || 'Paid' }}
-                                      </span>
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            </td>
-                          </tr>
-                        }
                       }
                       @if (vm.filteredAdmissions.length === 0) {
                         <tr>
@@ -6389,8 +6120,9 @@
                   </div>
                 </div>
 
-                <div class="overflow-x-auto rounded-2xl border border-slate-200">
-                  <table appSchoolTable="owner_overview_fee_cashiering" tableTitle="Principal Fee Cashiering Register" class="w-full text-left text-xs">
+                <div class="rounded-2xl border border-slate-200 overflow-hidden">
+                  <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
+                    <table appSchoolTable="owner_overview_fee_cashiering" tableTitle="Principal Fee Cashiering Register" class="w-full text-left text-xs">
                     <thead class="bg-white text-slate-700 font-black uppercase text-[10px] tracking-wider border-b border-slate-200/70">
                       <tr>
                         <th class="py-3 px-4">Receipt #</th>
@@ -6437,8 +6169,9 @@
                           <td colspan="8" class="py-8 text-center text-slate-400 font-medium">No cashiering receipts recorded yet.</td>
                         </tr>
                       }
-                    </tbody>
-                  </table>
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
 
                 <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 text-xs text-slate-600">
@@ -6585,10 +6318,6 @@
                       <option [ngValue]="10">10</option>
                       <option [ngValue]="20">20</option>
                     </select>
-                    <button (click)="vm.exportDefaultersCSV()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-800 font-bold text-xs cursor-pointer flex items-center gap-1 shadow-2xs whitespace-nowrap">
-                      <lucide-icon [name]="'download'" class="w-3.5 h-3.5 text-indigo-600"></lucide-icon>
-                      <span>Export Defaulters CSV</span>
-                    </button>
                   </div>
                 </div>
 

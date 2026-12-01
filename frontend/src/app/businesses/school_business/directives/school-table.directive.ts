@@ -1162,16 +1162,17 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
     const statsSpan = document.createElement('span');
     statsSpan.className = 'text-[10px] font-semibold text-slate-500 tabular-nums';
     const detailPart = !this.disableRowDetails() ? ' · Click row for Details' : '';
+    const dataRowCount = Array.from(tableEl.querySelectorAll('tbody tr')).filter(
+      (tr) => !tr.hasAttribute('data-scs-row-detail') && !tr.querySelector('[data-scs-empty-row]') && !(tr.children.length === 1 && tr.children[0].hasAttribute('colspan'))
+    ).length;
+    const recordsPart = `${dataRowCount} record${dataRowCount === 1 ? '' : 's'}`;
     if (isOwner) {
       const customPart = customCount > 0 ? ` · +${customCount} custom` : '';
       const hiddenPart = hiddenCount > 0 ? ` · ${hiddenCount} hidden` : '';
       const rowPart = customRowCount > 0 ? ` · +${customRowCount} added rows` : '';
-      statsSpan.textContent = `${visibleCount}/${detectedHeaders.length} cols${customPart}${hiddenPart}${rowPart}${detailPart}`;
+      statsSpan.textContent = `${recordsPart} · ${visibleCount}/${detectedHeaders.length} cols${customPart}${hiddenPart}${rowPart}${detailPart}`;
     } else {
-      const dataRowCount = Array.from(tableEl.querySelectorAll('tbody tr')).filter(
-        (tr) => !tr.hasAttribute('data-scs-row-detail') && !tr.querySelector('[data-scs-empty-row]') && !(tr.children.length === 1 && tr.children[0].hasAttribute('colspan'))
-      ).length;
-      statsSpan.textContent = `${dataRowCount} record${dataRowCount === 1 ? '' : 's'}${detailPart}`;
+      statsSpan.textContent = `${recordsPart}${detailPart}`;
     }
     left.appendChild(statsSpan);
 
