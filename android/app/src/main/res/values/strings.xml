@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SoftCode Solution</string>
+    <string name="title_activity_main">SoftCode Solution</string>
+    <string name="package_name">com.softcodesolution.app</string>
+    <string name="custom_url_scheme">com.softcodesolution.app</string>
+</resources>

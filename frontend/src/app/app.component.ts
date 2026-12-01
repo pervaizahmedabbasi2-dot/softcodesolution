@@ -3,6 +3,7 @@ import { RouterOutlet } from '@angular/router';
 import { DomTranslatorService } from './services/dom-translator.service';
 import { NotificationService } from './services/notification.service';
 import { PwaInstallComponent } from './shared/pwa-install/pwa-install.component';
+import { NativeRuntimeService } from './services/native-runtime.service';
 
 @Component({
   selector: 'app-root',
@@ -72,5 +73,6 @@ export class AppComponent {
 
   constructor() {
     inject(DomTranslatorService).init();
+    void inject(NativeRuntimeService).initNativeLifecycle();
   }
 }

@@ -1862,3 +1862,16 @@ input[type="password"]::-webkit-contacts-auto-fill-button {
   animation: scs-scan-laser-sweep-sm 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+/* ==========================================================================
+   Native Mobile (Capacitor Android & iOS) Safe-Area & Touch Adaptation
+   ========================================================================== */
+html.scs-native-app,
+html.scs-native-app body {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  overscroll-behavior-y: none;
+  touch-action: manipulation;
+}
+

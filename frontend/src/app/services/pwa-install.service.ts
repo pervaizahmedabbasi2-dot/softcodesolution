@@ -1,4 +1,5 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { NativeRuntimeService, isNativeCapacitorRuntime } from './native-runtime.service';
 
 export interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -9,10 +10,12 @@ export interface BeforeInstallPromptEvent extends Event {
   providedIn: 'root'
 })
 export class PwaInstallService {
+  private readonly nativeRuntime = inject(NativeRuntimeService);
   private readonly deferredPromptSignal = signal<BeforeInstallPromptEvent | null>(null);
   private readonly installedSignal = signal<boolean>(false);
   private readonly onlineSignal = signal<boolean>(typeof navigator !== 'undefined' ? navigator.onLine !== false : true);
   private readonly dismissedSignal = signal<boolean>(false);
+  readonly isNativeApp = isNativeCapacitorRuntime();
   readonly iosDevice = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent || '');
   readonly insideIframe = (() => {
     try {
@@ -22,15 +25,16 @@ export class PwaInstallService {
     }
   })();
 
-  readonly isInstallable = computed(() => Boolean(this.deferredPromptSignal()));
-  readonly isInstalled = this.installedSignal.asReadonly();
-  readonly isOnline = this.onlineSignal.asReadonly();
+  readonly isInstallable = computed(() => !this.isNativeApp && Boolean(this.deferredPromptSignal()));
+  readonly isInstalled = computed(() => this.isNativeApp || this.installedSignal());
+  readonly isOnline = computed(() => (this.isNativeApp ? this.nativeRuntime.isOnline() : this.onlineSignal()));
   readonly isDismissed = this.dismissedSignal.asReadonly();
 
   constructor() {
     if (typeof window === 'undefined') return;
 
     const standalone =
+      this.isNativeApp ||
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     this.installedSignal.set(standalone);

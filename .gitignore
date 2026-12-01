@@ -44,3 +44,10 @@ backend/school_business/recordings_vault/*
 !backend/school_business/recordings_vault/.gitkeep
 public/assets/aistudio/
 .aistudio/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+ios/App/Pods/
+ios/App/build/
+ios/DerivedData/

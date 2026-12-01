@@ -8,6 +8,7 @@ import {
   RoomEvent,
   Track
 } from 'livekit-client';
+import { resolveNativeWebSocketUrl } from '../../../services/native-runtime.service';
 import {
   LiveChatMessage,
   LiveChildClassStatus,
@@ -897,8 +898,7 @@ export class SchoolLiveRoomService {
       this.reconnectTimer = null;
     }
 
-    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${proto}//${window.location.host}${wsPath}?token=${encodeURIComponent(this.currentJoinToken)}`;
+    const wsUrl = resolveNativeWebSocketUrl(wsPath, this.currentJoinToken);
     const socket = new WebSocket(wsUrl);
     this.ws = socket;
 

@@ -529,7 +529,54 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(cors());
+const EXTRA_CORS_ORIGINS = String(process.env.CORS_ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+function isAllowedCorsOrigin(origin, req) {
+  if (!origin) return true;
+  if (
+    origin === 'capacitor://localhost' ||
+    origin === 'ionic://localhost' ||
+    origin === 'https://localhost' ||
+    origin === 'http://localhost'
+  ) {
+    return true;
+  }
+  if (EXTRA_CORS_ORIGINS.includes(origin)) {
+    return true;
+  }
+  try {
+    const parsed = new URL(origin);
+    const reqHost = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || '').split(',')[0].trim().toLowerCase();
+    if (reqHost && parsed.host.toLowerCase() === reqHost) {
+      return true;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return true;
+    }
+    if (parsed.protocol === 'https:' && host.endsWith('.run.app')) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+app.use((req, res, next) => {
+  cors({
+    origin: (origin, callback) => {
+      if (isAllowedCorsOrigin(origin, req)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+    credentials: true
+  })(req, res, next);
+});
 app.use(express.json({ limit: '8mb' }));
 
 // Prototype-Pollution & Null-Byte Payload Sanitizer
