@@ -16,7 +16,7 @@ import {
   Settings,
   Users
 } from 'lucide-angular';
-import { ModuleRegistryService } from '../../dashboard/services/module-registry.service';
+import { ModuleRegistryService } from '../../services/module-registry.service';
 
 @Component({
   selector:'app-module-manager',

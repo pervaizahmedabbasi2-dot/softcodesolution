@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { DashboardApiService } from '../../dashboard/services/dashboard-api.service';
+import { DashboardApiService } from '../../services/dashboard-api.service';
 import { LucideAngularModule } from 'lucide-angular';
 
 interface RecoveryPoint {

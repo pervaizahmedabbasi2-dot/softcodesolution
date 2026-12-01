@@ -5,7 +5,7 @@ import { Router, RouterModule, ActivatedRoute } from '@angular/router';
 import { NotificationService } from '../../services/notification.service';
 import { BackendService } from '../../services/backend.service';
 import { RegionProfileService } from '../../services/region-profile.service';
-import { PwaInstallComponent } from '../../pwa-install.component';
+import { PwaInstallComponent } from '../../shared/pwa-install/pwa-install.component';
 import { LegalComponent } from '../../softcodesolution_platform/landing-page/legal/legal.component';
 import { CurrencyLanguageSelectorComponent } from '../../components/currency-language-selector/currency-language-selector.component';
 import {

@@ -11,7 +11,7 @@ import {
   LucideAngularModule
 } from 'lucide-angular';
 import { LocalizationService } from '../../services/localization.service';
-import { ALL_ENTERPRISE_BUSINESSES, EnterpriseBusinessItem } from '../../dashboard/services/business-rbac.data';
+import { ALL_ENTERPRISE_BUSINESSES, EnterpriseBusinessItem } from '../../services/business-rbac.data';
 
 type OverviewStatusTab =
   | 'pending'

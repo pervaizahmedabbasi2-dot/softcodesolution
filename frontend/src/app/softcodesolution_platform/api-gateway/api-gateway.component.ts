@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { BackendService } from '../../services/backend.service';
-import { ApiGatewayService } from '../../dashboard/services/api-gateway.service';
+import { ApiGatewayService } from '../../services/api-gateway.service';
 import { PaginationBarComponent } from '../../components/pagination-bar/pagination-bar.component';
 
 interface ApiEndpoint { method:string; path:string; description:string; status:'live'|'deprecated'|'disabled'; rateLimit:number; avgLatency:number; callsToday:number; auth:string; }

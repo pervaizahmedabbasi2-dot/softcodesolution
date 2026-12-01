@@ -3,7 +3,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
-import { DashboardApiService } from '../../dashboard/services/dashboard-api.service';
+import { DashboardApiService } from '../../services/dashboard-api.service';
 import { PaginationBarComponent } from '../../components/pagination-bar/pagination-bar.component';
 
 interface BackupRecord {

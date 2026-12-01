@@ -2,9 +2,9 @@ import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, inject, Chan
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { dashboardIcons } from '../../../dashboard/dashboard.component';
-import { DataTableComponent } from '../../../dashboard/components/data-table/data-table.component';
-import { AuditReconciliationTrendsComponent } from '../../../dashboard/components/audit-reconciliation-trends/audit-reconciliation-trends.component';
-import { AnalyticsDashboardComponent } from '../../../dashboard/components/analytics-dashboard/analytics-dashboard.component';
+import { DataTableComponent } from '../../../components/data-table/data-table.component';
+import { AuditReconciliationTrendsComponent } from '../../../components/audit-reconciliation-trends/audit-reconciliation-trends.component';
+import { AnalyticsDashboardComponent } from '../../../components/analytics-dashboard/analytics-dashboard.component';
 import {
   LucideAngularModule,
   Users,

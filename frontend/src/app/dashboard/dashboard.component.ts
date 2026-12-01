@@ -53,10 +53,10 @@ import {
   RbacRoleKey,
   getBusinessById,
   getRoleDefinition,
-} from './services/business-rbac.data';
+} from '../services/business-rbac.data';
 import { Router } from '@angular/router';
-import { DashboardApiService } from './services/dashboard-api.service';
-import { ModuleRegistryService } from './services/module-registry.service';
+import { DashboardApiService } from '../services/dashboard-api.service';
+import { ModuleRegistryService } from '../services/module-registry.service';
 import { BackendService } from '../services/backend.service';
 import { NotificationService } from '../services/notification.service';
 import { SupportCommsComponent } from '../softcodesolution_platform/support-comms/support-comms.component';

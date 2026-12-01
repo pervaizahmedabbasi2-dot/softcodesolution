@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterModule, ActivatedRoute } from '@angular/router';
 import { LegalComponent } from '../../softcodesolution_platform/landing-page/legal/legal.component';
 import { NotificationService } from '../../services/notification.service';
-import { PwaInstallComponent } from '../../pwa-install.component';
+import { PwaInstallComponent } from '../../shared/pwa-install/pwa-install.component';
 import { CurrencyLanguageSelectorComponent } from '../../components/currency-language-selector/currency-language-selector.component';
 import { RegionProfileService } from '../../services/region-profile.service';
 import { LocalizationService } from '../../services/localization.service';
