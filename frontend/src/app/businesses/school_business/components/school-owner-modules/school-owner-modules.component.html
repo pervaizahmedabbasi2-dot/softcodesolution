@@ -209,7 +209,7 @@
 
                       <!-- Actions -->
                       <td class="p-3.5 pr-5 text-right">
-                        <div class="flex items-center justify-end gap-1.5">
+                        <div class="flex items-center justify-end gap-1.5" (click)="$event.stopPropagation()">
                           <button (click)="vm.openOwnerRecordCrudModal('invoice', 'edit', inv)"
                                   title="Edit Invoice"
                                   class="p-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold text-xs cursor-pointer transition-all active:scale-95">
@@ -219,16 +219,6 @@
                                   title="Delete Invoice"
                                   class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-xs cursor-pointer transition-all active:scale-95">
                             <lucide-icon [name]="'trash-2'" class="w-3.5 h-3.5"></lucide-icon>
-                          </button>
-                          <button (click)="vm.openInvoiceViewModal(inv)"
-                                  title="View Printable Official Invoice"
-                                  class="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-extrabold text-xs cursor-pointer transition-all active:scale-95">
-                            <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5 text-indigo-600"></lucide-icon>
-                          </button>
-                          <button (click)="vm.printInvoice(inv)"
-                                  title="Print 3-Copy Bank / Student Invoice"
-                                  class="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-extrabold text-xs cursor-pointer transition-all active:scale-95">
-                            <lucide-icon [name]="'printer'" class="w-3.5 h-3.5 text-slate-700"></lucide-icon>
                           </button>
                           <button (click)="vm.shareInvoiceWhatsApp(inv)"
                                   title="Dispatch WhatsApp Link"
@@ -1123,35 +1113,30 @@
                         </td>
 
                         <!-- Actions -->
-                        <td class="px-4 py-3.5 whitespace-nowrap text-right space-x-1.5">
-                          @if (rec.status === 'Overdue') {
-                            <button (click)="vm.dispatchOverdueWhatsAppNotice(rec)" title="Dispatch WhatsApp Overdue Notice to Borrower/Parent" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-xs transition-all cursor-pointer">
-                              💬 WhatsApp
-                            </button>
-                          }
-                          @if (rec.status !== 'Returned') {
-                            <button (click)="vm.returnCirculationBook(rec)" title="Mark as Returned" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all cursor-pointer shadow-2xs">
-                              ✓ Return
-                            </button>
-                            <button (click)="vm.renewCirculationBook(rec)" title="Renew loan for +7 Days" class="px-2 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs transition-all cursor-pointer">
-                              +7 Days
-                            </button>
-                          }
-                          <button (click)="vm.openBorrowSlipModal(rec)" title="Print Official A5/A4 Borrow Slip" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs transition-all cursor-pointer">
-                            Slip
-                          </button>
-                          <button (click)="vm.printLibraryInOutReceipt(rec, rec.status === 'Returned' ? 'IN' : 'OUT', 'thermal')" title="Print Thermal IN/OUT Slip" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-all cursor-pointer inline-flex items-center gap-1">
-                            <mat-icon class="!text-[13px] !w-3.5 !h-3.5">print</mat-icon>
-                            <span>{{ rec.status === 'Returned' ? 'IN Slip' : 'OUT Slip' }}</span>
-                          </button>
-                          @if (vm.isOwnerPortal) {
-                            <button (click)="vm.openOwnerRecordCrudModal('circulation', 'edit', rec)" title="Edit Circulation Record" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs transition-all cursor-pointer">
-                              Edit
-                            </button>
-                            <button (click)="vm.deleteOwnerRecord('circulation', rec)" title="Delete Circulation Record" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition-all cursor-pointer">
-                              Delete
-                            </button>
-                          }
+                        <td class="px-4 py-3.5 whitespace-nowrap text-right">
+                          <div class="flex items-center justify-end gap-1.5" (click)="$event.stopPropagation()">
+                            @if (rec.status === 'Overdue') {
+                              <button (click)="vm.dispatchOverdueWhatsAppNotice(rec)" title="Dispatch WhatsApp Overdue Notice to Borrower/Parent" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-xs transition-all cursor-pointer">
+                                💬 WhatsApp
+                              </button>
+                            }
+                            @if (rec.status !== 'Returned') {
+                              <button (click)="vm.returnCirculationBook(rec)" title="Mark as Returned" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-all cursor-pointer shadow-2xs">
+                                ✓ Return
+                              </button>
+                              <button (click)="vm.renewCirculationBook(rec)" title="Renew loan for +7 Days" class="px-2 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs transition-all cursor-pointer">
+                                +7 Days
+                              </button>
+                            }
+                            @if (vm.isOwnerPortal) {
+                              <button (click)="vm.openOwnerRecordCrudModal('circulation', 'edit', rec)" title="Edit Circulation Record" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs transition-all cursor-pointer">
+                                Edit
+                              </button>
+                              <button (click)="vm.deleteOwnerRecord('circulation', rec)" title="Delete Circulation Record" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition-all cursor-pointer">
+                                Delete
+                              </button>
+                            }
+                          </div>
                         </td>
                       </tr>
                     }
@@ -2621,7 +2606,7 @@
                         }
                       </td>
                       <td class="px-4 py-3.5 text-right">
-                        <div class="flex items-center justify-end gap-1.5">
+                        <div class="flex items-center justify-end gap-1.5" (click)="$event.stopPropagation()">
                           @if (tx.status === 'PENDING_VERIFICATION') {
                             <button type="button" (click)="vm.verifyGatewayTransaction(tx, 'VERIFIED')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] cursor-pointer">
                               Verify &amp; Receipt
@@ -2635,12 +2620,6 @@
                               <lucide-icon [name]="'pencil'" class="w-3.5 h-3.5 text-indigo-600"></lucide-icon>
                             </button>
                           }
-                          <button type="button" (click)="vm.printGatewayTransactionVoucher(tx)" [title]="'Print ' + vm.regionTerms.voucherLabel" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer transition-colors">
-                            <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
-                          </button>
-                          <button type="button" (click)="vm.printThermalReceiptForTransaction(tx)" title="Print Thermal Receipt (80mm / 58mm)" class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white cursor-pointer transition-colors">
-                            <mat-icon class="!text-[14px] !w-[14px] !h-[14px] text-emerald-400">receipt_long</mat-icon>
-                          </button>
                           @if (vm.isOwnerPortal) {
                             <button type="button" (click)="vm.deleteGatewayTransaction(tx)" title="Delete Payment Record" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer transition-colors">
                               <lucide-icon [name]="'trash-2'" class="w-3.5 h-3.5"></lucide-icon>
@@ -5514,15 +5493,12 @@
                         </span>
                       </td>
                       <td class="px-4 py-3 text-right">
-                        <div class="flex items-center justify-end gap-1.5">
+                        <div class="flex items-center justify-end gap-1.5" (click)="$event.stopPropagation()">
                           @if (v.status === 'In-School') {
                             <button (click)="vm.checkOutVisitor(v)" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10px] cursor-pointer">
                               Check Out
                             </button>
                           }
-                          <button (click)="vm.openGatePassPrintModal(v)" title="Print Gate Pass" class="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 cursor-pointer">
-                            <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
-                          </button>
                           <button (click)="vm.deleteVisitor(v)" title="Delete Pass Record" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer">
                             <lucide-icon [name]="'trash-2'" class="w-3.5 h-3.5"></lucide-icon>
                           </button>

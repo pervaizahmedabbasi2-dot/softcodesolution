@@ -36,11 +36,7 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
   readonly addRowClicked = output<string>();
 
   private observer: MutationObserver | null = null;
-  private resizeObserver: ResizeObserver | null = null;
-  private observedScrollHost: HTMLElement | null = null;
-  private readonly detailViewports = new Set<HTMLElement>();
   private readonly boundDetailRows = new WeakSet<HTMLTableRowElement>();
-  private expandedRowKey: string | null = null;
   private isApplying = false;
   private rafScheduled = false;
   private toolbarEl: HTMLElement | null = null;
@@ -98,12 +94,6 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
       this.observer.disconnect();
       this.observer = null;
     }
-    if (this.resizeObserver) {
-      this.resizeObserver.disconnect();
-      this.resizeObserver = null;
-    }
-    this.observedScrollHost = null;
-    this.detailViewports.clear();
     if (this.toolbarEl && this.toolbarEl.parentElement) {
       this.toolbarEl.parentElement.removeChild(this.toolbarEl);
       this.toolbarEl = null;
@@ -305,7 +295,6 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
       const effectiveTableTitle = (schema.customTitle || this.tableTitle() || tableId.replace(/_/g, ' ')).trim();
 
       // Update tbody rows
-      this.detailViewports.clear();
       const tbodies = Array.from(tableEl.querySelectorAll('tbody'));
       tbodies.forEach((tbody, tbodyIdx) => {
         // Remove previously injected standalone custom rows & expanded row details
@@ -361,7 +350,8 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
 
           tr.setAttribute('data-scs-resolved-key', rowKey);
           tr.setAttribute('data-scs-resolved-label', rowLabel);
-          this.syncRowDetailInteraction(tr, rowKey);
+          tr.setAttribute('data-scs-actions-idx', String(actionsColIndex));
+          this.syncRowDetailInteraction(tr);
 
           if (tbodyIdx === 0) {
             detectedRows.push({ rowKey, label: rowLabel });
@@ -528,32 +518,7 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
           }
         }
 
-        // Render inline expanded Row Details card beneath the clicked/Dossier-toggled row
-        if (this.expandedRowKey) {
-          const allTbodyRows = Array.from(tbody.children).filter(
-            (el) =>
-              el.tagName === 'TR' &&
-              !el.hasAttribute('data-scs-row-detail') &&
-              !el.querySelector('[data-scs-empty-row]')
-          ) as HTMLTableRowElement[];
-          const matchedTr = allTbodyRows.find(
-            (r) => (r.getAttribute('data-scs-resolved-key') || '') === this.expandedRowKey
-          );
-          if (matchedTr) {
-            const detailTr = this.createRowDetailTr(
-              tableEl,
-              tableId,
-              headerRow as HTMLTableRowElement,
-              matchedTr,
-              actionsColIndex,
-              schema
-            );
-            tbody.insertBefore(detailTr, matchedTr.nextSibling);
-          }
-        }
       });
-
-      this.syncScrollHostResizeObserver(tableEl);
 
       this.syncToolbar(
         tableEl,
@@ -675,8 +640,9 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
     tr.setAttribute('data-scs-resolved-key', crow.rowKey);
     const resolvedLabel = crow.rowLabel || 'Custom Row';
     tr.setAttribute('data-scs-resolved-label', resolvedLabel);
+    tr.setAttribute('data-scs-actions-idx', String(actionsColIndex));
     tr.className = 'hover:bg-slate-50/80 transition-colors';
-    this.syncRowDetailInteraction(tr, crow.rowKey);
+    this.syncRowDetailInteraction(tr);
 
     orderedColumns.forEach((item) => {
       if (item.kind === 'builtin') {
@@ -871,7 +837,7 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
     return td;
   }
 
-  private createToolbarIcon(kind: 'csv' | 'table' | 'cards' | 'statement' | 'qr' | 'columns', sizeClass = 'w-3.5 h-3.5'): SVGSVGElement {
+  private createToolbarIcon(kind: 'csv' | 'table' | 'cards' | 'statement' | 'qr' | 'columns' | 'eye', sizeClass = 'w-3.5 h-3.5'): SVGSVGElement {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
@@ -883,22 +849,31 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
     svg.setAttribute('class', `${sizeClass} shrink-0`);
 
     const paths: string[] =
-      kind === 'csv'
-        ? ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3']
-        : kind === 'table'
-          ? ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', 'M14 2v6h6', 'M16 13H8', 'M16 17H8', 'M10 9H8']
-          : kind === 'statement'
-            ? ['M6 9V2h12v7', 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2', 'M6 14h12v8H6z']
-            : kind === 'qr'
-              ? ['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M3 14h7v7H3z', 'M14 14h3v3h-3z', 'M19 14h2v2h-2z', 'M14 19h2v2h-2z', 'M18 18h3v3h-3z']
-              : kind === 'columns'
-                ? ['M9 3v18', 'M15 3v18', 'M3 9h18', 'M3 15h18', 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z']
-                : ['M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z', 'M4 12h16', 'M12 4v16'];
+      kind === 'eye'
+        ? ['M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z']
+        : kind === 'csv'
+          ? ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3']
+          : kind === 'table'
+            ? ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', 'M14 2v6h6', 'M16 13H8', 'M16 17H8', 'M10 9H8']
+            : kind === 'statement'
+              ? ['M6 9V2h12v7', 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2', 'M6 14h12v8H6z']
+              : kind === 'qr'
+                ? ['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M3 14h7v7H3z', 'M14 14h3v3h-3z', 'M19 14h2v2h-2z', 'M14 19h2v2h-2z', 'M18 18h3v3h-3z']
+                : kind === 'columns'
+                  ? ['M9 3v18', 'M15 3v18', 'M3 9h18', 'M3 15h18', 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z']
+                  : ['M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z', 'M4 12h16', 'M12 4v16'];
 
     for (const d of paths) {
       const p = document.createElementNS(ns, 'path');
       p.setAttribute('d', d);
       svg.appendChild(p);
+    }
+    if (kind === 'eye') {
+      const c = document.createElementNS(ns, 'circle');
+      c.setAttribute('cx', '12');
+      c.setAttribute('cy', '12');
+      c.setAttribute('r', '3');
+      svg.appendChild(c);
     }
     return svg;
   }
@@ -1035,7 +1010,10 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
       /\bstatement\b/.test(existingText) ||
       /statement\s*&\s*print|record\s*slip\s*\(a4/.test(existingTitles);
 
-    if (hasNativeQr && hasNativePrintSlip) return;
+    const needsQr = !hasNativeQr;
+    const needsPrintSlip = !hasNativePrintSlip;
+
+    if (!needsQr && !needsPrintSlip) return;
 
     const quickBar = document.createElement('div');
     quickBar.setAttribute('data-scs-row-quick-actions', '1');
@@ -1043,7 +1021,7 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
     quickBar.setAttribute('data-scs-ignore-detail', '1');
     quickBar.className = 'inline-flex items-center justify-end gap-1 align-middle whitespace-nowrap';
 
-    if (!hasNativeQr) {
+    if (needsQr) {
       const qrBtn = document.createElement('button');
       qrBtn.type = 'button';
       qrBtn.title = 'View QR Verification & Digital Record Card';
@@ -1052,21 +1030,20 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
       qrBtn.appendChild(this.createToolbarIcon('qr', 'w-3.5 h-3.5'));
       qrBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const extracted = this.extractSingleRowFields(headerRow, sourceTr, actionsColIndex);
-        if (extracted.headers.length === 0) return;
-        this.schemaService.openSingleRecordStatement({
+        this.openRowFullDetailsPopup(
           tableId,
-          tableTitle: effectiveTableTitle,
-          recordLabel: rowLabel,
-          headers: extracted.headers,
-          values: extracted.values,
-          initialFormat: 'card'
-        });
+          effectiveTableTitle,
+          headerRow,
+          sourceTr,
+          rowLabel,
+          actionsColIndex,
+          'card'
+        );
       });
       quickBar.appendChild(qrBtn);
     }
 
-    if (!hasNativePrintSlip) {
+    if (needsPrintSlip) {
       const printBtn = document.createElement('button');
       printBtn.type = 'button';
       printBtn.title = 'Print Record Slip (A4 / 80mm & 58mm Rasheed / PDF / WhatsApp)';
@@ -1075,15 +1052,14 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
       printBtn.appendChild(this.createToolbarIcon('statement', 'w-3.5 h-3.5'));
       printBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const extracted = this.extractSingleRowFields(headerRow, sourceTr, actionsColIndex);
-        if (extracted.headers.length === 0) return;
-        this.schemaService.openSingleRecordStatement({
+        this.openRowFullDetailsPopup(
           tableId,
-          tableTitle: effectiveTableTitle,
-          recordLabel: rowLabel,
-          headers: extracted.headers,
-          values: extracted.values
-        });
+          effectiveTableTitle,
+          headerRow,
+          sourceTr,
+          rowLabel,
+          actionsColIndex
+        );
       });
       quickBar.appendChild(printBtn);
     }
@@ -1161,7 +1137,6 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
 
     const statsSpan = document.createElement('span');
     statsSpan.className = 'text-[10px] font-semibold text-slate-500 tabular-nums';
-    const detailPart = !this.disableRowDetails() ? ' · Click row for Details' : '';
     const dataRowCount = Array.from(tableEl.querySelectorAll('tbody tr')).filter(
       (tr) => !tr.hasAttribute('data-scs-row-detail') && !tr.querySelector('[data-scs-empty-row]') && !(tr.children.length === 1 && tr.children[0].hasAttribute('colspan'))
     ).length;
@@ -1170,9 +1145,9 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
       const customPart = customCount > 0 ? ` · +${customCount} custom` : '';
       const hiddenPart = hiddenCount > 0 ? ` · ${hiddenCount} hidden` : '';
       const rowPart = customRowCount > 0 ? ` · +${customRowCount} added rows` : '';
-      statsSpan.textContent = `${recordsPart} · ${visibleCount}/${detectedHeaders.length} cols${customPart}${hiddenPart}${rowPart}${detailPart}`;
+      statsSpan.textContent = `${recordsPart} · ${visibleCount}/${detectedHeaders.length} cols${customPart}${hiddenPart}${rowPart}`;
     } else {
-      statsSpan.textContent = `${recordsPart}${detailPart}`;
+      statsSpan.textContent = recordsPart;
     }
     left.appendChild(statsSpan);
 
@@ -1276,206 +1251,28 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
     this.toolbarEl.appendChild(right);
   }
 
-  private syncRowDetailInteraction(tr: HTMLTableRowElement, rowKey: string): void {
-    if (this.disableRowDetails()) return;
-
-    tr.classList.add('cursor-pointer', 'hover:bg-indigo-50/40', 'transition-colors');
-    if (!tr.title) {
-      tr.title = 'Click row for quick Details';
-    }
-    tr.classList.toggle('bg-indigo-50/40', this.expandedRowKey === rowKey);
-
-    if (!this.boundDetailRows.has(tr)) {
-      this.boundDetailRows.add(tr);
-      tr.addEventListener('click', (ev: MouseEvent) => {
-        if (this.disableRowDetails()) return;
-        const target = ev.target as HTMLElement | null;
-        if (!target) return;
-        if (target.closest('button, a, input, select, textarea, label, [data-scs-ignore-detail]')) {
-          return;
-        }
-        if (this.schemaService.isOwner() && target.closest('[data-scs-custom-cell]')) {
-          return;
-        }
-        const key = (tr.getAttribute('data-scs-resolved-key') || '').trim();
-        if (!key) return;
-        this.expandedRowKey = this.expandedRowKey === key ? null : key;
-        this.scheduleApply();
-      });
-    }
-  }
-
-  private createRowDetailTr(
-    tableEl: HTMLTableElement,
+  private openRowFullDetailsPopup(
     tableId: string,
+    effectiveTableTitle: string,
     headerRow: HTMLTableRowElement,
     sourceTr: HTMLTableRowElement,
+    rowLabel: string,
     actionsColIndex: number,
-    schema: SchoolTableSchema
-  ): HTMLTableRowElement {
-    const headerCells = Array.from(headerRow.children) as HTMLElement[];
-    const totalVisibleCols = Math.max(1, headerCells.filter((h) => h.style.display !== 'none').length);
+    initialFormat?: 'a4' | '80mm' | '58mm' | 'card' | 'whatsapp'
+  ): void {
     const extracted = this.extractSingleRowFields(headerRow, sourceTr, actionsColIndex);
-    const fields = extracted.fields;
-
-    const detailTr = document.createElement('tr');
-    detailTr.setAttribute('data-scs-row-detail', '1');
-    detailTr.className = 'bg-slate-50/90 border-b border-indigo-200/80';
-
-    const detailTd = document.createElement('td');
-    detailTd.setAttribute('colspan', String(totalVisibleCols));
-    detailTd.className = 'p-0';
-
-    const viewportWrap = document.createElement('div');
-    viewportWrap.setAttribute('data-scs-detail-viewport', '1');
-    viewportWrap.className = 'sticky left-0 box-border p-3 sm:p-4';
-    this.detailViewports.add(viewportWrap);
-    this.applyDetailViewportWidth(tableEl, viewportWrap);
-
-    const card = document.createElement('div');
-    card.className =
-      'rounded-2xl bg-gradient-to-b from-white via-white to-indigo-50/35 border border-slate-200/90 shadow-sm p-3.5 sm:p-4 space-y-3';
-
-    const head = document.createElement('div');
-    head.className = 'flex items-center justify-between gap-3 flex-wrap pb-2.5 border-b border-slate-100';
-
-    const headLeft = document.createElement('div');
-    headLeft.className = 'flex items-center gap-2 min-w-0 flex-wrap';
-
-    const rowLabel = (sourceTr.getAttribute('data-scs-resolved-label') || 'Row Details').trim();
-    const resolvedTableTitle = (schema.customTitle || this.tableTitle() || tableId.replace(/_/g, ' ')).trim();
-    const titleEl = document.createElement('span');
-    titleEl.className = 'text-sm font-black text-slate-900 truncate max-w-[260px] sm:max-w-md';
-    titleEl.textContent = rowLabel;
-    headLeft.appendChild(titleEl);
-
-    const tableBadge = document.createElement('span');
-    tableBadge.className =
-      'px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-bold border border-indigo-200/80 shrink-0';
-    tableBadge.textContent = resolvedTableTitle;
-    headLeft.appendChild(tableBadge);
-
-    const countBadge = document.createElement('span');
-    countBadge.className = 'text-[11px] font-semibold text-slate-500 tabular-nums shrink-0';
-    countBadge.textContent = `${fields.length} Fields`;
-    headLeft.appendChild(countBadge);
-
-    head.appendChild(headLeft);
-
-    const headRight = document.createElement('div');
-    headRight.className = 'flex items-center gap-2 shrink-0 flex-wrap';
-
-    const qrCardBtn = document.createElement('button');
-    qrCardBtn.type = 'button';
-    qrCardBtn.title = 'Open QR Verification & Digital Record Card';
-    qrCardBtn.className =
-      'px-3 py-1 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors';
-    qrCardBtn.appendChild(this.createToolbarIcon('qr', 'w-3.5 h-3.5'));
-    const qrTxt = document.createElement('span');
-    qrTxt.textContent = 'QR Card';
-    qrCardBtn.appendChild(qrTxt);
-    qrCardBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.schemaService.openSingleRecordStatement({
-        tableId,
-        tableTitle: resolvedTableTitle,
-        recordLabel: rowLabel,
-        headers: extracted.headers,
-        values: extracted.values,
-        initialFormat: 'card'
-      });
+    if (extracted.headers.length === 0) return;
+    this.schemaService.openSingleRecordStatement({
+      tableId,
+      tableTitle: effectiveTableTitle,
+      recordLabel: rowLabel,
+      headers: extracted.headers,
+      values: extracted.values,
+      initialFormat
     });
-    headRight.appendChild(qrCardBtn);
-
-    const printSlipBtn = document.createElement('button');
-    printSlipBtn.type = 'button';
-    printSlipBtn.className =
-      'px-3 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors shadow-2xs';
-    printSlipBtn.appendChild(this.createToolbarIcon('statement', 'w-3.5 h-3.5'));
-    const printTxt = document.createElement('span');
-    printTxt.textContent = 'Print / Rasheed';
-    printSlipBtn.appendChild(printTxt);
-    printSlipBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.schemaService.openSingleRecordStatement({
-        tableId,
-        tableTitle: resolvedTableTitle,
-        recordLabel: rowLabel,
-        headers: extracted.headers,
-        values: extracted.values
-      });
-    });
-    headRight.appendChild(printSlipBtn);
-
-    const hideBtn = document.createElement('button');
-    hideBtn.type = 'button';
-    hideBtn.className =
-      'px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] cursor-pointer shrink-0 transition-colors';
-    hideBtn.textContent = 'Hide Details';
-    hideBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.expandedRowKey = null;
-      this.scheduleApply();
-    });
-    headRight.appendChild(hideBtn);
-
-    head.appendChild(headRight);
-
-    card.appendChild(head);
-
-    const grid = document.createElement('div');
-    grid.className = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs';
-
-    for (const f of fields) {
-      const box = document.createElement('div');
-      box.className = f.isCustom
-        ? 'p-2.5 rounded-xl bg-indigo-50/45 border border-indigo-200/80 flex flex-col gap-0.5 min-w-0'
-        : 'p-2.5 rounded-xl bg-slate-50/90 border border-slate-200/75 flex flex-col gap-0.5 min-w-0';
-
-      const lbl = document.createElement('span');
-      lbl.className = 'text-[10px] font-bold uppercase tracking-wider text-slate-400 truncate';
-      lbl.textContent = f.label;
-      box.appendChild(lbl);
-
-      const val = document.createElement('span');
-      val.className = 'font-bold text-slate-800 break-words whitespace-normal leading-snug';
-      val.textContent = f.value;
-      box.appendChild(val);
-
-      grid.appendChild(box);
-    }
-
-    card.appendChild(grid);
-    viewportWrap.appendChild(card);
-    detailTd.appendChild(viewportWrap);
-    detailTr.appendChild(detailTd);
-    return detailTr;
   }
 
-  private applyDetailViewportWidth(tableEl: HTMLTableElement, viewportEl: HTMLElement): void {
-    const scrollHost = tableEl.parentElement;
-    if (scrollHost && scrollHost.clientWidth > 0) {
-      const w = Math.max(240, scrollHost.clientWidth - 2);
-      viewportEl.style.width = `${w}px`;
-      viewportEl.style.maxWidth = `${w}px`;
-    } else {
-      viewportEl.style.width = '100%';
-      viewportEl.style.maxWidth = '100%';
-    }
-  }
-
-  private syncScrollHostResizeObserver(tableEl: HTMLTableElement): void {
-    const scrollHost = tableEl.parentElement;
-    if (!scrollHost || typeof ResizeObserver === 'undefined') return;
-    if (this.observedScrollHost === scrollHost && this.resizeObserver) return;
-
-    if (this.resizeObserver) {
-      this.resizeObserver.disconnect();
-    }
-    this.observedScrollHost = scrollHost;
-    this.resizeObserver = new ResizeObserver(() => {
-      this.detailViewports.forEach((vp) => this.applyDetailViewportWidth(tableEl, vp));
-    });
-    this.resizeObserver.observe(scrollHost);
+  private syncRowDetailInteraction(_tr: HTMLTableRowElement): void {
+    // Row click no longer opens a Full Details popup; users use explicit Print / QR actions.
   }
 }

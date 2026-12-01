@@ -27,6 +27,7 @@ import { CurrencyLanguageSelectorComponent } from '../../../components/currency-
 import { LocalizationService } from '../../../services/localization.service';
 import { HardwareDeviceService } from '../../../shared/hardware/hardware-device.service';
 import { SharedBarcodeComponent, SharedQrCodeComponent } from '../../../shared/hardware/barcode.component';
+import { TableRecordDetailsDirective } from '../../../shared/record-details/table-record-details.directive';
 
 export interface CartItem {
   id: string;
@@ -45,7 +46,8 @@ export interface CartItem {
     LucideAngularModule,
     CurrencyLanguageSelectorComponent,
     SharedBarcodeComponent,
-    SharedQrCodeComponent
+    SharedQrCodeComponent,
+    TableRecordDetailsDirective
   ],
   host: {
     '(window:keydown)': 'onScannerKeydown($event)'

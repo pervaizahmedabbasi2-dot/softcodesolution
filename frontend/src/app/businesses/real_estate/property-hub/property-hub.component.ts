@@ -25,11 +25,12 @@ import {
 } from 'lucide-angular';
 import { BackendService } from '../../../services/backend.service';
 import { PkPaymentGatewayHubComponent } from '../../../shared/hardware/pk-payment-gateway-hub.component';
+import { TableRecordDetailsDirective } from '../../../shared/record-details/table-record-details.directive';
 
 @Component({
   selector: 'app-dashboard-property-hub',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, PkPaymentGatewayHubComponent],
+  imports: [CommonModule, FormsModule, LucideAngularModule, PkPaymentGatewayHubComponent, TableRecordDetailsDirective],
   templateUrl: './property-hub.component.html'
 })
 export class DashboardPropertyHubComponent implements OnInit {

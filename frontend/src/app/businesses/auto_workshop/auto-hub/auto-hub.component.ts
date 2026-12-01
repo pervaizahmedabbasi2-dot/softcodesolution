@@ -20,11 +20,12 @@ import {
   Calendar
 } from 'lucide-angular';
 import { BackendService } from '../../../services/backend.service';
+import { TableRecordDetailsDirective } from '../../../shared/record-details/table-record-details.directive';
 
 @Component({
   selector: 'app-dashboard-auto-hub',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, TableRecordDetailsDirective],
   templateUrl: './auto-hub.component.html'
 })
 export class DashboardAutoHubComponent implements OnInit {

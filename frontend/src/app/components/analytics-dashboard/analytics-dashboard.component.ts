@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { LucideAngularModule } from 'lucide-angular';
+import { TableRecordDetailsDirective } from '../../shared/record-details/table-record-details.directive';
 
 export interface MonthlyCollectionData {
   id: string;
@@ -37,7 +38,7 @@ export type GrowthMetricType = 'health' | 'enrollment' | 'examSecurity' | 'civil
 @Component({
   selector: 'app-analytics-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, MatIconModule, LucideAngularModule, TableRecordDetailsDirective],
   template: `
     <div class="space-y-6">
       

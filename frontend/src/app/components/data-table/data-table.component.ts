@@ -2,6 +2,7 @@ import { Component, Input, Output, EventEmitter, OnInit, OnChanges, SimpleChange
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LucideAngularModule, Search, ChevronLeft, ChevronRight, ArrowUpDown, ChevronUp, ChevronDown, X } from 'lucide-angular';
+import { TableRecordDetailsDirective } from '../../shared/record-details/table-record-details.directive';
 
 export interface DataTableColumn {
   key: string;
@@ -15,7 +16,7 @@ export interface DataTableColumn {
 @Component({
   selector: 'app-data-table',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, TableRecordDetailsDirective],
   template: `
     <div class="apple-data-table-container rounded-[20px] scs-surface-3d border border-slate-200/80 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] overflow-hidden transition-all">
       <!-- Table Header Bar: Search & Controls -->

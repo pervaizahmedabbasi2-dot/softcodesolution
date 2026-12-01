@@ -19,11 +19,12 @@ import {
   FolderOpen
 } from 'lucide-angular';
 import { BackendService } from '../../../services/backend.service';
+import { TableRecordDetailsDirective } from '../../../shared/record-details/table-record-details.directive';
 
 @Component({
   selector: 'app-dashboard-legal-hub',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, TableRecordDetailsDirective],
   templateUrl: './legal-hub.component.html'
 })
 export class DashboardLegalHubComponent implements OnInit {

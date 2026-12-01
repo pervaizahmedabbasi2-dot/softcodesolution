@@ -44,6 +44,7 @@ import { DashboardBusinessSuitesComponent } from '../businesses/business-suites/
 import { SchoolDashboardComponent } from '../businesses/school_business/school-dashboard/school-dashboard.component';
 import { CurrencyLanguageSelectorComponent } from '../components/currency-language-selector/currency-language-selector.component';
 import { PaginationBarComponent } from '../components/pagination-bar/pagination-bar.component';
+import { TableRecordDetailsDirective } from '../shared/record-details/table-record-details.directive';
 import {
   ALL_ENTERPRISE_BUSINESSES,
   BUSINESS_SECTORS,
@@ -380,6 +381,7 @@ interface SuperadminClientsResponse {
     ModuleManagerComponent,
     SupportCommsComponent,
     PasskeyManagerComponent,
+    TableRecordDetailsDirective,
     FormsModule,
   ],
   templateUrl: './dashboard.component.html',

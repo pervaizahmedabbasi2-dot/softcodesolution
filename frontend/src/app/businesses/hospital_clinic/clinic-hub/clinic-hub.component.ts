@@ -19,11 +19,12 @@ import {
 import { BackendService } from '../../../services/backend.service';
 import { HardwareDeviceService } from '../../../shared/hardware/hardware-device.service';
 import { PkPaymentGatewayHubComponent } from '../../../shared/hardware/pk-payment-gateway-hub.component';
+import { TableRecordDetailsDirective } from '../../../shared/record-details/table-record-details.directive';
 
 @Component({
   selector: 'app-dashboard-clinic-hub',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, PkPaymentGatewayHubComponent],
+  imports: [CommonModule, FormsModule, LucideAngularModule, PkPaymentGatewayHubComponent, TableRecordDetailsDirective],
   templateUrl: './clinic-hub.component.html'
 })
 export class DashboardClinicHubComponent implements OnInit {

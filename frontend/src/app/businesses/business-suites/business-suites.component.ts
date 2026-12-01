@@ -37,6 +37,7 @@ import { BackendService } from '../../services/backend.service';
 import { HardwareDeviceService } from '../../shared/hardware/hardware-device.service';
 import { SharedBarcodeComponent, SharedQrCodeComponent } from '../../shared/hardware/barcode.component';
 import { PkPaymentGatewayHubComponent } from '../../shared/hardware/pk-payment-gateway-hub.component';
+import { TableRecordDetailsDirective } from '../../shared/record-details/table-record-details.directive';
 
 export interface EnterpriseBusiness {
   id: string;
@@ -68,7 +69,8 @@ export interface EnterpriseBusiness {
     LucideAngularModule,
     SharedBarcodeComponent,
     SharedQrCodeComponent,
-    PkPaymentGatewayHubComponent
+    PkPaymentGatewayHubComponent,
+    TableRecordDetailsDirective
   ],
   templateUrl: './business-suites.component.html'
 })

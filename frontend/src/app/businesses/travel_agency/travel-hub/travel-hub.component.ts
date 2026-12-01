@@ -24,11 +24,12 @@ import {
   ExternalLink
 } from 'lucide-angular';
 import { BackendService } from '../../../services/backend.service';
+import { TableRecordDetailsDirective } from '../../../shared/record-details/table-record-details.directive';
 
 @Component({
   selector: 'app-dashboard-travel-hub',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, TableRecordDetailsDirective],
   templateUrl: './travel-hub.component.html'
 })
 export class DashboardTravelHubComponent implements OnInit {

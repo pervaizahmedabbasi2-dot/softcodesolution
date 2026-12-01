@@ -19,11 +19,12 @@ import {
 } from 'lucide-angular';
 import { BackendService } from '../../../services/backend.service';
 import { HardwareDeviceService } from '../../../shared/hardware/hardware-device.service';
+import { TableRecordDetailsDirective } from '../../../shared/record-details/table-record-details.directive';
 
 @Component({
   selector: 'app-dashboard-restaurant-hub',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule, TableRecordDetailsDirective],
   templateUrl: './restaurant-hub.component.html'
 })
 export class DashboardRestaurantHubComponent implements OnInit {

@@ -21,11 +21,12 @@ import {
 import { BackendService } from '../../../services/backend.service';
 import { HardwareDeviceService } from '../../../shared/hardware/hardware-device.service';
 import { SharedBarcodeComponent, SharedQrCodeComponent } from '../../../shared/hardware/barcode.component';
+import { TableRecordDetailsDirective } from '../../../shared/record-details/table-record-details.directive';
 
 @Component({
   selector: 'app-dashboard-pharmacy-hub',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, SharedBarcodeComponent, SharedQrCodeComponent],
+  imports: [CommonModule, FormsModule, LucideAngularModule, SharedBarcodeComponent, SharedQrCodeComponent, TableRecordDetailsDirective],
   host: {
     '(window:keydown)': 'onScannerKeydown($event)'
   },

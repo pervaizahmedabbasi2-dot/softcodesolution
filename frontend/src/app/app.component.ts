@@ -3,15 +3,17 @@ import { RouterOutlet } from '@angular/router';
 import { DomTranslatorService } from './services/dom-translator.service';
 import { NotificationService } from './services/notification.service';
 import { PwaInstallComponent } from './shared/pwa-install/pwa-install.component';
+import { RecordDetailsModalComponent } from './shared/record-details/record-details-modal.component';
 import { NativeRuntimeService } from './services/native-runtime.service';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, PwaInstallComponent],
+  imports: [RouterOutlet, PwaInstallComponent, RecordDetailsModalComponent],
   template: `
     <router-outlet></router-outlet>
     <app-pwa-install></app-pwa-install>
+    <app-record-details-modal></app-record-details-modal>
 
     @if (notification.toasts().length > 0) {
       <div class="fixed top-5 right-5 z-[100001] max-w-md w-[calc(100vw-2.5rem)] sm:w-full flex flex-col gap-2.5 pointer-events-none">

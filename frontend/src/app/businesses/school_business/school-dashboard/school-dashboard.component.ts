@@ -16526,12 +16526,14 @@ INSTRUCTIONS:
         return;
       }
     }
-    this.expandedStudentId = this.expandedStudentId === studentId ? null : studentId;
-    this.cdr.detectChanges();
+    const found = (this.activeStudents || []).find(s => s.id === studentId);
+    if (found) {
+      this.openStudentSingleRecordSlip(found);
+    }
   }
 
-  isStudentExpanded(studentId: string): boolean {
-    return this.expandedStudentId === studentId;
+  isStudentExpanded(_studentId: string): boolean {
+    return false;
   }
 
   openStudentSingleRecordSlip(student: StudentRecord): void {
@@ -16625,7 +16627,8 @@ INSTRUCTIONS:
       tableTitle: 'Enrolled Student Body Directory',
       recordLabel: `${student.name} (#${student.rollNo})`,
       headers,
-      values
+      values,
+      initialFormat: 'a4'
     });
   }
 
@@ -16672,7 +16675,8 @@ INSTRUCTIONS:
         tableTitle: 'Faculty Directory',
         recordLabel: `${raw.name || 'Teacher'} (${raw.empCode || raw.id || ''})`,
         headers,
-        values
+        values,
+        initialFormat: 'a4'
       });
       return;
     }
@@ -16700,7 +16704,8 @@ INSTRUCTIONS:
       tableTitle,
       recordLabel: `${raw.name || 'Staff'} (${raw.empCode || raw.id || ''})`,
       headers,
-      values
+      values,
+      initialFormat: 'a4'
     });
   }
 
@@ -16749,7 +16754,8 @@ INSTRUCTIONS:
       tableTitle: 'Admissions & Enrollment Inquiries',
       recordLabel: `${adm.applicant} (#${adm.id})`,
       headers,
-      values
+      values,
+      initialFormat: 'a4'
     });
   }
 
@@ -19339,8 +19345,8 @@ INSTRUCTIONS:
     this.selectedGradeFilter = 'All';
     this.selectedFeeFilter = 'All';
     this.studentSearchQuery = st.rollNo || st.name;
-    this.expandedStudentId = st.id;
     this.currentPage['students'] = 1;
+    this.openStudentSingleRecordSlip(st);
     this.cdr.detectChanges();
   }
 
@@ -20071,7 +20077,7 @@ INSTRUCTIONS:
       this.selectedFeeFilter = 'All';
       this.studentSearchQuery = '';
       this.newlyEnrolledStudentId = newStudent.id;
-      this.expandedStudentId = newStudent.id;
+      this.expandedStudentId = null;
 
       void this.backend.admitStudent(newStudent);
 
@@ -21085,7 +21091,7 @@ INSTRUCTIONS:
     this.selectedFeeFilter = 'All';
     this.studentSearchQuery = '';
     this.newlyEnrolledStudentId = newStudent.id;
-    this.expandedStudentId = newStudent.id; // Auto-expand dossier so school owner sees full record immediately
+    this.expandedStudentId = null;
 
     void this.backend.saveSchoolAdmission(newAdm);
     void this.backend.admitStudent(newStudent);
@@ -21164,8 +21170,10 @@ INSTRUCTIONS:
   }
 
   toggleAdmissionExpand(id: string): void {
-    this.expandedAdmissionId = this.expandedAdmissionId === id ? null : id;
-    this.cdr.detectChanges();
+    const found = (this.admissionsList || []).find(a => a.id === id);
+    if (found) {
+      this.openAdmissionSingleRecordSlip(found);
+    }
   }
 
   toggleAdmissionRow(id: string, event?: MouseEvent): void {
@@ -21175,12 +21183,14 @@ INSTRUCTIONS:
         return;
       }
     }
-    this.expandedAdmissionId = this.expandedAdmissionId === id ? null : id;
-    this.cdr.detectChanges();
+    const found = (this.admissionsList || []).find(a => a.id === id);
+    if (found) {
+      this.openAdmissionSingleRecordSlip(found);
+    }
   }
 
-  isAdmissionExpanded(id: string): boolean {
-    return this.expandedAdmissionId === id;
+  isAdmissionExpanded(_id: string): boolean {
+    return false;
   }
 
   openAdmissionDossierModal(adm: AdmissionRecord): void {
@@ -31506,10 +31516,28 @@ INSTRUCTIONS:
         ])
       };
     };
-    this.tableSchemaService.registerStatementDataProvider(
-      'owner_overview_fee_cashiering',
-      cashieringProvider('owner_overview_fee_cashiering', 'Principal Desk Cashiering & Fee Receipts Register')
-    );
+    this.tableSchemaService.registerStatementDataProvider('owner_overview_fee_cashiering', (): StatementDataset => {
+      const list = this.getFilteredPrincipalFees() || [];
+      return {
+        tableId: 'owner_overview_fee_cashiering',
+        title: 'Principal Desk Cashiering & Fee Receipts Register',
+        headers: ['Receipt #', 'Timestamp & Date', 'Roll #', 'Student Name', 'Class / Grade', 'Amount', 'Payment Resource / Channel', 'Resource Ref / Slip #', 'Collected By', 'Audit Status'],
+        dateColHint: 1,
+        rowKeys: list.map((rec) => String(rec.id || rec.receiptNo)),
+        rows: list.map((rec) => [
+          rec.receiptNo,
+          rec.timestamp,
+          `#${rec.rollNo}`,
+          rec.studentName,
+          rec.grade,
+          fmtCur(rec.amount),
+          rec.paymentResource,
+          rec.resourceReference,
+          rec.collectedBy,
+          rec.auditStatus
+        ])
+      };
+    });
     this.tableSchemaService.registerStatementDataProvider(
       'principal_master_cashiering',
       cashieringProvider('principal_master_cashiering', 'Principal Desk Fee Collection Statement')
@@ -31544,10 +31572,26 @@ INSTRUCTIONS:
         ])
       };
     };
-    this.tableSchemaService.registerStatementDataProvider(
-      'owner_fee_defaulters',
-      defaultersProvider('owner_fee_defaulters', 'Fee Defaulters Khata Statement')
-    );
+    this.tableSchemaService.registerStatementDataProvider('owner_fee_defaulters', (): StatementDataset => {
+      const list = this.filteredFeeDefaulters || [];
+      return {
+        tableId: 'owner_fee_defaulters',
+        title: 'Fee Defaulters Khata Statement',
+        headers: ['Roll #', 'Student Name', 'Class / Grade', 'Guardian Name', 'Guardian Phone', 'Unpaid Months', 'Monthly Fee', 'Total Remaining Bakaya', 'Alert Status'],
+        rowKeys: list.map((d) => String(d.studentId || d.rollNo)),
+        rows: list.map((d) => [
+          d.rollNo,
+          d.studentName,
+          d.grade,
+          d.guardianName,
+          d.guardianPhone,
+          `${d.unpaidMonthsCount} Mo (${(d.unpaidMonthsList || []).join(', ')})`,
+          fmtCur(d.monthlyFee || 0),
+          fmtCur(d.totalRemainingBakaya || 0),
+          d.alertStatus
+        ])
+      };
+    });
     this.tableSchemaService.registerStatementDataProvider(
       'accountant_defaulters',
       defaultersProvider('accountant_defaulters', 'Accountant Fee Defaulters Register')
@@ -31555,22 +31599,23 @@ INSTRUCTIONS:
 
     // 4. Teacher Salary & Tenure
     this.tableSchemaService.registerStatementDataProvider('owner_teacher_arrears', (): StatementDataset => {
-      const list = this.scopedTeachers || [];
+      const list = this.teachers || [];
       return {
         tableId: 'owner_teacher_arrears',
         title: 'Teacher Salary & Tenure Statement',
-        headers: ['Teacher / Faculty', 'Subject', 'Joined Date', 'Tenure', 'Monthly Salary', 'Unpaid Months', 'Remaining Arrears', 'Salary Status'],
-        dateColHint: 2,
+        headers: ['Emp ID', 'Teacher Name', 'Subject', 'Appointment Date', 'Tenure / Service Duration', 'Status', 'Monthly Salary', 'Unpaid Months', 'Remaining Salary Arrears'],
+        dateColHint: 3,
         rowKeys: list.map((t) => String(t.id || t.empCode || t.name)),
         rows: list.map((t) => [
+          t.empCode || t.id,
           t.name,
           t.subject,
-          t.appointmentDate || '-',
-          t.tenureDuration || '-',
+          t.appointmentDate || '2022-08-15',
+          t.tenureDuration || '3 Yrs 2 Mos',
+          t.status,
           fmtCur(t.monthlySalary),
-          String(t.unpaidSalaryMonths || 0),
-          fmtCur(t.remainingSalaryArrears || 0),
-          t.salaryStatus
+          `${t.unpaidSalaryMonths || 0} Months`,
+          fmtCur(t.remainingSalaryArrears || 0)
         ])
       };
     });
@@ -31608,18 +31653,19 @@ INSTRUCTIONS:
       };
     });
 
-    // 6. Alerts History (matches all 6 DOM cols, date at index 4)
+    // 6. Alerts History (matches all 7 DOM cols, date at index 5)
     this.tableSchemaService.registerStatementDataProvider('owner_alerts_log', (): StatementDataset => {
       const list = this.dispatchAlertLogs || [];
       return {
         tableId: 'owner_alerts_log',
         title: 'Dispatched WhatsApp & SMS Alerts History',
-        headers: ['Alert Ref #', 'Recipient & Phone', 'Channel', 'Message Copy', 'Sent Timestamp', 'Delivery Status'],
-        dateColHint: 4,
+        headers: ['Alert Ref #', 'Recipient Name', 'Phone', 'Channel', 'Message Copy', 'Sent Timestamp', 'Delivery Status'],
+        dateColHint: 5,
         rowKeys: list.map((log) => String(log.id)),
         rows: list.map((log) => [
           log.id,
-          `${log.recipientName} (${log.recipientPhone})`,
+          log.recipientName,
+          log.recipientPhone,
           log.channel,
           log.messageText,
           log.sentAt,
@@ -31973,14 +32019,16 @@ INSTRUCTIONS:
       return {
         tableId: 'owner_payroll',
         title: 'Staff Payroll Register Statement',
-        headers: ['Staff & Role', 'Payroll Month', 'Base Salary', 'Allowances & Deductions', 'Net Payable', 'Payment Method', 'Disbursed Date', 'Status'],
-        dateColHint: 6,
+        headers: ['Staff Name', 'Designation / Role', 'Payroll Month', 'Base Salary', 'Allowances', 'Deductions', 'Net Payable', 'Payment Method', 'Disbursed Date', 'Status'],
+        dateColHint: 8,
         rowKeys: list.map((p) => String(p.id || p.staffName)),
         rows: list.map((p) => [
-          `${p.staffName} (${p.role})`,
+          p.staffName,
+          p.role,
           p.month,
           fmtCur(p.baseSalary),
-          `+${this.formatCurrency(p.allowances)} / -${this.formatCurrency(p.deductions)}`,
+          `+${fmtCur(p.allowances)}`,
+          `-${fmtCur(p.deductions)}`,
           fmtCur(p.netPayable),
           p.paymentMethod || 'Bank Transfer',
           p.disbursedDate || 'Pending',
@@ -32091,15 +32139,35 @@ INSTRUCTIONS:
       return {
         tableId: id,
         title,
-        headers: ['Roll #', 'Student Profile & Class', 'Guardian Particulars', 'Emergency Contact', 'Attendance', 'Monthly Fee & Dues', 'Fee Status'],
+        headers: [
+          'Roll #',
+          'Student Name',
+          'Class / Grade',
+          'Section',
+          this.regionTerms.studentIdLabel,
+          'Father / Guardian',
+          this.regionTerms.guardianIdLabel,
+          'Occupation',
+          'Mobile & WhatsApp',
+          'Attendance',
+          'Monthly Tuition',
+          this.regionTerms.balanceDueLabel,
+          'Fee Status'
+        ],
         rowKeys: list.map((s) => String(s.id || s.rollNo)),
         rows: list.map((s) => [
           `#${s.rollNo}`,
-          `${s.name} · ${s.grade} (${s.section || 'General'})`,
-          `${s.guardian}${s.guardianCnic ? ' · ' + s.guardianCnic : ''}`,
+          s.name,
+          s.grade,
+          s.section || 'General',
+          s.studentBForm || '—',
+          s.guardian,
+          s.guardianCnic || '—',
+          s.guardianOccupation || '—',
           s.guardianPhone || '—',
           `${s.attendance || '96%'} (${s.status || 'Present'})`,
-          `${fmtCur(s.feeAmount || 0)}/mo${s.dueBakaya && s.dueBakaya > 0 ? ' · Bakaya: ' + fmtCur(s.dueBakaya) : ''}`,
+          fmtCur(s.feeAmount || 0),
+          fmtCur(s.dueBakaya || 0),
           s.feeStatus
         ])
       };
@@ -32174,10 +32242,13 @@ INSTRUCTIONS:
         title: 'Parents & Guardians Complete Directory',
         headers: [
           'Family ID',
-          'Guardian Name & Relation',
+          'Guardian Name',
+          'Relation',
           'CNIC No',
-          'Phone & Email',
-          'Occupation & Address',
+          'Phone',
+          'Email',
+          'Occupation',
+          'Residential Address',
           'Linked Wards (Click to Open)',
           'Total Bakaya / Dues',
           'Fee Status'
@@ -32185,10 +32256,13 @@ INSTRUCTIONS:
         rowKeys: list.map((p) => String(p.id)),
         rows: list.map((p) => [
           p.id,
-          `${p.guardianName} (${p.guardianRelation})`,
+          p.guardianName,
+          p.guardianRelation,
           p.guardianCnic || '—',
-          `${p.guardianPhone}${p.guardianEmail ? ' · ' + p.guardianEmail : ''}`,
-          `${p.guardianOccupation || '—'} · ${p.address || '—'}`,
+          p.guardianPhone || '—',
+          p.guardianEmail || '—',
+          p.guardianOccupation || '—',
+          p.address || '—',
           (p.linkedStudents || []).map((w) => `${w.name} · ${w.grade} (${w.rollNo})`).join(', ') || '—',
           fmtCur(p.totalDueBakaya),
           p.familyFeeStatus
@@ -32201,14 +32275,18 @@ INSTRUCTIONS:
       return {
         tableId: 'owner_medical',
         title: 'Student Health & Medical Records',
-        headers: ['Roll #', 'Student & Class', 'Blood & Vaccines', 'Allergies & Conditions', 'Emergency Contact & Physician', 'Medical Alert'],
+        headers: ['Roll #', 'Student Name', 'Class / Grade', 'Blood Group', 'Vaccination Status', 'Allergies', 'Chronic Conditions', 'Emergency Contact', 'Physician', 'Medical Alert'],
         rowKeys: list.map((m) => String(m.id)),
         rows: list.map((m) => [
           m.rollNo,
-          `${m.studentName} (${m.grade})`,
-          `${m.bloodGroup} · ${m.vaccinationStatus}`,
-          `${m.allergies || 'None'} · ${m.chronicConditions || 'None'}`,
-          `${m.emergencyContact}${m.doctorName ? ' · ' + m.doctorName : ''}`,
+          m.studentName,
+          m.grade,
+          m.bloodGroup,
+          m.vaccinationStatus,
+          m.allergies || 'None',
+          m.chronicConditions || 'None',
+          m.emergencyContact,
+          m.doctorName || '—',
           m.medicalAlert ? 'CRITICAL ALERT' : 'Normal'
         ])
       };
@@ -32219,13 +32297,16 @@ INSTRUCTIONS:
       return {
         tableId: 'owner_discipline',
         title: 'Disciplinary & Behavior Incident Log',
-        headers: ['Roll #', 'Student & Grade', 'Category & Severity', 'Violation Details & Action Taken', 'Fine Amount', 'Status'],
+        headers: ['Roll #', 'Student Name', 'Class / Grade', 'Category', 'Severity', 'Violation Details', 'Action Taken', 'Fine Amount', 'Status'],
         rowKeys: list.map((d) => String(d.id)),
         rows: list.map((d) => [
           d.rollNo,
-          `${d.studentName} (${d.grade})`,
-          `${d.category} · ${d.severity}`,
-          `${d.description} — Action: ${d.actionTaken}`,
+          d.studentName,
+          d.grade,
+          d.category,
+          d.severity,
+          d.description,
+          d.actionTaken,
           fmtCur(d.fineAmount),
           d.status
         ])
@@ -32279,15 +32360,20 @@ INSTRUCTIONS:
       return {
         tableId: 'owner_all_personnel',
         title: 'Complete Campus Personnel Directory',
-        headers: ['Emp Code', 'Full Name', 'Hierarchy Tier', 'Designation & Department', 'Phone & Email', 'CNIC No', 'Shift / Load', 'Monthly Salary', 'Today Status (Click to Toggle)'],
+        headers: ['Emp Code', 'Full Name', 'Gender', 'Hierarchy Tier', 'Branch & Wing', 'Designation', 'Department', 'CNIC No', 'Phone', 'Email', 'Address', 'Shift / Load', 'Monthly Salary', 'Today Status'],
         rowKeys: list.map((p) => String(p.uid)),
         rows: list.map((p) => [
           p.empCode,
-          `${p.name} (${p.branchName || this.resolveBranchName(p.branchId)})`,
+          p.name,
+          p.rawRef?.gender || 'Male',
           p.categoryRole,
-          `${p.designation} · ${p.department}`,
-          `${p.phone} · ${p.email}`,
+          `${p.branchName || this.resolveBranchName(p.branchId)} · ${p.wingName || this.resolveWingName(p.wingId)}`,
+          p.designation,
+          p.department,
           p.cnic || '—',
+          p.phone,
+          p.email || '—',
+          p.rawRef?.address || '—',
           p.shift,
           fmtCur(p.monthlySalary),
           p.attendanceStatus
@@ -32300,15 +32386,20 @@ INSTRUCTIONS:
       return {
         tableId: 'owner_principals_directory',
         title: 'Principals Executive Directory',
-        headers: ['Emp Code', 'Principal Name', 'Designation & Department', 'CNIC', 'Phone & Email', 'Shift & Clearance', 'Portal PIN', 'Monthly Salary', 'Duty Status'],
+        headers: ['Emp Code', 'Principal Name', 'Father / Guardian', 'Branch & Wing', 'Designation', 'Department', 'CNIC', 'Phone', 'Email', 'Shift', 'Clearance Level', 'Portal PIN', 'Monthly Salary', 'Duty Status'],
         rowKeys: list.map((pr) => String(pr.id)),
         rows: list.map((pr) => [
-          pr.empCode,
-          pr.name,
-          `${pr.roleTitle} · ${pr.department}`,
+          pr.empCode || '—',
+          pr.name || '—',
+          pr.fatherName || '—',
+          `${pr.branchName || this.resolveBranchName(pr.branchId)} · ${pr.wingName || this.resolveWingName(pr.wingId)}`,
+          pr.roleTitle || '—',
+          pr.department || '—',
           pr.cnic || '—',
-          `${pr.phone} · ${pr.email}`,
-          `${pr.shift} · ${pr.clearanceLevel}`,
+          pr.phone || '—',
+          pr.email || '—',
+          pr.shift || '—',
+          pr.clearanceLevel || '—',
           pr.pin || '9900',
           fmtCur(pr.monthlySalary),
           pr.attendanceStatus || 'Present'
@@ -32321,17 +32412,22 @@ INSTRUCTIONS:
       return {
         tableId: 'owner_accountants_directory',
         title: 'Accountants & Fee Clerks Directory',
-        headers: ['Emp Code', 'Accountant / Clerk Name', 'Role & Department', 'CNIC', 'Phone & Email', 'Counter Shift & Clearance', 'PIN', 'Monthly Salary', 'Desk Status'],
+        headers: ['Emp Code', 'Accountant / Clerk Name', 'Branch & Wing', 'Role', 'Department', 'CNIC', 'Phone', 'Email', 'Counter Shift', 'Clearance Level', 'PIN', 'Monthly Salary', 'Last Active', 'Desk Status'],
         rowKeys: list.map((acc) => String(acc.id)),
         rows: list.map((acc) => [
-          acc.empCode,
-          acc.name,
-          `${acc.roleTitle} · ${acc.department}`,
+          acc.empCode || '—',
+          acc.name || '—',
+          `${acc.branchName || this.resolveBranchName(acc.branchId)} · ${acc.wingName || this.resolveWingName(acc.wingId)}`,
+          acc.roleTitle || '—',
+          acc.department || '—',
           acc.cnic || '—',
-          `${acc.phone} · ${acc.email}`,
-          `${acc.shift} · ${acc.clearanceLevel}`,
-          acc.pin,
+          acc.phone || '—',
+          acc.email || '—',
+          acc.shift || '—',
+          acc.clearanceLevel || '—',
+          acc.pin || '—',
           fmtCur(acc.monthlySalary),
+          acc.lastLogin || '—',
           acc.attendanceStatus || 'Present'
         ])
       };
@@ -32342,15 +32438,19 @@ INSTRUCTIONS:
       return {
         tableId: 'owner_support_staff_directory',
         title: 'Campus Support & Admin Staff Directory',
-        headers: ['Emp Code', 'Staff Member Name', 'Role & Department', 'CNIC', 'Phone & Email', 'Shift', 'Monthly Salary', 'Today Status'],
+        headers: ['Emp Code', 'Staff Member Name', 'Gender', 'Father / Guardian', 'Role', 'Department', 'CNIC', 'Phone', 'Email', 'Shift', 'Monthly Salary', 'Today Status'],
         rowKeys: list.map((sf) => String(sf.id)),
         rows: list.map((sf) => [
-          sf.empCode,
-          sf.name,
-          `${sf.roleTitle} · ${sf.department}`,
+          sf.empCode || '—',
+          sf.name || '—',
+          sf.gender || 'Male',
+          sf.fatherName || '—',
+          sf.roleTitle || '—',
+          sf.department || '—',
           sf.cnic || '—',
-          `${sf.phone}${sf.email ? ' · ' + sf.email : ''}`,
-          sf.shift,
+          sf.phone || '—',
+          sf.email || '—',
+          sf.shift || '—',
           fmtCur(sf.monthlySalary),
           sf.attendanceStatus || 'Present'
         ])

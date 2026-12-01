@@ -2,6 +2,7 @@ import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LucideAngularModule, ShieldCheck, AlertTriangle, Activity, ShieldAlert, Plus, X, Trash2, Download, CheckCircle2, Lock, Unlock, Globe, RefreshCcw, Camera, UserX, KeyRound, Eye } from 'lucide-angular';
 import { PaginationBarComponent } from '../../components/pagination-bar/pagination-bar.component';
+import { TableRecordDetailsDirective } from '../../shared/record-details/table-record-details.directive';
 
 export interface IpRule {
   id: string;
@@ -46,7 +47,7 @@ export interface IntruderLog {
 @Component({
   selector: 'app-dashboard-security',
   standalone: true,
-  imports: [CommonModule, LucideAngularModule, PaginationBarComponent],
+  imports: [CommonModule, LucideAngularModule, PaginationBarComponent, TableRecordDetailsDirective],
   templateUrl: './security.component.html'
 })
 export class SecurityComponent implements OnInit {

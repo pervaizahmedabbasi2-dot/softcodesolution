@@ -161,7 +161,7 @@ interface ActionFeedbackState {
                 [class]="activeFormat() === 'a4' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
               >
                 <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">description</mat-icon>
-                <span>{{ isSingleRecord() ? 'Record Card' : 'A4 Statement' }}</span>
+                <span>{{ isSingleRecord() ? 'A4 Slip' : 'A4 Statement' }}</span>
               </button>
               <button
                 type="button"
@@ -372,26 +372,31 @@ interface ActionFeedbackState {
           <!-- Modal Body (Flows inside scrollable container so header scrolls away cleanly) -->
           <main class="bg-white p-4 sm:p-6">
             @if ((activeFormat() === 'a4' || activeFormat() === 'card') && isSingleRecord()) {
-              <!-- SUPERADMIN EYE-CLICK POPUP 2-PANEL DESIGN -->
+              <!-- DIGITAL QR VERIFICATION PASS & A4 SLIP -->
               <section class="grid gap-5 lg:grid-cols-[1fr_290px]">
-                <!-- Left Panel: Clean Record Identity & Particulars -->
+                <!-- Left Panel: Record Verification Particulars -->
                 <div class="rounded-2xl bg-white p-5 shadow-xs border border-slate-200/70">
-                  <div class="flex items-center justify-between gap-2 pb-3.5 border-b border-slate-100">
+                  <div class="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-slate-100">
                     <div class="min-w-0">
                       <p class="text-[10px] font-black uppercase tracking-widest text-emerald-600">
-                        {{ activeFormat() === 'card' ? 'Digital Verification Pass' : 'Record Particulars' }}
+                        {{ activeFormat() === 'card' ? 'Digital Verification Pass' : 'Printable A4 Record Slip' }}
                       </p>
                       <h3 class="text-base font-black text-slate-900 truncate">{{ effectiveTitle() }}</h3>
                     </div>
-                    <span class="rounded-lg bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 border border-emerald-200/70 shrink-0">
-                      {{ primaryStatusValue() || 'Verified Record' }}
-                    </span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <span class="rounded-lg bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600 border border-slate-200/70 tabular-nums">
+                        {{ singleRecordFields().length }} Fields
+                      </span>
+                      <span class="rounded-lg bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 border border-emerald-200/70">
+                        {{ primaryStatusValue() || 'Verified Record' }}
+                      </span>
+                    </div>
                   </div>
 
                   <div class="mt-4 grid gap-3 sm:grid-cols-2">
                     @for (fld of singleRecordFields(); track $index) {
                       <div
-                        class="rounded-xl bg-white border border-slate-200/80 p-3.5"
+                        class="rounded-xl bg-slate-50/70 hover:bg-white border border-slate-200/80 p-3.5 transition-colors"
                         [class.sm:col-span-2]="isLongCardText(fld.value)"
                       >
                         <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -404,7 +409,7 @@ interface ActionFeedbackState {
                         } @else {
                           <p
                             class="mt-1 text-sm break-words leading-snug"
-                            [class]="fld.isAmount ? 'font-mono font-black text-emerald-700' : 'font-bold text-slate-900'"
+                            [class]="fld.value === '—' ? 'font-semibold text-slate-400' : (fld.isAmount ? 'font-mono font-black text-emerald-700' : 'font-bold text-slate-900')"
                           >
                             {{ fld.value }}
                           </p>
@@ -454,7 +459,7 @@ interface ActionFeedbackState {
                         class="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-4 py-2.5 text-xs font-bold text-white shadow-xs disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <mat-icon class="!text-[16px] !w-4 !h-4">print</mat-icon>
-                        <span>{{ isPrinting() ? 'Printing...' : (activeFormat() === 'card' ? 'Print QR Card' : 'Print Record Card') }}</span>
+                        <span>{{ isPrinting() ? 'Printing...' : (activeFormat() === 'card' ? 'Print QR Card' : 'Print A4 Slip') }}</span>
                       </button>
 
                       <div class="grid grid-cols-2 gap-2">
@@ -525,12 +530,12 @@ interface ActionFeedbackState {
                 </div>
               </section>
             } @else if (activeFormat() === 'a4' || activeFormat() === 'card') {
-              <!-- MULTI-ROW REGISTER STATEMENT IN SAME HiOS/iOS 3D CARD STYLE -->
+              <!-- PRINTABLE A4 SLIP / STATEMENT REGISTER -->
               <section class="space-y-4">
                 <div class="rounded-2xl bg-white p-5 shadow-xs border border-slate-200/70 space-y-4">
                   <div class="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
                     <div class="min-w-0">
-                      <p class="text-[10px] font-black uppercase tracking-widest text-emerald-600">Campus Statement Register</p>
+                      <p class="text-[10px] font-black uppercase tracking-widest text-emerald-600">{{ isSingleRecord() ? 'Printable A4 Record Slip' : 'Campus Statement Register' }}</p>
                       <h3 class="text-base font-black text-slate-900 truncate">{{ effectiveTitle() }}</h3>
                       <p class="text-xs font-semibold text-slate-500 mt-0.5">{{ criteriaSubtitle() }}</p>
                     </div>
@@ -564,7 +569,7 @@ interface ActionFeedbackState {
 
                   <div class="rounded-xl border border-slate-200/80 overflow-hidden bg-white">
                     <div class="overflow-x-auto">
-                      <table class="w-full text-left border-collapse text-xs tabular-nums">
+                      <table data-scs-no-details="1" class="w-full text-left border-collapse text-xs tabular-nums">
                         <thead class="bg-slate-50 text-slate-700 uppercase font-black text-[10px] border-b border-slate-200">
                           <tr>
                             <th class="px-3 py-2.5 border-r border-slate-200/80">#</th>
@@ -974,7 +979,7 @@ interface ActionFeedbackState {
                 class="rounded-xl bg-slate-100 hover:bg-slate-200 px-4 py-2 text-xs font-bold text-slate-800 transition-all cursor-pointer inline-flex items-center gap-1.5"
               >
                 <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">arrow_back</mat-icon>
-                <span>{{ isSingleRecord() ? 'Back to Card' : 'Back to Statement' }}</span>
+                <span>{{ isSingleRecord() ? 'Back to A4 Slip' : 'Back to Statement' }}</span>
               </button>
             } @else {
               <button
@@ -1180,7 +1185,7 @@ export class SchoolTableStatementModalComponent {
     if (mode === '80mm') return 'Print 80mm Rasheed';
     if (mode === '58mm') return 'Print 58mm Roll';
     if (mode === 'card') return 'Print QR Card';
-    return this.isSingleRecord() ? 'Print Record Card' : 'Print Statement';
+    return this.isSingleRecord() ? 'Print A4 Slip' : 'Print Statement';
   });
 
   isLongThermalText(value: string): boolean {
@@ -1577,7 +1582,7 @@ export class SchoolTableStatementModalComponent {
         };
       });
       downloadTableCardsPdf({
-        title: this.isSingleRecord() ? `${titleText} (Record Details)` : `${titleText} (Statement Cards)`,
+        title: this.isSingleRecord() ? `${titleText} (Record Slip)` : `${titleText} (Statement Cards)`,
         subtitle: `${data.roleLabel} | ${this.criteriaSubtitle()}`,
         cards,
         filename: this.isSingleRecord() ? `${data.safeBaseName}_card.pdf` : `${data.safeBaseName}_statement_cards.pdf`,

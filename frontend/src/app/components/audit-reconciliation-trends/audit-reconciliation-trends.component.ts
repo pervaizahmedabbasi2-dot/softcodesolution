@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { LucideAngularModule } from 'lucide-angular';
+import { TableRecordDetailsDirective } from '../../shared/record-details/table-record-details.directive';
 
 export interface ReconciliationTrendPoint {
   id: string;
@@ -26,7 +27,7 @@ export type ChartVisualizationType = 'area' | 'bar' | 'health' | 'composed';
 @Component({
   selector: 'app-audit-reconciliation-trends',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, LucideAngularModule],
+  imports: [CommonModule, FormsModule, MatIconModule, LucideAngularModule, TableRecordDetailsDirective],
   template: `
     <div class="rounded-3xl scs-surface-3d border border-slate-200/90 shadow-sm overflow-hidden transition-all duration-300">
       
