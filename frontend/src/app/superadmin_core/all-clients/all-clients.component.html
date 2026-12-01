@@ -210,9 +210,6 @@
                     <button *ngIf="client.status !== 'approved'" (click)="requestApproveClient(client)" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold shadow-2xs">
                       Approve
                     </button>
-                    <button (click)="openClientDetail(client)" class="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50" title="View details">
-                      <lucide-icon [name]="icons.Eye" class="w-3.5 h-3.5"></lucide-icon>
-                    </button>
                     <button *ngIf="client.status !== 'rejected'" (click)="requestRejectClient(client)" class="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100" title="Reject client">
                       <lucide-icon [name]="icons.X" class="w-3.5 h-3.5"></lucide-icon>
                     </button>

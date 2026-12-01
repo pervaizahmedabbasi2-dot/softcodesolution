@@ -254,7 +254,7 @@ export function registerFeesFinanceRoutes(router, ctx) {
     });
   });
 
-  router.post('/fees/collect', async (req, res) => {
+  router.post('/fees/collect', rejectRestrictedRole(['student', 'parent', 'teacher']), async (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -277,7 +277,7 @@ export function registerFeesFinanceRoutes(router, ctx) {
       notes = ''
     } = body;
     const reqRole = resolveUserRole(req);
-    const collectorRole = String(body.collectorRole || reqRole || (String(collectedBy).toLowerCase().includes('principal') ? 'principal' : 'accountant')).toLowerCase();
+    const collectorRole = String(reqRole || body.collectorRole || (String(collectedBy).toLowerCase().includes('principal') ? 'principal' : 'accountant')).toLowerCase();
     const paidDate = new Date().toISOString().split('T')[0];
     const numPaidNow = Number(amount || 0);
 
@@ -381,7 +381,7 @@ export function registerFeesFinanceRoutes(router, ctx) {
     });
   });
 
-  router.delete('/fees/:id', rejectRestrictedRole(['student', 'parent', 'accountant']), (req, res) => {
+  router.delete('/fees/:id', requireOwnerRole, (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -440,7 +440,7 @@ export function registerFeesFinanceRoutes(router, ctx) {
     };
   };
 
-  router.get('/reconciliation', (req, res) => {
+  router.get('/reconciliation', rejectRestrictedRole(['student', 'parent', 'teacher']), (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -475,7 +475,7 @@ export function registerFeesFinanceRoutes(router, ctx) {
     res.json({ ok: true, tenantId: tid, reconciliations });
   });
 
-  router.post('/reconciliation', rejectRestrictedRole(['student', 'parent']), async (req, res) => {
+  router.post('/reconciliation', rejectRestrictedRole(['student', 'parent', 'teacher']), async (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -498,11 +498,12 @@ export function registerFeesFinanceRoutes(router, ctx) {
     const accountantCollected = Number(r.accountantCollected ?? actualCollected);
     const closingVaultCash = Number(r.closingVaultCash ?? Math.max(0, openingVaultCash + counterCashReceived - pettyExpenses));
     const reqRole = resolveUserRole(req);
-    const submittedByRole = String(r.submittedByRole || reqRole || 'accountant').toLowerCase();
-    const isAccountantSubmission = submittedByRole === 'accountant';
-    const ownerApprovalStatus = String(
-      r.ownerApprovalStatus || (isAccountantSubmission ? 'Pending Owner Review' : 'Verified & Approved by Owner')
-    );
+    const submittedByRole = String(reqRole || r.submittedByRole || 'accountant').toLowerCase();
+    const isOwnerOrPrincipalSubmitter = OWNER_ROLES.has(submittedByRole) || submittedByRole === 'principal';
+    const isAccountantSubmission = !isOwnerOrPrincipalSubmitter;
+    const ownerApprovalStatus = isAccountantSubmission
+      ? 'Pending Owner Review'
+      : String(r.ownerApprovalStatus || 'Verified & Approved by Owner');
     const branchId = scope.writeBranchId;
     const wingId = scope.writeWingId;
 
@@ -668,7 +669,7 @@ export function registerFeesFinanceRoutes(router, ctx) {
     };
   };
 
-  router.get('/petty-vouchers', (req, res) => {
+  router.get('/petty-vouchers', rejectRestrictedRole(['student', 'parent', 'teacher']), (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);

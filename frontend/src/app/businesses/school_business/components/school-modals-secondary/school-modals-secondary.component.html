@@ -1,7 +1,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: SCHEDULE ENTRANCE INTERVIEW                                        -->
   <!-- ========================================================================= -->
-  @if (vm.isScheduleInterviewModalOpen && vm.selectedAdmissionForInterview) {
+  @if (vm.isScheduleInterviewModalOpen && vm.selectedAdmissionForInterview && (vm.isOwnerPortal || vm.currentPortalRole === 'principal')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-md animate-in fade-in duration-200">
       <div class="bg-white rounded-[28px] max-w-lg w-full shadow-2xl border border-slate-200/60 overflow-hidden">
         <div class="px-6 py-4 bg-gradient-to-br from-white via-slate-50/80 to-indigo-50/40 border-b border-slate-100 flex items-center justify-between gap-3">
@@ -62,7 +62,7 @@
   }
 
   <!-- MODAL: ADD / RECRUIT FACULTY MEMBER & TEACHER ONBOARDING -->
-  @if (vm.isTeacherModalOpen) {
+  @if (vm.isTeacherModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div class="bg-white rounded-3xl max-w-3xl w-full p-5 sm:p-7 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto space-y-6">
         
@@ -878,7 +878,7 @@
   }
 
   <!-- MODAL: ADD HOSTEL ROOM (FEATURE 4) -->
-  @if (vm.isHostelModalOpen) {
+  @if (vm.isHostelModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[92vh] overflow-y-auto custom-scrollbar">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -1020,7 +1020,7 @@
   }
 
   <!-- MODAL: ADD ALUMNI GRADUATE RECORD (FEATURE 5) -->
-  @if (vm.isAlumniModalOpen) {
+  @if (vm.isAlumniModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[92vh] overflow-y-auto custom-scrollbar">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -1213,7 +1213,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: QUICK FEE COLLECT (From User Image Action #2)                       -->
   <!-- ========================================================================= -->
-  @if (vm.isQuickFeeModalOpen) {
+  @if (vm.isQuickFeeModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal' || vm.currentPortalRole === 'accountant')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div class="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto custom-scrollbar p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -1293,7 +1293,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: STUDENT PROMOTION (From User Image Sidebar)                         -->
   <!-- ========================================================================= -->
-  @if (vm.isPromotionModalOpen) {
+  @if (vm.isPromotionModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -1369,7 +1369,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: FEE STRUCTURE CATALOG (From User Image Action #4)                   -->
   <!-- ========================================================================= -->
-  @if (vm.isFeeStructureModalOpen) {
+  @if (vm.isFeeStructureModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal' || vm.currentPortalRole === 'accountant')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div class="bg-white rounded-3xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-5 max-h-[90vh] overflow-y-auto custom-scrollbar">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -1419,10 +1419,14 @@
                   <td class="py-3 px-3 text-right font-mono font-black text-indigo-700">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency((f.tuitionFee + f.labFee + f.sportsFee)) }}</td>
                   <td class="py-3 px-3 text-right whitespace-nowrap">
                     <div class="flex items-center justify-end gap-1">
-                      <button type="button" (click)="vm.editFeePlanTemplate(f)" title="Edit Fee Plan"
-                        class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px] cursor-pointer">
-                        Edit
-                      </button>
+                      @if (vm.isOwnerPortal || vm.currentPortalRole === 'principal') {
+                        <button type="button" (click)="vm.editFeePlanTemplate(f)" title="Edit Fee Plan"
+                          class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px] cursor-pointer">
+                          Edit
+                        </button>
+                      } @else {
+                        <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-500 font-bold text-[10px]">Read-Only</span>
+                      }
                       @if (vm.isOwnerPortal) {
                         <button type="button" (click)="vm.deleteFeePlanTemplate(f)" title="Delete Fee Plan"
                           class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px] cursor-pointer">
@@ -1437,75 +1441,77 @@
           </table>
         </div>
 
-        <!-- Add / Edit Branch & Wing Fee Plan Template Form -->
-        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
-          <div class="flex items-center justify-between flex-wrap gap-2">
-            <h4 class="font-black text-slate-900 text-sm">
-              {{ vm.feePlanForm.id ? 'Update Fee Plan Template' : 'Add Custom Campus / Wing Fee Plan Template' }}
-            </h4>
-            @if (vm.feePlanForm.id) {
-              <button type="button" (click)="vm.resetFeePlanForm()" class="text-[11px] font-bold text-slate-600 hover:text-slate-900 cursor-pointer">
-                + New Template
+        <!-- Add / Edit Branch & Wing Fee Plan Template Form (Owner + Principal only) -->
+        @if (vm.isOwnerPortal || vm.currentPortalRole === 'principal') {
+          <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <h4 class="font-black text-slate-900 text-sm">
+                {{ vm.feePlanForm.id ? 'Update Fee Plan Template' : 'Add Custom Campus / Wing Fee Plan Template' }}
+              </h4>
+              @if (vm.feePlanForm.id) {
+                <button type="button" (click)="vm.resetFeePlanForm()" class="text-[11px] font-bold text-slate-600 hover:text-slate-900 cursor-pointer">
+                  + New Template
+                </button>
+              }
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Campus Branch</label>
+                <select [(ngModel)]="vm.feePlanForm.branchId" (ngModelChange)="vm.onFeePlanBranchChange()"
+                  [disabled]="!vm.isOwnerPortal && vm.effectiveBranchScope !== 'ALL'"
+                  class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 disabled:bg-slate-100">
+                  @for (b of vm.schoolBranchRecords; track b.id) {
+                    <option [value]="b.id">{{ b.name }} ({{ b.city }})</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Academic Wing</label>
+                <select [(ngModel)]="vm.feePlanForm.wingId"
+                  class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
+                  @for (w of vm.getFeePlanFormWings(); track w.id) {
+                    <option [value]="w.id">{{ w.name }} ({{ w.wingType }})</option>
+                  }
+                </select>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Class / Grade Tier *</label>
+                <input type="text" [(ngModel)]="vm.feePlanForm.grade" placeholder="e.g. Cambridge & Senior (Class 9 - 10)"
+                  class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Admission (PKR)</label>
+                <input type="number" [(ngModel)]="vm.feePlanForm.admissionFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Tuition / Mo</label>
+                <input type="number" [(ngModel)]="vm.feePlanForm.tuitionFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-emerald-700">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Lab Fee</label>
+                <input type="number" [(ngModel)]="vm.feePlanForm.labFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Exam Fee</label>
+                <input type="number" [(ngModel)]="vm.feePlanForm.examFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Sports / Misc</label>
+                <input type="number" [(ngModel)]="vm.feePlanForm.sportsFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button type="button" (click)="vm.saveFeePlanTemplate()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs cursor-pointer shadow-xs">
+                {{ vm.feePlanForm.id ? 'Update Fee Plan Template' : 'Save Campus Fee Plan' }}
               </button>
-            }
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Campus Branch</label>
-              <select [(ngModel)]="vm.feePlanForm.branchId" (ngModelChange)="vm.onFeePlanBranchChange()"
-                [disabled]="!vm.isOwnerPortal && vm.effectiveBranchScope !== 'ALL'"
-                class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 disabled:bg-slate-100">
-                @for (b of vm.schoolBranchRecords; track b.id) {
-                  <option [value]="b.id">{{ b.name }} ({{ b.city }})</option>
-                }
-              </select>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Academic Wing</label>
-              <select [(ngModel)]="vm.feePlanForm.wingId"
-                class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
-                @for (w of vm.getFeePlanFormWings(); track w.id) {
-                  <option [value]="w.id">{{ w.name }} ({{ w.wingType }})</option>
-                }
-              </select>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Class / Grade Tier *</label>
-              <input type="text" [(ngModel)]="vm.feePlanForm.grade" placeholder="e.g. Cambridge & Senior (Class 9 - 10)"
-                class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
             </div>
           </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Admission (PKR)</label>
-              <input type="number" [(ngModel)]="vm.feePlanForm.admissionFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Tuition / Mo</label>
-              <input type="number" [(ngModel)]="vm.feePlanForm.tuitionFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-emerald-700">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Lab Fee</label>
-              <input type="number" [(ngModel)]="vm.feePlanForm.labFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Exam Fee</label>
-              <input type="number" [(ngModel)]="vm.feePlanForm.examFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Sports / Misc</label>
-              <input type="number" [(ngModel)]="vm.feePlanForm.sportsFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-          </div>
-
-          <div class="flex items-center justify-end gap-2 pt-1">
-            <button type="button" (click)="vm.saveFeePlanTemplate()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs cursor-pointer shadow-xs">
-              {{ vm.feePlanForm.id ? 'Update Fee Plan Template' : 'Save Campus Fee Plan' }}
-            </button>
-          </div>
-        </div>
+        }
 
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
           <button (click)="vm.closeFeeStructureModal()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs cursor-pointer shadow">
@@ -1519,7 +1525,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: ADD SCHOOL EXPENSE (From User Image Action #5)                      -->
   <!-- ========================================================================= -->
-  @if (vm.isExpenseModalOpen) {
+  @if (vm.isExpenseModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div class="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto custom-scrollbar p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -1713,7 +1719,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: CLASS-SUBJECT MAP (From User Image Sidebar)                         -->
   <!-- ========================================================================= -->
-  @if (vm.isClassSubjectMapModalOpen) {
+  @if (vm.isClassSubjectMapModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div class="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -1811,7 +1817,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: CREATE CAMPUS FEED POST                                             -->
   <!-- ========================================================================= -->
-  @if (vm.isFeedModalOpen) {
+  @if (vm.isFeedModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal' || vm.currentPortalRole === 'teacher')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div class="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[92vh] overflow-y-auto">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -1980,7 +1986,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: EDIT CAMPUS FEED POST (Facebook-style CRUD)                         -->
   <!-- ========================================================================= -->
-  @if (vm.isEditFeedModalOpen) {
+  @if (vm.isEditFeedModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal' || vm.currentPortalRole === 'teacher')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div class="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[92vh] overflow-y-auto custom-scrollbar">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -2389,7 +2395,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: PLAN NEW EVENT                                                     -->
   <!-- ========================================================================= -->
-  @if (vm.isEventModalOpen) {
+  @if (vm.isEventModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div class="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[90vh] overflow-y-auto custom-scrollbar">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -2754,7 +2760,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: PRINCIPAL FEE CASHIERING & COLLECTION AT DESK                       -->
   <!-- ========================================================================= -->
-  @if (vm.isPrincipalFeeCollectModalOpen) {
+  @if (vm.isPrincipalFeeCollectModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal' || vm.currentPortalRole === 'accountant')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div class="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4 max-h-[92vh] overflow-y-auto">
         
@@ -3089,7 +3095,7 @@
   <!-- ========================================================================= -->
   <!-- LESSON PLAN CREATE / EDIT MODAL                                           -->
   <!-- ========================================================================= -->
-  @if (vm.isLessonPlanModalOpen) {
+  @if (vm.isLessonPlanModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal' || vm.currentPortalRole === 'teacher')) {
     <div (click)="$event.target === $event.currentTarget && vm.closeLessonPlanModal()"
          class="fixed inset-0 z-[9995] bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-hidden overscroll-contain">
       <div class="bg-white rounded-3xl max-w-xl w-full max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
@@ -3102,7 +3108,7 @@
               <h3 class="font-black text-slate-900 text-base truncate">
                 {{ vm.editingLessonPlan ? 'Edit Lesson Plan' : 'Create New Lesson Plan' }}
               </h3>
-              <p class="text-xs text-slate-500 truncate">Official syllabus plan for Principal supervision &amp; quality control</p>
+              <p class="text-xs text-slate-500 truncate">Fill class, topic, materials, and homework to report your lesson to the Principal</p>
             </div>
           </div>
           <button type="button" (click)="vm.closeLessonPlanModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0">
@@ -3122,12 +3128,12 @@
           @if (!vm.isFormFieldHidden('principal_lesson_plans', 'lp_teacher')) {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block mb-1 text-slate-600">Faculty / Teacher Name</label>
-                <input type="text" [(ngModel)]="vm.lessonPlanForm.teacherName" placeholder="e.g. Prof. Tariq Mehmood"
+                <label class="block mb-1 text-slate-700">Teacher Name *</label>
+                <input type="text" [(ngModel)]="vm.lessonPlanForm.teacherName" placeholder="e.g. Ms. Ayesha Khan"
                        class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
               </div>
               <div>
-                <label class="block mb-1 text-slate-600">Class</label>
+                <label class="block mb-1 text-slate-700">Class / Section *</label>
                 <select [(ngModel)]="vm.lessonPlanForm.grade"
                         class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer">
                   @for (g of vm.lessonPlanGradeOptions; track g) {
@@ -3150,14 +3156,24 @@
           @if (!vm.isFormFieldHidden('principal_lesson_plans', 'lp_subject')) {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block mb-1 text-slate-600">Subject</label>
-                <input type="text" [(ngModel)]="vm.lessonPlanForm.subject" placeholder="e.g. Advanced Mathematics"
+                <label class="block mb-1 text-slate-700">Subject Name *</label>
+                <input type="text" list="lessonPlanSubjectSuggestions" [(ngModel)]="vm.lessonPlanForm.subject" placeholder="e.g. Mathematics"
                        class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                <datalist id="lessonPlanSubjectSuggestions">
+                  @for (sub of vm.dynamicSchoolSubjects; track sub) {
+                    <option [value]="sub"></option>
+                  }
+                </datalist>
               </div>
               <div>
-                <label class="block mb-1 text-slate-600">Lecture Period &amp; Time</label>
-                <input type="text" [(ngModel)]="vm.lessonPlanForm.period" placeholder="e.g. Period 1 (08:00 AM - 08:45 AM)"
+                <label class="block mb-1 text-slate-700">Class Period &amp; Time</label>
+                <input type="text" list="lessonPlanPeriodSuggestions" [(ngModel)]="vm.lessonPlanForm.period" placeholder="e.g. Period 1 (08:00 AM - 08:45 AM)"
                        class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                <datalist id="lessonPlanPeriodSuggestions">
+                  @for (p of vm.lessonPlanPeriodOptions; track p) {
+                    <option [value]="p"></option>
+                  }
+                </datalist>
               </div>
             </div>
           }
@@ -3173,14 +3189,14 @@
 
           @if (!vm.isFormFieldHidden('principal_lesson_plans', 'lp_topic')) {
             <div>
-              <label class="block mb-1 text-slate-600">Topic Title *</label>
-              <input type="text" [(ngModel)]="vm.lessonPlanForm.topic" placeholder="e.g. Quadratic Equations & Factoring Methods"
+              <label class="block mb-1 text-slate-700">Lesson Topic / Chapter Name *</label>
+              <input type="text" [(ngModel)]="vm.lessonPlanForm.topic" placeholder="e.g. Chapter 4: Quadratic Equations"
                      class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
             </div>
 
             <div>
-              <label class="block mb-1 text-slate-600">Learning Objectives *</label>
-              <textarea [(ngModel)]="vm.lessonPlanForm.learningObjectives" rows="3" placeholder="Describe key learning outcomes for students during this session..."
+              <label class="block mb-1 text-slate-700">What Will Be Taught Today (Lesson Summary) *</label>
+              <textarea [(ngModel)]="vm.lessonPlanForm.learningObjectives" rows="3" placeholder="Explain clearly what topics and concepts students will learn in this class..."
                         class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"></textarea>
             </div>
           }
@@ -3197,36 +3213,51 @@
           @if (!vm.isFormFieldHidden('principal_lesson_plans', 'lp_aids')) {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block mb-1 text-slate-600">Teaching Aids / Tools</label>
-                <input type="text" [(ngModel)]="vm.lessonPlanForm.teachingAids" placeholder="e.g. Smart Screen & Graphing Calculator"
+                <label class="block mb-1 text-slate-700">Teaching Materials / Books Needed</label>
+                <input type="text" [(ngModel)]="vm.lessonPlanForm.teachingAids" placeholder="e.g. Textbook p.42, Whiteboard, Chart"
                        class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
               </div>
               <div>
-                <label class="block mb-1 text-slate-600">Homework Assigned</label>
-                <input type="text" [(ngModel)]="vm.lessonPlanForm.homeworkAssigned" placeholder="e.g. Exercise 4.2 Q1-Q8"
+                <label class="block mb-1 text-slate-700">Student Homework (Optional)</label>
+                <input type="text" [(ngModel)]="vm.lessonPlanForm.homeworkAssigned" placeholder="e.g. Solve Exercise 4.2 Q1 to Q5"
                        class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
               </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block mb-1 text-slate-600">Lesson Date</label>
+                <label class="block mb-1 text-slate-700">Teaching Date *</label>
                 <input type="date" [(ngModel)]="vm.lessonPlanForm.date"
                        class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
               </div>
               <div>
-                <label class="block mb-1 text-slate-600">Current Status</label>
+                <label class="block mb-1 text-slate-700">Lesson Progress Status</label>
                 <select [(ngModel)]="vm.lessonPlanForm.status"
                         class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 cursor-pointer">
-                  <option value="Planned">Planned</option>
-                  <option value="In Progress">In Progress</option>
-                  <option value="Completed">Completed</option>
-                  <option value="Review Needed">Review Needed</option>
-                  <option value="Approved">Approved</option>
-                  <option value="Revision Requested">Revision Requested</option>
+                  <option value="Planned">Planned (Not Started)</option>
+                  <option value="In Progress">In Progress (Teaching Today)</option>
+                  <option value="Completed">Completed (Topic Finished)</option>
+                  <option value="Review Needed">Send to Principal for Review</option>
+                  @if (vm.isOwnerPortal || vm.currentPortalRole === 'principal') {
+                    <option value="Approved">Approved by Principal / Owner</option>
+                    <option value="Revision Requested">Revision Requested (Send Back)</option>
+                  }
                 </select>
               </div>
             </div>
+
+            @if (vm.isOwnerPortal || vm.currentPortalRole === 'principal') {
+              <div>
+                <label class="block mb-1 text-slate-700">Principal / Owner Review Remarks</label>
+                <input type="text" [(ngModel)]="vm.lessonPlanForm.principalRemarks" placeholder="Write approval note or revision instructions for teacher..."
+                       class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+              </div>
+            } @else if (vm.lessonPlanForm.principalRemarks) {
+              <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+                <span class="block text-[10px] font-black uppercase text-amber-700">Principal Remarks</span>
+                <p class="text-xs font-bold mt-0.5">{{ vm.lessonPlanForm.principalRemarks }}</p>
+              </div>
+            }
           }
           @if (vm.hasCustomFieldsAtSlot('principal_lesson_plans', 'lp_aids')) {
             <app-school-custom-form-fields
@@ -3249,7 +3280,7 @@
             Cancel
           </button>
           <button type="button" (click)="vm.saveLessonPlan()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs shadow-md cursor-pointer active:scale-95">
-            Save &amp; Publish Plan
+            {{ vm.editingLessonPlan ? 'Update Lesson Plan' : 'Save Lesson Plan' }}
           </button>
         </div>
       </div>
@@ -3445,7 +3476,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: GENERATE CUSTOM INVOICE FROM SCRATCH                                -->
   <!-- ========================================================================= -->
-  @if (vm.isCreateInvoiceModalOpen) {
+  @if (vm.isCreateInvoiceModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal' || vm.currentPortalRole === 'accountant')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
       <div class="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-200/90 overflow-hidden flex flex-col max-h-[92vh]">
         
@@ -3636,7 +3667,7 @@
   <!-- ========================================================================= -->
   <!-- AUDIT MODAL 1: CAMPUS INTEGRITY SCANNER                                   -->
   <!-- ========================================================================= -->
-  @if (vm.isRunAuditScanModalOpen) {
+  @if (vm.isRunAuditScanModalOpen && vm.isOwnerPortal) {
     <div class="fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
         
@@ -3728,7 +3759,7 @@
   <!-- ========================================================================= -->
   <!-- AUDIT MODAL 2: ISSUE STUDENT LEAVING CERTIFICATE (SLC)                    -->
   <!-- ========================================================================= -->
-  @if (vm.isCreateSLCModalOpen) {
+  @if (vm.isCreateSLCModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal')) {
     <div class="fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
         
@@ -4075,7 +4106,7 @@
   <!-- ========================================================================= -->
   <!-- AUDIT MODAL 4: DAILY FEE RECONCILIATION ENTRY                            -->
   <!-- ========================================================================= -->
-  @if (vm.isAddReconciliationModalOpen) {
+  @if (vm.isAddReconciliationModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal' || vm.currentPortalRole === 'accountant')) {
     <div class="fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[92vh] overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
         
@@ -4729,7 +4760,7 @@
   }
 
   <!-- MODAL: AUTOMATED OVERDUE REMINDER DISPATCHER -->
-  @if (vm.isAutomatedReminderModalOpen) {
+  @if (vm.isAutomatedReminderModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal' || vm.currentPortalRole === 'accountant')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
       <div class="bg-white rounded-3xl p-6 max-w-xl w-full space-y-5 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto custom-scrollbar">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -5006,7 +5037,7 @@
   }
 
   <!-- MODAL: CONFIGURABLE FINE RATE SETTINGS -->
-  @if (vm.isFineSettingsModalOpen) {
+  @if (vm.isFineSettingsModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
       <div class="bg-white rounded-3xl p-6 max-w-md w-full space-y-5 shadow-2xl border border-slate-200">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -5061,7 +5092,7 @@
   }
 
   <!-- MODAL: PROMISSORY RESTORATION AGREEMENT & LEGAL BOND GENERATOR -->
-  @if (vm.isPromissoryModalOpen && vm.selectedPromissoryDefaulter) {
+  @if (vm.isPromissoryModalOpen && vm.selectedPromissoryDefaulter && (vm.isOwnerPortal || vm.currentPortalRole === 'principal' || vm.currentPortalRole === 'accountant')) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-900/70 backdrop-blur-xs animate-fade-in overflow-y-auto">
       <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-4xl w-full space-y-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto custom-scrollbar">
         <!-- Top Bar -->
@@ -5591,7 +5622,7 @@
   }
 
   <!-- MODAL: ADD / SCHEDULE EXAMINATION -->
-  @if (vm.isExamModalOpen) {
+  @if (vm.isExamModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal')) {
     <div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
       <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 border border-slate-200 shadow-2xl max-h-[92vh] overflow-y-auto custom-scrollbar">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -5713,7 +5744,7 @@
   }
 
   <!-- MODAL: ADD TIMETABLE / PERIOD ROUTINE -->
-  @if (vm.isTimetableModalOpen) {
+  @if (vm.isTimetableModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal')) {
     <div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
       <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 border border-slate-200 shadow-2xl max-h-[92vh] overflow-y-auto custom-scrollbar">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -5927,7 +5958,7 @@
   }
 
   <!-- MODAL: PUBLISH CAMPUS ANNOUNCEMENT -->
-  @if (vm.isAnnouncementModalOpen) {
+  @if (vm.isAnnouncementModalOpen && (vm.isOwnerPortal || vm.currentPortalRole === 'principal')) {
     <div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
       <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 border border-slate-200 shadow-2xl max-h-[92vh] overflow-y-auto custom-scrollbar">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -6077,7 +6108,7 @@
   }
 
   <!-- EXECUTIVE PERSONNEL ADD/EDIT MODAL (PRINCIPALS, ACCOUNTANTS / FEE CLERKS & SUPPORT STAFF) -->
-  @if (vm.isExecutiveStaffModalOpen) {
+  @if (vm.isExecutiveStaffModalOpen && vm.isOwnerPortal) {
     <div class="fixed inset-0 z-[9998] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
          (click)="vm.closeExecutiveStaffModal()">
       <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4"
@@ -6215,7 +6246,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: MANAGE CAMPUS BRANCHES & ACADEMIC WINGS                            -->
   <!-- ========================================================================= -->
-  @if (vm.isBranchWingModalOpen) {
+  @if (vm.isBranchWingModalOpen && vm.isOwnerPortal) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div class="bg-white rounded-3xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto space-y-5">
         <div class="flex items-start justify-between gap-4 pb-3 border-b border-slate-200">
@@ -6397,7 +6428,7 @@
   <!-- ========================================================================= -->
   <!-- MODAL: BRANCH & ACADEMIC WING TRANSFER                                    -->
   <!-- ========================================================================= -->
-  @if (vm.isBranchTransferModalOpen && vm.branchTransferTarget) {
+  @if (vm.isBranchTransferModalOpen && vm.branchTransferTarget && vm.isOwnerPortal) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4">
         <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-200">
@@ -6457,7 +6488,7 @@
   }
 
   <!-- OWNER LIVE MEETING LAUNCHER MODAL -->
-  @if (vm.isOwnerMeetingModalOpen) {
+  @if (vm.isOwnerMeetingModalOpen && vm.isOwnerPortal) {
     <div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 backdrop-blur-sm">
       <div class="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4">
         <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-200">

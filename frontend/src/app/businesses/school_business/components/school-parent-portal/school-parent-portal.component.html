@@ -47,7 +47,7 @@
               </button>
             }
           </div>
-          <button (click)="vm.openCertificateModal(undefined, 'SLC')" 
+          <button (click)="vm.requestStudentCertificateFromParent()" 
             class="flex-1 sm:flex-initial px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-white/80 hover:bg-white text-slate-800 font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 border border-slate-200/90 shadow-[0_4px_12px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.9)] transition-all active:scale-95 whitespace-nowrap">
             <lucide-icon [name]="'award'" class="w-3.5 h-3.5 text-amber-600 shrink-0"></lucide-icon>
             <span>Request Certificate</span>
@@ -236,7 +236,7 @@
               <!-- GUARDIAN ACTIONS -->
               <div class="space-y-1">
                 <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">GUARDIAN TOOLS</span>
-                <button (click)="vm.openCertificateModal(undefined, 'SLC')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left scs-nav-3d-idle text-slate-600 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
+                <button (click)="vm.requestStudentCertificateFromParent()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left scs-nav-3d-idle text-slate-600 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-500 via-amber-500 to-orange-500 text-white shadow-2xs group-hover:scale-105 flex items-center justify-center shrink-0 transition-all duration-200">
                       <lucide-icon [name]="'award'" class="w-4 h-4"></lucide-icon>

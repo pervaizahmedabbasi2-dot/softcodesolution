@@ -579,13 +579,15 @@ const DEFAULT_SCHOOL_CLASSES: readonly string[] = [
                                   class="p-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 cursor-pointer">
                                   <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">edit</mat-icon>
                                 </button>
-                                <button
-                                  type="button"
-                                  (click)="deleteSlot.emit(item.slot)"
-                                  title="Delete period"
-                                  class="p-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 cursor-pointer">
-                                  <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">delete</mat-icon>
-                                </button>
+                                @if (canDelete()) {
+                                  <button
+                                    type="button"
+                                    (click)="deleteSlot.emit(item.slot)"
+                                    title="Delete period"
+                                    class="p-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 cursor-pointer">
+                                    <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">delete</mat-icon>
+                                  </button>
+                                }
                               }
                             </div>
                           </div>
@@ -870,13 +872,15 @@ const DEFAULT_SCHOOL_CLASSES: readonly string[] = [
                       class="p-2 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 hover:text-indigo-700 cursor-pointer transition-colors">
                       <mat-icon class="!w-4 !h-4 !text-[16px]">edit</mat-icon>
                     </button>
-                    <button
-                      type="button"
-                      (click)="deleteSlot.emit(item.slot)"
-                      title="Delete Period"
-                      class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-700 cursor-pointer transition-colors">
-                      <mat-icon class="!w-4 !h-4 !text-[16px]">delete</mat-icon>
-                    </button>
+                    @if (canDelete()) {
+                      <button
+                        type="button"
+                        (click)="deleteSlot.emit(item.slot)"
+                        title="Delete Period"
+                        class="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-700 cursor-pointer transition-colors">
+                        <mat-icon class="!w-4 !h-4 !text-[16px]">delete</mat-icon>
+                      </button>
+                    }
                   }
                 </div>
               </article>
@@ -902,6 +906,7 @@ export class CourseTimetableComponent {
   readonly subtitle = input<string>('');
   readonly canManage = input<boolean>(false);
   readonly canAdd = input<boolean>(false);
+  readonly canDelete = input<boolean>(true);
   readonly canMarkHeld = input<boolean>(false);
   readonly canAssignHomework = input<boolean>(false);
   readonly canGoLive = input<boolean>(false);

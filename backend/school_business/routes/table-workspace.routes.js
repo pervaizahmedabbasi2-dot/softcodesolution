@@ -56,7 +56,7 @@ export function registerTableWorkspaceRoutes(router, ctx) {
     res.json({ ok: true, tenantId: tid, logs });
   });
 
-  router.post('/audit-logs', (req, res) => {
+  router.post('/audit-logs', rejectRestrictedRole(['student', 'parent']), (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -68,7 +68,7 @@ export function registerTableWorkspaceRoutes(router, ctx) {
     res.status(201).json({ ok: true, log: newEntry });
   });
 
-  router.get('/compliance-scan', (req, res) => {
+  router.get('/compliance-scan', requireOwnerRole, (req, res) => {
     const tid = resolveTenantId(req);
     res.json({
       ok: true,
@@ -570,7 +570,7 @@ export function registerTableWorkspaceRoutes(router, ctx) {
     res.json({ ok: true, tenantId: tid, resetTableId: canonical, schemas: allSchemas });
   });
 
-  router.post('/table-schemas/:tableId/rows', async (req, res) => {
+  router.post('/table-schemas/:tableId/rows', rejectRestrictedRole(['student', 'parent']), async (req, res) => {
     const tid = resolveTenantId(req);
     const canonical = resolveCanonicalTableId(req.params.tableId);
     const body = req.body || {};
@@ -1014,14 +1014,32 @@ export function registerTableWorkspaceRoutes(router, ctx) {
         ...(incomingSchemas !== undefined ? { tableSchemas: incomingSchemas } : {})
       };
     } else {
-      // Preserve Owner-controlled branding, identity & tableSchemas when non-owner operational portals sync workspace state
+      // Preserve Owner-controlled branding, identity, governance, payroll & tableSchemas when non-owner portals sync workspace state
       const existing = await readWorkspaceSnapshot(tid);
       const preservedSchoolName = existing.payload.schoolName || (typeof incomingSchoolName === 'string' ? incomingSchoolName.trim() : '');
+      const sanitizedRest = { ...restBody };
+      delete sanitizedRest.schoolBranchRecords;
+      delete sanitizedRest.schoolWingRecords;
+      delete sanitizedRest.ownerAttendancePolicy;
+      delete sanitizedRest.staffPayrolls;
+      const isTeacherOrAccountant = role === 'teacher' || role === 'accountant';
+      if (isTeacherOrAccountant) {
+        delete sanitizedRest.timetables;
+        delete sanitizedRest.feeStructureCatalog;
+        delete sanitizedRest.schoolEventsList;
+      }
       workspacePayload = {
-        ...restBody,
+        ...sanitizedRest,
         ...(preservedSchoolName ? { schoolName: preservedSchoolName } : {}),
         ...(existing.payload.settingsForm ? { settingsForm: existing.payload.settingsForm } : {}),
-        ...(existing.payload.printBranding ? { printBranding: existing.payload.printBranding } : {})
+        ...(existing.payload.printBranding ? { printBranding: existing.payload.printBranding } : {}),
+        ...(existing.payload.schoolBranchRecords !== undefined ? { schoolBranchRecords: existing.payload.schoolBranchRecords } : {}),
+        ...(existing.payload.schoolWingRecords !== undefined ? { schoolWingRecords: existing.payload.schoolWingRecords } : {}),
+        ...(existing.payload.ownerAttendancePolicy !== undefined ? { ownerAttendancePolicy: existing.payload.ownerAttendancePolicy } : {}),
+        ...(existing.payload.staffPayrolls !== undefined ? { staffPayrolls: existing.payload.staffPayrolls } : {}),
+        ...(isTeacherOrAccountant && existing.payload.timetables !== undefined ? { timetables: existing.payload.timetables } : {}),
+        ...(isTeacherOrAccountant && existing.payload.feeStructureCatalog !== undefined ? { feeStructureCatalog: existing.payload.feeStructureCatalog } : {}),
+        ...(isTeacherOrAccountant && existing.payload.schoolEventsList !== undefined ? { schoolEventsList: existing.payload.schoolEventsList } : {})
       };
     }
 

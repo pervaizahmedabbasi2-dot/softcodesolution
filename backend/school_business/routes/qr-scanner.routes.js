@@ -591,6 +591,24 @@ export function registerQrScannerRoutes(router, ctx) {
 
     const body = req.body || {};
     const docType = String(body.docType || 'table_statement').trim().toLowerCase().slice(0, 64);
+    const callerRole = resolveUserRole(req);
+    const restrictedOfficialDocTypes = new Set([
+      'slc',
+      'slc_certificate',
+      'character_certificate',
+      'dmc',
+      'result_dmc',
+      'staff_id_card',
+      'salary_slip'
+    ]);
+    if ((callerRole === 'student' || callerRole === 'parent') && restrictedOfficialDocTypes.has(docType)) {
+      return res.status(403).json({
+        ok: false,
+        error: 'ROLE_FORBIDDEN',
+        message: 'Students and parents cannot issue official certificates or payroll printouts.'
+      });
+    }
+
     const defaults = DOC_TYPE_LOCATION_DEFAULTS[docType] || DOC_TYPE_LOCATION_DEFAULTS.table_statement;
     const printId = `PRT-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const id = `PV-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
@@ -607,7 +625,7 @@ export function registerQrScannerRoutes(router, ctx) {
     const amountPkr = Number.isFinite(Number(body.amountPkr)) ? Number(body.amountPkr) : 0;
     const statusSnapshot = String(body.statusSnapshot || 'ACTIVE').trim().toUpperCase().slice(0, 40);
     const generatedBy = String(body.generatedBy || req.headers['x-user-name'] || 'School Owner').trim().slice(0, 100);
-    const generatedByRole = String(body.generatedByRole || resolveUserRole(req) || 'owner').trim().toLowerCase().slice(0, 40);
+    const generatedByRole = String(callerRole || body.generatedByRole || 'owner').trim().toLowerCase().slice(0, 40);
     const printedAt = new Date().toISOString();
 
     const canonicalPayload = {

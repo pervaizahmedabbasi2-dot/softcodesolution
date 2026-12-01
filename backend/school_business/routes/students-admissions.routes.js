@@ -52,7 +52,7 @@ export function registerStudentsAdmissionsRoutes(router, ctx) {
     res.json({ ok: true, tenantId: tid, branchId: scope.branchFilter || 'ALL', wingId: scope.wingFilter || 'ALL', students: list });
   });
 
-  router.post('/students', rejectRestrictedRole(['student', 'parent', 'accountant']), async (req, res) => {
+  router.post('/students', rejectRestrictedRole(['student', 'parent', 'teacher', 'accountant']), async (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -164,7 +164,7 @@ export function registerStudentsAdmissionsRoutes(router, ctx) {
     });
   });
 
-  router.put('/students/:id', rejectRestrictedRole(['student', 'parent', 'accountant']), async (req, res) => {
+  router.put('/students/:id', rejectRestrictedRole(['student', 'parent', 'teacher', 'accountant']), async (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -249,7 +249,7 @@ export function registerStudentsAdmissionsRoutes(router, ctx) {
     res.json({ ok: true, message: 'Student record updated', student: updated });
   });
 
-  router.delete('/students/:id', rejectRestrictedRole(['student', 'parent', 'accountant']), (req, res) => {
+  router.delete('/students/:id', requireOwnerRole, (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -411,6 +411,10 @@ export function registerStudentsAdmissionsRoutes(router, ctx) {
     if (scope.errorStatus) return sendScopeError(res, scope);
     const nameMaps = getBranchWingNameMaps(tid);
     const a = req.body || {};
+    const reqRole = resolveUserRole(req);
+    const isAdminOrPrincipal = !reqRole || OWNER_ROLES.has(reqRole) || reqRole === 'principal';
+    const initialStatus = isAdminOrPrincipal ? String(a.status || 'Pending') : 'Pending';
+    const initialDecisionRemarks = isAdminOrPrincipal ? String(a.decisionRemarks || '') : '';
     const applicant = String(a.applicant || a.fullName || '').trim();
     const appliedFor = String(a.appliedFor || a.grade || '').trim();
     const fatherName = String(a.fatherName || a.guardianName || '').trim();
@@ -442,8 +446,8 @@ export function registerStudentsAdmissionsRoutes(router, ctx) {
         a.dob || '', a.gender || 'Male', a.bloodGroup || 'B+', enc(tid, phone), enc(tid, a.email || ''),
         a.fatherOccupation || '', enc(tid, a.address || ''), a.previousSchool || '', enc(tid, a.emergencyContact || ''),
         a.medicalNotes || 'None', admFee, tuiFee, discount, a.initialPaymentStatus || 'Paid',
-        a.score || 'Pending Assessment', a.status || 'Pending', a.source || 'School Office Direct',
-        a.decisionRemarks || '', date
+        a.score || 'Pending Assessment', initialStatus, a.source || 'School Office Direct',
+        initialDecisionRemarks, date
       );
     }
 
@@ -455,13 +459,13 @@ export function registerStudentsAdmissionsRoutes(router, ctx) {
       fatherOccupation: a.fatherOccupation || '', address: a.address || '', previousSchool: a.previousSchool || '',
       emergencyContact: a.emergencyContact || '', medicalNotes: a.medicalNotes || 'None',
       admissionFee: admFee, tuitionFee: tuiFee, discount, initialPaymentStatus: a.initialPaymentStatus || 'Paid',
-      score: a.score || 'Pending Assessment', status: a.status || 'Pending',
-      source: a.source || 'School Office Direct', decisionRemarks: a.decisionRemarks || '', date
+      score: a.score || 'Pending Assessment', status: initialStatus,
+      source: a.source || 'School Office Direct', decisionRemarks: initialDecisionRemarks, date
     };
     res.status(201).json({ ok: true, admission: saved });
   });
 
-  router.put('/admissions/:id', rejectRestrictedRole(['student', 'parent', 'accountant']), (req, res) => {
+  router.put('/admissions/:id', rejectRestrictedRole(['student', 'parent', 'teacher', 'accountant']), (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -503,7 +507,7 @@ export function registerStudentsAdmissionsRoutes(router, ctx) {
     res.json({ ok: true, admission: mapAdmissionRow(updated, tid, getBranchWingNameMaps(tid)) });
   });
 
-  router.post('/admissions/:id/approve', rejectRestrictedRole(['student', 'parent', 'accountant']), (req, res) => {
+  router.post('/admissions/:id/approve', rejectRestrictedRole(['student', 'parent', 'teacher', 'accountant']), (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -543,7 +547,7 @@ export function registerStudentsAdmissionsRoutes(router, ctx) {
     res.json({ ok: true, message: `${adm.applicant} approved and enrolled cleanly.`, student: enrolled });
   });
 
-  router.delete('/admissions/:id', rejectRestrictedRole(['student', 'parent', 'accountant']), (req, res) => {
+  router.delete('/admissions/:id', requireOwnerRole, (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);

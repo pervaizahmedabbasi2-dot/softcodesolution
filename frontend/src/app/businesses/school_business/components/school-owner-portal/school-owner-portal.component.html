@@ -1165,7 +1165,7 @@
                         <button type="button" (click)="vm.inspectBranch(row.branch.id)"
                           class="px-3 py-1.5 rounded-xl font-bold text-[11px] cursor-pointer transition-all inline-flex items-center gap-1"
                           [class]="row.isSelected ? 'bg-slate-900 text-white' : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700'">
-                          <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">{{ row.isSelected ? 'filter_alt_off' : 'visibility' }}</mat-icon>
+                          <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">{{ row.isSelected ? 'filter_alt_off' : 'filter_alt' }}</mat-icon>
                           <span>{{ row.isSelected ? 'Clear Filter' : 'Inspect Branch' }}</span>
                         </button>
                       </td>
@@ -2530,7 +2530,6 @@
                         <div class="flex items-center gap-1">
                           <button type="button" (click)="vm.openEditStudentModal(student)" title="Edit Student" class="p-1.5 rounded-lg bg-white border border-slate-200 text-indigo-600 cursor-pointer"><lucide-icon [name]="'pencil'" class="w-3.5 h-3.5"></lucide-icon></button>
                           <button type="button" (click)="vm.openBranchTransferModal('student', student)" title="Transfer Branch / Wing" class="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 cursor-pointer"><mat-icon class="!text-[14px] !w-[14px] !h-[14px]">swap_horiz</mat-icon></button>
-                          <button type="button" (click)="vm.openFaceEnrollmentModal(student.id, 'Student')" title="Biometrics" class="p-1.5 rounded-lg bg-purple-50 text-purple-700 cursor-pointer"><lucide-icon [name]="'eye'" class="w-3.5 h-3.5"></lucide-icon></button>
                           <button type="button" (click)="vm.openIdCardModal(student)" title="ID Card" class="px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 font-black text-[10px] cursor-pointer inline-flex items-center gap-1"><lucide-icon [name]="'qr-code'" class="w-3 h-3"></lucide-icon><span>ID Card</span></button>
                           <button type="button" (click)="vm.deleteStudent(student)" title="Delete Student" class="p-1.5 rounded-lg bg-rose-50 text-rose-700 cursor-pointer"><lucide-icon [name]="'trash-2'" class="w-3.5 h-3.5"></lucide-icon></button>
                         </div>
@@ -2684,9 +2683,6 @@
                                 </button>
                                 <button (click)="vm.openBranchTransferModal('student', student); $event.stopPropagation()" title="Transfer Student Branch / Wing" class="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 cursor-pointer">
                                   <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">swap_horiz</mat-icon>
-                                </button>
-                                <button (click)="vm.openFaceEnrollmentModal(student.id, 'Student'); $event.stopPropagation()" title="Enroll Face/Eye Biometrics" class="p-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 cursor-pointer">
-                                  <lucide-icon [name]="'eye'" class="w-3.5 h-3.5"></lucide-icon>
                                 </button>
                                 <button type="button" (click)="vm.openIdCardModal(student); $event.stopPropagation()" title="View Student ID Card" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 font-black text-[10px] cursor-pointer inline-flex items-center gap-1">
                                   <lucide-icon [name]="'qr-code'" class="w-3 h-3"></lucide-icon>

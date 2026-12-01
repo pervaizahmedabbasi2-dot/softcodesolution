@@ -49,7 +49,7 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     res.json({ ok: true, tenantId: tid, teachers: list });
   });
 
-  router.post('/teachers', rejectRestrictedRole(['student', 'parent', 'accountant']), (req, res) => {
+  router.post('/teachers', rejectRestrictedRole(['student', 'parent', 'teacher', 'accountant']), (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -120,7 +120,7 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     res.status(201).json({ ok: true, teacher });
   });
 
-  router.put('/teachers/:id', rejectRestrictedRole(['student', 'parent', 'accountant']), (req, res) => {
+  router.put('/teachers/:id', rejectRestrictedRole(['student', 'parent', 'teacher', 'accountant']), (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -166,7 +166,7 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     res.json({ ok: true, teacher: mapTeacherRow(updated, tid, getBranchWingNameMaps(tid)) });
   });
 
-  router.delete('/teachers/:id', rejectRestrictedRole(['student', 'parent', 'accountant']), (req, res) => {
+  router.delete('/teachers/:id', requireOwnerRole, (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -179,7 +179,7 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     res.json({ ok: true, id: req.params.id });
   });
 
-  router.post('/teachers/salary/disburse', rejectRestrictedRole(['student', 'parent', 'teacher', 'accountant']), async (req, res) => {
+  router.post('/teachers/salary/disburse', requireOwnerRole, async (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -378,7 +378,7 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     res.json({ ok: true, tenantId: tid, staff });
   });
 
-  router.post('/staff', rejectRestrictedRole(['student', 'parent']), async (req, res) => {
+  router.post('/staff', rejectRestrictedRole(['student', 'parent', 'teacher', 'accountant']), async (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -439,7 +439,7 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     res.status(201).json({ ok: true, staff: staffItem });
   });
 
-  router.put('/staff/:id', rejectRestrictedRole(['student', 'parent']), (req, res) => {
+  router.put('/staff/:id', rejectRestrictedRole(['student', 'parent', 'teacher', 'accountant']), (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -500,7 +500,7 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     res.json({ ok: true, staff: mapStaffRow(updated, tid, getBranchWingNameMaps(tid)) });
   });
 
-  router.delete('/staff/:id', rejectRestrictedRole(['student', 'parent', 'teacher', 'accountant']), (req, res) => {
+  router.delete('/staff/:id', requireOwnerRole, (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
@@ -1532,7 +1532,7 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     res.json({ ok: true, markedCount: marked, date });
   });
 
-  router.post('/attendance/alert-parents', (req, res) => {
+  router.post('/attendance/alert-parents', rejectRestrictedRole(['student', 'parent', 'accountant']), (req, res) => {
     const { studentName, phone, date } = req.body || {};
     res.json({
       ok: true,

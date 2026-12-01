@@ -1557,6 +1557,15 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     return this.isOwnerPortal && this.isOwnerSession;
   }
 
+  private assertRoleAllowed(
+    allowed: Array<'owner' | 'principal' | 'teacher' | 'accountant' | 'student' | 'parent'>,
+    actionLabel: string
+  ): boolean {
+    if (allowed.includes(this.currentPortalRole)) return true;
+    this.showToast(`Access Restricted: ${actionLabel} is not permitted in ${this.currentPortalRole.toUpperCase()} Portal.`, 'warning');
+    return false;
+  }
+
   qrScannerAccessPolicy: QrScannerAccessPolicy = {
     ownerLockedControl: true,
     antiFakeStrictMode: true,
@@ -1641,7 +1650,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   currentTab: SchoolDashboardTab = 'overview';
-  principalTab: 'overview' | 'live_classes' | 'stage_wise' | 'master_registries' | 'supervision' | 'substitutions' | 'syllabus' | 'inspections' | 'discipline' | 'directives' | 'appraisals' | 'exam_moderation' | 'academic_reports' | 'faculty_tasks' | 'teacher_leaves' | 'student_certificates' | 'ptm_interventions' | 'admissions_review' | 'fee_oversight' | 'parent_complaints' | 'safeguarding' | 'facilities_transport' | 'library' | 'biometric_attendance' | 'qr_scanner' = 'overview';
+  principalTab: 'overview' | 'live_classes' | 'timetable' | 'stage_wise' | 'master_registries' | 'supervision' | 'substitutions' | 'syllabus' | 'inspections' | 'discipline' | 'directives' | 'appraisals' | 'exam_moderation' | 'academic_reports' | 'faculty_tasks' | 'teacher_leaves' | 'student_certificates' | 'ptm_interventions' | 'admissions_review' | 'fee_oversight' | 'parent_complaints' | 'safeguarding' | 'facilities_transport' | 'library' | 'biometric_attendance' | 'qr_scanner' = 'overview';
   teacherTab: 'schedule' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'marks' | 'lessons' | 'homework' | 'students' | 'duties' | 'communication' | 'library' | 'qr_scanner' = 'schedule';
   studentTab: 'overview' | 'live_classes' | 'feed' | 'events' | 'routine' | 'academics' | 'attendance' | 'fee' | 'homework' | 'library' = 'overview';
   parentTab: 'overview' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'academics' | 'fee' | 'leave' | 'library' | 'communication' = 'overview';
@@ -2153,7 +2162,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     setTimeout(scrollTopNow, 50);
   }
 
-  setPrincipalTab(tab: 'overview' | 'live_classes' | 'stage_wise' | 'master_registries' | 'supervision' | 'substitutions' | 'syllabus' | 'inspections' | 'discipline' | 'directives' | 'appraisals' | 'exam_moderation' | 'academic_reports' | 'faculty_tasks' | 'teacher_leaves' | 'student_certificates' | 'ptm_interventions' | 'admissions_review' | 'fee_oversight' | 'parent_complaints' | 'safeguarding' | 'facilities_transport' | 'library' | 'biometric_attendance' | 'qr_scanner'): void {
+  setPrincipalTab(tab: 'overview' | 'live_classes' | 'timetable' | 'stage_wise' | 'master_registries' | 'supervision' | 'substitutions' | 'syllabus' | 'inspections' | 'discipline' | 'directives' | 'appraisals' | 'exam_moderation' | 'academic_reports' | 'faculty_tasks' | 'teacher_leaves' | 'student_certificates' | 'ptm_interventions' | 'admissions_review' | 'fee_oversight' | 'parent_complaints' | 'safeguarding' | 'facilities_transport' | 'library' | 'biometric_attendance' | 'qr_scanner'): void {
     const principalAllowed = this.canPrincipalUseAttendanceVerification || Boolean(this.ownerAttendancePolicy?.roleAccess?.principal?.enabled);
     if (tab === 'biometric_attendance' && !principalAllowed) {
       this.showToast('Attendance Verification access is locked by School Owner Setup.', 'warning');
@@ -3096,7 +3105,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     teachingAids: 'Whiteboard & Smart Screen',
     homeworkAssigned: '',
     status: 'Planned' as 'Planned' | 'In Progress' | 'Completed' | 'Review Needed' | 'Approved' | 'Revision Requested',
-    teacherName: 'Prof. Tariq Mehmood'
+    teacherName: 'Prof. Tariq Mehmood',
+    principalRemarks: ''
   };
 
   // Superadmin Module Entitlement Matrix - All Modules Released & Fully Accessible
@@ -4009,6 +4019,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
 
   // ================= NOTICE & FEED METHODS =================
   openFeedModal(): void {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Posting campus notices')) return;
     if (this.currentPortalRole === 'teacher') {
       this.feedForm = {
         title: '',
@@ -4159,33 +4170,32 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
 
   canEditFeedPost(post: any): boolean {
     if (!post) return false;
-    // Student & Parent portals are strictly read-only
-    if (this.currentPortalRole === 'student' || this.currentPortalRole === 'parent') {
+    if (this.currentPortalRole === 'student' || this.currentPortalRole === 'parent' || this.currentPortalRole === 'accountant') {
       return false;
     }
 
     const author = (post.authorName || '').toLowerCase().trim();
 
     if (this.currentPortalRole === 'teacher') {
-      // In Teacher Portal, active teacher is Prof. Tariq Mehmood or Prof. Rehan Alvi
-      if (author.includes('tariq mehmood') || author.includes('rehan alvi') || author.includes('tariq')) {
-        return true;
-      }
-      if (post.createdInPortalRole === 'teacher') {
+      if (post.createdInPortalRole === 'owner' || post.createdInPortalRole === 'principal') return false;
+      if (author.includes('tariq mehmood') || author.includes('rehan alvi') || author.includes('tariq') || post.createdInPortalRole === 'teacher') {
         return true;
       }
       return false;
     }
 
+    if (this.currentPortalRole === 'principal') {
+      return (
+        post.createdInPortalRole === 'principal' ||
+        post.createdInPortalRole === 'teacher' ||
+        author.includes('tahir') ||
+        author.includes('malik') ||
+        author.includes('directorate')
+      );
+    }
+
     if (this.currentPortalRole === 'owner') {
-      // In Owner/Principal Portal, active user is Dr. Tahir Malik or Admin Registrar
-      if (author.includes('tahir') || author.includes('malik') || author.includes('admin') || author.includes('registrar') || author.includes('directorate')) {
-        return true;
-      }
-      if (post.createdInPortalRole === 'owner') {
-        return true;
-      }
-      return false;
+      return true;
     }
 
     return false;
@@ -4353,6 +4363,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   togglePinFeedPost(post: any): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Pinning official feed notices')) return;
     post.isPinned = !post.isPinned;
     this.showToast(post.isPinned ? '📌 Post pinned to top of feed' : 'Unpinned post', 'info');
   }
@@ -4463,6 +4474,7 @@ All students, faculty & parents are requested to adhere to instructions.
 
   // ================= EVENT METHODS =================
   openEventModal(): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Planning campus events')) return;
     this.eventForm = {
       title: '',
       description: '',
@@ -4487,6 +4499,7 @@ All students, faculty & parents are requested to adhere to instructions.
   }
 
   submitEventForm(): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Creating campus events')) return;
     if (!this.eventForm.title || !this.eventForm.eventDate) {
       this.showToast('Please enter event title and date', 'warning');
       return;
@@ -4550,6 +4563,7 @@ All students, faculty & parents are requested to adhere to instructions.
   }
 
   publishEventToPortals(evt: any): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Publishing events to portals')) return;
     evt.status = 'Published';
     evt.isPublishedToPortals = true;
     evt.publishedAt = 'Just now';
@@ -4592,6 +4606,7 @@ All students, faculty & parents are requested to adhere to instructions.
   }
 
   addExpenseToEvent(evt: any, title: string, amount: number, category: string): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Recording event expenses')) return;
     if (!title || !amount) return;
     const expItem = {
       id: 'EXP-' + Date.now(),
@@ -4805,20 +4820,11 @@ INSTRUCTIONS:
 
   canEditEvent(evt: any): boolean {
     if (!evt) return false;
-    if (this.currentPortalRole === 'owner' || this.isOwnerSession) return true;
-    if (this.currentPortalRole === 'teacher') {
-      const coord = (evt.coordinatorTeacher || '').toLowerCase();
-      const org = (evt.organizerName || '').toLowerCase();
-      if (coord.includes('rehan') || coord.includes('tariq') || coord.includes('bilal') || org.includes('teacher') || org.includes('faculty')) {
-        return true;
-      }
-      return false;
-    }
-    return false;
+    return this.currentPortalRole === 'owner' || this.currentPortalRole === 'principal';
   }
 
-  canDeleteEvent(evt: any): boolean {
-    return this.canEditEvent(evt);
+  canDeleteEvent(_evt: any): boolean {
+    return this.isOwnerPortal;
   }
 
   transportForm = {
@@ -5965,6 +5971,7 @@ INSTRUCTIONS:
   }
 
   openCreateInvoiceModal(): void {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'accountant'], 'Creating fee invoices')) return;
     this.formCustomValues['invoice'] = {};
     this.isCreateInvoiceModalOpen = true;
   }
@@ -8126,7 +8133,23 @@ INSTRUCTIONS:
     return options;
   }
 
+  get lessonPlanPeriodOptions(): string[] {
+    const fromTimetable = (this.timetables || [])
+      .map((t: any) => String(t?.timeSlot || t?.period || '').trim())
+      .filter(Boolean);
+    const defaults = [
+      'Period 1 (08:00 AM - 08:45 AM)',
+      'Period 2 (08:45 AM - 09:30 AM)',
+      'Period 3 (09:30 AM - 10:15 AM)',
+      'Period 4 (10:35 AM - 11:20 AM)',
+      'Period 5 (11:20 AM - 12:05 PM)',
+      'Period 6 (12:05 PM - 12:50 PM)'
+    ];
+    return Array.from(new Set([...fromTimetable, ...defaults]));
+  }
+
   openCreateLessonPlanModal(): void {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Creating lesson plans')) return;
     this.editingLessonPlan = null;
     const defaultTeacher = this.currentPortalRole === 'teacher'
       ? (this.currentTeacherProfile?.name || 'Prof. Tariq Mehmood')
@@ -8150,12 +8173,13 @@ INSTRUCTIONS:
       subject: defaultSubject,
       grade: defaultGrade,
       date: new Date().toISOString().slice(0, 10),
-      period: 'Period 1 (08:00 AM - 08:45 AM)',
+      period: this.lessonPlanPeriodOptions[0] || 'Period 1 (08:00 AM - 08:45 AM)',
       learningObjectives: '',
-      teachingAids: 'Whiteboard & Smart Screen',
+      teachingAids: 'Textbook & Whiteboard',
       homeworkAssigned: '',
       status: 'Planned',
-      teacherName: defaultTeacher
+      teacherName: defaultTeacher,
+      principalRemarks: ''
     };
     this.formCustomValues['lessonPlan'] = {};
     this.isLessonPlanModalOpen = true;
@@ -8163,6 +8187,7 @@ INSTRUCTIONS:
   }
 
   openEditLessonPlanModal(plan: TeacherLessonPlan): void {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Editing lesson plans')) return;
     this.editingLessonPlan = plan;
     this.lessonPlanForm = {
       id: plan.id,
@@ -8172,10 +8197,11 @@ INSTRUCTIONS:
       date: plan.date || new Date().toISOString().slice(0, 10),
       period: plan.period || 'Period 1 (08:00 AM - 08:45 AM)',
       learningObjectives: plan.learningObjectives || (plan as any).objective || '',
-      teachingAids: plan.teachingAids || 'Whiteboard',
+      teachingAids: plan.teachingAids || '',
       homeworkAssigned: plan.homeworkAssigned || '',
       status: plan.status || 'Planned',
-      teacherName: plan.teacherName || 'Faculty Member'
+      teacherName: plan.teacherName || 'Faculty Member',
+      principalRemarks: plan.principalRemarks || (plan as any).moderatorNotes || ''
     };
     const existingCells = this.tableSchemaService.getSchema('principal_lesson_plans').customCells[plan.id] || {};
     this.formCustomValues['lessonPlan'] = { ...existingCells };
@@ -8190,46 +8216,64 @@ INSTRUCTIONS:
   }
 
   saveLessonPlan(): void {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Saving lesson plans')) return;
+    const cleanTeacher = String(this.lessonPlanForm.teacherName || '').trim();
+    const cleanSubject = String(this.lessonPlanForm.subject || '').trim();
+    const cleanGrade = String(this.lessonPlanForm.grade || '').trim();
     const cleanTopic = String(this.lessonPlanForm.topic || '').trim();
     const cleanObjectives = String(this.lessonPlanForm.learningObjectives || '').trim();
-    if (!cleanTopic || !cleanObjectives) {
-      this.showToast('Please enter lesson plan topic and learning objectives', 'warning');
+    const cleanDate = String(this.lessonPlanForm.date || '').trim() || new Date().toISOString().slice(0, 10);
+    if (!cleanTeacher || !cleanSubject || !cleanGrade || !cleanTopic || !cleanObjectives) {
+      this.showToast('Please fill Teacher Name, Class, Subject, Lesson Topic, and Lesson Summary.', 'warning');
       return;
     }
 
+    const requestedStatus = String(this.lessonPlanForm.status || 'Planned');
+    const safeStatus = (this.currentPortalRole === 'teacher' && (requestedStatus === 'Approved' || requestedStatus === 'Revision Requested'))
+      ? (this.editingLessonPlan?.status && this.editingLessonPlan.status !== 'Approved' ? this.editingLessonPlan.status : 'Planned')
+      : requestedStatus;
+    const canEditPrincipalRemarks = this.isOwnerPortal || this.currentPortalRole === 'principal';
+    const nextRemarks = canEditPrincipalRemarks
+      ? String(this.lessonPlanForm.principalRemarks || '').trim()
+      : (this.editingLessonPlan?.principalRemarks || '');
+
     let targetPlanId = this.editingLessonPlan?.id || '';
     const targetTopic = cleanTopic;
-    const targetAuthor = String(this.lessonPlanForm.teacherName || '').trim() || 'Prof. Tariq Mehmood';
+    const targetAuthor = cleanTeacher;
 
     if (this.editingLessonPlan) {
       this.editingLessonPlan.topic = cleanTopic;
-      this.editingLessonPlan.subject = String(this.lessonPlanForm.subject || 'Advanced Mathematics').trim();
-      this.editingLessonPlan.grade = this.lessonPlanForm.grade || 'Class 10-A';
+      this.editingLessonPlan.subject = cleanSubject;
+      this.editingLessonPlan.grade = cleanGrade;
       this.editingLessonPlan.period = String(this.lessonPlanForm.period || 'Period 1 (08:00 AM - 08:45 AM)').trim();
-      this.editingLessonPlan.date = this.lessonPlanForm.date || new Date().toISOString().slice(0, 10);
+      this.editingLessonPlan.date = cleanDate;
       this.editingLessonPlan.learningObjectives = cleanObjectives;
-      this.editingLessonPlan.teachingAids = String(this.lessonPlanForm.teachingAids || 'Whiteboard').trim();
+      this.editingLessonPlan.teachingAids = String(this.lessonPlanForm.teachingAids || '').trim();
       this.editingLessonPlan.homeworkAssigned = String(this.lessonPlanForm.homeworkAssigned || '').trim();
-      this.editingLessonPlan.status = this.lessonPlanForm.status || 'Planned';
+      this.editingLessonPlan.status = safeStatus as any;
       this.editingLessonPlan.teacherName = targetAuthor;
-      this.showToast(`✏️ Lesson Plan [${this.editingLessonPlan.id}] updated successfully!`, 'success');
+      if (canEditPrincipalRemarks) {
+        this.editingLessonPlan.principalRemarks = nextRemarks;
+      }
+      this.showToast(`Lesson Plan [${this.editingLessonPlan.id}] updated.`, 'success');
     } else {
       const newPlan: TeacherLessonPlan = this.stampActiveBranchWing({
         id: 'LP-' + Math.floor(100 + Math.random() * 900),
         topic: cleanTopic,
-        subject: String(this.lessonPlanForm.subject || 'Advanced Mathematics').trim(),
-        grade: this.lessonPlanForm.grade || 'Class 10-A',
-        date: this.lessonPlanForm.date || new Date().toISOString().slice(0, 10),
+        subject: cleanSubject,
+        grade: cleanGrade,
+        date: cleanDate,
         period: String(this.lessonPlanForm.period || 'Period 1 (08:00 AM - 08:45 AM)').trim(),
         learningObjectives: cleanObjectives,
-        teachingAids: String(this.lessonPlanForm.teachingAids || 'Whiteboard').trim(),
+        teachingAids: String(this.lessonPlanForm.teachingAids || '').trim(),
         homeworkAssigned: String(this.lessonPlanForm.homeworkAssigned || '').trim(),
-        status: this.lessonPlanForm.status || 'Planned',
-        teacherName: targetAuthor
-      }, this.lessonPlanForm.grade || 'Class 10-A');
+        status: safeStatus as any,
+        teacherName: targetAuthor,
+        ...(nextRemarks ? { principalRemarks: nextRemarks } : {})
+      }, cleanGrade);
       targetPlanId = newPlan.id;
       this.teacherLessonPlans.unshift(newPlan);
-      this.showToast(`📚 New Lesson Plan [${newPlan.id}] created and published!`, 'success');
+      this.showToast(`New Lesson Plan [${newPlan.id}] saved.`, 'success');
     }
 
     this.tableSchemaService.submitFormCustomInputs(
@@ -8246,7 +8290,8 @@ INSTRUCTIONS:
     if (savedPlan) {
       void this.backend.saveSchoolLessonPlan({
         ...savedPlan,
-        objective: savedPlan.learningObjectives
+        objective: savedPlan.learningObjectives,
+        moderatorNotes: savedPlan.principalRemarks || ''
       });
     }
     this.formCustomValues['lessonPlan'] = {};
@@ -8257,7 +8302,7 @@ INSTRUCTIONS:
   deleteLessonPlanRecord(plan: TeacherLessonPlan): void {
     // CRITICAL OWNER-ONLY DELETE RULE:
     // "delete ka kam khali school owner ka h"
-    if (this.currentPortalRole !== 'owner' && !this.isOwnerSession) {
+    if (!this.isOwnerPortal) {
       this.showToast('🔒 Delete Permission Restricted: Only School Owner has authorization to delete official lesson plans.', 'warning');
       return;
     }
@@ -8273,10 +8318,11 @@ INSTRUCTIONS:
   }
 
   approveTeacherLessonPlan(planId: string): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Approving lesson plans')) return;
     const plan = this.teacherLessonPlans.find(p => p.id === planId);
     if (plan) {
       plan.status = 'Approved';
-      const actor = (this.currentPortalRole === 'owner' || this.isOwnerSession) ? 'School Owner / Directorate' : 'Principal Office';
+      const actor = this.isOwnerPortal ? 'School Owner / Directorate' : 'Principal Office';
       plan.principalRemarks = `Approved by ${actor}`;
       plan.approvedAt = new Date().toISOString();
       void this.backend.approveSchoolLessonPlan(planId, 'Approved', plan.principalRemarks);
@@ -8286,10 +8332,11 @@ INSTRUCTIONS:
   }
 
   requestLessonPlanRevision(planId: string): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Requesting lesson plan revisions')) return;
     const plan = this.teacherLessonPlans.find(p => p.id === planId);
     if (plan) {
       plan.status = 'Revision Requested';
-      const actor = (this.currentPortalRole === 'owner' || this.isOwnerSession) ? 'School Owner / Directorate' : 'Principal Office';
+      const actor = this.isOwnerPortal ? 'School Owner / Directorate' : 'Principal Office';
       plan.principalRemarks = `Revision requested by ${actor}.`;
       void this.backend.approveSchoolLessonPlan(planId, 'Revision Requested', plan.principalRemarks);
       this.saveStateToStorage();
@@ -8390,6 +8437,7 @@ INSTRUCTIONS:
   }
 
   openPrincipalFeeCollectModal(student?: StudentRecord) {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'accountant'], 'Opening Fee Collection Desk')) return;
     const s = student || this.activeStudents[0];
     this.selectedStudentForFee = s || null;
     this.principalFeeCollectForm = {
@@ -9840,6 +9888,7 @@ INSTRUCTIONS:
   }
 
   openPromotionModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Opening batch student promotion')) return;
     this.isPromotionModalOpen = true;
     this.cdr.detectChanges();
   }
@@ -9848,6 +9897,7 @@ INSTRUCTIONS:
     this.cdr.detectChanges();
   }
   executePromotion() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Executing batch student promotion')) return;
     let count = 0;
     this.activeStudents = this.activeStudents.map(st => {
       if (st.grade.includes(this.promotionForm.fromClass)) {
@@ -9865,6 +9915,7 @@ INSTRUCTIONS:
   }
 
   openQuickFeeModal(student?: any) {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'accountant'], 'Quick fee collection')) return;
     if (student) {
       this.quickFeeForm.studentId = student.id || student.rollNo || '1001';
       this.quickFeeForm.studentName = student.name || student.studentName || 'Ramesh Kumar';
@@ -10025,6 +10076,7 @@ INSTRUCTIONS:
   }
 
   openFeeStructureModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'accountant'], 'Viewing Fee Structure Catalog')) return;
     this.resetFeePlanForm();
     this.isFeeStructureModalOpen = true;
     this.cdr.detectChanges();
@@ -10036,6 +10088,7 @@ INSTRUCTIONS:
   }
 
   editFeePlanTemplate(plan: FeePlanTemplateRecord): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Editing fee plan templates')) return;
     this.feePlanForm = {
       id: plan.id,
       branchId: plan.branchId,
@@ -10051,6 +10104,7 @@ INSTRUCTIONS:
   }
 
   saveFeePlanTemplate(): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Saving fee plan templates')) return;
     if (!this.isOwnerPortal && this.effectiveBranchScope !== 'ALL') {
       this.feePlanForm.branchId = this.effectiveBranchScope;
     }
@@ -10149,6 +10203,7 @@ INSTRUCTIONS:
   }
 
   openAddExpenseModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Adding campus expenses')) return;
     this.expenseForm = {
       title: '',
       category: 'Utilities',
@@ -10231,6 +10286,7 @@ INSTRUCTIONS:
   }
 
   openClassSubjectMapModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Managing Class-Subject Mapping')) return;
     this.isClassSubjectMapModalOpen = true;
     this.cdr.detectChanges();
   }
@@ -10764,6 +10820,8 @@ INSTRUCTIONS:
         this.setPrincipalTab('overview');
       } else if (sub.includes('live_classes') || sub.includes('live-classes')) {
         this.setPrincipalTab('live_classes');
+      } else if (sub.includes('timetable') || sub.includes('period')) {
+        this.setPrincipalTab('timetable');
       } else if (sub.includes('qr_scanner') || sub.includes('qr-scanner')) {
         this.setPrincipalTab('qr_scanner');
       } else if (sub.includes('biometric')) {
@@ -14537,11 +14595,38 @@ INSTRUCTIONS:
   }
 
 
+  getNextLessonPlanButtonLabel(lp: TeacherLessonPlan): string {
+    switch (lp.status) {
+      case 'Planned':
+        return 'Mark In Progress';
+      case 'In Progress':
+        return 'Mark Completed';
+      case 'Completed':
+        return 'Send for Review';
+      case 'Review Needed':
+      case 'Revision Requested':
+        return 'Mark Completed';
+      case 'Approved':
+        return 'Approved';
+      default:
+        return 'Update Progress';
+    }
+  }
+
   toggleLessonPlanStatus(lp: TeacherLessonPlan) {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Updating lesson plan progress')) return;
+    if (lp.status === 'Approved' && this.currentPortalRole === 'teacher') {
+      this.showToast(`Lesson '${lp.topic}' is already approved by Principal.`, 'info');
+      return;
+    }
     const statuses = ['Planned', 'In Progress', 'Completed', 'Review Needed'];
     const currentIdx = statuses.indexOf(lp.status);
-    lp.status = statuses[(currentIdx + 1) % statuses.length] as any;
-    void this.backend.saveSchoolLessonPlan(lp);
+    lp.status = (currentIdx === -1 ? 'Completed' : statuses[(currentIdx + 1) % statuses.length]) as any;
+    void this.backend.saveSchoolLessonPlan({
+      ...lp,
+      objective: lp.learningObjectives,
+      moderatorNotes: lp.principalRemarks || ''
+    });
     this.saveStateToStorage();
     this.showToast(`Lesson '${lp.topic}' marked as ${lp.status}`, 'info');
   }
@@ -15380,6 +15465,7 @@ INSTRUCTIONS:
   }
 
   openTeacherHomeworkModal(hw?: TeacherHomeworkRecord) {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Managing class homework')) return;
     if (hw) {
       if (hw.grade) this.registerCustomSchoolClass(hw.grade);
       this.teacherHomeworkForm = {
@@ -15445,6 +15531,7 @@ INSTRUCTIONS:
   }
 
   saveTeacherHomework() {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Saving class homework')) return;
     if (!this.teacherHomeworkForm.title.trim() || !this.teacherHomeworkForm.description.trim()) {
       this.showToast('Please provide Assignment Title and Detailed Instructions.', 'warning');
       return;
@@ -15557,6 +15644,7 @@ INSTRUCTIONS:
   }
 
   deleteTeacherHomework(hw: TeacherHomeworkRecord) {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Deleting class homework')) return;
     this.teacherHomeworks = this.teacherHomeworks.filter((x) => x.id !== hw.id);
     this.homeworkSubmissions = this.homeworkSubmissions.filter((s) => s.homeworkId !== hw.id);
     void this.backend.deleteSchoolHomework(hw.id);
@@ -15582,6 +15670,7 @@ INSTRUCTIONS:
   }
 
   openHomeworkSubmissionsModal(hw: TeacherHomeworkRecord) {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Reviewing homework submissions')) return;
     this.selectedHomeworkForReview = hw;
     this.submissionReviewFilter = 'all';
     const subs = this.getSubmissionsForHomework(hw.id);
@@ -15611,6 +15700,7 @@ INSTRUCTIONS:
   }
 
   submitHomeworkReview(sub: HomeworkSubmissionRecord, forcedStatus?: 'Checked' | 'Needs Revision') {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Grading homework submissions')) return;
     const draft = this.submissionReviewDrafts[sub.id] || {
       status: forcedStatus || 'Checked',
       marksObtained: sub.marksObtained ?? sub.maxMarks,
@@ -15726,6 +15816,7 @@ INSTRUCTIONS:
 
   // --- TEACHER STUDY MATERIALS / CLASS NOTES ---
   openStudyMaterialModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Uploading study material')) return;
     const defaultGrade = this.normalizeSchoolClassLabel(this.currentTeacherProfile?.assignedGrade || this.dynamicSchoolClasses[0] || 'Class 10-A');
     this.studyMaterialForm = {
       id: '',
@@ -15872,6 +15963,7 @@ INSTRUCTIONS:
   }
 
   openTeacherPeriodModal(prefillGrade?: string) {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Creating timetable periods')) return;
     const profileGrade = this.normalizeSchoolClassLabel(prefillGrade || this.currentTeacherProfile?.assignedGrade || 'Class 10');
     const knownClasses = this.dynamicSchoolClasses;
     const isKnown = knownClasses.some((c) => c.toLowerCase() === profileGrade.toLowerCase());
@@ -15896,6 +15988,7 @@ INSTRUCTIONS:
   }
 
   addTeacherPeriod() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Creating timetable periods')) return;
     const rawGrade = (this.teacherPeriodForm as any).grade === 'Custom Class / Grade Write-In...'
       ? String((this.teacherPeriodForm as any).customGradeInput || '').trim()
       : String(this.teacherPeriodForm.grade || '').trim();
@@ -15965,6 +16058,7 @@ INSTRUCTIONS:
   }
 
   approveStudentLeaveFromTeacher(leave: ParentLeaveRecord, nextStatus: 'Approved' | 'Rejected') {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Reviewing student leave applications')) return;
     leave.status = nextStatus;
     void this.backend.updateSchoolLeave(leave.id, nextStatus);
     this.saveStateToStorage();
@@ -15972,6 +16066,7 @@ INSTRUCTIONS:
   }
 
   openTeacherInterventionModal(student: StudentRecord, mode: 'remedial' | 'behavior') {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Logging student remedial/behavior notes')) return;
     this.teacherInterventionForm = {
       mode,
       studentId: student.id,
@@ -15997,6 +16092,7 @@ INSTRUCTIONS:
   }
 
   submitTeacherIntervention() {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Submitting student interventions')) return;
     const f = this.teacherInterventionForm;
     if (f.mode === 'remedial') {
       if (!f.weaknessArea.trim()) {
@@ -16046,6 +16142,7 @@ INSTRUCTIONS:
   }
 
   openTeacherLeaveModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Applying for faculty leave')) return;
     this.teacherLeaveForm = {
       leaveType: 'Casual Leave',
       fromDate: new Date().toISOString().split('T')[0],
@@ -17602,6 +17699,7 @@ INSTRUCTIONS:
   }
 
   disburseTeacherSalaryArrears(teacher: TeacherRecord) {
+    if (!this.assertRoleAllowed(['owner'], 'Disbursing teacher salary arrears')) return;
     if (!teacher.remainingSalaryArrears || teacher.remainingSalaryArrears <= 0) {
       this.showToast(`No outstanding salary arrears for ${teacher.name}`, 'info');
       return;
@@ -19953,10 +20051,12 @@ INSTRUCTIONS:
 
   // --- STUDENT CRUD ---
   openAddStudentModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Enrolling new students')) return;
     this.openAddAdmissionModal();
   }
 
   openEditStudentModal(student: StudentRecord) {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Editing student master records')) return;
     this.activeStudentForEdit = student;
     const defScope = this.resolveDefaultFormBranchWing(student.grade);
     const branchId = student.branchId || defScope.branchId;
@@ -20005,6 +20105,7 @@ INSTRUCTIONS:
   }
 
   saveStudent() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Saving student master records')) return;
     const nameHidden = this.isFormFieldHidden('students_master', 'stu_name');
     const guardianHidden = this.isFormFieldHidden('students_master', 'stu_guardian');
     if ((!nameHidden && !this.studentForm.name) || (!guardianHidden && !this.studentForm.guardian)) {
@@ -20530,6 +20631,7 @@ INSTRUCTIONS:
 
   // --- TEACHER CRUD ---
   openAddTeacherModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Adding faculty members')) return;
     this.activeTeacherForEdit = null;
     const defScope = this.resolveDefaultFormBranchWing('Class 10 (Science)');
     this.teacherForm = {
@@ -20570,6 +20672,7 @@ INSTRUCTIONS:
   }
 
   openEditTeacherModal(teacher: TeacherRecord) {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Editing faculty records')) return;
     this.activeTeacherForEdit = teacher;
     const defScope = this.resolveDefaultFormBranchWing(teacher.assignedGrade);
     const branchId = teacher.branchId || defScope.branchId;
@@ -20623,6 +20726,7 @@ INSTRUCTIONS:
   }
 
   saveTeacher() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Saving faculty records')) return;
     const tNameHidden = this.isFormFieldHidden('teachers_master', 't_name');
     const tSubHidden = this.isFormFieldHidden('teachers_master', 't_subject');
     if ((!tNameHidden && !this.teacherForm.name) || (!tSubHidden && !this.teacherForm.subject)) {
@@ -20776,6 +20880,7 @@ INSTRUCTIONS:
 
   // --- ADMISSIONS CRUD ---
   openAddAdmissionModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Opening admission enrollment')) return;
     const nextRoll = (this.activeStudents.length + 1001).toString();
     const defScope = this.resolveDefaultFormBranchWing('Class 9');
     this.admissionForm = {
@@ -21206,6 +21311,7 @@ INSTRUCTIONS:
   }
 
   openScheduleInterviewModal(adm: AdmissionRecord): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Scheduling admission interviews')) return;
     this.selectedAdmissionForInterview = adm;
     const interviewDateObj = new Date();
     interviewDateObj.setDate(interviewDateObj.getDate() + 3);
@@ -21438,6 +21544,7 @@ INSTRUCTIONS:
 
   // --- EXAM CRUD ---
   openAddExamModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Scheduling examinations')) return;
     this.examForm = {
       examName: '',
       class: 'Grade 9 to 12 All Sections',
@@ -21527,6 +21634,7 @@ INSTRUCTIONS:
   }
 
   openAddTimetableModal(prefillGrade?: string) {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Creating timetable periods')) return;
     this.activeTimetableForEdit = null;
     const normalizedPrefill = prefillGrade ? this.normalizeSchoolClassLabel(prefillGrade) : 'Class 10';
     const defScope = this.resolveDefaultFormBranchWing(normalizedPrefill);
@@ -21560,6 +21668,7 @@ INSTRUCTIONS:
   }
 
   openEditTimetableModal(tt: TimetableRecord) {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Editing timetable periods')) return;
     this.activeTimetableForEdit = tt;
     const defScope = this.resolveDefaultFormBranchWing(tt.grade);
     const branchId = tt.branchId || defScope.branchId;
@@ -21661,6 +21770,7 @@ INSTRUCTIONS:
   }
 
   saveTimetable() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Saving timetable periods')) return;
     const finalGradeRaw = (this.timetableForm.grade === 'Custom Class / Grade Write-In...')
       ? String(this.timetableForm.customGradeInput || '').trim()
       : String(this.timetableForm.grade || '').trim();
@@ -21714,7 +21824,7 @@ INSTRUCTIONS:
         this.formCustomValues['timetable'],
         {
           rowLabel: `${this.activeTimetableForEdit.period} - ${this.activeTimetableForEdit.subject}`,
-          submittedByName: 'School Business Owner',
+          submittedByName: this.isOwnerPortal ? 'School Business Owner' : (this.activePrincipalProfile?.name || 'Campus Principal'),
           submittedByRole: this.currentPortalRole
         }
       );
@@ -21750,7 +21860,7 @@ INSTRUCTIONS:
       this.formCustomValues['timetable'],
       {
         rowLabel: `${newTt.period} - ${newTt.subject}`,
-        submittedByName: 'School Business Owner',
+        submittedByName: this.isOwnerPortal ? 'School Business Owner' : (this.activePrincipalProfile?.name || 'Campus Principal'),
         submittedByRole: this.currentPortalRole
       }
     );
@@ -21773,6 +21883,7 @@ INSTRUCTIONS:
 
   // --- ANNOUNCEMENT CRUD ---
   openAnnouncementModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Publishing institutional announcements')) return;
     this.announcementForm = {
       title: '',
       target: 'All',
@@ -21901,6 +22012,7 @@ INSTRUCTIONS:
 
   // --- LIBRARY CRUD & FINE SETTINGS ---
   openFineSettingsModal(): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Modifying library fine settings')) return;
     if (this.activeLibraryStaffRole === 'Assistant Librarian') {
       this.showToast('Permission Restricted: Assistant Librarians cannot alter fine penalty rates.', 'warning');
       return;
@@ -22904,6 +23016,7 @@ INSTRUCTIONS:
 
   // --- AUTOMATED OVERDUE REMINDER METHODS ---
   openAutomatedReminderModal(circ?: LibraryCirculationRecord): void {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'accountant'], 'Dispatching automated fee/overdue reminders')) return;
     this.selectedReminderCirculation = circ || null;
     this.isAutomatedReminderModalOpen = true;
     this.isDispatchingReminders = false;
@@ -22995,6 +23108,7 @@ INSTRUCTIONS:
   }
 
   openPromissoryModal(defaulter: StudentFeeDefaulterRecord): void {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'accountant'], 'Generating promissory payment bonds')) return;
     this.selectedPromissoryDefaulter = defaulter;
     const bakaya = defaulter.totalRemainingBakaya || 15000;
     this.promissoryForm.downPayment = Math.round(bakaya * 0.3);
@@ -24685,6 +24799,7 @@ INSTRUCTIONS:
 
   // --- DISCIPLINARY LOG CRUD ---
   openAddDisciplinaryModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Logging official disciplinary incidents')) return;
     this.disciplinaryForm = {
       studentName: 'Omar Farooq Malik',
       rollNo: '0903',
@@ -24767,6 +24882,7 @@ INSTRUCTIONS:
 
   // --- SCHOOL ASSETS & INVENTORY CRUD ---
   openAddAssetModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Adding campus assets')) return;
     this.assetForm = {
       name: 'Dell OptiPlex i7 Workstations',
       category: 'IT Hardware',
@@ -25315,6 +25431,7 @@ INSTRUCTIONS:
 
   // --- STAFF PAYROLL & SALARY SLIPS CRUD ---
   openAddStaffPayrollModal() {
+    if (!this.assertRoleAllowed(['owner'], 'Disbursing staff payroll')) return;
     this.staffPayrollForm = {
       staffName: 'Prof. Tariq Mehmood',
       role: 'Senior Mathematics Lecturer',
@@ -25342,6 +25459,7 @@ INSTRUCTIONS:
   }
 
   saveStaffPayroll() {
+    if (!this.assertRoleAllowed(['owner'], 'Saving staff payroll disbursements')) return;
     if (!this.staffPayrollForm.staffName || !this.staffPayrollForm.baseSalary) {
       this.showToast('Please enter Staff Name and Base Salary.', 'warning');
       return;
@@ -25381,6 +25499,7 @@ INSTRUCTIONS:
   }
 
   disbursePayroll(p: StaffPayrollRecord) {
+    if (!this.assertRoleAllowed(['owner'], 'Disbursing staff salaries')) return;
     p.status = 'Paid';
     p.disbursedDate = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     this.saveStateToStorage();
@@ -25388,6 +25507,7 @@ INSTRUCTIONS:
   }
 
   openPaySlipPrintModal(p: StaffPayrollRecord) {
+    if (!this.assertRoleAllowed(['owner'], 'Opening official payroll slips')) return;
     this.activePaySlipStaff = p;
     this.isPrintPaySlipModalOpen = true;
     this.cdr.detectChanges();
@@ -25557,6 +25677,7 @@ INSTRUCTIONS:
 
   // --- STAFF LEAVE REQUESTS CRUD ---
   openApplyStaffLeaveModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Managing staff leave requests')) return;
     this.staffLeaveForm = {
       staffName: 'Dr. Rehan Alvi',
       leaveType: 'Sick Leave',
@@ -26108,6 +26229,7 @@ INSTRUCTIONS:
   dmcExamTitle: string = 'Annual Terminal Examinations 2026';
 
   openStudentDMC(res: any): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Generating official Detailed Marks Certificates')) return;
     this.selectedDMCResult = res;
     this.isDMCModalOpen = true;
     this.cdr.detectChanges();
@@ -26270,9 +26392,22 @@ INSTRUCTIONS:
   }
 
   openCertificateModal(student?: StudentRecord, type: 'SLC' | 'Character' | 'Transfer' = 'SLC') {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Issuing official school certificates')) return;
     this.selectedCertStudent = student || this.activeStudentPersona;
     this.certificateType = type;
     this.isCertificateModalOpen = true;
+    this.cdr.detectChanges();
+  }
+
+  requestStudentCertificateFromParent(): void {
+    const child = this.selectedParentChild || this.activeStudents[0];
+    this.parentMessageForm = {
+      childId: child?.id || this.activeParentChildId || 'ST-1001',
+      recipient: `${this.activePrincipalProfile?.name || 'Dr. Tahir Malik'} (Principal Directorate)`,
+      subject: `Official Certificate / SLC Request (${child?.name || 'Ward'})`,
+      message: `Assalam-o-Alaikum Principal Office, please issue an official Student Certificate / SLC for ${child?.name || 'my ward'} (${child?.grade || 'Class'}, Roll #${child?.rollNo || 'N/A'}).`
+    };
+    this.isParentMessageModalOpen = true;
     this.cdr.detectChanges();
   }
 
@@ -26369,6 +26504,7 @@ INSTRUCTIONS:
   };
 
   openNoticeModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Publishing institutional notice board circulars')) return;
     this.noticeForm = {
       title: 'Parent Teacher Meeting Notice',
       target: 'All',
@@ -26887,6 +27023,7 @@ INSTRUCTIONS:
   }
 
   openRunAuditScanModal(): void {
+    if (!this.assertRoleAllowed(['owner'], 'Running campus integrity audit scans')) return;
     this.isRunAuditScanModalOpen = true;
     this.cdr.detectChanges();
   }
@@ -26897,6 +27034,7 @@ INSTRUCTIONS:
   }
 
   executeAuditIntegrityScan(): void {
+    if (!this.assertRoleAllowed(['owner'], 'Executing campus integrity audit scans')) return;
     this.isAuditScanRunning = true;
     this.cdr.detectChanges();
 
@@ -26940,6 +27078,7 @@ INSTRUCTIONS:
   }
 
   openCreateSLCModal(): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Creating Student Leaving Certificates')) return;
     this.isCreateSLCModalOpen = true;
     this.slcForm = {
       studentRollNo: '',
@@ -26976,6 +27115,7 @@ INSTRUCTIONS:
   }
 
   issueStudentSLC(): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Issuing Student Leaving Certificates')) return;
     if (!this.slcForm.studentName || !this.slcForm.fatherName) {
       this.showToast('Please specify Student Name and Father/Guardian Name', 'warning');
       return;
@@ -27105,6 +27245,7 @@ INSTRUCTIONS:
   }
 
   openAddReconciliationModal(): void {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'accountant'], 'Recording daily fee reconciliation')) return;
     this.isAddReconciliationModalOpen = true;
     this.reconciliationForm = {
       date: new Date().toISOString().slice(0, 10),
@@ -27264,6 +27405,7 @@ INSTRUCTIONS:
   }
 
   openHostelModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Managing hostel rooms')) return;
     this.formCustomValues['hostel'] = {};
     this.isHostelModalOpen = true;
     this.cdr.detectChanges();
@@ -27345,6 +27487,7 @@ INSTRUCTIONS:
   }
 
   openAlumniModal() {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Managing alumni records')) return;
     this.formCustomValues['alumni'] = {};
     this.isAlumniModalOpen = true;
     this.cdr.detectChanges();
@@ -28159,6 +28302,7 @@ INSTRUCTIONS:
   }
 
   openAddStudentForStage(stage: string): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Enrolling stage students')) return;
     let prefillGrade = 'Class 10-A';
     if (stage === 'Early Childhood') prefillGrade = 'Class Nursery-A';
     else if (stage === 'Primary') prefillGrade = 'Class 1-A';
@@ -28362,6 +28506,7 @@ INSTRUCTIONS:
   ];
 
   approveAdmissionApplicant(applicantId: string): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Approving admission applicants')) return;
     const item = this.admissionReviewList.find(a => a.id === applicantId);
     if (item) {
       item.status = 'Approved & Enrolled (Principal Signed)';
@@ -28372,6 +28517,7 @@ INSTRUCTIONS:
   }
 
   approveFeeConcession(concessionId: string): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Approving fee concessions')) return;
     const item = this.feeConcessionRequests.find(c => c.id === concessionId);
     if (item) {
       item.status = 'Approved & Recorded';
@@ -28382,6 +28528,7 @@ INSTRUCTIONS:
   }
 
   resolveParentComplaint(complaintId: string): void {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Resolving parent complaints')) return;
     const item = this.parentComplaintList.find(c => c.id === complaintId);
     if (item) {
       item.status = 'Resolved & Closed';

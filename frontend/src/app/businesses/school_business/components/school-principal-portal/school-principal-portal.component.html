@@ -168,6 +168,15 @@
               <!-- ACADEMIC SUPERVISION & CURRICULUM -->
               <div class="space-y-1">
                 <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">ACADEMIC SUPERVISION</span>
+                <button (click)="vm.setPrincipalTab('timetable')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.principalTab === 'timetable' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'timetable' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-2xs'">
+                      <mat-icon class="!w-4 !h-4 !text-[16px]">calendar_month</mat-icon>
+                    </div>
+                    <span class="text-xs truncate">Timetable &amp; Periods</span>
+                  </div>
+                  <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black shrink-0" [class]="vm.principalTab === 'timetable' ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'">Assign</span>
+                </button>
                 <button (click)="vm.setPrincipalTab('supervision')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.principalTab === 'supervision' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'supervision' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-2xs'">
@@ -1511,7 +1520,11 @@
                           <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase" [class]="t.status === 'Active' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'">{{ t.status }}</span>
                         </td>
                         <td class="py-3 px-4 text-right">
-                          <button (click)="vm.disburseTeacherSalaryArrears(t)" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-black text-[10px] cursor-pointer">💰 Disburse</button>
+                          @if (vm.isOwnerPortal) {
+                            <button (click)="vm.disburseTeacherSalaryArrears(t)" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-black text-[10px] cursor-pointer">💰 Disburse</button>
+                          } @else {
+                            <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 font-bold text-[10px]">Owner Payroll</span>
+                          }
                         </td>
                       </tr>
                     }
@@ -1686,6 +1699,40 @@
         </div>
       }
 
+      <!-- PRINCIPAL TAB: TIMETABLE & PERIOD MANAGEMENT (OWNER + PRINCIPAL ADD/EDIT, OWNER-ONLY DELETE) -->
+      @if (vm.principalTab === 'timetable') {
+        <div class="apple-card rounded-3xl p-5 sm:p-6 space-y-5 scs-surface-3d">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-extrabold text-[10px] uppercase tracking-wider border border-indigo-200">
+                  Academic Operations
+                </span>
+                <span class="text-xs text-slate-400 font-mono font-bold">Owner & Principal Control</span>
+              </div>
+              <h2 class="text-base sm:text-lg font-black text-slate-900 mt-1">Master Period & Timetable Scheduler</h2>
+              <p class="text-xs text-slate-500 font-medium">Create and assign class periods across all streams and wings. Permanent deletion remains restricted to School Owner.</p>
+            </div>
+            <button type="button" (click)="vm.openAddTimetableModal()"
+                    class="px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs shadow-md shadow-indigo-600/25 border border-indigo-500/30 cursor-pointer transition-all active:scale-95 flex items-center gap-2 shrink-0">
+              <mat-icon class="!text-base !w-4 !h-4">add_circle</mat-icon>
+              <span>+ Assign Period</span>
+            </button>
+          </div>
+
+          <app-course-timetable
+            [items]="vm.timetables"
+            [canAdd]="true"
+            [canManage]="true"
+            [canDelete]="vm.isOwnerPortal"
+            [subtitle]="'Master class periods & faculty schedules — managed by School Owner & Principal'"
+            (addSlot)="vm.openAddTimetableModal()"
+            (addSlotForClass)="vm.openAddTimetableForClass($event)"
+            (editSlot)="vm.openEditTimetableModal($event)"
+            (deleteSlot)="vm.deleteTimetable($event)" />
+        </div>
+      }
+
       <!-- PRINCIPAL TAB 2: LESSON PLAN SUPERVISION (FULL CRUD & SEARCH/PAGINATION) -->
       @if (vm.principalTab === 'supervision') {
         <div class="apple-card rounded-3xl p-5 sm:p-6 space-y-5 scs-surface-3d">
@@ -1795,7 +1842,7 @@
                           </button>
                         }
 
-                        @if (vm.isOwnerSession) {
+                        @if (vm.isOwnerPortal) {
                           <button (click)="vm.deleteLessonPlanRecord(plan)"
                                   class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold transition-colors cursor-pointer"
                                   title="Delete Lesson Plan (Owner Authorized Only)">
@@ -4225,17 +4272,19 @@
                         @if (rec.approvalStatus !== 'approved') {
                           <button type="button" (click)="vm.setLiveRecordingStatus(rec.id, 'approved')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">Publish</button>
                         }
-                        @if (vm.liveRecordingPendingDeleteId === rec.id) {
-                          <button type="button" (click)="vm.confirmDeleteLiveRecording(rec)" class="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black cursor-pointer inline-flex items-center gap-1">
-                            <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">delete_forever</mat-icon>
-                            <span>Confirm</span>
-                          </button>
-                          <button type="button" (click)="vm.cancelDeleteLiveRecording()" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold cursor-pointer">Cancel</button>
-                        } @else {
-                          <button type="button" (click)="vm.requestDeleteLiveRecording(rec.id)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold cursor-pointer inline-flex items-center gap-1">
-                            <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">delete</mat-icon>
-                            <span>Delete</span>
-                          </button>
+                        @if (vm.isOwnerPortal) {
+                          @if (vm.liveRecordingPendingDeleteId === rec.id) {
+                            <button type="button" (click)="vm.confirmDeleteLiveRecording(rec)" class="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black cursor-pointer inline-flex items-center gap-1">
+                              <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">delete_forever</mat-icon>
+                              <span>Confirm</span>
+                            </button>
+                            <button type="button" (click)="vm.cancelDeleteLiveRecording()" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold cursor-pointer">Cancel</button>
+                          } @else {
+                            <button type="button" (click)="vm.requestDeleteLiveRecording(rec.id)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold cursor-pointer inline-flex items-center gap-1">
+                              <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">delete</mat-icon>
+                              <span>Delete</span>
+                            </button>
+                          }
                         }
                       </div>
                     </div>

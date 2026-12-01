@@ -877,7 +877,7 @@
                       <td class="px-4 py-3.5 text-right">
                         <div class="flex items-center justify-end gap-1.5">
                           <button (click)="vm.openNoticeDetailModal(post)" title="View Full Post" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold text-xs cursor-pointer flex items-center gap-1">
-                            <lucide-icon [name]="'eye'" class="w-3.5 h-3.5"></lucide-icon>
+                            <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5"></lucide-icon>
                             <span>View</span>
                           </button>
                           @if (vm.canEditFeedPost(post)) {
@@ -1065,12 +1065,6 @@
                   <span>Table (Row &amp; Col)</span>
                 </button>
               </div>
-
-              <!-- Plan Event Button -->
-              <button (click)="vm.openEventModal()" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-black text-xs shadow-md shadow-amber-600/20 border border-amber-400/30 cursor-pointer transition-all active:scale-95 flex items-center gap-2 shrink-0">
-                <lucide-icon [name]="'plus'" class="w-4 h-4"></lucide-icon>
-                <span>Plan Event</span>
-              </button>
             </div>
           </div>
 
@@ -1102,12 +1096,6 @@
                       <lucide-icon [name]="'eye'" class="w-3.5 h-3.5 text-indigo-600"></lucide-icon>
                       <span>View</span>
                     </button>
-                    @if (vm.canEditEvent(evt) && !evt.isPublishedToPortals) {
-                      <button (click)="vm.publishEventToPortals(evt)" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1">
-                        <lucide-icon [name]="'send'" class="w-3.5 h-3.5"></lucide-icon>
-                        <span>Publish</span>
-                      </button>
-                    }
                   </div>
                 </div>
               }
@@ -1172,17 +1160,9 @@
                           <button (click)="vm.viewEventDetails(evt)"
                                   title="View event details & budget"
                                   class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-extrabold text-xs transition-colors cursor-pointer flex items-center gap-1.5">
-                            <lucide-icon [name]="'eye'" class="w-3.5 h-3.5 text-indigo-600"></lucide-icon>
+                            <lucide-icon [name]="'calendar'" class="w-3.5 h-3.5 text-indigo-600"></lucide-icon>
                             <span>View</span>
                           </button>
-                          @if (vm.canEditEvent(evt) && !evt.isPublishedToPortals) {
-                            <button (click)="vm.publishEventToPortals(evt)"
-                                    title="Publish event passes to student & parent portals"
-                                    class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs shadow-xs transition-colors cursor-pointer flex items-center gap-1.5">
-                              <lucide-icon [name]="'send'" class="w-3.5 h-3.5"></lucide-icon>
-                              <span>Publish</span>
-                            </button>
-                          }
                         </div>
                       </td>
                     </tr>
@@ -1246,8 +1226,10 @@
             [showCampusInfo]="false"
             [campusScopeLabel]="(vm.currentTeacherProfile?.branchName || '') + (vm.currentTeacherProfile?.wingName ? ' · ' + vm.currentTeacherProfile?.wingName : '')"
             [title]="'Unified Teaching Schedule'"
-            [subtitle]="'Campus-assigned timetable from Nursery–Class 10 — mark periods held, assign homework, or launch live stage.'"
-            [canAdd]="true"
+            [subtitle]="'Campus timetable assigned by School Owner & Principal — mark periods held, assign homework, or launch live stage.'"
+            [canAdd]="false"
+            [canManage]="false"
+            [canDelete]="false"
             [canMarkHeld]="true"
             [canAssignHomework]="true"
             [canGoLive]="!!vm.teacherLivePermissions['canGoLiveTimetable']"
@@ -1259,8 +1241,6 @@
             (joinLive)="vm.joinLiveRoomById($event.room.id, 'visible')"
             (toggleHeld)="vm.toggleTimetableSlotHeld($event)"
             (assignHomework)="vm.assignHomeworkFromTimetableSlot($event)"
-            (addSlot)="vm.openTeacherPeriodModal()"
-            (addSlotForClass)="vm.openTeacherPeriodModal($event)"
           ></app-course-timetable>
         </div>
       }
@@ -1918,7 +1898,7 @@
                   <lucide-icon [name]="'book-open'" class="w-4 h-4 text-indigo-600"></lucide-icon>
                   <span>Daily Lesson Planner &amp; Curriculum Logs</span>
                 </h3>
-                <p class="text-xs text-slate-500 font-medium mt-0.5">Prepare class topics, learning objectives, teaching aids, and submit plans for Principal approval.</p>
+                <p class="text-xs text-slate-500 font-medium mt-0.5">Write what you will teach in class (topic, materials, homework) and report progress to the Principal.</p>
               </div>
               <button (click)="vm.openCreateLessonPlanModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-extrabold text-xs cursor-pointer shadow-xs flex items-center gap-1.5 shrink-0">
                 <lucide-icon [name]="'plus'" class="w-3.5 h-3.5"></lucide-icon>
@@ -1930,7 +1910,7 @@
               <div class="relative flex-1">
                 <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                 <input type="text" [(ngModel)]="vm.lessonPlanSearchQuery" (ngModelChange)="vm.lessonPlanPage = 1"
-                  placeholder="Search lesson plans by topic, subject, or class..."
+                  placeholder="Search by topic, subject, or class..."
                   class="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 focus:outline-indigo-600">
               </div>
               <select [(ngModel)]="vm.lessonPlanStatusFilter" (ngModelChange)="vm.lessonPlanPage = 1"
@@ -1939,36 +1919,89 @@
                 <option value="Planned">Planned</option>
                 <option value="In Progress">In Progress</option>
                 <option value="Completed">Completed</option>
-                <option value="Approved">Approved</option>
+                <option value="Review Needed">Sent for Review</option>
+                <option value="Approved">Approved by Principal</option>
                 <option value="Revision Requested">Revision Requested</option>
               </select>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              @for (lp of vm.getPaginatedLessonPlans(); track lp.id) {
-                <div class="p-4 rounded-2xl bg-white border border-slate-200/90 space-y-3 scs-tile-3d">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                      <span class="text-[10px] font-mono font-black text-indigo-600 uppercase">{{ lp.id }} • {{ lp.grade }}</span>
-                      <h4 class="font-black text-slate-900 text-sm mt-0.5">{{ lp.topic }}</h4>
-                      <p class="text-[11px] font-bold text-slate-500">{{ lp.subject }} · {{ lp.period }} · {{ lp.date }}</p>
+            @if (vm.getPaginatedLessonPlans().length === 0) {
+              <div class="p-8 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 text-center space-y-2">
+                <p class="text-sm font-black text-slate-800">No lesson plans found</p>
+                <p class="text-xs text-slate-500">Click "Create Lesson Plan" above to add your class topic, materials, and homework.</p>
+              </div>
+            } @else {
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                @for (lp of vm.getPaginatedLessonPlans(); track lp.id) {
+                  <div class="p-4 rounded-2xl bg-white border border-slate-200/90 space-y-3 scs-tile-3d flex flex-col justify-between">
+                    <div class="space-y-3">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                          <span class="text-[10px] font-mono font-black text-indigo-600 uppercase">{{ lp.id }} • {{ lp.grade }}</span>
+                          <h4 class="font-black text-slate-900 text-sm mt-0.5 leading-snug">{{ lp.topic }}</h4>
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase shrink-0"
+                          [class]="lp.status === 'Approved' || lp.status === 'Completed' ? 'bg-emerald-100 text-emerald-800' : (lp.status === 'Revision Requested' ? 'bg-rose-100 text-rose-800' : (lp.status === 'Review Needed' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'))">
+                          {{ lp.status }}
+                        </span>
+                      </div>
+
+                      <div class="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-[11px]">
+                        <div>
+                          <span class="block text-[10px] font-bold text-slate-400 uppercase">Subject</span>
+                          <span class="font-extrabold text-slate-800">{{ lp.subject }}</span>
+                        </div>
+                        <div>
+                          <span class="block text-[10px] font-bold text-slate-400 uppercase">Date</span>
+                          <span class="font-extrabold text-slate-800">{{ lp.date }}</span>
+                        </div>
+                        <div class="col-span-2">
+                          <span class="block text-[10px] font-bold text-slate-400 uppercase">Class Period &amp; Time</span>
+                          <span class="font-bold text-slate-700">{{ lp.period || 'Not assigned' }}</span>
+                        </div>
+                      </div>
+
+                      <div class="space-y-2 text-xs">
+                        <div>
+                          <span class="block text-[10px] font-black text-slate-400 uppercase tracking-wide">What Will Be Taught</span>
+                          <p class="text-slate-700 leading-relaxed mt-0.5">{{ lp.learningObjectives }}</p>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                          <div class="p-2 rounded-lg bg-slate-50/80 border border-slate-100">
+                            <span class="block text-[10px] font-bold text-slate-400 uppercase">Teaching Materials</span>
+                            <span class="text-[11px] font-bold text-slate-700">{{ lp.teachingAids || 'None' }}</span>
+                          </div>
+                          <div class="p-2 rounded-lg bg-slate-50/80 border border-slate-100">
+                            <span class="block text-[10px] font-bold text-slate-400 uppercase">Student Homework</span>
+                            <span class="text-[11px] font-bold text-slate-700">{{ lp.homeworkAssigned || 'No homework added' }}</span>
+                          </div>
+                        </div>
+                        @if (lp.principalRemarks) {
+                          <div class="p-2.5 rounded-xl border text-[11px]"
+                            [class]="lp.status === 'Revision Requested' ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'">
+                            <span class="font-black uppercase text-[10px] block">Principal Remarks</span>
+                            <span class="font-medium">{{ lp.principalRemarks }}</span>
+                          </div>
+                        }
+                      </div>
                     </div>
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase shrink-0"
-                      [class]="lp.status === 'Approved' || lp.status === 'Completed' ? 'bg-emerald-100 text-emerald-800' : (lp.status === 'Revision Requested' ? 'bg-rose-100 text-rose-800' : 'bg-indigo-100 text-indigo-800')">
-                      {{ lp.status }}
-                    </span>
-                  </div>
-                  <p class="text-xs text-slate-600 leading-relaxed">{{ lp.learningObjectives }}</p>
-                  <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-                    <span class="text-[11px] text-slate-500 font-medium">Aids: <strong>{{ lp.teachingAids }}</strong></span>
-                    <div class="flex items-center gap-1.5">
-                      <button (click)="vm.toggleLessonPlanStatus(lp)" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[11px] cursor-pointer">Cycle Status</button>
-                      <button (click)="vm.openEditLessonPlanModal(lp)" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] cursor-pointer">Edit</button>
+
+                    <div class="flex items-center justify-between pt-2.5 border-t border-slate-100 text-xs gap-2">
+                      @if (lp.status === 'Approved') {
+                        <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-extrabold text-[11px]">✓ Approved by Principal</span>
+                      } @else {
+                        <button (click)="vm.toggleLessonPlanStatus(lp)" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[11px] cursor-pointer">
+                          {{ vm.getNextLessonPlanButtonLabel(lp) }}
+                        </button>
+                      }
+                      <button (click)="vm.openEditLessonPlanModal(lp)" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] cursor-pointer">
+                        Edit Plan
+                      </button>
                     </div>
                   </div>
-                </div>
-              }
-            </div>
+                }
+              </div>
+            }
 
             <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
               <span class="text-slate-500 font-bold">Page {{ vm.lessonPlanPage }} of {{ vm.getLessonPlanTotalPages() }}</span>

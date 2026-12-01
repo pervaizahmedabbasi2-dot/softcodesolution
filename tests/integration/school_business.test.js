@@ -3197,3 +3197,234 @@ test('School Production Infra: Signed Payment Gateway Merchant Webhook (HMAC-SHA
   assert.equal(infraJson.infra.paymentWebhooksConfigured, true);
   assert.equal(infraJson.infra.sqliteReady, true);
 });
+
+test('Four-Tier School Portal RBAC Enforcement: Owner-Only, Principal+Owner, Staff, Finance & Parent/Student Locks', async () => {
+  const tenantId = `tenant-four-tier-rbac-${Date.now()}`;
+  const ownerHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'owner', 'x-user-name': 'School Owner' };
+  const principalHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'principal', 'x-user-name': 'Campus Principal' };
+  const teacherHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'teacher', 'x-user-name': 'Ms. Ayesha' };
+  const accountantHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'accountant', 'x-user-name': 'Mr. Bilal' };
+  const studentHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'student', 'x-user-name': 'Zainab Ali' };
+  const parentHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'parent', 'x-user-name': 'Tariq Ali' };
+
+  // Seed teacher and student via Owner
+  const teacherRes = await fetch(`${baseUrl}/api/school/teachers`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({ name: 'Prof. Kamran', subject: 'Physics', basicSalary: 95000 })
+  });
+  assert.equal(teacherRes.status, 201);
+  const seededTeacher = (await teacherRes.json()).teacher;
+
+  const studentRes = await fetch(`${baseUrl}/api/school/students`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({ fullName: 'Amina Tariq', grade: 'Grade 10-A', monthlyTuition: 15000, dueBakaya: 15000 })
+  });
+  assert.equal(studentRes.status, 201);
+  const seededStudent = (await studentRes.json()).student;
+
+  // 1. Payroll disbursement is strictly Owner-only (Principal blocked with 403, Owner succeeds 200)
+  const priDisburse = await fetch(`${baseUrl}/api/school/teachers/salary/disburse`, {
+    method: 'POST',
+    headers: principalHeaders,
+    body: JSON.stringify({ teacherId: seededTeacher.id, month: 'December 2026', amount: 95000 })
+  });
+  assert.equal(priDisburse.status, 403);
+
+  const ownerDisburse = await fetch(`${baseUrl}/api/school/teachers/salary/disburse`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({ teacherId: seededTeacher.id, month: 'December 2026', amount: 95000 })
+  });
+  assert.equal(ownerDisburse.status, 200);
+
+  // 2. Deletions & Compliance Scan are strictly Owner-only (Principal blocked 403)
+  const priDelStudent = await fetch(`${baseUrl}/api/school/students/${seededStudent.id}`, {
+    method: 'DELETE',
+    headers: principalHeaders
+  });
+  assert.equal(priDelStudent.status, 403);
+
+  const priDelTeacher = await fetch(`${baseUrl}/api/school/teachers/${seededTeacher.id}`, {
+    method: 'DELETE',
+    headers: principalHeaders
+  });
+  assert.equal(priDelTeacher.status, 403);
+
+  for (const hdr of [principalHeaders, teacherHeaders, accountantHeaders, studentHeaders, parentHeaders]) {
+    const scanRes = await fetch(`${baseUrl}/api/school/compliance-scan`, { headers: hdr });
+    assert.equal(scanRes.status, 403);
+  }
+  const ownerScanRes = await fetch(`${baseUrl}/api/school/compliance-scan`, { headers: ownerHeaders });
+  assert.equal(ownerScanRes.status, 200);
+
+  // 3. Teacher blocked from master Student/Teacher CRUD, Fee Collection, Reconciliation & Petty Vouchers
+  const teacherAddStu = await fetch(`${baseUrl}/api/school/students`, {
+    method: 'POST',
+    headers: teacherHeaders,
+    body: JSON.stringify({ fullName: 'Blocked Student', grade: 'Grade 9-A' })
+  });
+  assert.equal(teacherAddStu.status, 403);
+
+  const teacherAddTch = await fetch(`${baseUrl}/api/school/teachers`, {
+    method: 'POST',
+    headers: teacherHeaders,
+    body: JSON.stringify({ name: 'Blocked Teacher', subject: 'Chemistry' })
+  });
+  assert.equal(teacherAddTch.status, 403);
+
+  for (const hdr of [studentHeaders, parentHeaders, teacherHeaders]) {
+    const collectBlocked = await fetch(`${baseUrl}/api/school/fees/collect`, {
+      method: 'POST',
+      headers: hdr,
+      body: JSON.stringify({ studentId: seededStudent.id, studentName: seededStudent.fullName, amount: 15000 })
+    });
+    assert.equal(collectBlocked.status, 403);
+
+    const recGetBlocked = await fetch(`${baseUrl}/api/school/reconciliation`, { headers: hdr });
+    assert.equal(recGetBlocked.status, 403);
+
+    const recPostBlocked = await fetch(`${baseUrl}/api/school/reconciliation`, {
+      method: 'POST',
+      headers: hdr,
+      body: JSON.stringify({ counterCashReceived: 1000 })
+    });
+    assert.equal(recPostBlocked.status, 403);
+
+    const pettyBlocked = await fetch(`${baseUrl}/api/school/petty-vouchers`, { headers: hdr });
+    assert.equal(pettyBlocked.status, 403);
+  }
+
+  // 4. Absence parent alerts restricted to staff (Student/Parent/Accountant blocked 403)
+  for (const hdr of [studentHeaders, parentHeaders, accountantHeaders]) {
+    const alertBlocked = await fetch(`${baseUrl}/api/school/attendance/alert-parents`, {
+      method: 'POST',
+      headers: hdr,
+      body: JSON.stringify({ studentName: seededStudent.fullName, phone: '03001112233' })
+    });
+    assert.equal(alertBlocked.status, 403);
+  }
+  const teacherAlertRes = await fetch(`${baseUrl}/api/school/attendance/alert-parents`, {
+    method: 'POST',
+    headers: teacherHeaders,
+    body: JSON.stringify({ studentName: seededStudent.fullName, phone: '03001112233' })
+  });
+  assert.equal(teacherAlertRes.status, 200);
+
+  // 5. Lesson Plan Moderation: Teacher CANNOT create/update lesson plan directly as 'Approved' or 'Revision Requested'
+  const teacherPreApprovedLp = await fetch(`${baseUrl}/api/school/lesson-plans`, {
+    method: 'POST',
+    headers: teacherHeaders,
+    body: JSON.stringify({ teacherName: 'Ms. Ayesha', subject: 'Physics', grade: 'Grade 10-A', topic: 'Optics', status: 'Approved' })
+  });
+  assert.equal(teacherPreApprovedLp.status, 403);
+
+  const teacherPlannedLp = await fetch(`${baseUrl}/api/school/lesson-plans`, {
+    method: 'POST',
+    headers: teacherHeaders,
+    body: JSON.stringify({ teacherName: 'Ms. Ayesha', subject: 'Physics', grade: 'Grade 10-A', topic: 'Optics', status: 'Planned' })
+  });
+  assert.equal(teacherPlannedLp.status, 201);
+  const lp = (await teacherPlannedLp.json()).lessonPlan;
+
+  const teacherSelfApprove = await fetch(`${baseUrl}/api/school/lesson-plans/${lp.id}`, {
+    method: 'PUT',
+    headers: teacherHeaders,
+    body: JSON.stringify({ status: 'Revision Requested' })
+  });
+  assert.equal(teacherSelfApprove.status, 403);
+
+  const principalApproveLp = await fetch(`${baseUrl}/api/school/lesson-plans/${lp.id}`, {
+    method: 'PUT',
+    headers: principalHeaders,
+    body: JSON.stringify({ status: 'Approved', moderatorNotes: 'Well structured lesson plan.' })
+  });
+  assert.equal(principalApproveLp.status, 200);
+
+  // 6. Student/Parent submissions strip forged pre-approved statuses on Leaves, Concessions, Complaints & Admissions
+  const forgedLeaveRes = await fetch(`${baseUrl}/api/school/leaves`, {
+    method: 'POST',
+    headers: parentHeaders,
+    body: JSON.stringify({ childId: seededStudent.id, childName: seededStudent.fullName, fromDate: '2026-12-05', toDate: '2026-12-06', reason: 'Family trip', status: 'Approved' })
+  });
+  assert.equal(forgedLeaveRes.status, 201);
+  assert.equal((await forgedLeaveRes.json()).leave.status, 'Pending Review');
+
+  const forgedConcessionRes = await fetch(`${baseUrl}/api/school/concessions`, {
+    method: 'POST',
+    headers: parentHeaders,
+    body: JSON.stringify({ studentId: seededStudent.id, studentName: seededStudent.fullName, grade: 'Grade 10-A', status: 'Approved', approvedBy: 'Self' })
+  });
+  assert.equal(forgedConcessionRes.status, 201);
+  const savedConcession = (await forgedConcessionRes.json()).concession;
+  assert.equal(savedConcession.status, 'Pending Review');
+  assert.equal(savedConcession.approvedBy, '');
+
+  const forgedComplaintRes = await fetch(`${baseUrl}/api/school/complaints`, {
+    method: 'POST',
+    headers: studentHeaders,
+    body: JSON.stringify({ studentName: seededStudent.fullName, subject: 'Lab Equipment', status: 'Resolved', investigationNotes: 'Pre-closed' })
+  });
+  assert.equal(forgedComplaintRes.status, 201);
+  const savedComplaint = (await forgedComplaintRes.json()).complaint;
+  assert.equal(savedComplaint.status, 'In Progress');
+  assert.equal(savedComplaint.investigationNotes, '');
+
+  const forgedAdmRes = await fetch(`${baseUrl}/api/school/admissions`, {
+    method: 'POST',
+    headers: parentHeaders,
+    body: JSON.stringify({ applicant: 'Bilal Tariq', appliedFor: 'Grade 8-A', fatherName: 'Tariq Ali', phone: '03009998877', status: 'Approved' })
+  });
+  assert.equal(forgedAdmRes.status, 201);
+  const savedAdm = (await forgedAdmRes.json()).admission;
+  assert.equal(savedAdm.status, 'Pending');
+
+  const teacherApproveAdm = await fetch(`${baseUrl}/api/school/admissions/${savedAdm.id}/approve`, {
+    method: 'POST',
+    headers: teacherHeaders,
+    body: JSON.stringify({ remarks: 'Teacher cannot enroll' })
+  });
+  assert.equal(teacherApproveAdm.status, 403);
+
+  // 7. Students/Parents blocked from issuing official certificates / salary slips in print-verifications
+  for (const docType of ['slc_certificate', 'character_certificate', 'result_dmc', 'salary_slip']) {
+    const blockedPrint = await fetch(`${baseUrl}/api/school/print-verifications`, {
+      method: 'POST',
+      headers: parentHeaders,
+      body: JSON.stringify({ docType, subjectName: seededStudent.fullName })
+    });
+    assert.equal(blockedPrint.status, 403);
+  }
+
+  // 8. PUT /workspace preserves Owner governance & Principal timetable/fee-catalog fields against Teacher/Accountant overwrites
+  const ownerSeedWs = await fetch(`${baseUrl}/api/school/workspace`, {
+    method: 'PUT',
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      schoolName: 'Protected Campus',
+      schoolBranchRecords: [{ id: 'BR-MAIN', name: 'Main Campus' }],
+      timetables: [{ id: 'TT-1', grade: 'Grade 10-A', subject: 'Math', timeSlot: '08:00 AM' }],
+      feeStructureCatalog: [{ id: 'FS-1', grade: 'Grade 10-A', tuition: 15000 }]
+    })
+  });
+  assert.equal(ownerSeedWs.status, 200);
+
+  const teacherTamperWs = await fetch(`${baseUrl}/api/school/workspace`, {
+    method: 'PUT',
+    headers: teacherHeaders,
+    body: JSON.stringify({
+      schoolBranchRecords: [{ id: 'BR-FAKE', name: 'Hijacked Branch' }],
+      timetables: [{ id: 'TT-FAKE', grade: 'Grade 10-A', subject: 'Hijacked Period' }],
+      feeStructureCatalog: [{ id: 'FS-FAKE', grade: 'Grade 10-A', tuition: 0 }]
+    })
+  });
+  assert.equal(teacherTamperWs.status, 200);
+
+  const wsVerifyRes = await fetch(`${baseUrl}/api/school/workspace`, { headers: ownerHeaders });
+  const wsVerified = (await wsVerifyRes.json()).workspace;
+  assert.equal(wsVerified.schoolBranchRecords?.[0]?.id, 'BR-MAIN');
+  assert.equal(wsVerified.timetables?.[0]?.id, 'TT-1');
+  assert.equal(wsVerified.feeStructureCatalog?.[0]?.id, 'FS-1');
+});
+

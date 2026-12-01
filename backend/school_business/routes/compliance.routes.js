@@ -84,7 +84,7 @@ export function registerComplianceRoutes(router, ctx) {
     res.json({ ok: true, profile: next });
   });
 
-  router.post('/compliance-consent', (req, res) => {
+  router.post('/compliance-consent', rejectRestrictedRole(['student', 'teacher', 'accountant']), (req, res) => {
     const tid = resolveTenantId(req);
     if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
     const b = req.body || {};
@@ -116,7 +116,7 @@ export function registerComplianceRoutes(router, ctx) {
     res.json({ ok: true, consent: current.studentConsents[studentId], profile: current });
   });
 
-  router.get('/dsar-export/:studentId', (req, res) => {
+  router.get('/dsar-export/:studentId', rejectRestrictedRole(['teacher', 'accountant']), (req, res) => {
     const tid = resolveTenantId(req);
     const studentId = String(req.params.studentId || '').trim();
     if (!studentId) return res.status(400).json({ ok: false, message: 'studentId is required.' });

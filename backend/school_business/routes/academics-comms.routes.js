@@ -804,6 +804,8 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     if (!String(l.fromDate || '').trim() || !String(l.toDate || '').trim() || !String(l.reason || '').trim()) {
       return res.status(400).json({ ok: false, message: 'fromDate, toDate, and reason are required for leave requests.' });
     }
+    const reqRole = resolveUserRole(req);
+    const isRestrictedSubmitter = reqRole === 'student' || reqRole === 'parent';
     const item = {
       id: l.id || ('LV-' + Date.now()),
       branchId: scope.writeBranchId,
@@ -813,7 +815,7 @@ export function registerAcademicsCommsRoutes(router, ctx) {
       fromDate: String(l.fromDate),
       toDate: String(l.toDate),
       reason: String(l.reason).trim(),
-      status: String(l.status || 'Pending Review'),
+      status: isRestrictedSubmitter ? 'Pending Review' : String(l.status || 'Pending Review'),
       submittedDate: String(l.submittedDate || new Date().toISOString().split('T')[0]),
       leaveType: String(l.leaveType || 'Student Leave')
     };
@@ -871,6 +873,8 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     if (!String(c.studentName || '').trim() || !String(c.grade || '').trim()) {
       return res.status(400).json({ ok: false, message: 'studentName and grade are required.' });
     }
+    const reqRole = resolveUserRole(req);
+    const canApproveConcession = !reqRole || OWNER_ROLES.has(reqRole) || reqRole === 'principal';
     const item = {
       id: c.id || ('CON-' + Date.now()),
       branchId: scope.writeBranchId,
@@ -887,8 +891,8 @@ export function registerAcademicsCommsRoutes(router, ctx) {
       requestedDiscount: String(c.requestedDiscount || '10%'),
       category: String(c.category || 'Sibling Discount'),
       reason: String(c.reason || ''),
-      status: String(c.status || 'Pending Review'),
-      approvedBy: String(c.approvedBy || '')
+      status: canApproveConcession ? String(c.status || 'Pending Review') : 'Pending Review',
+      approvedBy: canApproveConcession ? String(c.approvedBy || '') : ''
     };
     if (sqliteDb) {
       sqliteDb.prepare(`
@@ -958,6 +962,8 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     if (!String(c.subject || '').trim()) {
       return res.status(400).json({ ok: false, message: 'Complaint subject is required.' });
     }
+    const reqRole = resolveUserRole(req);
+    const isRestrictedSubmitter = reqRole === 'student' || reqRole === 'parent';
     const item = {
       id: c.id || ('CMP-' + Date.now()),
       branchId: scope.writeBranchId,
@@ -968,8 +974,8 @@ export function registerAcademicsCommsRoutes(router, ctx) {
       subject: String(c.subject).trim(),
       priority: String(c.priority || 'Routine'),
       assignedIncharge: String(c.assignedIncharge || 'Coordinator'),
-      investigationNotes: String(c.investigationNotes || ''),
-      status: String(c.status || 'In Progress'),
+      investigationNotes: isRestrictedSubmitter ? '' : String(c.investigationNotes || ''),
+      status: isRestrictedSubmitter ? 'In Progress' : String(c.status || 'In Progress'),
       date: String(c.date || new Date().toISOString().split('T')[0])
     };
     if (sqliteDb) {
@@ -1038,6 +1044,16 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     if (!String(lp.topic || '').trim() || !String(lp.subject || '').trim()) {
       return res.status(400).json({ ok: false, message: 'Lesson plan subject and topic are required.' });
     }
+    const reqRole = resolveUserRole(req);
+    const requestedStatus = String(lp.status || 'Planned').trim();
+    const normalizedStatus = requestedStatus.toLowerCase();
+    if (reqRole === 'teacher' && (normalizedStatus === 'approved' || normalizedStatus === 'revision requested')) {
+      return res.status(403).json({
+        ok: false,
+        error: 'ROLE_FORBIDDEN',
+        message: 'Only School Owner or Principal can approve or request revisions on lesson plans.'
+      });
+    }
     const cleanObjective = String(lp.objective ?? lp.learningObjectives ?? '').trim();
     const item = {
       id: lp.id || ('LP-' + Date.now()),
@@ -1054,7 +1070,7 @@ export function registerAcademicsCommsRoutes(router, ctx) {
       period: String(lp.period || ''),
       teachingAids: String(lp.teachingAids || ''),
       homeworkAssigned: String(lp.homeworkAssigned || ''),
-      status: String(lp.status || 'Planned'),
+      status: requestedStatus || 'Planned',
       moderatorNotes: String(lp.moderatorNotes ?? lp.principalRemarks ?? '')
     };
     if (sqliteDb) {
@@ -1076,10 +1092,19 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     if (!existing) return res.status(404).json({ ok: false, message: 'Lesson plan not found' });
     const scopeErr = assertRecordScopeAllowed(scope, existing);
     if (scopeErr) return res.status(scopeErr.status).json({ ok: false, error: scopeErr.error, message: scopeErr.message });
-    const status = String(req.body?.status || 'Approved');
+    const reqRole = resolveUserRole(req);
+    const requestedStatus = String(req.body?.status || (reqRole === 'teacher' ? 'Planned' : 'Approved')).trim();
+    const normalizedStatus = requestedStatus.toLowerCase();
+    if (reqRole === 'teacher' && (normalizedStatus === 'approved' || normalizedStatus === 'revision requested')) {
+      return res.status(403).json({
+        ok: false,
+        error: 'ROLE_FORBIDDEN',
+        message: 'Only School Owner or Principal can approve or request revisions on lesson plans.'
+      });
+    }
     sqliteDb.prepare('UPDATE local_school_lesson_plans SET status = ?, moderator_notes = COALESCE(?, moderator_notes) WHERE id = ? AND tenant_id = ?')
-      .run(status, req.body?.moderatorNotes ?? null, req.params.id, tid);
-    res.json({ ok: true, id: req.params.id, status });
+      .run(requestedStatus, req.body?.moderatorNotes ?? null, req.params.id, tid);
+    res.json({ ok: true, id: req.params.id, status: requestedStatus });
   });
 
   router.delete('/lesson-plans/:id', requireOwnerRole, (req, res) => {
