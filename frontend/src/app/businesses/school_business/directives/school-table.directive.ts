@@ -32,6 +32,7 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
   readonly disableRowDetails = input<boolean>(false);
   readonly hideToolbarExports = input<boolean>(false);
   readonly hideToolbar = input<boolean>(false);
+  readonly hideColumnManager = input<boolean>(false);
 
   readonly addRowClicked = output<string>();
 
@@ -52,6 +53,7 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
       const noDetails = this.disableRowDetails();
       const hideExports = this.hideToolbarExports();
       const hideToolbar = this.hideToolbar();
+      const hideColMgr = this.hideColumnManager();
       this.schemaService.portalRole();
       this.schemaService.isOwner();
       this.schemaService.schemaRevision();
@@ -62,6 +64,7 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
       void noDetails;
       void hideExports;
       void hideToolbar;
+      void hideColMgr;
       if (tableId && typeof document !== 'undefined') {
         this.scheduleApply();
       }
@@ -1207,7 +1210,7 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
       right.appendChild(cardsPdfBtn);
     }
 
-    if (isOwner) {
+    if (isOwner && !this.hideColumnManager()) {
       const colMgrBtn = document.createElement('button');
       colMgrBtn.type = 'button';
       colMgrBtn.className =

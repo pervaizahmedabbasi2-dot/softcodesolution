@@ -83,7 +83,7 @@
               <button (click)="vm.setAccountantTab('overview')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
                 [class]="vm.accountantTab === 'overview' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
                 <lucide-icon [name]="'layout-dashboard'" class="w-4 h-4"></lucide-icon>
-                <span>Fee Counter Overview</span>
+                <span>Overview</span>
               </button>
               <button (click)="vm.setAccountantTab('challans')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
                 [class]="vm.accountantTab === 'challans' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
@@ -140,44 +140,68 @@
 
         <div class="flex-1 min-w-0 space-y-6">
           <!-- Sub-Tabs Navigation Bar -->
-          <div class="apple-card scs-surface-3d rounded-2xl p-1.5 flex items-center gap-1 overflow-x-auto custom-scrollbar">
-            <button (click)="vm.setAccountantTab('overview')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-              [class]="vm.accountantTab === 'overview' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'">
-              <lucide-icon [name]="'layout-dashboard'" class="w-3.5 h-3.5"></lucide-icon>
-              <span>Overview</span>
-            </button>
-            <button (click)="vm.setAccountantTab('challans')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-              [class]="vm.accountantTab === 'challans' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'">
-              <lucide-icon [name]="'receipt'" class="w-3.5 h-3.5"></lucide-icon>
-              <span>Fee Challans</span>
-            </button>
-            <button (click)="vm.setAccountantTab('collect')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-              [class]="vm.accountantTab === 'collect' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'">
-              <lucide-icon [name]="'wallet'" class="w-3.5 h-3.5"></lucide-icon>
-              <span>Receive Fee Receipts</span>
-            </button>
-            <button (click)="vm.setAccountantTab('defaulters')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-              [class]="vm.accountantTab === 'defaulters' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'">
-              <lucide-icon [name]="'alert-circle'" class="w-3.5 h-3.5"></lucide-icon>
-              <span>Defaulters ({{ vm.filteredAccountantDefaulters.length }})</span>
-            </button>
-            <button (click)="vm.setAccountantTab('daily_closing')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-              [class]="vm.accountantTab === 'daily_closing' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'">
-              <lucide-icon [name]="'shield-check'" class="w-3.5 h-3.5"></lucide-icon>
-              <span>Daily Closing &amp; Owner Approval</span>
-            </button>
-            <button type="button" (click)="vm.setAccountantTab('live_classes')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-              [class]="vm.accountantTab === 'live_classes' ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'">
-              <mat-icon class="!w-4 !h-4 !text-[16px]">video_camera_front</mat-icon>
-              <span>Live Briefings</span>
-            </button>
-            @if (vm.canAccountantUseQrScanner) {
-              <button (click)="vm.setAccountantTab('qr_scanner')" class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-                [class]="vm.accountantTab === 'qr_scanner' ? 'bg-[#1D8EFF] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'">
-                <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5"></lucide-icon>
-                <span>QR Scanner</span>
+          <div class="apple-card scs-surface-3d rounded-2xl p-1.5 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap overflow-x-auto custom-scrollbar scroll-mt-24">
+            <div class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5">
+              <button type="button" (click)="vm.setAccountantTab('overview')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                [class]="vm.accountantTab === 'overview' ? 'bg-gradient-to-r from-teal-600 via-emerald-600 to-indigo-600 text-white shadow-md font-black border border-teal-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                     [class]="vm.accountantTab === 'overview' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-teal-600 via-emerald-600 to-indigo-600 text-white shadow-2xs'">
+                  <lucide-icon [name]="'layout-dashboard'" class="w-3.5 h-3.5"></lucide-icon>
+                </div>
+                <span>Overview</span>
               </button>
-            }
+              <button type="button" (click)="vm.setAccountantTab('challans')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                [class]="vm.accountantTab === 'challans' ? 'bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 text-white shadow-md font-black border border-indigo-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                     [class]="vm.accountantTab === 'challans' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-blue-600 to-indigo-700 text-white shadow-2xs'">
+                  <lucide-icon [name]="'receipt'" class="w-3.5 h-3.5"></lucide-icon>
+                </div>
+                <span>Generate Fee Challans</span>
+              </button>
+              <button type="button" (click)="vm.setAccountantTab('collect')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                [class]="vm.accountantTab === 'collect' ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                     [class]="vm.accountantTab === 'collect' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-2xs'">
+                  <lucide-icon [name]="'wallet'" class="w-3.5 h-3.5"></lucide-icon>
+                </div>
+                <span>Receive Cash &amp; Bank Slips</span>
+              </button>
+              <button type="button" (click)="vm.setAccountantTab('defaulters')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                [class]="vm.accountantTab === 'defaulters' ? 'bg-gradient-to-r from-rose-600 via-rose-600 to-orange-600 text-white shadow-md font-black border border-rose-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                     [class]="vm.accountantTab === 'defaulters' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-orange-600 text-white shadow-2xs'">
+                  <lucide-icon [name]="'alert-circle'" class="w-3.5 h-3.5"></lucide-icon>
+                </div>
+                <span>Defaulters &amp; Reminders</span>
+                <span class="px-1.5 py-0.5 rounded-md text-[10px] font-black" [class]="vm.accountantTab === 'defaulters' ? 'bg-white/20 text-white' : 'bg-rose-50 text-rose-700'">{{ vm.filteredAccountantDefaulters.length }}</span>
+              </button>
+              <button type="button" (click)="vm.setAccountantTab('daily_closing')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                [class]="vm.accountantTab === 'daily_closing' ? 'bg-gradient-to-r from-amber-600 via-amber-600 to-orange-600 text-white shadow-md font-black border border-amber-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                     [class]="vm.accountantTab === 'daily_closing' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-600 text-white shadow-2xs'">
+                  <lucide-icon [name]="'shield-check'" class="w-3.5 h-3.5"></lucide-icon>
+                </div>
+                <span>Daily Closing &amp; Owner Report</span>
+              </button>
+              <button type="button" (click)="vm.setAccountantTab('live_classes')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                [class]="vm.accountantTab === 'live_classes' ? 'bg-gradient-to-r from-rose-600 via-rose-600 to-amber-600 text-white shadow-md font-black border border-rose-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                     [class]="vm.accountantTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-2xs'">
+                  <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">video_camera_front</mat-icon>
+                </div>
+                <span>Live Briefings</span>
+              </button>
+              @if (vm.canAccountantUseQrScanner) {
+                <button type="button" (click)="vm.setAccountantTab('qr_scanner')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.accountantTab === 'qr_scanner' ? 'bg-gradient-to-r from-[#1D8EFF] via-blue-600 to-indigo-600 text-white shadow-md font-black border border-blue-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.accountantTab === 'qr_scanner' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-[#1D8EFF] via-blue-600 to-slate-900 text-white shadow-2xs'">
+                    <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>QR Scanner</span>
+                </button>
+              }
+            </div>
           </div>
 
           <!-- ACCOUNTANT TAB 1: OVERVIEW -->

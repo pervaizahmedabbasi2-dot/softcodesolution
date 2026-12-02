@@ -138,12 +138,23 @@
                 <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">STUDENT SERVICES</span>
                 <button (click)="vm.setStudentTab('overview')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.studentTab === 'overview' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900 font-bold'">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.studentTab === 'overview' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs'">
+                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.studentTab === 'overview' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-blue-600 to-indigo-600 text-white shadow-2xs'">
+                      <lucide-icon [name]="'layout-dashboard'" class="w-4 h-4"></lucide-icon>
+                    </div>
+                    <span class="text-xs truncate">Overview</span>
+                  </div>
+                  @if (vm.studentTab === 'overview') {
+                    <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
+                  }
+                </button>
+                <button (click)="vm.setStudentTab('id_card')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.studentTab === 'id_card' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900 font-bold'">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.studentTab === 'id_card' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'backpack'" class="w-4 h-4"></lucide-icon>
                     </div>
                     <span class="text-xs truncate">Digital ID Card Pass</span>
                   </div>
-                  @if (vm.studentTab === 'overview') {
+                  @if (vm.studentTab === 'id_card') {
                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
                   } @else {
                     <span class="px-1.5 py-0.5 rounded-md bg-sky-50 text-sky-700 text-[10px] font-extrabold border border-sky-200/60 shrink-0">Active</span>
@@ -163,7 +174,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.studentTab === 'academics' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-purple-600 to-indigo-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'award'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Report Card & Result Slip</span>
+                    <span class="text-xs truncate">Report Card &amp; Grades</span>
                   </div>
                   @if (vm.studentTab === 'academics') {
                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -176,7 +187,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.studentTab === 'attendance' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-emerald-600 to-teal-500 text-white shadow-2xs'">
                       <lucide-icon [name]="'clock'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Attendance & Gate Logs</span>
+                    <span class="text-xs truncate">Attendance &amp; Gate Logs</span>
                   </div>
                   @if (vm.studentTab === 'attendance') {
                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -189,7 +200,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.studentTab === 'fee' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-teal-600 via-teal-600 to-cyan-500 text-white shadow-2xs'">
                       <lucide-icon [name]="'credit-card'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Fee Clearance & Voucher</span>
+                    <span class="text-xs truncate">Fee Status &amp; Challan</span>
                   </div>
                   @if (vm.studentTab === 'fee') {
                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -254,7 +265,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.studentTab === 'events' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-2xs'">
                       <lucide-icon [name]="'trophy'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Events & Passes Hub</span>
+                    <span class="text-xs truncate">Events &amp; Passes</span>
                   </div>
                   @if (vm.studentTab === 'events') {
                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -300,15 +311,23 @@
           <!-- Student Navigation Sub-Tabs -->
           <div id="student-active-view" class="apple-card scs-surface-3d rounded-2xl p-1.5 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap overflow-x-auto custom-scrollbar scroll-mt-24">
             <div class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5">
-              <button (click)="vm.setStudentTab('overview')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              <button (click)="vm.setStudentTab('overview')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
                 [class]="vm.studentTab === 'overview' ? 'bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 text-white shadow-md font-black border border-blue-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
                 <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                     [class]="vm.studentTab === 'overview' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs'">
+                     [class]="vm.studentTab === 'overview' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-blue-600 to-indigo-600 text-white shadow-2xs'">
+                  <lucide-icon [name]="'layout-dashboard'" class="w-3.5 h-3.5"></lucide-icon>
+                </div>
+                <span>Overview</span>
+              </button>
+              <button (click)="vm.setStudentTab('id_card')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                [class]="vm.studentTab === 'id_card' ? 'bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 text-white shadow-md font-black border border-blue-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                     [class]="vm.studentTab === 'id_card' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs'">
                   <lucide-icon [name]="'backpack'" class="w-3.5 h-3.5"></lucide-icon>
                 </div>
-                <span>Digital ID Card</span>
+                <span>Digital ID Card Pass</span>
               </button>
-              <button (click)="vm.setStudentTab('live_classes')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              <button (click)="vm.setStudentTab('live_classes')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
                 [class]="vm.studentTab === 'live_classes' ? 'bg-gradient-to-r from-rose-600 via-rose-600 to-amber-600 text-white shadow-md font-black border border-rose-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
                 <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
                      [class]="vm.studentTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-2xs'">
@@ -316,69 +335,69 @@
                 </div>
                 <span>My Live Classes</span>
               </button>
-              <button (click)="vm.setStudentTab('feed')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              <button (click)="vm.setStudentTab('feed')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
                 [class]="vm.studentTab === 'feed' ? 'bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 text-white shadow-md font-black border border-indigo-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
                 <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
                      [class]="vm.studentTab === 'feed' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-purple-600 to-indigo-700 text-white shadow-2xs'">
                   <lucide-icon [name]="'message-square'" class="w-3.5 h-3.5"></lucide-icon>
                 </div>
-                <span>Campus Top Feed & Notice</span>
+                <span>Campus Top Feed &amp; Notice</span>
               </button>
-              <button (click)="vm.setStudentTab('events')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              <button (click)="vm.setStudentTab('events')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
                 [class]="vm.studentTab === 'events' ? 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 text-white shadow-md font-black border border-amber-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
                 <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
                      [class]="vm.studentTab === 'events' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-orange-600 to-amber-600 text-white shadow-2xs'">
                   <lucide-icon [name]="'trophy'" class="w-3.5 h-3.5"></lucide-icon>
                 </div>
-                <span>Events & Passes</span>
+                <span>Events &amp; Passes</span>
               </button>
-              <button (click)="vm.setStudentTab('academics')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              <button (click)="vm.setStudentTab('academics')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
                 [class]="vm.studentTab === 'academics' ? 'bg-gradient-to-r from-purple-600 via-purple-700 to-indigo-800 text-white shadow-md font-black border border-purple-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
                 <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
                      [class]="vm.studentTab === 'academics' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-purple-700 to-indigo-800 text-white shadow-2xs'">
                   <lucide-icon [name]="'award'" class="w-3.5 h-3.5"></lucide-icon>
                 </div>
-                <span>Report Card</span>
+                <span>Report Card &amp; Grades</span>
               </button>
-              <button (click)="vm.setStudentTab('attendance')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              <button (click)="vm.setStudentTab('attendance')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
                 [class]="vm.studentTab === 'attendance' ? 'bg-gradient-to-r from-emerald-600 via-emerald-600 to-teal-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
                 <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
                      [class]="vm.studentTab === 'attendance' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white shadow-2xs'">
                   <lucide-icon [name]="'clock'" class="w-3.5 h-3.5"></lucide-icon>
                 </div>
-                <span>Attendance Logs</span>
+                <span>Attendance &amp; Gate Logs</span>
               </button>
-              <button (click)="vm.setStudentTab('fee')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              <button (click)="vm.setStudentTab('fee')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
                 [class]="vm.studentTab === 'fee' ? 'bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-600 text-white shadow-md font-black border border-teal-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
                 <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
                      [class]="vm.studentTab === 'fee' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-teal-500 via-cyan-600 to-blue-600 text-white shadow-2xs'">
                   <lucide-icon [name]="'credit-card'" class="w-3.5 h-3.5"></lucide-icon>
                 </div>
-                <span>Fee Challan</span>
+                <span>Fee Status &amp; Challan</span>
               </button>
-              <button (click)="vm.setStudentTab('routine')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              <button (click)="vm.setStudentTab('routine')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
                 [class]="vm.studentTab === 'routine' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-purple-600 text-white shadow-md font-black border border-indigo-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
                 <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
                      [class]="vm.studentTab === 'routine' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-purple-600 text-white shadow-2xs'">
                   <lucide-icon [name]="'calendar'" class="w-3.5 h-3.5"></lucide-icon>
                 </div>
-                <span>Timetable</span>
+                <span>Weekly Class Timetable</span>
               </button>
-              <button (click)="vm.setStudentTab('homework')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              <button (click)="vm.setStudentTab('homework')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
                 [class]="vm.studentTab === 'homework' ? 'bg-gradient-to-r from-amber-600 via-amber-600 to-orange-600 text-white shadow-md font-black border border-amber-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
                 <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
                      [class]="vm.studentTab === 'homework' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-2xs'">
                   <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5"></lucide-icon>
                 </div>
-                <span>Homework</span>
+                <span>Homework &amp; Tasks</span>
               </button>
-              <button (click)="vm.setStudentTab('library')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              <button (click)="vm.setStudentTab('library')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
                 [class]="vm.studentTab === 'library' ? 'bg-gradient-to-r from-purple-600 via-indigo-600 to-sky-600 text-white shadow-md font-black border border-purple-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
                 <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
                      [class]="vm.studentTab === 'library' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-indigo-600 to-sky-600 text-white shadow-2xs'">
                   <lucide-icon [name]="'book-open'" class="w-3.5 h-3.5"></lucide-icon>
                 </div>
-                <span>My Library</span>
+                <span>My Library &amp; E-Books</span>
               </button>
             </div>
           </div>
@@ -396,76 +415,76 @@
 
               <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-4">
                 
-                <!-- Action 1: Digital ID Pass -->
-                <button (click)="vm.setStudentTab('overview')" 
+                <!-- Action 1: Digital ID Card Pass -->
+                <button (click)="vm.setStudentTab('id_card')" 
                   class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-sky-500 via-sky-600 to-indigo-600 text-white shadow-md shadow-sky-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-sky-500/40 transition-all duration-300 border border-white/30">
                     <lucide-icon [name]="'backpack'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                   </div>
-                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Digital ID</span>
+                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Digital ID Card Pass</span>
                 </button>
 
-                <!-- Action 2: Campus Top Feed -->
+                <!-- Action 2: Campus Top Feed & Notice -->
                 <button (click)="vm.setStudentTab('feed')" 
                   class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-indigo-700 text-white shadow-md shadow-indigo-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-indigo-500/40 transition-all duration-300 border border-white/30">
                     <lucide-icon [name]="'message-square'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                   </div>
-                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Campus Feed</span>
+                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Campus Top Feed &amp; Notice</span>
                 </button>
 
-                <!-- Action 3: Campus Events & Passes -->
+                <!-- Action 3: Events & Passes -->
                 <button (click)="vm.setStudentTab('events')" 
                   class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-600 to-amber-600 text-white shadow-md shadow-amber-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-amber-500/40 transition-all duration-300 border border-white/30">
                     <lucide-icon [name]="'trophy'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                   </div>
-                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">School Events</span>
+                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Events &amp; Passes</span>
                 </button>
 
-                <!-- Action 4: Result Slip -->
+                <!-- Action 4: Report Card & Grades -->
                 <button (click)="vm.setStudentTab('academics')" 
                   class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-purple-600 via-purple-700 to-indigo-800 text-white shadow-md shadow-purple-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-purple-500/40 transition-all duration-300 border border-white/30">
                     <lucide-icon [name]="'award'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                   </div>
-                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Result Slip</span>
+                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Report Card &amp; Grades</span>
                 </button>
 
-                <!-- Action 5: Attendance -->
+                <!-- Action 5: Attendance & Gate Logs -->
                 <button (click)="vm.setStudentTab('attendance')" 
                   class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-emerald-500/40 transition-all duration-300 border border-white/30">
                     <lucide-icon [name]="'clock'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                   </div>
-                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Attendance</span>
+                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Attendance &amp; Gate Logs</span>
                 </button>
 
-                <!-- Action 6: Fee Clearance -->
+                <!-- Action 6: Fee Status & Challan -->
                 <button (click)="vm.setStudentTab('fee')" 
                   class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-teal-500 via-teal-600 to-cyan-600 text-white shadow-md shadow-teal-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-teal-500/40 transition-all duration-300 border border-white/30">
                     <lucide-icon [name]="'credit-card'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                   </div>
-                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Fee Status</span>
+                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Fee Status &amp; Challan</span>
                 </button>
 
-                <!-- Action 7: Timetable -->
+                <!-- Action 7: Weekly Class Timetable -->
                 <button (click)="vm.setStudentTab('routine')" 
                   class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-blue-600 via-blue-600 to-sky-600 text-white shadow-md shadow-blue-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-blue-500/40 transition-all duration-300 border border-white/30">
                     <lucide-icon [name]="'calendar'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                   </div>
-                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Timetable</span>
+                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Weekly Class Timetable</span>
                 </button>
 
-                <!-- Action 8: Homework -->
+                <!-- Action 8: Homework & Tasks -->
                 <button (click)="vm.setStudentTab('homework')" 
                   class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-md shadow-amber-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-amber-500/40 transition-all duration-300 border border-white/30">
                     <lucide-icon [name]="'file-text'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                   </div>
-                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Homework</span>
+                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Homework &amp; Tasks</span>
                 </button>
 
               </div>
@@ -526,89 +545,8 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          
-            <!-- Smart Digital Card Mockup (Executive White Theme with 3D Depth) -->
-            <div class="lg:col-span-7 rounded-3xl p-6 sm:p-7 bg-white text-slate-900 border border-slate-200/90 relative overflow-hidden group transition-all duration-300 scs-tile-3d">
-              <div class="absolute -right-16 -top-16 w-56 h-56 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none"></div>
-              <div class="absolute -left-16 -bottom-16 w-56 h-56 rounded-full bg-blue-500/10 blur-3xl pointer-events-none"></div>
-
-              <!-- Card Header -->
-              <div class="flex items-center justify-between pb-4 border-b border-slate-200/80 relative z-10">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/25 border border-white/40 shrink-0">
-                    <lucide-icon [name]="'graduation-cap'" class="w-5 h-5"></lucide-icon>
-                  </div>
-                  <div class="min-w-0">
-                    <span class="font-black text-sm sm:text-base uppercase tracking-wider text-slate-900 block truncate">{{ vm.schoolName }}</span>
-                    <span class="text-[10px] font-bold text-indigo-600 tracking-tight block">OFFICIAL SMART CAMPUS PASS · SESSION 2026-27</span>
-                  </div>
-                </div>
-                <div class="flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs shrink-0">
-                  <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                  <span>Active Pass</span>
-                </div>
-              </div>
-
-              <!-- Card Body -->
-              <div class="pt-6 pb-2 flex flex-col sm:flex-row items-start sm:items-center gap-5 relative z-10">
-                <div class="relative shrink-0">
-                  <div class="w-24 h-28 sm:w-28 sm:h-32 rounded-2xl overflow-hidden border-2 border-indigo-600 shadow-xl shadow-indigo-900/15 bg-white">
-                    <img [src]="vm.safeAvatar(vm.currentStudentProfile.image, vm.currentStudentProfile.name)" [alt]="vm.currentStudentProfile.name" referrerpolicy="no-referrer" class="w-full h-full object-cover">
-                  </div>
-                  <div class="absolute -bottom-2 -right-2 w-10 h-8 rounded-lg bg-gradient-to-tr from-amber-400 via-yellow-300 to-amber-500 border border-amber-300 shadow-md flex flex-col justify-between p-1">
-                    <div class="w-full h-1 bg-amber-800/30 rounded-full"></div>
-                    <div class="w-full h-1 bg-amber-800/30 rounded-full"></div>
-                  </div>
-                </div>
-
-                <div class="space-y-2.5 flex-1 min-w-0">
-                  <div>
-                    <span class="text-[10px] font-mono font-black text-indigo-600 tracking-widest uppercase block mb-0.5">STUDENT NAME</span>
-                    <h3 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight truncate">{{ vm.currentStudentProfile.name }}</h3>
-                  </div>
-
-                  <div class="grid grid-cols-2 gap-2 text-xs pt-0.5">
-                    <div class="bg-white p-2.5 rounded-xl border border-slate-200/90 shadow-2xs">
-                      <span class="text-[10px] font-mono text-slate-500 uppercase block font-bold">Class &amp; Track</span>
-                      <strong class="text-slate-900 font-extrabold text-xs">{{ vm.currentStudentProfile.grade }} ({{ vm.currentStudentProfile.section || 'A' }})</strong>
-                    </div>
-                    <div class="bg-white p-2.5 rounded-xl border border-slate-200/90 shadow-2xs">
-                      <span class="text-[10px] font-mono text-indigo-600 uppercase block font-bold">Roll Number</span>
-                      <strong class="text-indigo-800 font-mono font-black text-xs">#{{ vm.currentStudentProfile.rollNo }}</strong>
-                    </div>
-                  </div>
-
-                  <div class="text-xs text-slate-600 font-medium pt-0.5 flex items-center gap-1.5 flex-wrap">
-                    <span class="text-slate-500 font-bold">Guardian:</span>
-                    <span class="font-extrabold text-slate-900">{{ vm.currentStudentProfile.guardian || 'Registered Guardian' }}</span>
-                    <span class="text-indigo-600 font-mono font-bold">({{ vm.currentStudentProfile.guardianPhone || 'On file' }})</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Card Footer -->
-              <div class="mt-5 pt-4 border-t border-slate-200/80 flex items-center justify-between gap-3 relative z-10 flex-wrap sm:flex-nowrap">
-                <div class="space-y-1">
-                  <span class="text-[9px] font-mono font-bold text-slate-500 uppercase tracking-wider block">RFID Gate Security Code</span>
-                  <div class="font-mono text-xs tracking-[0.25em] text-slate-900 font-black bg-white px-3 py-1 rounded-lg border border-slate-200 inline-block">
-                    |||| | ||| || |||| ||| |||
-                  </div>
-                </div>
-                <div class="text-right flex items-center gap-3">
-                  <div>
-                    <span class="text-[9px] font-mono font-bold text-slate-500 uppercase block">Verification ID</span>
-                    <span class="text-xs text-slate-900 font-mono font-black">SEC-ID: {{ vm.currentStudentProfile.id || vm.currentStudentProfile.rollNo }}-2026</span>
-                  </div>
-                  <div class="bg-white p-1.5 rounded-xl shadow-sm border border-slate-200">
-                    <lucide-icon [name]="'qr-code'" class="w-8 h-8 text-slate-900"></lucide-icon>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Right Column: Academic Alerts & Campus Notice Feed -->
-            <div class="lg:col-span-5 space-y-5">
+          <!-- Academic Alerts & Campus Notice Feed -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
               <!-- Upcoming Examination Routine Widget -->
               <div class="rounded-3xl p-5 sm:p-6 bg-white border border-slate-200/90 transition-all duration-300 space-y-3.5 scs-tile-3d">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -660,7 +598,6 @@
                   }
                 </div>
               </div>
-            </div>
           </div>
 
           <!-- STUDENT SUBJECT MASTERY ANALYTICS CHART -->
@@ -696,6 +633,89 @@
             <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
               <span>Gradebook Sync Active ({{ stuChart.subjects.length }} Enrolled Courses)</span>
               <button type="button" (click)="vm.setStudentTab('academics')" class="font-bold text-indigo-700 hover:underline cursor-pointer">Open Full Report Card →</button>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- STUDENT TAB: DIGITAL ID CARD PASS -->
+      @if (vm.studentTab === 'id_card') {
+        <div class="max-w-3xl mx-auto space-y-5">
+          <div class="rounded-3xl p-6 sm:p-7 bg-white text-slate-900 border border-slate-200/90 relative overflow-hidden group transition-all duration-300 scs-tile-3d">
+            <div class="absolute -right-16 -top-16 w-56 h-56 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none"></div>
+            <div class="absolute -left-16 -bottom-16 w-56 h-56 rounded-full bg-blue-500/10 blur-3xl pointer-events-none"></div>
+
+            <!-- Card Header -->
+            <div class="flex items-center justify-between pb-4 border-b border-slate-200/80 relative z-10">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 flex items-center justify-center text-white shadow-md shadow-indigo-600/25 border border-white/40 shrink-0">
+                  <lucide-icon [name]="'graduation-cap'" class="w-5 h-5"></lucide-icon>
+                </div>
+                <div class="min-w-0">
+                  <span class="font-black text-sm sm:text-base uppercase tracking-wider text-slate-900 block truncate">{{ vm.schoolName }}</span>
+                  <span class="text-[10px] font-bold text-indigo-600 tracking-tight block">OFFICIAL SMART CAMPUS PASS · SESSION 2026-27</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs shrink-0">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>Active Pass</span>
+              </div>
+            </div>
+
+            <!-- Card Body -->
+            <div class="pt-6 pb-2 flex flex-col sm:flex-row items-start sm:items-center gap-5 relative z-10">
+              <div class="relative shrink-0">
+                <div class="w-24 h-28 sm:w-28 sm:h-32 rounded-2xl overflow-hidden border-2 border-indigo-600 shadow-xl shadow-indigo-900/15 bg-white">
+                  <img [src]="vm.safeAvatar(vm.currentStudentProfile.image, vm.currentStudentProfile.name)" [alt]="vm.currentStudentProfile.name" referrerpolicy="no-referrer" class="w-full h-full object-cover">
+                </div>
+                <div class="absolute -bottom-2 -right-2 w-10 h-8 rounded-lg bg-gradient-to-tr from-amber-400 via-yellow-300 to-amber-500 border border-amber-300 shadow-md flex flex-col justify-between p-1">
+                  <div class="w-full h-1 bg-amber-800/30 rounded-full"></div>
+                  <div class="w-full h-1 bg-amber-800/30 rounded-full"></div>
+                </div>
+              </div>
+
+              <div class="space-y-2.5 flex-1 min-w-0">
+                <div>
+                  <span class="text-[10px] font-mono font-black text-indigo-600 tracking-widest uppercase block mb-0.5">STUDENT NAME</span>
+                  <h3 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight truncate">{{ vm.currentStudentProfile.name }}</h3>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 text-xs pt-0.5">
+                  <div class="bg-white p-2.5 rounded-xl border border-slate-200/90 shadow-2xs">
+                    <span class="text-[10px] font-mono text-slate-500 uppercase block font-bold">Class &amp; Track</span>
+                    <strong class="text-slate-900 font-extrabold text-xs">{{ vm.currentStudentProfile.grade }} ({{ vm.currentStudentProfile.section || 'A' }})</strong>
+                  </div>
+                  <div class="bg-white p-2.5 rounded-xl border border-slate-200/90 shadow-2xs">
+                    <span class="text-[10px] font-mono text-indigo-600 uppercase block font-bold">Roll Number</span>
+                    <strong class="text-indigo-800 font-mono font-black text-xs">#{{ vm.currentStudentProfile.rollNo }}</strong>
+                  </div>
+                </div>
+
+                <div class="text-xs text-slate-600 font-medium pt-0.5 flex items-center gap-1.5 flex-wrap">
+                  <span class="text-slate-500 font-bold">Guardian:</span>
+                  <span class="font-extrabold text-slate-900">{{ vm.currentStudentProfile.guardian || 'Registered Guardian' }}</span>
+                  <span class="text-indigo-600 font-mono font-bold">({{ vm.currentStudentProfile.guardianPhone || 'On file' }})</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card Footer -->
+            <div class="mt-5 pt-4 border-t border-slate-200/80 flex items-center justify-between gap-3 relative z-10 flex-wrap sm:flex-nowrap">
+              <div class="space-y-1">
+                <span class="text-[9px] font-mono font-bold text-slate-500 uppercase tracking-wider block">RFID Gate Security Code</span>
+                <div class="font-mono text-xs tracking-[0.25em] text-slate-900 font-black bg-white px-3 py-1 rounded-lg border border-slate-200 inline-block">
+                  |||| | ||| || |||| ||| |||
+                </div>
+              </div>
+              <div class="text-right flex items-center gap-3">
+                <div>
+                  <span class="text-[9px] font-mono font-bold text-slate-500 uppercase block">Verification ID</span>
+                  <span class="text-xs text-slate-900 font-mono font-black">SEC-ID: {{ vm.currentStudentProfile.id || vm.currentStudentProfile.rollNo }}-2026</span>
+                </div>
+                <div class="bg-white p-1.5 rounded-xl shadow-sm border border-slate-200">
+                  <lucide-icon [name]="'qr-code'" class="w-8 h-8 text-slate-900"></lucide-icon>
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -99,12 +99,13 @@ import {
   buildEscPosReceiptBytes,
   buildThermalFeeReceiptHtml,
   buildThermalPosReceiptHtml,
+  downloadPrintableHtmlFile,
   imageDataUrlToEscPosRaster,
   printHtmlInHiddenFrame
 } from '../utils/thermal-print.util';
 import { SchoolTableSchemaService, SchoolCustomColumn, TableColumnPositionOption } from '../services/school-table-schema.service';
-import { StatementDataset, buildSchoolStatementA4Html } from '../utils/school-statement-print.util';
-import { PdfStudentCardEntry, downloadStudentsCardsPdf, downloadStudentsTablePdf, downloadTableCardsPdf } from '../services/school-pdf-export.util';
+import { StatementDataset, buildSchoolStatementA4Html, buildSchoolStatementCardHtml } from '../utils/school-statement-print.util';
+import { PdfGenericCardEntry, PdfStudentCardEntry, downloadStudentsCardsPdf, downloadStudentsTablePdf, downloadTableCardsPdf } from '../services/school-pdf-export.util';
 import { PasskeyManagerComponent } from '../../../auth_security/passkey-manager/passkey-manager.component';
 import { SchoolInternationalComplianceComponent, SchoolComplianceProfileState } from '../components/school-international-compliance/school-international-compliance.component';
 import { RegionProfileService } from '../../../services/region-profile.service';
@@ -1642,7 +1643,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       this.principalTab = 'overview';
     }
     if (this.teacherTab === 'qr_scanner' && !this.canTeacherUseQrScanner) {
-      this.teacherTab = 'schedule';
+      this.teacherTab = 'overview';
     }
     if (this.accountantTab === 'qr_scanner' && !this.canAccountantUseQrScanner) {
       this.accountantTab = 'overview';
@@ -1651,9 +1652,9 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
 
   currentTab: SchoolDashboardTab = 'overview';
   principalTab: 'overview' | 'live_classes' | 'timetable' | 'stage_wise' | 'master_registries' | 'supervision' | 'substitutions' | 'syllabus' | 'inspections' | 'discipline' | 'directives' | 'appraisals' | 'exam_moderation' | 'academic_reports' | 'faculty_tasks' | 'teacher_leaves' | 'student_certificates' | 'ptm_interventions' | 'admissions_review' | 'fee_oversight' | 'parent_complaints' | 'safeguarding' | 'facilities_transport' | 'library' | 'biometric_attendance' | 'qr_scanner' = 'overview';
-  teacherTab: 'schedule' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'marks' | 'lessons' | 'homework' | 'students' | 'duties' | 'communication' | 'library' | 'qr_scanner' = 'schedule';
-  studentTab: 'overview' | 'live_classes' | 'feed' | 'events' | 'routine' | 'academics' | 'attendance' | 'fee' | 'homework' | 'library' = 'overview';
-  parentTab: 'overview' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'academics' | 'fee' | 'leave' | 'library' | 'communication' = 'overview';
+  teacherTab: 'overview' | 'schedule' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'marks' | 'lessons' | 'homework' | 'students' | 'duties' | 'communication' | 'library' | 'qr_scanner' = 'overview';
+  studentTab: 'overview' | 'id_card' | 'live_classes' | 'feed' | 'events' | 'routine' | 'academics' | 'attendance' | 'fee' | 'homework' | 'library' = 'overview';
+  parentTab: 'overview' | 'rfid_log' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'academics' | 'fee' | 'leave' | 'library' | 'communication' = 'overview';
   accountantTab: 'overview' | 'challans' | 'collect' | 'defaulters' | 'daily_closing' | 'qr_scanner' | 'live_classes' = 'overview';
   studentSubTab: 'directory' | 'parents' | 'medical' | 'disciplinary' = 'directory';
   teacherSubTab: 'all_staff' | 'principals' | 'accountants' | 'directory' | 'support_staff' | 'payroll' | 'leaves' | 'lesson_plans' = 'directory';
@@ -2141,7 +2142,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       this.principalTab = 'overview';
     }
     if (this.teacherTab === 'attendance' && !teacherEnabled) {
-      this.teacherTab = 'schedule';
+      this.teacherTab = 'overview';
     }
   }
 
@@ -2217,53 +2218,55 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
 
   get currentPrincipalTabLabel(): string {
     switch (this.principalTab) {
-      case 'live_classes': return 'Live Classes Supervision, Substitutes & Executive Meetings';
-      case 'qr_scanner': return 'QR Scanner — Anti-Fake Document Verification & Exact Table Lookup';
-      case 'biometric_attendance': return 'Principal Biometric Attendance & Sensor Gate Station (Eye-Scan & Fingerprint)';
-      case 'stage_wise': return 'Stage-Wise Academic Operations & Student Maintenance (Nursery to Class 10)';
-      case 'master_registries': return 'Institutional Master Registries & Data Tables (اسڪول ماسٽر ڊيٽا ٽيبلز)';
-      case 'supervision': return 'Faculty Lesson Plan Approvals';
-      case 'substitutions': return 'Daily Faculty Leave & Period Arrangement Duty';
-      case 'syllabus': return 'Academic Syllabus Completion Tracker';
-      case 'inspections': return 'Campus & Classroom Daily Inspection Rounds Log';
-      case 'discipline': return 'Student Discipline, Character Hearings & Final Leave Clearance';
-      case 'directives': return 'Principal Morning Assembly Directives & Executive Circulars';
-      case 'appraisals': return 'Faculty Performance Appraisals & Classroom Observation Scoring';
-      case 'exam_moderation': return 'Exam Paper Approval & Result Moderation Sign-Off';
-      case 'academic_reports': return 'Academic Data Export & Performance Analytics';
-      case 'faculty_tasks': return 'Faculty Task Delegation & Duty Roster';
-      case 'teacher_leaves': return 'Teacher Leave Requests & Official Dispatches';
-      case 'student_certificates': return 'Transfer Certificate (TC) & Character Certificate Sign-Off';
-      case 'ptm_interventions': return 'PTM Scheduling & Weak Student Remedial Care';
-      case 'admissions_review': return 'New Student Admissions Review & Entrance Assessments';
-      case 'fee_oversight': return 'Fee Collection Oversight & Concession Approvals';
-      case 'parent_complaints': return 'Parent Grievance Redressal & Complaint Tracker';
-      case 'safeguarding': return 'Student Safeguarding, Welfare & Medical Health Alerts';
-      case 'facilities_transport': return 'Campus Facilities Maintenance & Transport Supervision';
-      case 'library': return 'Library Resource Manager & Book Circulation';
-      default: return 'Principal Executive Academic Command Center';
+      case 'live_classes': return 'Live Classes & Observe';
+      case 'qr_scanner': return 'QR Scanner';
+      case 'biometric_attendance': return 'Biometric Gate Station';
+      case 'timetable': return 'Timetable & Periods';
+      case 'stage_wise': return 'Stage-Wise Operations';
+      case 'master_registries': return 'Master Data Tables';
+      case 'supervision': return 'Lesson Plan Approvals';
+      case 'substitutions': return 'Period Substitutions';
+      case 'syllabus': return 'Syllabus Completion';
+      case 'inspections': return 'Campus Walkthrough Log';
+      case 'discipline': return 'Discipline & Hearings';
+      case 'directives': return 'Assembly Directives';
+      case 'appraisals': return 'Faculty Appraisals';
+      case 'exam_moderation': return 'Exam Paper Moderation';
+      case 'academic_reports': return 'Academic Data Export';
+      case 'faculty_tasks': return 'Faculty Duty & Tasks';
+      case 'teacher_leaves': return 'Teacher Leaves & HR';
+      case 'student_certificates': return 'TC & Character Certs';
+      case 'ptm_interventions': return 'PTM & Remedial';
+      case 'admissions_review': return 'Admissions Review';
+      case 'fee_oversight': return 'Fee & Rooznama Oversight';
+      case 'parent_complaints': return 'Parent Complaints Log';
+      case 'safeguarding': return 'Safeguarding & Health';
+      case 'facilities_transport': return 'Facilities & Transport';
+      case 'library': return 'Library Resource Manager';
+      default: return 'Overview';
     }
   }
 
   get currentTeacherTabLabel(): string {
     switch (this.teacherTab) {
-      case 'live_classes': return 'Live Online Classes, Whiteboard & Virtual Attendance';
-      case 'qr_scanner': return 'QR Scanner — Verify Student Cards, Challans & DMCs';
-      case 'feed': return 'Campus Top Feed & Academic Notices';
-      case 'events': return 'School Events & Organizing Committees';
-      case 'attendance': return 'Class Attendance Roll Call & Verification';
-      case 'marks': return 'Student Gradebook & Marks Entry';
-      case 'lessons': return 'Daily Lesson Planner & Syllabus Tracker';
-      case 'homework': return 'Homework Tasks, Submissions & Study Notes';
-      case 'students': return `${this.currentTeacherProfile?.assignedGrade || 'Class'} Student Academic Roster`;
-      case 'duties': return 'My Leaves, Substitute Duties & Principal Tasks';
-      case 'communication': return 'Parent Council Chat & Messaging';
-      case 'library': return 'Faculty Library Desk & Reference Catalog';
-      default: return 'My Teaching Lecture Schedule';
+      case 'schedule': return 'Lecture Schedule';
+      case 'live_classes': return 'Live Classes';
+      case 'qr_scanner': return 'QR Scanner';
+      case 'feed': return 'Campus Top Feed & Notice';
+      case 'events': return 'Events & Committees';
+      case 'attendance': return 'Class Attendance';
+      case 'marks': return 'Marks & Grading';
+      case 'lessons': return 'Lesson Planner';
+      case 'homework': return 'Homework & Tasks';
+      case 'students': return 'Student Roster';
+      case 'duties': return 'Leaves & Duties';
+      case 'communication': return 'Parent Council Chat';
+      case 'library': return 'Library Desk';
+      default: return 'Overview';
     }
   }
 
-  setParentTab(tab: 'overview' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'academics' | 'fee' | 'leave' | 'library' | 'communication'): void {
+  setParentTab(tab: 'overview' | 'rfid_log' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'academics' | 'fee' | 'leave' | 'library' | 'communication'): void {
     this.parentTab = tab;
     if (!this.isOwnerPortal) {
       void this.tableSchemaService.loadFromBackend();
@@ -2288,35 +2291,37 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
 
   get currentParentTabLabel(): string {
     switch (this.parentTab) {
-      case 'live_classes': return 'Child Live Class Status, Parent Townhall & PTM Studio';
-      case 'feed': return 'Campus Notices & Circulars Stream';
+      case 'rfid_log': return 'Child Live Summary & RFID';
+      case 'live_classes': return 'Live Classes & PTM';
+      case 'feed': return 'Campus Top Feed & Notice';
       case 'events': return 'School Events & Galas';
       case 'attendance': return 'Attendance Record';
-      case 'academics': return 'Terminal Exam Report Card';
-      case 'fee': return 'Tuition Fee & Bank Challan Vouchers';
-      case 'leave': return 'Student Leave Applications';
-      case 'library': return 'Child Library Clearance & Circulation Ledger';
-      case 'communication': return 'Direct Teacher Messaging & Council Chat';
-      default: return 'Child Live Summary & Overview';
+      case 'academics': return 'Terminal Report Card';
+      case 'fee': return 'Fee Vouchers & Pay Online';
+      case 'leave': return 'Leave Applications';
+      case 'library': return 'Child Library & Books';
+      case 'communication': return 'Teacher Messaging';
+      default: return 'Overview';
     }
   }
 
   get currentStudentTabLabel(): string {
     switch (this.studentTab) {
-      case 'live_classes': return 'My Live Classrooms & Approved Lecture Replays';
-      case 'feed': return 'Campus Notices & Announcements';
-      case 'events': return 'School Events & Gala Passes';
-      case 'routine': return 'Weekly Class Timetable & Schedule';
-      case 'academics': return 'Academic Transcript & Report Card';
-      case 'attendance': return 'Monthly Attendance Streak & RFID Logs';
-      case 'fee': return 'Tuition Fee Clearance & Bank Challan';
-      case 'homework': return 'Homework Tasks & Assignment Submissions';
-      case 'library': return 'Digital E-Library & Book Circulation Desk';
-      default: return 'Smart Digital Student Card & Hub';
+      case 'id_card': return 'Digital ID Card Pass';
+      case 'live_classes': return 'My Live Classes';
+      case 'feed': return 'Campus Top Feed & Notice';
+      case 'events': return 'Events & Passes';
+      case 'routine': return 'Weekly Class Timetable';
+      case 'academics': return 'Report Card & Grades';
+      case 'attendance': return 'Attendance & Gate Logs';
+      case 'fee': return 'Fee Status & Challan';
+      case 'homework': return 'Homework & Tasks';
+      case 'library': return 'My Library & E-Books';
+      default: return 'Overview';
     }
   }
 
-  setStudentTab(tab: 'overview' | 'live_classes' | 'feed' | 'events' | 'routine' | 'academics' | 'attendance' | 'fee' | 'homework' | 'library'): void {
+  setStudentTab(tab: 'overview' | 'id_card' | 'live_classes' | 'feed' | 'events' | 'routine' | 'academics' | 'attendance' | 'fee' | 'homework' | 'library'): void {
     this.studentTab = tab;
     if (!this.isOwnerPortal) {
       void this.tableSchemaService.loadFromBackend();
@@ -2339,7 +2344,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     this.resetScrollToTop();
   }
 
-  setTeacherTab(tab: 'schedule' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'marks' | 'lessons' | 'homework' | 'students' | 'duties' | 'communication' | 'library' | 'qr_scanner'): void {
+  setTeacherTab(tab: 'overview' | 'schedule' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'marks' | 'lessons' | 'homework' | 'students' | 'duties' | 'communication' | 'library' | 'qr_scanner'): void {
     const teacherAllowed = this.canTeacherUseAttendanceVerification || Boolean(this.ownerAttendancePolicy?.roleAccess?.teacher?.enabled);
     if (tab === 'attendance' && !teacherAllowed) {
       this.showToast('Class Attendance Verification access is disabled by School Owner Setup.', 'warning');
@@ -2361,7 +2366,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     }
     const emittedTab = (tab === 'feed' || tab === 'events')
       ? tab
-      : (tab === 'schedule' ? 'teacher-portal' : `teacher-${tab}`);
+      : (tab === 'overview' ? 'teacher-portal' : `teacher-${tab}`);
     try {
       localStorage.setItem('activeSchoolRole', 'teacher');
       localStorage.setItem('activeSchoolPortal', emittedTab === 'feed' || emittedTab === 'events' ? 'teacher-portal' : emittedTab);
@@ -2729,7 +2734,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       if (v.includes('live_classes') || v.includes('live-classes')) {
         this.teacherTab = 'live_classes';
         void this.refreshLiveWorkspace();
-      } else if (v.includes('qr_scanner') || v.includes('qr-scanner')) this.teacherTab = this.canTeacherUseQrScanner ? 'qr_scanner' : 'schedule';
+      } else if (v.includes('qr_scanner') || v.includes('qr-scanner')) this.teacherTab = this.canTeacherUseQrScanner ? 'qr_scanner' : 'overview';
+      else if (v.includes('schedule') || v.includes('timetable') || v.includes('lecture')) this.teacherTab = 'schedule';
       else if (v.includes('feed') || v.includes('notice')) this.teacherTab = 'feed';
       else if (v.includes('event')) this.teacherTab = 'events';
       else if (v.includes('attendance')) {
@@ -2743,12 +2749,13 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       else if (v.includes('dut') || v.includes('leave') || v.includes('task') || v.includes('sub')) this.teacherTab = 'duties';
       else if (v.includes('chat') || v.includes('communicat') || v.includes('messag')) this.teacherTab = 'communication';
       else if (v.includes('library')) { this.teacherTab = 'library'; this.checkAndUpdateOverdueBooks(); }
-      else this.teacherTab = 'schedule';
+      else this.teacherTab = 'overview';
     } else if (this.currentPortalRole === 'student') {
       if (v.includes('live_classes') || v.includes('live-classes')) {
         this.studentTab = 'live_classes';
         void this.refreshLiveWorkspace();
-      } else if (v.includes('feed') || v.includes('notice')) this.studentTab = 'feed';
+      } else if (v.includes('id_card') || v.includes('id-card') || v.includes('digital_id') || v.includes('digital-id')) this.studentTab = 'id_card';
+      else if (v.includes('feed') || v.includes('notice')) this.studentTab = 'feed';
       else if (v.includes('event')) this.studentTab = 'events';
       else if (v.includes('routine') || v.includes('timetable')) this.studentTab = 'routine';
       else if (v.includes('academic') || v.includes('grade') || v.includes('result') || v.includes('slip')) this.studentTab = 'academics';
@@ -2761,7 +2768,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       if (v.includes('live_classes') || v.includes('live-classes')) {
         this.parentTab = 'live_classes';
         void this.refreshLiveWorkspace();
-      } else if (v.includes('feed') || v.includes('notice') || v.includes('circular')) this.parentTab = 'feed';
+      } else if (v.includes('rfid') || v.includes('gate')) this.parentTab = 'rfid_log';
+      else if (v.includes('feed') || v.includes('notice') || v.includes('circular')) this.parentTab = 'feed';
       else if (v.includes('event')) this.parentTab = 'events';
       else if (v.includes('attendance')) this.parentTab = 'attendance';
       else if (v.includes('academic') || v.includes('report') || v.includes('result')) this.parentTab = 'academics';
@@ -3199,6 +3207,60 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
+  getTabIconGradient(id: string): string {
+    switch (id) {
+      case 'overview': return 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600';
+      case 'live_classes': return 'bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500';
+      case 'students': return 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600';
+      case 'teachers': return 'bg-gradient-to-tr from-teal-500 via-teal-600 to-emerald-500';
+      case 'admissions': return 'bg-gradient-to-tr from-blue-500 via-blue-600 to-cyan-600';
+      case 'stage_wise': return 'bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-600';
+      case 'attendance': return 'bg-gradient-to-tr from-purple-600 via-purple-600 to-violet-600';
+      case 'finance': return 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600';
+      case 'invoices': return 'bg-gradient-to-tr from-blue-600 via-indigo-600 to-sky-600';
+      case 'expenses': return 'bg-gradient-to-tr from-orange-500 via-orange-600 to-amber-500';
+      case 'payment_gateway': return 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600';
+      case 'reports': return 'bg-gradient-to-tr from-pink-500 via-pink-600 to-rose-500';
+      case 'exams': return 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600';
+      case 'timetable': return 'bg-gradient-to-tr from-cyan-500 via-blue-600 to-indigo-600';
+      case 'lesson_plans': return 'bg-gradient-to-tr from-indigo-600 via-purple-600 to-blue-600';
+      case 'library': return 'bg-gradient-to-tr from-purple-500 via-purple-600 to-indigo-600';
+      case 'transport': return 'bg-gradient-to-tr from-emerald-500 via-teal-600 to-cyan-600';
+      case 'hostel': return 'bg-gradient-to-tr from-amber-500 via-orange-600 to-amber-700';
+      case 'alumni': return 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600';
+      case 'visitors': return 'bg-gradient-to-tr from-sky-600 to-indigo-600';
+      case 'assets': return 'bg-gradient-to-tr from-amber-500 to-orange-600';
+      case 'portals': return 'bg-gradient-to-tr from-indigo-600 via-purple-600 to-indigo-700';
+      case 'audit': return 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600';
+      case 'print_studio': return 'bg-gradient-to-tr from-slate-800 via-slate-900 to-indigo-700';
+      case 'qr_scanner': return 'bg-gradient-to-tr from-[#1D8EFF] via-blue-600 to-slate-900';
+      case 'settings': return 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600';
+      default: return 'bg-gradient-to-tr from-indigo-600 to-blue-600';
+    }
+  }
+
+  getTabActiveGradient(id: string): string {
+    switch (id) {
+      case 'live_classes': return 'bg-gradient-to-r from-rose-600 via-rose-600 to-amber-600 border-rose-500/30';
+      case 'students': return 'bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 border-sky-500/30';
+      case 'teachers':
+      case 'finance':
+      case 'payment_gateway':
+      case 'audit':
+      case 'settings': return 'bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 border-emerald-500/30';
+      case 'expenses':
+      case 'exams':
+      case 'alumni':
+      case 'assets': return 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 border-amber-500/30';
+      case 'reports': return 'bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600 border-pink-500/30';
+      case 'attendance':
+      case 'library':
+      case 'lesson_plans':
+      case 'stage_wise': return 'bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 border-purple-500/30';
+      default: return 'bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 border-indigo-500/30';
+    }
+  }
+
   // Pagination Controls
   pageSize: number = 5;
   currentPage: { [key in SchoolDashboardTab]: number } = {
@@ -3341,6 +3403,15 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     return sanitizeBrandingLogoUrl(this.printBranding?.logoDataUrl);
   }
   isVoucherCustomizerOpen: boolean = false;
+  voucherFormatMode: 'a4' | '80mm' | '58mm' | 'card' | 'whatsapp' = 'a4';
+  voucherActionFeedback: { message: string; tone: 'success' | 'warn' | 'info'; offerHtmlDownload?: boolean } | null = null;
+  voucherWhatsappPhone: string = '';
+  voucherWhatsAppCopied: boolean = false;
+  isVoucherPrinting: boolean = false;
+  private lastBuiltVoucherHtml: string = '';
+  private lastBuiltVoucherFilename: string = 'bank_challan.html';
+  private voucherFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
+  private voucherCopyTimer: ReturnType<typeof setTimeout> | null = null;
   isProcessingVoucherLogo: boolean = false;
   voucherLogoDragOver: boolean = false;
   draggedVoucherSectionKey: PrintSectionKey | null = null;
@@ -5303,30 +5374,30 @@ INSTRUCTIONS:
   admissionAlertTimeout: any = null;
 
   sidebarItems = [
-    { id: 'overview', label: 'Dashboard Overview', shortLabel: 'Overview', icon: LayoutDashboard, badge: 'LIVE' },
-    { id: 'live_classes', label: 'Live Classes & Meetings', shortLabel: 'Live Classes', icon: Activity, badge: 'LIVE' },
-    { id: 'students', label: 'Students & Parents', shortLabel: 'Students', icon: Users, count: 'Live' },
-    { id: 'teachers', label: 'Principals, Accountants & Staff', shortLabel: 'Staff Hub', icon: GraduationCap, count: 'Live' },
-    { id: 'admissions', label: 'Admissions & Inquiries', shortLabel: 'Admissions', icon: BookOpen, badge: 'New' },
-    { id: 'stage_wise', label: 'Stage-Wise Operations', shortLabel: 'Stage-Wise', icon: Layers, badge: 'Nur-10' },
-    { id: 'attendance', label: 'Attendance & Biometrics', shortLabel: 'Attendance', icon: Clock, count: 'Live' },
-    { id: 'finance', label: 'Fees & Finance Ledger', shortLabel: 'Finance', icon: CreditCard, badge: 'PKR' },
-    { id: 'invoices', label: 'Invoices & Billing Hub', shortLabel: 'Invoices', icon: Receipt, badge: 'PRO' },
-    { id: 'expenses', label: 'School Expenses Ledger', shortLabel: 'Expenses', icon: Receipt, badge: 'Bills' },
-    { id: 'payment_gateway', label: 'Gateway Setting', shortLabel: 'Gateway Setting', icon: WalletCards, badge: 'PK' },
-    { id: 'reports', label: 'Reports & Certificates', shortLabel: 'Reports', icon: FileText, badge: 'PDF/CSV' },
-    { id: 'exams', label: 'Examinations & Grades', shortLabel: 'Exams', icon: Trophy, count: 'GPA 3.8' },
-    { id: 'timetable', label: 'Timetable & Routine', shortLabel: 'Timetable', icon: Calendar, count: '8 Periods' },
-    { id: 'lesson_plans', label: 'Lesson Plans & Syllabus', shortLabel: 'Lesson Plans', icon: BookOpen, badge: 'CRUD' },
-    { id: 'library', label: 'Library & Book Register', shortLabel: 'Library', icon: Library, count: '4,500' },
-    { id: 'transport', label: 'School Bus & Transport', shortLabel: 'Transport', icon: Bus, badge: 'GPS' },
-    { id: 'hostel', label: 'Hostel & Boarding', shortLabel: 'Hostel', icon: Building2, badge: 'Rooms' },
-    { id: 'alumni', label: 'Alumni & Graduate Archive', shortLabel: 'Alumni', icon: Award, count: '450+' },
-    { id: 'visitors', label: 'Visitor Gate Passes', shortLabel: 'Visitors', icon: ShieldCheck, badge: 'Gate' },
-    { id: 'assets', label: 'Assets & Inventory', shortLabel: 'Assets', icon: Layers, badge: 'Stock' },
-    { id: 'portals', label: 'Role Portals & RBAC', shortLabel: 'Portals', icon: ShieldCheck, count: '5 Portals' },
-    { id: 'audit', label: 'Campus Audit & Compliance', shortLabel: 'Audit Hub', icon: ShieldCheck, badge: '98.4%' },
-    { id: 'print_studio', label: 'Print & Hardware Studio', shortLabel: 'Print Studio', icon: Printer, badge: 'A4/80mm' },
+    { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard, badge: 'LIVE' },
+    { id: 'live_classes', label: 'Live Classes & Meetings', shortLabel: 'Live Classes & Meetings', icon: Activity, badge: 'LIVE' },
+    { id: 'students', label: 'Students & Parents', shortLabel: 'Students & Parents', icon: Users, count: 'Live' },
+    { id: 'teachers', label: 'Faculty & Staff', shortLabel: 'Faculty & Staff', icon: GraduationCap, count: 'Live' },
+    { id: 'admissions', label: 'Admissions & Inquiries', shortLabel: 'Admissions & Inquiries', icon: BookOpen, badge: 'New' },
+    { id: 'stage_wise', label: 'Stage-Wise Operations', shortLabel: 'Stage-Wise Operations', icon: Layers, badge: 'Nur-10' },
+    { id: 'attendance', label: 'Attendance & Biometrics', shortLabel: 'Attendance & Biometrics', icon: Clock, count: 'Live' },
+    { id: 'finance', label: 'Fees & Finance Ledger', shortLabel: 'Fees & Finance Ledger', icon: CreditCard, badge: 'PKR' },
+    { id: 'invoices', label: 'Invoices & Billing Hub', shortLabel: 'Invoices & Billing Hub', icon: Receipt, badge: 'PRO' },
+    { id: 'expenses', label: 'School Expenses Ledger', shortLabel: 'School Expenses Ledger', icon: Receipt, badge: 'Bills' },
+    { id: 'payment_gateway', label: 'Payment Gateway & Online Fees', shortLabel: 'Payment Gateway & Online Fees', icon: WalletCards, badge: 'PK' },
+    { id: 'reports', label: 'Certificates & Transcripts', shortLabel: 'Certificates & Transcripts', icon: FileText, badge: 'PDF/CSV' },
+    { id: 'exams', label: 'Examinations & Grades', shortLabel: 'Examinations & Grades', icon: Trophy, count: 'GPA 3.8' },
+    { id: 'timetable', label: 'Timetable & Routine', shortLabel: 'Timetable & Routine', icon: Calendar, count: '8 Periods' },
+    { id: 'lesson_plans', label: 'Lesson Plans & Syllabus', shortLabel: 'Lesson Plans & Syllabus', icon: BookOpen, badge: 'CRUD' },
+    { id: 'library', label: 'Library & Book Register', shortLabel: 'Library & Book Register', icon: Library, count: '4,500' },
+    { id: 'transport', label: 'School Bus & Transport', shortLabel: 'School Bus & Transport', icon: Bus, badge: 'GPS' },
+    { id: 'hostel', label: 'Hostel & Boarding', shortLabel: 'Hostel & Boarding', icon: Building2, badge: 'Rooms' },
+    { id: 'alumni', label: 'Alumni & Graduate Archive', shortLabel: 'Alumni & Graduate Archive', icon: Award, count: '450+' },
+    { id: 'visitors', label: 'Security & Visitors', shortLabel: 'Security & Visitors', icon: ShieldCheck, badge: 'Gate' },
+    { id: 'assets', label: 'Assets & Inventory', shortLabel: 'Assets & Inventory', icon: Layers, badge: 'Stock' },
+    { id: 'portals', label: 'Role Portals & RBAC', shortLabel: 'Role Portals & RBAC', icon: ShieldCheck, count: '5 Portals' },
+    { id: 'audit', label: 'Campus Audit Hub', shortLabel: 'Campus Audit Hub', icon: ShieldCheck, badge: '98.4%' },
+    { id: 'print_studio', label: 'Print & Hardware Studio', shortLabel: 'Print & Hardware Studio', icon: Printer, badge: 'A4/80mm' },
     { id: 'settings', label: 'School Settings', shortLabel: 'School Settings', icon: Settings }
   ];
 
@@ -10765,9 +10836,9 @@ INSTRUCTIONS:
       return false;
     };
 
-    const accountantSubTabs = new Set(['challans', 'collect', 'defaulters', 'daily_closing', 'live_classes']);
+    const accountantSubTabs = new Set(['challans', 'collect', 'defaulters', 'daily_closing', 'live_classes', 'qr_scanner']);
     const principalSubTabs = new Set([
-      'live_classes', 'stage_wise', 'master_registries', 'supervision', 'substitutions', 'syllabus',
+      'live_classes', 'timetable', 'stage_wise', 'master_registries', 'supervision', 'substitutions', 'syllabus',
       'inspections', 'discipline', 'directives', 'appraisals', 'exam_moderation',
       'academic_reports', 'faculty_tasks', 'teacher_leaves', 'student_certificates',
       'ptm_interventions', 'admissions_review', 'fee_oversight', 'parent_complaints',
@@ -10876,10 +10947,10 @@ INSTRUCTIONS:
 
     // 3. Teacher & Faculty Portal
     const isTeacherSub = this.currentPortalRole === 'teacher' && (
-      a === 'live_classes' || a === 'live-classes' ||
+      a === 'overview' || a === 'live_classes' || a === 'live-classes' ||
       a === 'feed' || a === 'events' || a === 'schedule' || a.includes('attendance') ||
       a === 'marks' || a === 'lessons' || a === 'homework' || a === 'students' ||
-      a === 'communication' || a === 'library' || a === 'qr_scanner'
+      a === 'duties' || a === 'communication' || a === 'library' || a === 'qr_scanner' || a === 'qr-scanner'
     );
     if (a === 'teacher' || a === 'teacher-portal' || a.startsWith('teacher-') || isTeacherSub) {
       if (blockCrossPortalSwitch('teacher')) return;
@@ -10890,6 +10961,8 @@ INSTRUCTIONS:
         this.setTeacherTab('live_classes');
       } else if (sub.includes('qr_scanner') || sub.includes('qr-scanner')) {
         this.setTeacherTab('qr_scanner');
+      } else if (sub.includes('schedule') || sub.includes('timetable') || sub.includes('lecture')) {
+        this.setTeacherTab('schedule');
       } else if (sub === 'feed' || sub.includes('feed') || sub.includes('notice')) {
         this.setTeacherTab('feed');
       } else if (sub === 'events' || sub.includes('event')) {
@@ -10902,6 +10975,8 @@ INSTRUCTIONS:
         this.setTeacherTab('lessons');
       } else if (sub.includes('homework')) {
         this.setTeacherTab('homework');
+      } else if (sub.includes('duties') || sub.includes('duty') || sub.includes('leave')) {
+        this.setTeacherTab('duties');
       } else if (sub.includes('student') || sub.includes('roster')) {
         this.setTeacherTab('students');
       } else if (sub.includes('chat') || sub.includes('communicat') || sub.includes('messag')) {
@@ -10909,7 +10984,7 @@ INSTRUCTIONS:
       } else if (sub.includes('library')) {
         this.setTeacherTab('library');
       } else {
-        this.setTeacherTab('schedule');
+        this.setTeacherTab('overview');
       }
       return;
     }
@@ -10917,7 +10992,7 @@ INSTRUCTIONS:
     // 4. Student Academic Portal
     const isStudentSub = this.currentPortalRole === 'student' && (
       a === 'live_classes' || a === 'live-classes' ||
-      a === 'feed' || a === 'events' || a === 'overview' || a === 'routine' ||
+      a === 'feed' || a === 'events' || a === 'overview' || a === 'id_card' || a === 'id-card' || a === 'routine' ||
       a === 'timetable' || a === 'academics' || a === 'homework' ||
       a.includes('attendance') || a === 'fee' || a === 'library'
     );
@@ -10928,6 +11003,8 @@ INSTRUCTIONS:
       const sub = a.replace('student-', '').replace('student', '').trim();
       if (sub.includes('live_classes') || sub.includes('live-classes')) {
         this.setStudentTab('live_classes');
+      } else if (sub.includes('id_card') || sub.includes('id-card') || sub.includes('digital_id') || sub.includes('digital-id')) {
+        this.setStudentTab('id_card');
       } else if (sub === 'feed' || sub.includes('feed') || sub.includes('notice')) {
         this.setStudentTab('feed');
       } else if (sub === 'events' || sub.includes('event')) {
@@ -10953,7 +11030,7 @@ INSTRUCTIONS:
     // 5. Parent & Guardian Portal
     const isParentSub = this.currentPortalRole === 'parent' && (
       a === 'live_classes' || a === 'live-classes' ||
-      a === 'feed' || a === 'events' || a === 'overview' || a === 'academics' ||
+      a === 'feed' || a === 'events' || a === 'overview' || a === 'rfid_log' || a === 'rfid-log' || a === 'academics' ||
       a.includes('attendance') || a === 'fee' || a === 'leave' || a === 'communication' ||
       a === 'library'
     );
@@ -10964,6 +11041,8 @@ INSTRUCTIONS:
       const sub = a.replace('parent-', '').replace('parent', '').trim();
       if (sub.includes('live_classes') || sub.includes('live-classes')) {
         this.setParentTab('live_classes');
+      } else if (sub.includes('rfid') || sub.includes('gate')) {
+        this.setParentTab('rfid_log');
       } else if (sub === 'feed' || sub.includes('feed') || sub.includes('notice')) {
         this.setParentTab('feed');
       } else if (sub === 'events' || sub.includes('event')) {
@@ -14547,6 +14626,11 @@ INSTRUCTIONS:
     }
 
     this.currentPortalRole = role as SchoolPortalRole;
+    if (role === 'teacher') this.teacherTab = 'overview';
+    else if (role === 'student') this.studentTab = 'overview';
+    else if (role === 'parent') this.parentTab = 'overview';
+    else if (role === 'principal') this.principalTab = 'overview';
+    else if (role === 'accountant') this.accountantTab = 'overview';
     this.tableSchemaService.setPortalRole(this.currentPortalRole);
     if (!this.isOwnerPortal) {
       void this.tableSchemaService.loadFromBackend();
@@ -20261,28 +20345,67 @@ INSTRUCTIONS:
     this.showToast(`Cleared fee payment of PKR ${newRecord.amount} for ${s.name}`, 'success');
   }
 
+  get voucherClearanceState() {
+    return this.getStudentFeeClearanceState(this.voucherStudent);
+  }
+
+  payVoucherOnline(): void {
+    const targetRole: 'parent' | 'student' | 'owner' =
+      this.currentPortalRole === 'parent'
+        ? 'parent'
+        : (this.currentPortalRole === 'student' ? 'student' : 'owner');
+    const stu = this.voucherStudent;
+    this.isFeeChallanVoucherOpen = false;
+    this.isVoucherCustomizerOpen = false;
+    this.openPortalOnlineCheckout(targetRole);
+    if (stu && targetRole === 'owner' && stu.id) {
+      this.onPortalCheckoutStudentChange(stu.id);
+    }
+    this.cdr.detectChanges();
+  }
+
   openFeeChallanVoucher(student?: StudentRecord | null) {
-    if (!student) {
+    const contextFallback =
+      this.currentPortalRole === 'parent'
+        ? this.selectedParentChild
+        : (this.currentPortalRole === 'student'
+          ? this.currentStudentProfile
+          : ((this.scopedActiveStudents && this.scopedActiveStudents[0]) || (this.activeStudents && this.activeStudents[0])));
+    const guardianFallback =
+      this.currentPortalRole === 'parent'
+        ? this.currentGuardianProfile?.name
+        : 'Guardian';
+    const src: any = student || contextFallback;
+    if (!src) {
       this.voucherStudent = {
-        id: 'ST-1030',
-        name: 'Pervaiz Ahmed Abbasi',
-        guardian: 'Ghansi',
-        grade: 'Class 1',
-        rollNo: '1030',
-        feeAmount: 12500,
+        id: 'ST-1001',
+        name: 'Zayan Ahmed Khan',
+        guardian: guardianFallback || 'Guardian',
+        grade: 'Class 10-A',
+        rollNo: '1001',
+        feeAmount: 25000,
         feeStatus: 'Pending',
         section: 'A'
       } as any;
     } else {
       this.voucherStudent = {
-        ...student,
-        name: student.name || 'Pervaiz Ahmed Abbasi',
-        guardian: student.guardian || 'Ghansi',
-        grade: student.grade || 'Class 1',
-        rollNo: student.rollNo || '1030',
-        feeAmount: student.feeAmount || 12500
+        ...src,
+        name: src.name || contextFallback?.name || 'Student',
+        guardian: src.guardian || guardianFallback || 'Guardian',
+        grade: src.grade || contextFallback?.grade || 'Campus',
+        rollNo: src.rollNo || contextFallback?.rollNo || '1001',
+        feeAmount: Number(src.feeAmount ?? contextFallback?.feeAmount ?? 25000) || 25000
       };
     }
+    this.voucherFormatMode = 'a4';
+    this.voucherActionFeedback = null;
+    this.voucherWhatsAppCopied = false;
+    this.isVoucherPrinting = false;
+    this.lastBuiltVoucherHtml = '';
+    this.lastBuiltVoucherFilename = `CH-2026-${this.voucherStudent?.rollNo || '1001'}.html`;
+    this.voucherWhatsappPhone =
+      (this.voucherStudent as any)?.guardianPhone ||
+      (this.currentPortalRole === 'parent' ? this.currentGuardianProfile?.phone || '' : '');
     this.isFeeChallanVoucherOpen = true;
     this.cdr.detectChanges();
   }
@@ -20290,12 +20413,430 @@ INSTRUCTIONS:
   closeFeeChallanVoucher() {
     this.isFeeChallanVoucherOpen = false;
     this.isVoucherCustomizerOpen = false;
+    this.voucherActionFeedback = null;
+    this.isVoucherPrinting = false;
+    if (this.voucherFeedbackTimer !== null) {
+      clearTimeout(this.voucherFeedbackTimer);
+      this.voucherFeedbackTimer = null;
+    }
     this.voucherStudent = null;
     this.cdr.detectChanges();
   }
 
   printVoucher() {
-    void this.printBrandedA4ChallanForVoucher(this.voucherStudent);
+    void this.printActiveVoucherFormat();
+  }
+
+  setVoucherFormatMode(mode: 'a4' | '80mm' | '58mm' | 'card' | 'whatsapp'): void {
+    this.voucherFormatMode = mode;
+    this.voucherActionFeedback = null;
+    this.cdr.detectChanges();
+  }
+
+  get primaryVoucherPrintLabel(): string {
+    switch (this.voucherFormatMode) {
+      case '80mm':
+        return 'Print 80mm Rasheed';
+      case '58mm':
+        return 'Print 58mm Roll';
+      case 'card':
+        return 'Print QR Card';
+      case 'whatsapp':
+        return 'Send WhatsApp';
+      default:
+        return 'Print A4 3-Copy Challan';
+    }
+  }
+
+  get voucherIssuedAtLabel(): string {
+    return new Date().toLocaleString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+
+  get voucherStatusDisplayLabel(): string {
+    const clr = this.voucherClearanceState;
+    if (clr.isPaid) return 'PAID VERIFIED';
+    if (clr.isPartial) return 'PARTIAL DUE';
+    if (clr.hasPendingSlip) return 'SLIP UNDER REVIEW';
+    return String(this.voucherStudent?.feeStatus || 'Pending').toUpperCase();
+  }
+
+  get voucherWhatsAppText(): string {
+    const target = this.voucherStudent;
+    const b = normalizeSchoolPrintBranding(this.printBranding, this.schoolName);
+    const cur = b.currencySymbol || this.activeCurrencyCode || 'PKR';
+    const challan = this.voucherBarcodeValue;
+    const clr = this.voucherClearanceState;
+    const gw = this.primaryVoucherBankGateway;
+    const tuition = this.voucherTuitionFee;
+    const totalWithin = this.voucherWithinDueTotal;
+    const fine = Number(this.schoolGatewaySettings?.lateFeeFinePkr || 500);
+    const lines = [
+      `*${b.schoolName || this.schoolName || 'SoftCode School ERP'}*`,
+      `*OFFICIAL 3-COPY BANK CHALLAN* (${this.voucherStatusDisplayLabel})`,
+      `Ref: ${challan} | ${b.challanRefLabel || 'REF: 2026-OCT'}`,
+      `Issued: ${this.voucherIssuedAtLabel}`,
+      `--------------------------------`,
+      `• *Student:* ${target?.name || 'Student'}`,
+      `• *Class & Roll:* ${target?.grade || 'Campus'} (Roll #${target?.rollNo || '1001'})`,
+      `• *Guardian:* ${target?.guardian || 'Guardian'}`,
+      `• *Due Date:* ${b.challanDueDateLabel || '10th Oct 2026'}`,
+      `--------------------------------`,
+      `*FEE BREAKDOWN*`,
+      `• ${b.challanTuitionLabel || 'Monthly Tuition Fee'}: ${cur} ${this.formatCurrency(tuition)}`,
+      `• ${b.challanLabLabel || 'Science & IT Lab Fund'}: ${cur} 1,500`,
+      `• ${b.challanExamLabel || 'Exam & Transcripts Fee'}: ${cur} 1,200`,
+      `• ${b.challanActivityLabel || 'Sports & Activity Fund'}: ${cur} 800`,
+      `• *Payable Within Due Date:* ${cur} ${this.formatCurrency(totalWithin)}`,
+      `• *After Due Date (+${fine}):* ${cur} ${this.formatCurrency(totalWithin + fine)}`,
+      clr.isPaid ? `• *Status:* PAID VERIFIED (${clr.paidByLabel})` : `• *Remaining Payable:* ${cur} ${this.formatCurrency(totalWithin)}`,
+      `--------------------------------`,
+      `*BANK DETAILS*`,
+      `• ${gw?.bankName || 'Meezan Bank Limited'} (Code: ${gw?.branchCode || '0102'})`,
+      `• A/C #: ${gw?.accountNumber || '0102-0105829102'}`,
+      gw?.iban ? `• IBAN: ${gw.iban}` : '',
+      gw?.raastId ? `• Raast IBFT: ${gw.raastId}` : '',
+      this.primaryVoucherOneBillGateway ? `• 1Bill ID: ${this.schoolGatewaySettings.oneBillPrefix || '10089'}-${target?.rollNo || '1001'}` : '',
+      `--------------------------------`,
+      `${b.address || ''}${b.phone ? ` · Tel: ${b.phone}` : ''}`
+    ];
+    return lines.filter((l) => l.trim() !== '').join('\n');
+  }
+
+  get voucherWhatsAppHref(): string {
+    const digits = (this.voucherWhatsappPhone || '').replace(/[^\d]/g, '');
+    const encoded = encodeURIComponent(this.voucherWhatsAppText);
+    return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+  }
+
+  onVoucherWhatsAppPhoneInput(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    this.voucherWhatsappPhone = input?.value || '';
+  }
+
+  clearVoucherActionFeedback(): void {
+    this.voucherActionFeedback = null;
+    if (this.voucherFeedbackTimer !== null) {
+      clearTimeout(this.voucherFeedbackTimer);
+      this.voucherFeedbackTimer = null;
+    }
+    this.cdr.detectChanges();
+  }
+
+  private showVoucherFeedback(message: string, tone: 'success' | 'warn' | 'info', offerHtmlDownload = false): void {
+    this.voucherActionFeedback = { message, tone, offerHtmlDownload };
+    if (this.voucherFeedbackTimer !== null) {
+      clearTimeout(this.voucherFeedbackTimer);
+    }
+    this.voucherFeedbackTimer = setTimeout(() => {
+      this.voucherActionFeedback = null;
+      this.voucherFeedbackTimer = null;
+      this.cdr.detectChanges();
+    }, offerHtmlDownload ? 9500 : 4500);
+    this.cdr.detectChanges();
+  }
+
+  async printActiveVoucherFormat(): Promise<void> {
+    if (this.isVoucherPrinting || !this.voucherStudent) return;
+    if (this.voucherFormatMode === 'whatsapp') {
+      this.sendVoucherWhatsApp();
+      return;
+    }
+    this.isVoucherPrinting = true;
+    this.cdr.detectChanges();
+    try {
+      if (this.voucherFormatMode === '80mm') {
+        await this.printThermalReceiptForStudentChallan(this.voucherStudent, '80mm');
+      } else if (this.voucherFormatMode === '58mm') {
+        await this.printThermalReceiptForStudentChallan(this.voucherStudent, '58mm');
+      } else if (this.voucherFormatMode === 'card') {
+        await this.printVoucherQrCard();
+      } else {
+        await this.printBrandedA4ChallanForVoucher(this.voucherStudent);
+      }
+    } finally {
+      this.isVoucherPrinting = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  private buildVoucherQrCardDataset(): {
+    headers: string[];
+    rows: string[][];
+    challan: string;
+    totalPayable: number;
+  } {
+    const target = this.voucherStudent;
+    const b = normalizeSchoolPrintBranding(this.printBranding, this.schoolName);
+    const cur = b.currencySymbol || this.activeCurrencyCode || 'PKR';
+    const challan = this.voucherBarcodeValue;
+    const clr = this.voucherClearanceState;
+    const gw = this.primaryVoucherBankGateway;
+    const totalWithin = this.voucherWithinDueTotal;
+    const fine = Number(this.schoolGatewaySettings?.lateFeeFinePkr || 500);
+    const headers = [
+      'Challan Ref #',
+      'Student Name',
+      'Guardian',
+      'Class & Roll #',
+      'Due Date',
+      'Bank & Branch',
+      'Account # / IBAN',
+      b.challanTuitionLabel || 'Monthly Tuition Fee',
+      'Lab, Exam & Activity Funds',
+      'Payable Within Due Date',
+      `After Due Date (+${fine})`,
+      'Fee Status'
+    ];
+    const rows = [[
+      challan,
+      target?.name || 'Student',
+      target?.guardian || 'Guardian',
+      `${target?.grade || 'Campus'} · #${target?.rollNo || '1001'}`,
+      b.challanDueDateLabel || '10th Oct 2026',
+      `${gw?.bankName || 'Meezan Bank Limited'} (Code: ${gw?.branchCode || '0102'})`,
+      `${gw?.accountNumber || '0102-0105829102'}${gw?.iban ? ` · ${gw.iban}` : ''}`,
+      `${cur} ${this.formatCurrency(this.voucherTuitionFee)}`,
+      `${cur} 3,500`,
+      `${cur} ${this.formatCurrency(totalWithin)}`,
+      `${cur} ${this.formatCurrency(totalWithin + fine)}`,
+      clr.isPaid ? `PAID (${clr.paidByLabel})` : (clr.hasPendingSlip ? 'SLIP UNDER REVIEW' : (target?.feeStatus || 'Pending'))
+    ]];
+    return { headers, rows, challan, totalPayable: totalWithin };
+  }
+
+  private async printVoucherQrCard(): Promise<void> {
+    const target = this.voucherStudent;
+    if (!target) return;
+    const ds = this.buildVoucherQrCardDataset();
+    const signed = await this.registerSignedPrintForDoc({
+      docType: 'bank_challan',
+      docLabel: `QR Verification Challan Card (${ds.challan})`,
+      tableId: 'fee_challans_invoices',
+      tableTitle: 'Official Bank Challan Verification Card',
+      portalTab: 'finance',
+      rowKey: ds.challan,
+      rowLabel: target.name,
+      subjectName: target.name,
+      rollOrCode: ds.challan,
+      amountPkr: ds.totalPayable,
+      statusSnapshot: this.voucherStatusDisplayLabel,
+      snapshot: { challanNo: ds.challan, rollNo: target.rollNo, totalAmount: ds.totalPayable, status: this.voucherStatusDisplayLabel }
+    });
+    const html = buildSchoolStatementCardHtml({
+      tableId: 'fee_challans_invoices',
+      canonicalTableId: 'fee_challans_invoices',
+      title: 'Official 3-Copy Bank Challan Card',
+      roleLabel: this.currentPortalRole === 'parent' ? 'Parent Portal' : (this.currentPortalRole === 'student' ? 'Student Portal' : 'Accounts Desk'),
+      headers: ds.headers,
+      rows: ds.rows,
+      totalUnfilteredCount: 1,
+      criteria: {},
+      branding: this.printBranding,
+      statementRef: ds.challan,
+      qrPayload: signed.qrToken || this.voucherQrPayload,
+      generatedBy: this.activeQrActorName
+    });
+    this.lastBuiltVoucherHtml = html;
+    this.lastBuiltVoucherFilename = `${ds.challan}_qr_card.html`;
+    const ok = await printHtmlInHiddenFrame(html);
+    this.showVoucherFeedback(
+      ok
+        ? `Print dialog opened for QR Verification Card (${ds.challan}).`
+        : 'Browser print preview blocked — tap Save Print File or PDF.',
+      ok ? 'success' : 'warn',
+      true
+    );
+  }
+
+  downloadVoucherHtmlFallback(): void {
+    if (!this.lastBuiltVoucherHtml && this.voucherStudent) {
+      const target = this.voucherStudent;
+      const challan = this.voucherBarcodeValue;
+      const b = normalizeSchoolPrintBranding(this.printBranding, this.schoolName);
+      if (this.voucherFormatMode === '80mm' || this.voucherFormatMode === '58mm') {
+        const clr = this.voucherClearanceState;
+        const tx = clr.verifiedTxn || clr.pendingSlipTxn;
+        const tuition = this.voucherTuitionFee;
+        const baseFee = tuition + 3500;
+        const totalAmt = tx ? Number(tx.totalAmount) : baseFee;
+        const branded = this.withPrintBranding({
+          schoolName: b.schoolName || this.schoolName || 'SoftCode International School',
+          branchName: (target as any).branchName || this.activeScopeSummaryLabel,
+          receiptTitle: clr.isPaid ? 'VERIFIED FEE RECEIPT' : 'BANK / COUNTER FEE CHALLAN',
+          txnRef: tx?.txnRef || challan,
+          challanNo: challan,
+          billingMonth: b.challanRefLabel || 'REF: 2026-OCT',
+          cashierName: tx?.verifiedBy || 'Fee Counter',
+          currency: b.currencySymbol || 'PKR',
+          qrPayload: this.voucherQrPayload,
+          studentName: target.name,
+          rollNo: target.rollNo || '1001',
+          grade: target.grade || 'Campus',
+          guardianName: target.guardian || '',
+          gatewayName: tx?.gatewayName || this.primaryVoucherBankGateway?.bankName || 'School Fee Counter',
+          baseAmount: tx ? Number(tx.baseAmount) : baseFee,
+          gatewayFee: tx ? Number(tx.gatewayFee) : 0,
+          totalAmount: totalAmt,
+          balanceRemaining: clr.isPartial ? clr.remainingPayable : 0,
+          status: this.voucherStatusDisplayLabel,
+          paidAtLabel: this.voucherIssuedAtLabel,
+          verifiedBy: tx?.verifiedBy || '',
+          proofReference: tx?.proofReference || '',
+          footerNote: this.schoolGatewaySettings?.receiptFooterNote || b.footerNote || ''
+        }, this.voucherFormatMode);
+        this.lastBuiltVoucherHtml = buildThermalFeeReceiptHtml(branded, this.voucherFormatMode);
+        this.lastBuiltVoucherFilename = `${challan}_${this.voucherFormatMode}_rasheed.html`;
+      } else if (this.voucherFormatMode === 'card') {
+        const ds = this.buildVoucherQrCardDataset();
+        this.lastBuiltVoucherHtml = buildSchoolStatementCardHtml({
+          tableId: 'fee_challans_invoices',
+          canonicalTableId: 'fee_challans_invoices',
+          title: 'Official 3-Copy Bank Challan Card',
+          roleLabel: 'Official Bank Challan',
+          headers: ds.headers,
+          rows: ds.rows,
+          totalUnfilteredCount: 1,
+          criteria: {},
+          branding: this.printBranding,
+          statementRef: ds.challan,
+          qrPayload: this.voucherQrPayload,
+          generatedBy: this.activeQrActorName
+        });
+        this.lastBuiltVoucherFilename = `${challan}_qr_card.html`;
+      } else {
+        const gw = this.primaryVoucherBankGateway;
+        const clr = this.voucherClearanceState;
+        const paidAmt = clr.verifiedTxn
+          ? Number(clr.verifiedTxn.totalAmount || clr.verifiedTxn.baseAmount || 0)
+          : (clr.verifiedReceipt ? Number(clr.verifiedReceipt.amount || 0) : 0);
+        const statusLabel: 'PAID' | 'PARTIAL' | 'PENDING' | 'UNPAID' = clr.isPaid ? 'PAID' : (clr.isPartial ? 'PARTIAL' : (clr.hasPendingSlip ? 'PENDING' : 'UNPAID'));
+        this.lastBuiltVoucherHtml = buildA4BankChallanHtml(
+          {
+            challanNo: challan,
+            issueMonth: b.challanRefLabel || 'REF: 2026-OCT',
+            dueDate: b.challanDueDateLabel || '10th Oct 2026',
+            studentName: target.name,
+            rollNo: target.rollNo || '1001',
+            grade: target.grade || 'Class 10-A',
+            guardianName: target.guardian || 'Guardian',
+            bankName: gw?.bankName || 'Meezan Bank Limited',
+            branchCode: gw?.branchCode || '0102',
+            accountTitle: gw?.accountTitle || b.schoolName || this.schoolName,
+            accountNumber: gw?.accountNumber || '0102-0105829102',
+            iban: gw?.iban || 'PK36MEZN0001020105829102',
+            oneBillId: this.primaryVoucherOneBillGateway ? `${this.schoolGatewaySettings.oneBillPrefix || '10089'}-${target.rollNo || '1001'}` : undefined,
+            raastId: this.primaryVoucherRaastGateway?.raastId || undefined,
+            tuitionFee: this.voucherTuitionFee,
+            labFee: 1500,
+            examFee: 1200,
+            activityFee: 800,
+            paidAmount: paidAmt > 0 ? paidAmt : undefined,
+            lateFine: Number(this.schoolGatewaySettings?.lateFeeFinePkr || 500),
+            statusLabel,
+            qrPayload: this.voucherQrPayload,
+            generatedBy: this.activeQrActorName
+          },
+          this.printBranding
+        );
+        this.lastBuiltVoucherFilename = `${challan}_a4_3copy_challan.html`;
+      }
+    }
+    if (!this.lastBuiltVoucherHtml) return;
+    const ok = downloadPrintableHtmlFile(this.lastBuiltVoucherHtml, this.lastBuiltVoucherFilename);
+    this.showVoucherFeedback(
+      ok ? `Saved printable file (${this.lastBuiltVoucherFilename}).` : 'Unable to save printable file. Please use PDF.',
+      ok ? 'success' : 'warn'
+    );
+  }
+
+  downloadVoucherPdf(): void {
+    const target = this.voucherStudent;
+    if (!target) return;
+    try {
+      const ds = this.buildVoucherQrCardDataset();
+      const branding = this.tableSchemaService.getPdfBranding('fee_challans_invoices');
+      const copyLabels = ['Student Copy', 'School Copy', 'Bank Branch Copy'];
+      const cards: PdfGenericCardEntry[] = copyLabels.map((copyLabel) => ({
+        title: `${copyLabel} — ${target.name}`,
+        subtitle: `${ds.challan} · ${target.grade || 'Campus'} (Roll #${target.rollNo || '1001'})`,
+        badgeText: this.voucherStatusDisplayLabel,
+        fields: ds.headers.map((h, i) => ({
+          label: h,
+          value: ds.rows[0]?.[i] || '-'
+        }))
+      }));
+      downloadTableCardsPdf({
+        title: `Official 3-Copy Bank Fee Challan (${ds.challan})`,
+        subtitle: `${target.name} · ${this.primaryVoucherBankGateway?.bankName || 'Bank Challan'}`,
+        cards,
+        filename: `${ds.challan}_bank_challan.pdf`,
+        footerLabel: `${branding.schoolName || this.schoolName || 'SoftCode School ERP'} | ${ds.challan} | 3-Copy PDF`,
+        emptyMessage: 'No challan details available.',
+        branding
+      });
+      this.showVoucherFeedback(`3-Copy Bank Challan PDF downloaded (${ds.challan}).`, 'success');
+    } catch {
+      this.showVoucherFeedback('Could not generate PDF. Please try Save Print File.', 'warn');
+    }
+  }
+
+  copyVoucherSummary(): void {
+    const txt = this.voucherWhatsAppText;
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(txt).then(() => {
+        this.showVoucherFeedback('Bank Challan details copied to clipboard.', 'success');
+      }).catch(() => {
+        this.showVoucherFeedback('Bank Challan summary ready.', 'info');
+      });
+      return;
+    }
+    this.showVoucherFeedback('Copy not supported on this device — use Save Print File or PDF.', 'warn');
+  }
+
+  copyVoucherWhatsApp(silent = false): void {
+    const txt = this.voucherWhatsAppText;
+    if (!txt) return;
+    const markCopied = () => {
+      this.voucherWhatsAppCopied = true;
+      if (!silent) {
+        this.showVoucherFeedback('Challan message copied for WhatsApp.', 'success');
+      }
+      if (this.voucherCopyTimer !== null) clearTimeout(this.voucherCopyTimer);
+      this.voucherCopyTimer = setTimeout(() => {
+        this.voucherWhatsAppCopied = false;
+        this.voucherCopyTimer = null;
+        this.cdr.detectChanges();
+      }, 2200);
+      this.cdr.detectChanges();
+    };
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(txt).then(markCopied).catch(() => null);
+    }
+  }
+
+  sendVoucherWhatsApp(): void {
+    this.copyVoucherWhatsApp(true);
+    if (typeof document !== 'undefined') {
+      const link = document.createElement('a');
+      link.href = this.voucherWhatsAppHref;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(() => {
+        try {
+          document.body.removeChild(link);
+        } catch {}
+      }, 400);
+    }
+    this.showVoucherFeedback('Challan message copied & WhatsApp opened.', 'success');
   }
 
   get safeVoucherLogoUrl(): string {
@@ -25974,10 +26515,97 @@ INSTRUCTIONS:
   isAdmitCardModalOpen: boolean = false;
   selectedCardStudent: StudentRecord | null = null;
   selectedCardPersonnel: PersonnelIdCardData | null = null;
+  isCardPrinting: boolean = false;
+  idCardActionFeedback: {
+    message: string;
+    tone: 'success' | 'warn' | 'info';
+    offerHtmlDownload?: boolean;
+    lastMode?: 'card' | 'sticker';
+  } | null = null;
+  admitCardActionFeedback: {
+    message: string;
+    tone: 'success' | 'warn' | 'info';
+    offerHtmlDownload?: boolean;
+  } | null = null;
+  private idCardFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
+  private admitCardFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastBuiltIdCardHtml: string = '';
+  private lastBuiltIdCardFilename: string = 'official_id_card.html';
+  private lastBuiltAdmitCardHtml: string = '';
+  private lastBuiltAdmitCardFilename: string = 'exam_admit_card.html';
+
+  private isEmbeddedPrintRestricted(): boolean {
+    if (typeof window === 'undefined') return false;
+    let inIframe = false;
+    try {
+      inIframe = window.self !== window.top;
+    } catch {
+      inIframe = true;
+    }
+    const ua = typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '';
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|Mobile|wv/i.test(ua);
+    return inIframe && isMobile;
+  }
+
+  clearIdCardActionFeedback(): void {
+    this.idCardActionFeedback = null;
+    if (this.idCardFeedbackTimer !== null) {
+      clearTimeout(this.idCardFeedbackTimer);
+      this.idCardFeedbackTimer = null;
+    }
+    this.cdr.detectChanges();
+  }
+
+  private showIdCardFeedback(
+    message: string,
+    tone: 'success' | 'warn' | 'info',
+    offerHtmlDownload = false,
+    lastMode: 'card' | 'sticker' = 'card'
+  ): void {
+    this.idCardActionFeedback = { message, tone, offerHtmlDownload, lastMode };
+    if (this.idCardFeedbackTimer !== null) {
+      clearTimeout(this.idCardFeedbackTimer);
+    }
+    this.idCardFeedbackTimer = setTimeout(() => {
+      this.idCardActionFeedback = null;
+      this.idCardFeedbackTimer = null;
+      this.cdr.detectChanges();
+    }, offerHtmlDownload ? 10500 : 4800);
+    this.cdr.detectChanges();
+  }
+
+  clearAdmitCardActionFeedback(): void {
+    this.admitCardActionFeedback = null;
+    if (this.admitCardFeedbackTimer !== null) {
+      clearTimeout(this.admitCardFeedbackTimer);
+      this.admitCardFeedbackTimer = null;
+    }
+    this.cdr.detectChanges();
+  }
+
+  private showAdmitCardFeedback(
+    message: string,
+    tone: 'success' | 'warn' | 'info',
+    offerHtmlDownload = false
+  ): void {
+    this.admitCardActionFeedback = { message, tone, offerHtmlDownload };
+    if (this.admitCardFeedbackTimer !== null) {
+      clearTimeout(this.admitCardFeedbackTimer);
+    }
+    this.admitCardFeedbackTimer = setTimeout(() => {
+      this.admitCardActionFeedback = null;
+      this.admitCardFeedbackTimer = null;
+      this.cdr.detectChanges();
+    }, offerHtmlDownload ? 10500 : 4800);
+    this.cdr.detectChanges();
+  }
 
   openIdCardModal(student?: StudentRecord) {
     this.selectedCardPersonnel = null;
     this.selectedCardStudent = student || this.activeStudentPersona;
+    this.idCardActionFeedback = null;
+    this.lastBuiltIdCardHtml = '';
+    this.lastBuiltIdCardFilename = `${this.idCardBarcodeValue}_id_card.html`;
     this.isIdCardModalOpen = true;
     this.cdr.detectChanges();
   }
@@ -26025,6 +26653,9 @@ INSTRUCTIONS:
       branchName: raw.branchName || record?.branchName || this.resolveBranchName(raw.branchId),
       wingName: raw.wingName || record?.wingName || this.resolveWingName(raw.wingId)
     };
+    this.idCardActionFeedback = null;
+    this.lastBuiltIdCardHtml = '';
+    this.lastBuiltIdCardFilename = `${this.idCardBarcodeValue}_id_card.html`;
     this.isIdCardModalOpen = true;
     this.cdr.detectChanges();
   }
@@ -26080,11 +26711,19 @@ INSTRUCTIONS:
     this.isIdCardModalOpen = false;
     this.selectedCardStudent = null;
     this.selectedCardPersonnel = null;
+    this.idCardActionFeedback = null;
+    if (this.idCardFeedbackTimer !== null) {
+      clearTimeout(this.idCardFeedbackTimer);
+      this.idCardFeedbackTimer = null;
+    }
     this.cdr.detectChanges();
   }
 
   openAdmitCardModal(student?: StudentRecord) {
     this.selectedCardStudent = student || this.activeStudentPersona;
+    this.admitCardActionFeedback = null;
+    this.lastBuiltAdmitCardHtml = '';
+    this.lastBuiltAdmitCardFilename = `${this.admitCardBarcodeValue}_admit_card.html`;
     this.isAdmitCardModalOpen = true;
     this.cdr.detectChanges();
   }
@@ -26092,68 +26731,23 @@ INSTRUCTIONS:
   closeAdmitCardModal() {
     this.isAdmitCardModalOpen = false;
     this.selectedCardStudent = null;
+    this.admitCardActionFeedback = null;
+    if (this.admitCardFeedbackTimer !== null) {
+      clearTimeout(this.admitCardFeedbackTimer);
+      this.admitCardFeedbackTimer = null;
+    }
     this.cdr.detectChanges();
   }
 
-  async printCard(): Promise<void> {
-    if (this.isAdmitCardModalOpen && this.selectedCardStudent) {
-      const stu = this.selectedCardStudent;
-      const admitCode = this.admitCardBarcodeValue;
-      const signed = await this.registerSignedPrintForDoc({
-        docType: 'admit_card',
-        docLabel: `Exam Admit Card (${admitCode})`,
-        tableId: 'students_master',
-        tableTitle: 'Students Master Directory',
-        portalTab: 'exams',
-        rowKey: stu.rollNo || stu.id,
-        rowLabel: stu.name,
-        subjectName: stu.name,
-        rollOrCode: admitCode,
-        statusSnapshot: 'ELIGIBLE'
-      });
-      const html = buildAdmitCardPrintHtml(
-        {
-          admitCode,
-          studentName: stu.name,
-          guardianName: stu.guardian || 'Parent / Guardian',
-          rollNo: stu.rollNo || '1001',
-          grade: `${stu.grade || 'Class'}${stu.section ? ` (${stu.section})` : ''}`,
-          examTitle: this.dmcExamTitle || 'Annual Terminal Examinations 2026',
-          examCenter: stu.branchName || this.activeScopeSummaryLabel || 'Main Campus Examination Hall',
-          session: this.dmcAcademicYear || '2025 - 2026',
-          seatNo: `DESK-${stu.rollNo || '1001'}`,
-          photoDataUrl: stu.image,
-          initials: this.getStaffInitials(stu.name),
-          qrPayload: signed.qrToken,
-          printId: signed.printId,
-          generatedBy: this.activeQrActorName
-        },
-        this.printBranding
-      );
-      const ok = await printHtmlInHiddenFrame(html);
-      this.showToast(
-        ok ? `Prepared branded Exam Admit Card for ${stu.name}.` : 'Print dialog unavailable in this view.',
-        ok ? 'success' : 'warning'
-      );
-      return;
-    }
-
+  private buildCurrentIdCardPrintPayload(signed?: { qrToken?: string; printId?: string }): {
+    html: string;
+    filename: string;
+    holderName: string;
+  } | null {
+    const cardCode = this.idCardBarcodeValue;
+    const qrPayload = signed?.qrToken || this.idCardQrPayload;
     if (this.selectedCardPersonnel) {
       const p = this.selectedCardPersonnel;
-      const cardCode = this.idCardBarcodeValue;
-      const signed = await this.registerSignedPrintForDoc({
-        docType: 'id_card',
-        docLabel: `${String(p.category || 'STAFF').toUpperCase()} Gate ID Card`,
-        tableId: 'owner_all_personnel',
-        tableTitle: 'Complete Campus Personnel Directory',
-        portalTab: 'teachers',
-        subTab: 'all_staff',
-        rowKey: p.empCode || p.id,
-        rowLabel: p.name,
-        subjectName: p.name,
-        rollOrCode: cardCode,
-        statusSnapshot: 'ACTIVE'
-      });
       const html = buildStudentIdCardPrintHtml(
         {
           holderName: p.name,
@@ -26166,35 +26760,20 @@ INSTRUCTIONS:
           initials: this.getStaffInitials(p.name),
           photoDataUrl: p.image,
           cardTypeLabel: `${String(p.category || 'STAFF').toUpperCase()} GATE CARD`,
-          qrPayload: signed.qrToken,
-          printId: signed.printId,
+          qrPayload,
+          printId: signed?.printId,
           generatedBy: this.activeQrActorName
         },
         this.printBranding
       );
-      const ok = await printHtmlInHiddenFrame(html);
-      this.showToast(
-        ok ? `Prepared CR80 Gate ID Card for ${p.name}.` : 'Print dialog unavailable in this view.',
-        ok ? 'success' : 'warning'
-      );
-      return;
+      return {
+        html,
+        filename: `${cardCode}_staff_id_card.html`,
+        holderName: p.name
+      };
     }
-
     if (this.selectedCardStudent) {
       const stu = this.selectedCardStudent;
-      const cardCode = this.idCardBarcodeValue;
-      const signed = await this.registerSignedPrintForDoc({
-        docType: 'id_card',
-        docLabel: `Student Gate ID Card (${cardCode})`,
-        tableId: 'students_master',
-        tableTitle: 'Students Master Directory',
-        portalTab: 'students',
-        rowKey: stu.rollNo || stu.id,
-        rowLabel: stu.name,
-        subjectName: stu.name,
-        rollOrCode: cardCode,
-        statusSnapshot: 'ACTIVE'
-      });
       const html = buildStudentIdCardPrintHtml(
         {
           holderName: stu.name,
@@ -26208,17 +26787,430 @@ INSTRUCTIONS:
           photoDataUrl: stu.image,
           bloodGroup: stu.bloodGroup,
           cardTypeLabel: this.printBranding.idCardBadgeLabel || 'STUDENT GATE CARD',
-          qrPayload: signed.qrToken,
-          printId: signed.printId,
+          qrPayload,
+          printId: signed?.printId,
           generatedBy: this.activeQrActorName
         },
         this.printBranding
       );
-      const ok = await printHtmlInHiddenFrame(html);
-      this.showToast(
-        ok ? `Prepared CR80 Student ID Card for ${stu.name}.` : 'Print dialog unavailable in this view.',
-        ok ? 'success' : 'warning'
-      );
+      return {
+        html,
+        filename: `${cardCode}_student_id_card.html`,
+        holderName: stu.name
+      };
+    }
+    return null;
+  }
+
+  private buildCurrentStickerPrintPayload(): {
+    html: string;
+    filename: string;
+    holderName: string;
+    code: string;
+  } | null {
+    const brandName = this.printBranding?.schoolName || this.schoolName || 'SoftCode School';
+    const stickerOpts = {
+      monogramInitials: this.printBranding?.monogramInitials,
+      showLogoCrest: this.printBranding?.showLogoCrest,
+      logoShape: this.printBranding?.logoShape,
+      footerNote: this.printBranding?.stickerFooterNote,
+      accentColor: this.printBranding?.headerAccentColor
+    };
+    const code = this.idCardBarcodeValue;
+    if (this.selectedCardPersonnel) {
+      const p = this.selectedCardPersonnel;
+      const item: BarcodeStickerItem = {
+        title: p.name,
+        subtitle: `${p.roleTitle} · ${p.department}`,
+        code,
+        meta: `Staff Gate ID: ${p.empCode}`
+      };
+      return {
+        html: buildBarcodeStickerSheetHtml(brandName, [item], this.printBranding?.logoDataUrl, stickerOpts),
+        filename: `${code}_staff_sticker_label.html`,
+        holderName: p.name,
+        code
+      };
+    }
+    if (this.selectedCardStudent) {
+      const s = this.selectedCardStudent;
+      const item: BarcodeStickerItem = {
+        title: s.name,
+        subtitle: `${s.grade} · Roll #${s.rollNo}`,
+        code,
+        meta: `Challan: CH-2026-${s.rollNo || '1001'}`
+      };
+      return {
+        html: buildBarcodeStickerSheetHtml(brandName, [item], this.printBranding?.logoDataUrl, stickerOpts),
+        filename: `${code}_student_sticker_label.html`,
+        holderName: s.name,
+        code
+      };
+    }
+    return null;
+  }
+
+  private buildCurrentAdmitCardPrintPayload(signed?: { qrToken?: string; printId?: string }): {
+    html: string;
+    filename: string;
+    admitCode: string;
+  } | null {
+    const stu = this.selectedCardStudent;
+    if (!stu) return null;
+    const admitCode = this.admitCardBarcodeValue;
+    const html = buildAdmitCardPrintHtml(
+      {
+        admitCode,
+        studentName: stu.name,
+        guardianName: stu.guardian || 'Parent / Guardian',
+        rollNo: stu.rollNo || '1001',
+        grade: `${stu.grade || 'Class'}${stu.section ? ` (${stu.section})` : ''}`,
+        examTitle: this.dmcExamTitle || 'Annual Terminal Examinations 2026',
+        examCenter: stu.branchName || this.activeScopeSummaryLabel || 'Main Campus Examination Hall',
+        session: this.dmcAcademicYear || '2025 - 2026',
+        seatNo: `DESK-${stu.rollNo || '1001'}`,
+        photoDataUrl: stu.image,
+        initials: this.getStaffInitials(stu.name),
+        qrPayload: signed?.qrToken || this.idCardQrPayload,
+        printId: signed?.printId,
+        generatedBy: this.activeQrActorName
+      },
+      this.printBranding
+    );
+    return {
+      html,
+      filename: `${admitCode}_exam_admit_card.html`,
+      admitCode
+    };
+  }
+
+  downloadIdCardHtmlFallback(): void {
+    if (!this.lastBuiltIdCardHtml) {
+      const built = this.buildCurrentIdCardPrintPayload();
+      if (!built) return;
+      this.lastBuiltIdCardHtml = built.html;
+      this.lastBuiltIdCardFilename = built.filename;
+    }
+    const ok = downloadPrintableHtmlFile(this.lastBuiltIdCardHtml, this.lastBuiltIdCardFilename);
+    const mode: 'card' | 'sticker' = this.lastBuiltIdCardFilename.includes('sticker') ? 'sticker' : 'card';
+    this.showIdCardFeedback(
+      ok
+        ? `Saved printable file (${this.lastBuiltIdCardFilename}). Open it in Chrome/browser to print or share.`
+        : 'Unable to save printable file. Please use Download PDF.',
+      ok ? 'success' : 'warn',
+      false,
+      mode
+    );
+  }
+
+  downloadIdCardPdf(): void {
+    const cardCode = this.idCardBarcodeValue;
+    try {
+      if (this.selectedCardPersonnel) {
+        const p = this.selectedCardPersonnel;
+        const branding = this.tableSchemaService.getPdfBranding('owner_all_personnel');
+        const badgeLabel = `${String(p.category || 'STAFF').toUpperCase()} GATE PASS`;
+        const cards: PdfGenericCardEntry[] = [{
+          title: `${p.name} — Official Staff / Faculty ID Card`,
+          subtitle: `${p.roleTitle} · ${p.department} · ${p.branchName || this.activeScopeSummaryLabel || 'Main Campus'}`,
+          badgeText: badgeLabel,
+          fields: [
+            { label: 'Employee Code', value: p.empCode },
+            { label: 'Gate / RFID ID', value: cardCode },
+            { label: 'Role / Designation', value: p.roleTitle },
+            { label: 'Department', value: p.department },
+            { label: 'Contact Phone', value: p.phone || this.printBranding.phone || '-' },
+            { label: 'Shift / Schedule', value: p.shift || 'Morning Shift' },
+            { label: 'Valid Through', value: this.printBranding.idCardValidThru || 'Mar 2027' },
+            { label: 'QR Verification', value: `Verified (${cardCode})` }
+          ]
+        }];
+        downloadTableCardsPdf({
+          title: `Official Personnel ID Card (${cardCode})`,
+          subtitle: `${p.name} · ${badgeLabel}`,
+          cards,
+          filename: `${cardCode}_staff_id_card.pdf`,
+          footerLabel: `${branding.schoolName || this.schoolName || 'SoftCode School ERP'} | ${cardCode} | CR80 Smart Pass PDF`,
+          emptyMessage: 'No personnel card details available.',
+          branding
+        });
+        this.showIdCardFeedback(`Official Staff ID Card PDF downloaded (${cardCode}).`, 'success', false, 'card');
+        return;
+      }
+
+      if (this.selectedCardStudent) {
+        const stu = this.selectedCardStudent;
+        const branding = this.tableSchemaService.getPdfBranding('students_master');
+        const cards: PdfGenericCardEntry[] = [{
+          title: `${stu.name} — Official Student ID Card`,
+          subtitle: `${stu.grade || 'Class'}${stu.section ? ` (${stu.section})` : ''} · Roll #${stu.rollNo || '1001'}`,
+          badgeText: this.printBranding.idCardBadgeLabel || 'STUDENT GATE CARD',
+          fields: [
+            { label: 'Roll Number', value: `#${stu.rollNo || '1001'}` },
+            { label: 'RFID / Barcode ID', value: cardCode },
+            { label: 'Father / Guardian', value: stu.guardian || 'Guardian' },
+            { label: 'Emergency Contact', value: stu.guardianPhone || this.printBranding.phone || '-' },
+            { label: 'Campus / Branch', value: stu.branchName || this.activeScopeSummaryLabel || 'Main Campus' },
+            { label: 'Blood Group', value: stu.bloodGroup || 'Verified on Record' },
+            { label: 'Valid Through', value: this.printBranding.idCardValidThru || 'Mar 2027' },
+            { label: 'QR Scan Payload', value: `ID:${cardCode} | Roll #${stu.rollNo || '1001'}` }
+          ]
+        }];
+        downloadTableCardsPdf({
+          title: `Official Student ID Card (${cardCode})`,
+          subtitle: `${stu.name} · ${stu.grade || 'Campus'} (Roll #${stu.rollNo || '1001'})`,
+          cards,
+          filename: `${cardCode}_student_id_card.pdf`,
+          footerLabel: `${branding.schoolName || this.schoolName || 'SoftCode School ERP'} | ${cardCode} | Student Gate Card PDF`,
+          emptyMessage: 'No student ID card details available.',
+          branding
+        });
+        this.showIdCardFeedback(`Student ID Card PDF downloaded (${cardCode}).`, 'success', false, 'card');
+      }
+    } catch {
+      this.showIdCardFeedback('Could not generate ID Card PDF. Please tap Save Print File.', 'warn', true, 'card');
+    }
+  }
+
+  downloadCurrentStickerPdf(): void {
+    const cardCode = this.idCardBarcodeValue;
+    try {
+      if (this.selectedCardPersonnel) {
+        const p = this.selectedCardPersonnel;
+        const branding = this.tableSchemaService.getPdfBranding('owner_all_personnel');
+        downloadTableCardsPdf({
+          title: `Barcode Gate Sticker Label (${cardCode})`,
+          subtitle: `Cut-ready Gate Pass & Attendance Scanner Sticker · ${p.name}`,
+          cards: [{
+            title: `${p.name} — Sticker Label (${cardCode})`,
+            subtitle: `${p.roleTitle} · ${p.department}`,
+            badgeText: 'CODE-128 STICKER',
+            fields: [
+              { label: 'Barcode Value', value: cardCode },
+              { label: 'Employee Code', value: p.empCode },
+              { label: 'Purpose', value: 'Gate Punch, Library & Attendance Scan' },
+              { label: 'Campus', value: p.branchName || this.activeScopeSummaryLabel || 'Main Campus' }
+            ]
+          }],
+          filename: `${cardCode}_sticker_label.pdf`,
+          footerLabel: `${branding.schoolName || this.schoolName || 'SoftCode School ERP'} | ${cardCode} | Barcode Sticker PDF`,
+          emptyMessage: 'No sticker details available.',
+          branding
+        });
+        this.showIdCardFeedback(`Barcode Sticker Label PDF downloaded (${cardCode}).`, 'success', false, 'sticker');
+        return;
+      }
+      if (this.selectedCardStudent) {
+        const stu = this.selectedCardStudent;
+        const branding = this.tableSchemaService.getPdfBranding('students_master');
+        downloadTableCardsPdf({
+          title: `Student Barcode Sticker Label (${cardCode})`,
+          subtitle: `Paste on Notebook, Diary, Fee Book or Gate Card · ${stu.name}`,
+          cards: [{
+            title: `${stu.name} — Sticker Label (${cardCode})`,
+            subtitle: `${stu.grade || 'Class'}${stu.section ? ` (${stu.section})` : ''} · Roll #${stu.rollNo || '1001'}`,
+            badgeText: 'CODE-128 STICKER',
+            fields: [
+              { label: 'Barcode Value', value: cardCode },
+              { label: 'Challan Link', value: `CH-2026-${stu.rollNo || '1001'}` },
+              { label: 'Use For', value: 'Gate Attendance, Library Books & Fee Scan' },
+              { label: 'Guardian Phone', value: stu.guardianPhone || '-' }
+            ]
+          }],
+          filename: `${cardCode}_student_sticker_label.pdf`,
+          footerLabel: `${branding.schoolName || this.schoolName || 'SoftCode School ERP'} | ${cardCode} | Sticker Label PDF`,
+          emptyMessage: 'No sticker details available.',
+          branding
+        });
+        this.showIdCardFeedback(`Student Sticker Label PDF downloaded (${cardCode}).`, 'success', false, 'sticker');
+      }
+    } catch {
+      this.showIdCardFeedback('Could not generate Sticker PDF. Please tap Save Print File.', 'warn', true, 'sticker');
+    }
+  }
+
+  downloadAdmitCardHtmlFallback(): void {
+    if (!this.lastBuiltAdmitCardHtml) {
+      const built = this.buildCurrentAdmitCardPrintPayload();
+      if (!built) return;
+      this.lastBuiltAdmitCardHtml = built.html;
+      this.lastBuiltAdmitCardFilename = built.filename;
+    }
+    const ok = downloadPrintableHtmlFile(this.lastBuiltAdmitCardHtml, this.lastBuiltAdmitCardFilename);
+    this.showAdmitCardFeedback(
+      ok
+        ? `Saved printable Admit Card file (${this.lastBuiltAdmitCardFilename}).`
+        : 'Unable to save printable file. Please use Download PDF.',
+      ok ? 'success' : 'warn'
+    );
+  }
+
+  downloadAdmitCardPdf(): void {
+    const stu = this.selectedCardStudent;
+    if (!stu) return;
+    const admitCode = this.admitCardBarcodeValue;
+    try {
+      const branding = this.tableSchemaService.getPdfBranding('students_master');
+      downloadTableCardsPdf({
+        title: `Official Exam Roll No. Slip / Admit Card (${admitCode})`,
+        subtitle: `${stu.name} · Roll #${stu.rollNo || '1001'} · ${this.dmcExamTitle || 'Annual Terminal Examinations 2026'}`,
+        cards: [{
+          title: `${stu.name} — Exam Admit Card`,
+          subtitle: `${stu.grade || 'Class'}${stu.section ? ` (${stu.section})` : ''} · Seat DESK-${stu.rollNo || '1001'}`,
+          badgeText: 'ELIGIBLE',
+          fields: [
+            { label: 'Admit / Roll Code', value: admitCode },
+            { label: 'Student Roll No', value: `#${stu.rollNo || '1001'}` },
+            { label: 'Father / Guardian', value: stu.guardian || 'Parent / Guardian' },
+            { label: 'Exam Center', value: stu.branchName || this.activeScopeSummaryLabel || 'Main Campus Examination Hall' },
+            { label: 'Mathematics', value: 'Oct 26 (09:00 AM - Hall A)' },
+            { label: 'Physics', value: 'Oct 28 (09:00 AM - Hall B)' },
+            { label: 'English Literature', value: 'Oct 30 (09:00 AM - Hall A)' },
+            { label: 'Academic Session', value: this.dmcAcademicYear || '2025 - 2026' }
+          ]
+        }],
+        filename: `${admitCode}_exam_admit_card.pdf`,
+        footerLabel: `${branding.schoolName || this.schoolName || 'SoftCode School ERP'} | ${admitCode} | Exam Admit Card PDF`,
+        emptyMessage: 'No admit card details available.',
+        branding
+      });
+      this.showAdmitCardFeedback(`Exam Admit Card PDF downloaded (${admitCode}).`, 'success');
+    } catch {
+      this.showAdmitCardFeedback('Could not generate Admit Card PDF. Please tap Save Print File.', 'warn', true);
+    }
+  }
+
+  async printCard(): Promise<void> {
+    if (this.isCardPrinting) return;
+    this.isCardPrinting = true;
+    this.cdr.detectChanges();
+    try {
+      if (this.isAdmitCardModalOpen && this.selectedCardStudent) {
+        const stu = this.selectedCardStudent;
+        const admitCode = this.admitCardBarcodeValue;
+        const signed = await this.registerSignedPrintForDoc({
+          docType: 'admit_card',
+          docLabel: `Exam Admit Card (${admitCode})`,
+          tableId: 'students_master',
+          tableTitle: 'Students Master Directory',
+          portalTab: 'exams',
+          rowKey: stu.rollNo || stu.id,
+          rowLabel: stu.name,
+          subjectName: stu.name,
+          rollOrCode: admitCode,
+          statusSnapshot: 'ELIGIBLE'
+        });
+        const built = this.buildCurrentAdmitCardPrintPayload(signed);
+        if (!built) return;
+        this.lastBuiltAdmitCardHtml = built.html;
+        this.lastBuiltAdmitCardFilename = built.filename;
+        const restricted = this.isEmbeddedPrintRestricted();
+        const ok = await printHtmlInHiddenFrame(built.html);
+        if (!ok || restricted) {
+          downloadPrintableHtmlFile(built.html, built.filename);
+          this.showAdmitCardFeedback(
+            `Mobile preview print blocked — saved printable Admit Card (${built.filename}) or tap PDF.`,
+            'info',
+            true
+          );
+          this.showToast(`Saved printable Exam Admit Card (${built.filename}).`, 'success');
+        } else {
+          this.showAdmitCardFeedback(
+            `Print dialog opened for Exam Admit Card (${admitCode}). If needed, tap Save Print File or PDF.`,
+            'success',
+            true
+          );
+          this.showToast(`Prepared branded Exam Admit Card for ${stu.name}.`, 'success');
+        }
+        return;
+      }
+
+      if (this.selectedCardPersonnel) {
+        const p = this.selectedCardPersonnel;
+        const cardCode = this.idCardBarcodeValue;
+        const signed = await this.registerSignedPrintForDoc({
+          docType: 'id_card',
+          docLabel: `${String(p.category || 'STAFF').toUpperCase()} Gate ID Card`,
+          tableId: 'owner_all_personnel',
+          tableTitle: 'Complete Campus Personnel Directory',
+          portalTab: 'teachers',
+          subTab: 'all_staff',
+          rowKey: p.empCode || p.id,
+          rowLabel: p.name,
+          subjectName: p.name,
+          rollOrCode: cardCode,
+          statusSnapshot: 'ACTIVE'
+        });
+        const built = this.buildCurrentIdCardPrintPayload(signed);
+        if (!built) return;
+        this.lastBuiltIdCardHtml = built.html;
+        this.lastBuiltIdCardFilename = built.filename;
+        const restricted = this.isEmbeddedPrintRestricted();
+        const ok = await printHtmlInHiddenFrame(built.html);
+        if (!ok || restricted) {
+          downloadPrintableHtmlFile(built.html, built.filename);
+          this.showIdCardFeedback(
+            `Mobile print preview blocked — saved CR80 ID Card file (${built.filename}) or tap PDF.`,
+            'info',
+            true,
+            'card'
+          );
+          this.showToast(`Saved printable ID Card file (${built.filename}).`, 'success');
+        } else {
+          this.showIdCardFeedback(
+            `Print dialog opened for CR80 ID Card (${cardCode}). Tap Download PDF or Save File anytime.`,
+            'success',
+            true,
+            'card'
+          );
+          this.showToast(`Prepared CR80 Gate ID Card for ${p.name}.`, 'success');
+        }
+        return;
+      }
+
+      if (this.selectedCardStudent) {
+        const stu = this.selectedCardStudent;
+        const cardCode = this.idCardBarcodeValue;
+        const signed = await this.registerSignedPrintForDoc({
+          docType: 'id_card',
+          docLabel: `Student Gate ID Card (${cardCode})`,
+          tableId: 'students_master',
+          tableTitle: 'Students Master Directory',
+          portalTab: 'students',
+          rowKey: stu.rollNo || stu.id,
+          rowLabel: stu.name,
+          subjectName: stu.name,
+          rollOrCode: cardCode,
+          statusSnapshot: 'ACTIVE'
+        });
+        const built = this.buildCurrentIdCardPrintPayload(signed);
+        if (!built) return;
+        this.lastBuiltIdCardHtml = built.html;
+        this.lastBuiltIdCardFilename = built.filename;
+        const restricted = this.isEmbeddedPrintRestricted();
+        const ok = await printHtmlInHiddenFrame(built.html);
+        if (!ok || restricted) {
+          downloadPrintableHtmlFile(built.html, built.filename);
+          this.showIdCardFeedback(
+            `Mobile print preview blocked — saved CR80 Student ID Card (${built.filename}) or tap PDF.`,
+            'info',
+            true,
+            'card'
+          );
+          this.showToast(`Saved printable Student ID Card (${built.filename}).`, 'success');
+        } else {
+          this.showIdCardFeedback(
+            `Print dialog opened for Student ID Card (${cardCode}). Tap Download PDF or Save File anytime.`,
+            'success',
+            true,
+            'card'
+          );
+          this.showToast(`Prepared CR80 Student ID Card for ${stu.name}.`, 'success');
+        }
+      }
+    } finally {
+      this.isCardPrinting = false;
+      this.cdr.detectChanges();
     }
   }
 
@@ -32736,7 +33728,18 @@ INSTRUCTIONS:
       },
       this.printBranding
     );
+    this.lastBuiltVoucherHtml = html;
+    this.lastBuiltVoucherFilename = `${challan.replace(/[^a-zA-Z0-9_-]+/g, '_')}_a4_3copy_challan.html`;
     const ok = await printHtmlInHiddenFrame(html);
+    if (this.isFeeChallanVoucherOpen) {
+      this.showVoucherFeedback(
+        ok
+          ? `Print dialog opened for A4 3-Copy Bank Challan (${challan}).`
+          : 'Browser print preview blocked — tap Save Print File or PDF.',
+        ok ? 'success' : 'warn',
+        true
+      );
+    }
     this.showToast(
       ok ? `Prepared branded A4 3-Copy Bank Challan (${challan}) for printing / PDF.` : 'Print dialog unavailable in this view.',
       ok ? 'success' : 'warning'
@@ -32797,7 +33800,18 @@ INSTRUCTIONS:
       }
     }
     const html = buildThermalFeeReceiptHtml(branded, paper);
+    this.lastBuiltVoucherHtml = html;
+    this.lastBuiltVoucherFilename = `${String(branded.challanNo || branded.txnRef || 'challan').replace(/[^a-zA-Z0-9_-]+/g, '_')}_${paper}_rasheed.html`;
     const ok = await printHtmlInHiddenFrame(html);
+    if (this.isFeeChallanVoucherOpen) {
+      this.showVoucherFeedback(
+        ok
+          ? `Print dialog opened for ${paper} Rasheed (${branded.txnRef}).`
+          : 'Browser print preview blocked — tap Save Print File or PDF.',
+        ok ? 'success' : 'warn',
+        true
+      );
+    }
     this.showToast(
       ok
         ? `Opened ${paper} Thermal Receipt print job for ${branded.txnRef}.`
@@ -33002,41 +34016,84 @@ INSTRUCTIONS:
       cardTypeLabel: this.printBranding.idCardBadgeLabel || 'STUDENT GATE CARD'
     }));
     const html = buildBulkIdCardSheetHtml(cards, this.printBranding);
+    const filename = `Bulk_Student_ID_Cards_CR80_${cards.length}.html`;
+    const restricted = this.isEmbeddedPrintRestricted();
     const ok = await printHtmlInHiddenFrame(html);
-    this.showToast(
-      ok ? `Prepared Bulk A4 CR80 ID Card Sheet (${cards.length} Front & Back pairs) for printing.` : 'Print dialog unavailable in this view.',
-      ok ? 'success' : 'warning'
-    );
-  }
-
-  async printCurrentIdCardSticker(): Promise<void> {
-    const brandName = this.printBranding?.schoolName || this.schoolName || 'SoftCode School';
-    const stickerOpts = {
-      monogramInitials: this.printBranding?.monogramInitials,
-      showLogoCrest: this.printBranding?.showLogoCrest,
-      logoShape: this.printBranding?.logoShape,
-      footerNote: this.printBranding?.stickerFooterNote,
-      accentColor: this.printBranding?.headerAccentColor
-    };
-    if (this.selectedCardPersonnel) {
-      const p = this.selectedCardPersonnel;
-      const item: BarcodeStickerItem = {
-        title: p.name,
-        subtitle: `${p.roleTitle} · ${p.department}`,
-        code: this.idCardBarcodeValue,
-        meta: `Staff Gate ID: ${p.empCode}`
-      };
-      const html = buildBarcodeStickerSheetHtml(brandName, [item], this.printBranding?.logoDataUrl, stickerOpts);
-      const ok = await printHtmlInHiddenFrame(html);
+    if (!ok || restricted) {
+      downloadPrintableHtmlFile(html, filename);
       this.showToast(
-        ok ? `Prepared EMP Code-128 Gate Sticker for ${p.name}.` : 'Unable to launch sticker print job.',
-        ok ? 'success' : 'warning'
+        `Saved Bulk CR80 ID Cards file (${cards.length} Front & Back pairs) — open to print or share.`,
+        'success'
       );
       return;
     }
-    if (this.selectedCardStudent) {
-      await this.printBarcodeStickerSheet([this.selectedCardStudent]);
+    this.showToast(
+      `Prepared Bulk A4 CR80 ID Card Sheet (${cards.length} Front & Back pairs) for printing.`,
+      'success'
+    );
+  }
+
+  downloadBulkStudentIdCardsPdf(students?: StudentRecord[]): void {
+    const list = (students && students.length > 0 ? students : this.scopedActiveStudents).slice(0, 24);
+    if (list.length === 0) {
+      this.showToast('No students available to export Bulk ID Cards PDF.', 'warning');
+      return;
     }
+    try {
+      const branding = this.tableSchemaService.getPdfBranding('students_master');
+      const cards: PdfGenericCardEntry[] = list.map((s) => ({
+        title: `${s.name} — Gate Pass (STU-${s.rollNo || s.id})`,
+        subtitle: `${s.grade || 'Class'}${s.section ? ` (${s.section})` : ''} · Roll #${s.rollNo || '1001'}`,
+        badgeText: this.printBranding.idCardBadgeLabel || 'STUDENT GATE CARD',
+        fields: [
+          { label: 'Barcode / RFID ID', value: `STU-${s.rollNo || s.id}` },
+          { label: 'Guardian', value: s.guardian || 'Guardian' },
+          { label: 'Emergency Phone', value: s.guardianPhone || this.printBranding.phone || '-' },
+          { label: 'Campus', value: s.branchName || this.activeScopeSummaryLabel || 'Main Campus' },
+          { label: 'Valid Through', value: this.printBranding.idCardValidThru || 'Mar 2027' },
+          { label: 'Fee Status', value: s.feeStatus || 'Pending' }
+        ]
+      }));
+      downloadTableCardsPdf({
+        title: `Bulk Student Gate ID Cards (${list.length} Students)`,
+        subtitle: `${this.schoolName || 'SoftCode School ERP'} · Printable Gate Pass Directory`,
+        cards,
+        filename: `Bulk_Student_ID_Cards_${list.length}.pdf`,
+        footerLabel: `${branding.schoolName || this.schoolName || 'SoftCode School ERP'} | Bulk CR80 Gate Cards PDF`,
+        emptyMessage: 'No student records matched.',
+        branding
+      });
+      this.showToast(`Downloaded Bulk Student ID Cards PDF (${list.length} cards).`, 'success');
+    } catch {
+      this.showToast('Could not generate Bulk ID Cards PDF.', 'warning');
+    }
+  }
+
+  async printCurrentIdCardSticker(): Promise<void> {
+    const built = this.buildCurrentStickerPrintPayload();
+    if (!built) return;
+    this.lastBuiltIdCardHtml = built.html;
+    this.lastBuiltIdCardFilename = built.filename;
+    const restricted = this.isEmbeddedPrintRestricted();
+    const ok = await printHtmlInHiddenFrame(built.html);
+    if (!ok || restricted) {
+      downloadPrintableHtmlFile(built.html, built.filename);
+      this.showIdCardFeedback(
+        `Saved Barcode Sticker Label (${built.filename}) — paste on notebooks, diary or gate pass.`,
+        'info',
+        true,
+        'sticker'
+      );
+      this.showToast(`Saved Barcode Sticker Label for ${built.holderName}.`, 'success');
+      return;
+    }
+    this.showIdCardFeedback(
+      `Barcode Sticker Label prepared for ${built.holderName}. Tap Sticker PDF or Save File below.`,
+      'success',
+      true,
+      'sticker'
+    );
+    this.showToast(`Prepared Code-128 Sticker Label for ${built.holderName}.`, 'success');
   }
 
   async printPersonnelBarcodeStickerSheet(): Promise<void> {
@@ -33063,11 +34120,14 @@ INSTRUCTIONS:
       footerNote: this.printBranding?.stickerFooterNote,
       accentColor: this.printBranding?.headerAccentColor
     });
+    const restricted = this.isEmbeddedPrintRestricted();
     const ok = await printHtmlInHiddenFrame(html);
-    this.showToast(
-      ok ? `Prepared ${items.length} Staff/Faculty EMP Code-128 Gate Stickers for printing.` : 'Unable to launch sticker print job.',
-      ok ? 'success' : 'warning'
-    );
+    if (!ok || restricted) {
+      downloadPrintableHtmlFile(html, `Staff_EMP_Barcode_Stickers_${items.length}.html`);
+      this.showToast(`Saved ${items.length} Staff/Faculty EMP Sticker Labels file.`, 'success');
+      return;
+    }
+    this.showToast(`Prepared ${items.length} Staff/Faculty EMP Code-128 Gate Stickers for printing.`, 'success');
   }
 
   async printBarcodeStickerSheet(students?: StudentRecord[]): Promise<void> {
@@ -33090,11 +34150,14 @@ INSTRUCTIONS:
       footerNote: this.printBranding?.stickerFooterNote,
       accentColor: this.printBranding?.headerAccentColor
     });
+    const restricted = this.isEmbeddedPrintRestricted();
     const ok = await printHtmlInHiddenFrame(html);
-    this.showToast(
-      ok ? `Prepared ${items.length} Code-128 Student/Challan barcode sticker labels for printing.` : 'Unable to launch sticker print job.',
-      ok ? 'success' : 'warning'
-    );
+    if (!ok || restricted) {
+      downloadPrintableHtmlFile(html, `Student_Barcode_Stickers_${items.length}.html`);
+      this.showToast(`Saved ${items.length} Student Code-128 Sticker Labels file.`, 'success');
+      return;
+    }
+    this.showToast(`Prepared ${items.length} Code-128 Student/Challan barcode sticker labels for printing.`, 'success');
   }
 
   // =========================================================================

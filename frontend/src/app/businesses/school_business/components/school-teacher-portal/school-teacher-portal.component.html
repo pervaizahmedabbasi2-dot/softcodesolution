@@ -108,8 +108,123 @@
         </div>
       </div>
 
+      <!-- Teacher Navigation Sub-Tabs -->
+      <div id="teacher-active-view" class="apple-card scs-surface-3d rounded-2xl p-1.5 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap overflow-x-auto custom-scrollbar scroll-mt-24">
+        <div class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5">
+          <button (click)="vm.setTeacherTab('overview')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+            [class]="vm.teacherTab === 'overview' ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                 [class]="vm.teacherTab === 'overview' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-2xs'">
+              <lucide-icon [name]="'layout-dashboard'" class="w-3.5 h-3.5"></lucide-icon>
+            </div>
+            <span>Overview</span>
+          </button>
+          <button (click)="vm.setTeacherTab('schedule')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+            [class]="vm.teacherTab === 'schedule' ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                 [class]="vm.teacherTab === 'schedule' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-2xs'">
+              <lucide-icon [name]="'clock'" class="w-3.5 h-3.5"></lucide-icon>
+            </div>
+            <span>Lecture Schedule</span>
+          </button>
+          <button (click)="vm.setTeacherTab('live_classes')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+            [class]="vm.teacherTab === 'live_classes' ? 'bg-gradient-to-r from-rose-600 via-rose-600 to-amber-600 text-white shadow-md font-black border border-rose-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                 [class]="vm.teacherTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-2xs'">
+              <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">podcasts</mat-icon>
+            </div>
+            <span>Live Classes</span>
+          </button>
+          <button (click)="vm.setTeacherTab('feed')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+            [class]="vm.teacherTab === 'feed' ? 'bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 text-white shadow-md font-black border border-indigo-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                 [class]="vm.teacherTab === 'feed' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-600 text-white shadow-2xs'">
+              <lucide-icon [name]="'message-square'" class="w-3.5 h-3.5"></lucide-icon>
+            </div>
+            <span>Campus Top Feed &amp; Notice</span>
+          </button>
+          <button (click)="vm.setTeacherTab('events')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+            [class]="vm.teacherTab === 'events' ? 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 text-white shadow-md font-black border border-amber-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                 [class]="vm.teacherTab === 'events' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-2xs'">
+              <lucide-icon [name]="'trophy'" class="w-3.5 h-3.5"></lucide-icon>
+            </div>
+            <span>Events & Committees</span>
+          </button>
+          @if (vm.canTeacherUseAttendanceVerification) {
+            <button (click)="vm.setTeacherTab('attendance')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+              [class]="vm.teacherTab === 'attendance' ? 'bg-gradient-to-r from-emerald-600 via-emerald-600 to-teal-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+              <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                   [class]="vm.teacherTab === 'attendance' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-2xs'">
+                <lucide-icon [name]="'check-circle-2'" class="w-3.5 h-3.5"></lucide-icon>
+              </div>
+              <span>Class Attendance</span>
+            </button>
+          }
+          <button (click)="vm.setTeacherTab('marks')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+            [class]="vm.teacherTab === 'marks' ? 'bg-gradient-to-r from-amber-600 via-amber-600 to-orange-600 text-white shadow-md font-black border border-amber-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                 [class]="vm.teacherTab === 'marks' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs'">
+              <lucide-icon [name]="'award'" class="w-3.5 h-3.5"></lucide-icon>
+            </div>
+            <span>Marks & Grading</span>
+          </button>
+          <button (click)="vm.setTeacherTab('homework')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+            [class]="vm.teacherTab === 'homework' ? 'bg-gradient-to-r from-blue-600 via-blue-600 to-indigo-600 text-white shadow-md font-black border border-blue-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                 [class]="vm.teacherTab === 'homework' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-blue-500 via-blue-600 to-cyan-600 text-white shadow-2xs'">
+              <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5"></lucide-icon>
+            </div>
+            <span>Homework &amp; Tasks</span>
+          </button>
+          <button (click)="vm.setTeacherTab('students')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+            [class]="vm.teacherTab === 'students' ? 'bg-gradient-to-r from-sky-600 via-sky-600 to-blue-600 text-white shadow-md font-black border border-sky-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                 [class]="vm.teacherTab === 'students' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs'">
+              <lucide-icon [name]="'users'" class="w-3.5 h-3.5"></lucide-icon>
+            </div>
+            <span>Student Roster</span>
+          </button>
+          <button (click)="vm.setTeacherTab('lessons')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+            [class]="vm.teacherTab === 'lessons' ? 'bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 text-white shadow-md font-black border border-purple-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                 [class]="vm.teacherTab === 'lessons' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-indigo-600 to-blue-600 text-white shadow-2xs'">
+              <lucide-icon [name]="'book-open'" class="w-3.5 h-3.5"></lucide-icon>
+            </div>
+            <span>Lesson Planner</span>
+          </button>
+          <button (click)="vm.setTeacherTab('duties')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+            [class]="vm.teacherTab === 'duties' ? 'bg-gradient-to-r from-rose-600 via-amber-600 to-orange-600 text-white shadow-md font-black border border-amber-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                 [class]="vm.teacherTab === 'duties' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-amber-500 to-orange-500 text-white shadow-2xs'">
+              <lucide-icon [name]="'calendar-check'" class="w-3.5 h-3.5"></lucide-icon>
+            </div>
+            <span>Leaves &amp; Duties</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-black" [class]="vm.teacherTab === 'duties' ? 'bg-white/20 text-white' : 'bg-amber-50 text-amber-800'">{{ vm.teacherPendingLeavesAndDutiesCount }}</span>
+          </button>
+          <button (click)="vm.setTeacherTab('library')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+            [class]="vm.teacherTab === 'library' ? 'bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-700 text-white shadow-md font-black border border-teal-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                 [class]="vm.teacherTab === 'library' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-teal-500 via-emerald-600 to-cyan-600 text-white shadow-2xs'">
+              <lucide-icon [name]="'library'" class="w-3.5 h-3.5"></lucide-icon>
+            </div>
+            <span>Library Desk</span>
+          </button>
+          @if (vm.canTeacherUseQrScanner) {
+            <button (click)="vm.setTeacherTab('qr_scanner')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+              [class]="vm.teacherTab === 'qr_scanner' ? 'bg-gradient-to-r from-[#1D8EFF] via-blue-600 to-indigo-600 text-white shadow-md font-black border border-blue-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+              <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                   [class]="vm.teacherTab === 'qr_scanner' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-[#1D8EFF] via-blue-600 to-slate-900 text-white shadow-2xs'">
+                <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5"></lucide-icon>
+              </div>
+              <span>QR Scanner</span>
+            </button>
+          }
+        </div>
+      </div>
+
       <!-- TOP 4 FACULTY KPI METRIC CARDS (Standardized Owner-Style Executive Layout) -->
-      @if (vm.teacherTab === 'schedule') {
+      @if (vm.teacherTab === 'overview') {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 items-stretch"
           [class]="vm.canTeacherUseAttendanceVerification ? 'xl:grid-cols-4' : 'xl:grid-cols-3'">
         
@@ -205,6 +320,17 @@
               <!-- ACADEMIC DASHBOARD -->
               <div class="space-y-1">
                 <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">FACULTY ACADEMICS</span>
+                <button (click)="vm.setTeacherTab('overview')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.teacherTab === 'overview' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.teacherTab === 'overview' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-2xs'">
+                      <lucide-icon [name]="'layout-dashboard'" class="w-4 h-4"></lucide-icon>
+                    </div>
+                    <span class="text-xs truncate">Overview</span>
+                  </div>
+                  @if (vm.teacherTab === 'overview') {
+                    <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
+                  }
+                </button>
                 <button (click)="vm.setTeacherTab('schedule')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.teacherTab === 'schedule' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.teacherTab === 'schedule' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-2xs'">
@@ -235,7 +361,7 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.teacherTab === 'attendance' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-2xs'">
                         <lucide-icon [name]="'check-circle-2'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Class Attendance Roll Call</span>
+                      <span class="text-xs truncate">Class Attendance</span>
                     </div>
                     @if (vm.teacherTab === 'attendance') {
                       <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -249,7 +375,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.teacherTab === 'marks' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'award'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Marks Entry &amp; Grading</span>
+                    <span class="text-xs truncate">Marks &amp; Grading</span>
                   </div>
                   @if (vm.teacherTab === 'marks') {
                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -262,7 +388,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.teacherTab === 'homework' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-blue-500 via-blue-600 to-cyan-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'file-text'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Homework &amp; Notes Upload</span>
+                    <span class="text-xs truncate">Homework &amp; Tasks</span>
                   </div>
                   @if (vm.teacherTab === 'homework') {
                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -275,7 +401,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.teacherTab === 'students' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'users'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">{{ vm.currentTeacherProfile.assignedGrade }} Roster</span>
+                    <span class="text-xs truncate">Student Roster</span>
                   </div>
                   @if (vm.teacherTab === 'students') {
                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -288,7 +414,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.teacherTab === 'lessons' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-indigo-600 to-blue-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'book-open'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Lessons &amp; Syllabus</span>
+                    <span class="text-xs truncate">Lesson Planner</span>
                   </div>
                   @if (vm.teacherTab === 'lessons') {
                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -301,7 +427,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.teacherTab === 'duties' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-amber-500 to-orange-500 text-white shadow-2xs'">
                       <lucide-icon [name]="'calendar-check'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Leaves, Tasks &amp; Sub Duty</span>
+                    <span class="text-xs truncate">Leaves &amp; Duties</span>
                   </div>
                   @if (vm.teacherTab === 'duties') {
                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -314,7 +440,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.teacherTab === 'library' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-teal-500 via-emerald-600 to-cyan-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'library'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Faculty Library Desk</span>
+                    <span class="text-xs truncate">Library Desk</span>
                   </div>
                   @if (vm.teacherTab === 'library') {
                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -345,7 +471,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.teacherTab === 'feed' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 to-purple-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'message-square'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Campus Top Feed</span>
+                    <span class="text-xs truncate">Campus Top Feed &amp; Notice</span>
                   </div>
                   @if (vm.teacherTab === 'feed') {
                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -358,7 +484,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.teacherTab === 'events' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 to-orange-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'trophy'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Event Management</span>
+                    <span class="text-xs truncate">Events &amp; Committees</span>
                   </div>
                   @if (vm.teacherTab === 'events') {
                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -402,8 +528,8 @@
         <!-- RIGHT TEACHER CANVAS -->
         <div class="flex-1 min-w-0 space-y-6">
 
-          <!-- Teacher Fast Actions Grid (Displayed on Teacher Hub Home so clicked options stay focused at top) -->
-          @if (vm.teacherTab === 'schedule') {
+          <!-- Teacher Fast Actions Grid (Displayed on Teacher Hub Overview) -->
+          @if (vm.teacherTab === 'overview') {
             <div class="space-y-2.5">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2">
@@ -595,120 +721,6 @@
             </div>
             </div>
           }
-
-          <!-- Teacher Navigation Sub-Tabs -->
-          <div id="teacher-active-view" class="apple-card scs-surface-3d rounded-2xl p-1.5 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap overflow-x-auto custom-scrollbar scroll-mt-24">
-        <div class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5">
-          <button (click)="vm.setTeacherTab('schedule')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-            [class]="vm.teacherTab === 'schedule' ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                 [class]="vm.teacherTab === 'schedule' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-2xs'">
-              <lucide-icon [name]="'clock'" class="w-3.5 h-3.5"></lucide-icon>
-            </div>
-            <span>Lecture Schedule</span>
-          </button>
-          <button (click)="vm.setTeacherTab('live_classes')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-            [class]="vm.teacherTab === 'live_classes' ? 'bg-gradient-to-r from-rose-600 via-rose-600 to-amber-600 text-white shadow-md font-black border border-rose-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                 [class]="vm.teacherTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-2xs'">
-              <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">podcasts</mat-icon>
-            </div>
-            <span>Live Classes</span>
-          </button>
-          <button (click)="vm.setTeacherTab('feed')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-            [class]="vm.teacherTab === 'feed' ? 'bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 text-white shadow-md font-black border border-indigo-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                 [class]="vm.teacherTab === 'feed' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-600 text-white shadow-2xs'">
-              <lucide-icon [name]="'message-square'" class="w-3.5 h-3.5"></lucide-icon>
-            </div>
-            <span>Campus Top Feed & Notices</span>
-          </button>
-          <button (click)="vm.setTeacherTab('events')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-            [class]="vm.teacherTab === 'events' ? 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 text-white shadow-md font-black border border-amber-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                 [class]="vm.teacherTab === 'events' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-2xs'">
-              <lucide-icon [name]="'trophy'" class="w-3.5 h-3.5"></lucide-icon>
-            </div>
-            <span>Events & Committees</span>
-          </button>
-          @if (vm.canTeacherUseAttendanceVerification) {
-            <button (click)="vm.setTeacherTab('attendance')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-              [class]="vm.teacherTab === 'attendance' ? 'bg-gradient-to-r from-emerald-600 via-emerald-600 to-teal-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-              <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                   [class]="vm.teacherTab === 'attendance' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-2xs'">
-                <lucide-icon [name]="'check-circle-2'" class="w-3.5 h-3.5"></lucide-icon>
-              </div>
-              <span>Class Attendance</span>
-            </button>
-          }
-          <button (click)="vm.setTeacherTab('marks')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-            [class]="vm.teacherTab === 'marks' ? 'bg-gradient-to-r from-amber-600 via-amber-600 to-orange-600 text-white shadow-md font-black border border-amber-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                 [class]="vm.teacherTab === 'marks' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs'">
-              <lucide-icon [name]="'award'" class="w-3.5 h-3.5"></lucide-icon>
-            </div>
-            <span>Marks & Grading</span>
-          </button>
-          <button (click)="vm.setTeacherTab('homework')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-            [class]="vm.teacherTab === 'homework' ? 'bg-gradient-to-r from-blue-600 via-blue-600 to-indigo-600 text-white shadow-md font-black border border-blue-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                 [class]="vm.teacherTab === 'homework' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-blue-500 via-blue-600 to-cyan-600 text-white shadow-2xs'">
-              <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5"></lucide-icon>
-            </div>
-            <span>Homework & Syllabus</span>
-          </button>
-          <button (click)="vm.setTeacherTab('students')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-            [class]="vm.teacherTab === 'students' ? 'bg-gradient-to-r from-sky-600 via-sky-600 to-blue-600 text-white shadow-md font-black border border-sky-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                 [class]="vm.teacherTab === 'students' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs'">
-              <lucide-icon [name]="'users'" class="w-3.5 h-3.5"></lucide-icon>
-            </div>
-            <span>Student Roster</span>
-          </button>
-          <button (click)="vm.setTeacherTab('lessons')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-            [class]="vm.teacherTab === 'lessons' ? 'bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 text-white shadow-md font-black border border-purple-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                 [class]="vm.teacherTab === 'lessons' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-indigo-600 to-blue-600 text-white shadow-2xs'">
-              <lucide-icon [name]="'book-open'" class="w-3.5 h-3.5"></lucide-icon>
-            </div>
-            <span>Lesson Planner</span>
-          </button>
-          <button (click)="vm.setTeacherTab('duties')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-            [class]="vm.teacherTab === 'duties' ? 'bg-gradient-to-r from-rose-600 via-amber-600 to-orange-600 text-white shadow-md font-black border border-amber-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                 [class]="vm.teacherTab === 'duties' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-amber-500 to-orange-500 text-white shadow-2xs'">
-              <lucide-icon [name]="'calendar-check'" class="w-3.5 h-3.5"></lucide-icon>
-            </div>
-            <span>Leaves &amp; Duties ({{ vm.teacherPendingLeavesAndDutiesCount }})</span>
-          </button>
-          <button (click)="vm.setTeacherTab('communication')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-            [class]="vm.teacherTab === 'communication' ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                 [class]="vm.teacherTab === 'communication' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-teal-600 to-cyan-600 text-white shadow-2xs'">
-              <lucide-icon [name]="'mail'" class="w-3.5 h-3.5"></lucide-icon>
-            </div>
-            <span>Parent Chat</span>
-          </button>
-          <button (click)="vm.setTeacherTab('library')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-            [class]="vm.teacherTab === 'library' ? 'bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-700 text-white shadow-md font-black border border-teal-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                 [class]="vm.teacherTab === 'library' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-teal-500 via-emerald-600 to-cyan-600 text-white shadow-2xs'">
-              <lucide-icon [name]="'library'" class="w-3.5 h-3.5"></lucide-icon>
-            </div>
-            <span>Library Desk</span>
-          </button>
-          @if (vm.canTeacherUseQrScanner) {
-            <button (click)="vm.setTeacherTab('qr_scanner')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
-              [class]="vm.teacherTab === 'qr_scanner' ? 'bg-gradient-to-r from-[#1D8EFF] via-blue-600 to-indigo-600 text-white shadow-md font-black border border-blue-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-              <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                   [class]="vm.teacherTab === 'qr_scanner' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-[#1D8EFF] via-blue-600 to-slate-900 text-white shadow-2xs'">
-                <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5"></lucide-icon>
-              </div>
-              <span>QR Scanner</span>
-            </button>
-          }
-        </div>
-      </div>
 
       <!-- TEACHER TAB: CAMPUS TOP FEED & NOTICE MANAGEMENT SYSTEM -->
       @if (vm.teacherTab === 'feed') {

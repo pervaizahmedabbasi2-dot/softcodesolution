@@ -90,7 +90,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'overview' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 to-blue-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'layout-dashboard'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Executive Overview</span>
+                    <span class="text-xs truncate">Overview</span>
                   </div>
                   @if (vm.principalTab === 'overview') {
                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -134,7 +134,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'stage_wise' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'graduation-cap'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Stage-Wise Ops</span>
+                    <span class="text-xs truncate">Stage-Wise Operations</span>
                   </div>
                   <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black shrink-0" [class]="vm.principalTab === 'stage_wise' ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-800'">Nur-10</span>
                 </button>
@@ -143,7 +143,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.principalTab === 'master_registries' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'users'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">🗂️ Master Data Tables</span>
+                    <span class="text-xs truncate">Master Data Tables</span>
                   </div>
                   <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0" [class]="vm.principalTab === 'master_registries' ? 'bg-white/20 text-white border-white/20' : 'bg-emerald-50 text-emerald-700 border-emerald-200/60'">4 Tables</span>
                 </button>
@@ -234,7 +234,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'faculty_tasks' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'users-2'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Faculty Duty Tasks</span>
+                    <span class="text-xs truncate">Faculty Duty &amp; Tasks</span>
                   </div>
                 </button>
                 <button (click)="vm.setPrincipalTab('teacher_leaves')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.principalTab === 'teacher_leaves' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
@@ -242,7 +242,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'teacher_leaves' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-teal-500 via-teal-600 to-emerald-500 text-white shadow-2xs'">
                       <lucide-icon [name]="'user-check'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Teacher Leaves & HR</span>
+                    <span class="text-xs truncate">Teacher Leaves &amp; HR</span>
                   </div>
                 </button>
                 <button (click)="vm.setPrincipalTab('substitutions')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.principalTab === 'substitutions' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
@@ -271,7 +271,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'admissions_review' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'user-plus'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">New Admissions Review</span>
+                    <span class="text-xs truncate">Admissions Review</span>
                   </div>
                 </button>
                 <button (click)="vm.setPrincipalTab('student_certificates')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.principalTab === 'student_certificates' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
@@ -279,7 +279,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'student_certificates' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-pink-600 to-purple-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'file-text'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">TC & Character Certificates</span>
+                    <span class="text-xs truncate">TC &amp; Character Certs</span>
                   </div>
                 </button>
                 <button (click)="vm.setPrincipalTab('discipline')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.principalTab === 'discipline' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
@@ -287,7 +287,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'discipline' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-orange-500 via-orange-600 to-red-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'shield-alert'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Discipline & Leave Clearance</span>
+                    <span class="text-xs truncate">Discipline &amp; Hearings</span>
                   </div>
                 </button>
                 <button (click)="vm.setPrincipalTab('ptm_interventions')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.principalTab === 'ptm_interventions' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
@@ -295,7 +295,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'ptm_interventions' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-purple-600 to-pink-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'heart'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">PTM & Weak Student Remedial</span>
+                    <span class="text-xs truncate">PTM &amp; Remedial</span>
                   </div>
                 </button>
                 <button (click)="vm.setPrincipalTab('safeguarding')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.principalTab === 'safeguarding' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
@@ -303,7 +303,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'safeguarding' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-red-600 to-rose-700 text-white shadow-2xs'">
                       <lucide-icon [name]="'shield-check'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Safeguarding & Health</span>
+                    <span class="text-xs truncate">Safeguarding &amp; Health</span>
                   </div>
                 </button>
               </div>
@@ -327,7 +327,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'parent_complaints' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-orange-600 to-amber-700 text-white shadow-2xs'">
                       <lucide-icon [name]="'message-square-warning'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Parent Grievance Redressal</span>
+                    <span class="text-xs truncate">Parent Complaints Log</span>
                   </div>
                 </button>
                 <button (click)="vm.setPrincipalTab('facilities_transport')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.principalTab === 'facilities_transport' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
@@ -335,7 +335,7 @@
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'facilities_transport' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-teal-600 to-cyan-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'truck'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Campus & Transport Log</span>
+                    <span class="text-xs truncate">Facilities &amp; Transport</span>
                   </div>
                 </button>
               </div>
@@ -393,46 +393,55 @@
                 <span class="text-xs font-extrabold text-slate-700 shrink-0 hidden sm:inline">Jump to Module:</span>
                 <select [value]="vm.principalTab" (change)="vm.setPrincipalTab($any($event.target).value)"
                         class="w-full sm:w-64 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer shadow-xs">
-                  <optgroup label="DAILY OPERATIONS & BRIEFING" class="text-slate-900 font-bold">
-                    <option value="overview">Executive Command Center & KPIs</option>
-                    <option value="stage_wise">Stage-Wise Academic Operations & Student Maintenance (Nur-10)</option>
-                    <option value="master_registries">Master Data Tables (Students, Teachers, Parents, Principal Fees)</option>
-                    <option value="directives">Morning Assembly Directives</option>
-                    <option value="academic_reports">Academic Audit & Export</option>
+                  <optgroup label="COMMAND CENTER" class="text-slate-900 font-bold">
+                    <option value="overview">Overview</option>
+                    @if (vm.canPrincipalUseAttendanceVerification) {
+                      <option value="biometric_attendance">Biometric Gate Station</option>
+                    }
+                    @if (vm.canPrincipalUseQrScanner) {
+                      <option value="qr_scanner">QR Scanner</option>
+                    }
+                    <option value="live_classes">Live Classes &amp; Observe</option>
+                    <option value="stage_wise">Stage-Wise Operations</option>
+                    <option value="master_registries">Master Data Tables</option>
+                    <option value="directives">Assembly Directives</option>
+                    <option value="academic_reports">Academic Data Export</option>
                   </optgroup>
-                  <optgroup label="STUDENTS & ADMISSIONS (NUR–10)" class="text-slate-900 font-bold">
-                    <option value="admissions_review">New Admissions & Entrance Tests</option>
-                    <option value="student_certificates">TC & Character Certificates</option>
-                    <option value="ptm_interventions">PTM & Weak Student Remedial Care</option>
+                  <optgroup label="STUDENTS &amp; ADMISSIONS" class="text-slate-900 font-bold">
+                    <option value="admissions_review">Admissions Review</option>
+                    <option value="student_certificates">TC &amp; Character Certs</option>
+                    <option value="ptm_interventions">PTM &amp; Remedial</option>
                   </optgroup>
-                  <optgroup label="ACADEMICS & LESSON PLANS" class="text-slate-900 font-bold">
-                    <option value="supervision">Faculty Lesson Plan Approvals</option>
-                    <option value="syllabus">Syllabus Completion Tracker (Nur-10)</option>
+                  <optgroup label="ACADEMICS &amp; CURRICULUM" class="text-slate-900 font-bold">
+                    <option value="timetable">Timetable &amp; Periods</option>
+                    <option value="supervision">Lesson Plan Approvals</option>
+                    <option value="syllabus">Syllabus Completion</option>
+                    <option value="library">Library Resource Manager</option>
                   </optgroup>
-                  <optgroup label="TIMETABLE & SUBSTITUTIONS" class="text-slate-900 font-bold">
-                    <option value="substitutions">Period Substitutions & Arrangement Duty</option>
+                  <optgroup label="TIMETABLE &amp; SUBSTITUTIONS" class="text-slate-900 font-bold">
+                    <option value="substitutions">Period Substitutions</option>
                   </optgroup>
-                  <optgroup label="EXAMINATIONS & MODERATION" class="text-slate-900 font-bold">
-                    <option value="exam_moderation">Exam Paper Moderation & Sign-Off</option>
+                  <optgroup label="EXAMINATIONS &amp; MODERATION" class="text-slate-900 font-bold">
+                    <option value="exam_moderation">Exam Paper Moderation</option>
                   </optgroup>
-                  <optgroup label="TEACHERS & HR GOVERNANCE" class="text-slate-900 font-bold">
-                    <option value="faculty_tasks">Faculty Duty & Tasks Roster</option>
-                    <option value="teacher_leaves">Teacher Leave Approvals</option>
-                    <option value="appraisals">Teacher Performance Appraisals</option>
+                  <optgroup label="TEACHERS &amp; HR GOVERNANCE" class="text-slate-900 font-bold">
+                    <option value="faculty_tasks">Faculty Duty &amp; Tasks</option>
+                    <option value="teacher_leaves">Teacher Leaves &amp; HR</option>
+                    <option value="appraisals">Faculty Appraisals</option>
                   </optgroup>
-                  <optgroup label="FEES & FINANCIAL OVERSIGHT" class="text-slate-900 font-bold">
-                    <option value="fee_oversight">Fee Concessions & Hardship Quota</option>
+                  <optgroup label="FEES &amp; FINANCIAL OVERSIGHT" class="text-slate-900 font-bold">
+                    <option value="fee_oversight">Fee &amp; Rooznama Oversight</option>
                   </optgroup>
-                  <optgroup label="DISCIPLINE & SAFEGUARDING" class="text-slate-900 font-bold">
-                    <option value="discipline">Discipline & Hearings Log</option>
-                    <option value="safeguarding">Student Safeguarding & Health Alerts</option>
+                  <optgroup label="DISCIPLINE &amp; SAFEGUARDING" class="text-slate-900 font-bold">
+                    <option value="discipline">Discipline &amp; Hearings</option>
+                    <option value="safeguarding">Safeguarding &amp; Health</option>
                   </optgroup>
-                  <optgroup label="COMMUNICATION & GRIEVANCES" class="text-slate-900 font-bold">
-                    <option value="parent_complaints">Parent Grievance Redressal</option>
+                  <optgroup label="COMMUNICATION &amp; GRIEVANCES" class="text-slate-900 font-bold">
+                    <option value="parent_complaints">Parent Complaints Log</option>
                   </optgroup>
-                  <optgroup label="FACILITIES & FLEET LOGISTICS" class="text-slate-900 font-bold">
-                    <option value="inspections">Campus Walkthrough Rounds Log</option>
-                    <option value="facilities_transport">Facilities Maintenance & School Buses</option>
+                  <optgroup label="FACILITIES &amp; TRANSPORT" class="text-slate-900 font-bold">
+                    <option value="inspections">Campus Walkthrough Log</option>
+                    <option value="facilities_transport">Facilities &amp; Transport</option>
                   </optgroup>
                 </select>
               </div>
@@ -448,93 +457,219 @@
               </button>
 
               <!-- Scroll Container -->
-              <div id="principal-quick-pill-bar" class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1.5 pt-1 select-none flex-1 scroll-smooth">
-                <button (click)="vm.setPrincipalTab('overview')" class="px-3.5 py-1.5 rounded-xl text-xs whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-black shadow-md shadow-indigo-600/30">
-                  <lucide-icon [name]="'layout-dashboard'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
+              <div id="principal-quick-pill-bar" class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5 select-none flex-1 scroll-smooth">
+                <button type="button" (click)="vm.setPrincipalTab('overview')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'overview' ? 'bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 text-white shadow-md font-black border border-indigo-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'overview' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 to-blue-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'layout-dashboard'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
                   <span>Overview</span>
                 </button>
                 @if (vm.canPrincipalUseAttendanceVerification) {
-                  <button (click)="vm.setPrincipalTab('biometric_attendance')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                    <lucide-icon [name]="'fingerprint'" class="w-3.5 h-3.5 shrink-0 text-cyan-600"></lucide-icon>
-                    <span>Biometric Gate</span>
+                  <button type="button" (click)="vm.setPrincipalTab('biometric_attendance')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                    [class]="vm.principalTab === 'biometric_attendance' ? 'bg-gradient-to-r from-cyan-600 via-indigo-600 to-purple-600 text-white shadow-md font-black border border-indigo-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                    <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                         [class]="vm.principalTab === 'biometric_attendance' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-cyan-600 via-indigo-600 to-purple-600 text-white shadow-2xs'">
+                      <lucide-icon [name]="'fingerprint'" class="w-3.5 h-3.5"></lucide-icon>
+                    </div>
+                    <span>Biometric Gate Station</span>
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                   </button>
                 }
-                <button (click)="vm.openStageWiseView('All')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'graduation-cap'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Stage-Wise (Nur-10)</span>
+                @if (vm.canPrincipalUseQrScanner) {
+                  <button type="button" (click)="vm.setPrincipalTab('qr_scanner')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                    [class]="vm.principalTab === 'qr_scanner' ? 'bg-gradient-to-r from-[#1D8EFF] via-blue-600 to-indigo-600 text-white shadow-md font-black border border-blue-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                    <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                         [class]="vm.principalTab === 'qr_scanner' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-[#1D8EFF] via-blue-600 to-slate-900 text-white shadow-2xs'">
+                      <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5"></lucide-icon>
+                    </div>
+                    <span>QR Scanner</span>
+                  </button>
+                }
+                <button type="button" (click)="vm.setPrincipalTab('live_classes')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'live_classes' ? 'bg-gradient-to-r from-rose-600 via-rose-600 to-amber-600 text-white shadow-md font-black border border-rose-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-2xs'">
+                    <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">podcasts</mat-icon>
+                  </div>
+                  <span>Live Classes &amp; Observe</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('directives')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'megaphone'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Directives</span>
+                <button type="button" (click)="vm.openStageWiseView('All')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'stage_wise' ? 'bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 text-white shadow-md font-black border border-purple-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'stage_wise' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'graduation-cap'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Stage-Wise Operations</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('supervision')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'file-check-2'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Lesson Plans</span>
+                <button type="button" (click)="vm.setPrincipalTab('master_registries')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'master_registries' ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'master_registries' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'users'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Master Data Tables</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('substitutions')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'clock'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Substitutions</span>
+                <button type="button" (click)="vm.setPrincipalTab('directives')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'directives' ? 'bg-gradient-to-r from-rose-600 to-pink-600 text-white shadow-md font-black border border-rose-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'directives' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 to-pink-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'megaphone'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Assembly Directives</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('syllabus')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'book-open-check'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Syllabus</span>
+                <button type="button" (click)="vm.setPrincipalTab('timetable')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'timetable' ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'timetable' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-2xs'">
+                    <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">calendar_month</mat-icon>
+                  </div>
+                  <span>Timetable &amp; Periods</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('admissions_review')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'user-plus'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Admissions</span>
+                <button type="button" (click)="vm.setPrincipalTab('supervision')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'supervision' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md font-black border border-indigo-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'supervision' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'file-check-2'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Lesson Plan Approvals</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('exam_moderation')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'trophy'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Exam Moderation</span>
+                <button type="button" (click)="vm.setPrincipalTab('substitutions')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'substitutions' ? 'bg-gradient-to-r from-emerald-600 via-emerald-600 to-teal-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'substitutions' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-2xs'">
+                    <lucide-icon [name]="'clock'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Period Substitutions</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('faculty_tasks')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'users-2'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Faculty Duty</span>
+                <button type="button" (click)="vm.setPrincipalTab('syllabus')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'syllabus' ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'syllabus' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'book-open-check'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Syllabus Completion</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('teacher_leaves')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'user-check'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Teacher Leaves</span>
+                <button type="button" (click)="vm.setPrincipalTab('library')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'library' ? 'bg-gradient-to-r from-purple-600 via-purple-600 to-indigo-600 text-white shadow-md font-black border border-purple-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'library' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-500 via-purple-600 to-indigo-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'book-open'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Library Resource Manager</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('appraisals')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'award'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Appraisals</span>
+                <button type="button" (click)="vm.setPrincipalTab('admissions_review')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'admissions_review' ? 'bg-gradient-to-r from-sky-600 via-sky-600 to-blue-600 text-white shadow-md font-black border border-sky-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'admissions_review' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'user-plus'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Admissions Review</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('fee_oversight')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'wallet'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Fee Concessions</span>
+                <button type="button" (click)="vm.setPrincipalTab('exam_moderation')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'exam_moderation' ? 'bg-gradient-to-r from-amber-600 via-amber-600 to-yellow-600 text-white shadow-md font-black border border-amber-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'exam_moderation' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'trophy'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Exam Paper Moderation</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('discipline')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'shield-alert'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Discipline</span>
+                <button type="button" (click)="vm.setPrincipalTab('faculty_tasks')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'faculty_tasks' ? 'bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white shadow-md font-black border border-indigo-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'faculty_tasks' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-blue-600 via-indigo-600 to-purple-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'users-2'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Faculty Duty &amp; Tasks</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('safeguarding')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'shield-check'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Safeguarding</span>
+                <button type="button" (click)="vm.setPrincipalTab('teacher_leaves')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'teacher_leaves' ? 'bg-gradient-to-r from-teal-600 via-teal-600 to-emerald-600 text-white shadow-md font-black border border-teal-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'teacher_leaves' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-teal-500 via-teal-600 to-emerald-500 text-white shadow-2xs'">
+                    <lucide-icon [name]="'user-check'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Teacher Leaves &amp; HR</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('parent_complaints')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'message-square-warning'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Complaints</span>
+                <button type="button" (click)="vm.setPrincipalTab('appraisals')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'appraisals' ? 'bg-gradient-to-r from-cyan-600 via-cyan-600 to-blue-600 text-white shadow-md font-black border border-cyan-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'appraisals' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-cyan-500 via-cyan-600 to-blue-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'award'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Faculty Appraisals</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('student_certificates')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>TC & Certificates</span>
+                <button type="button" (click)="vm.setPrincipalTab('fee_oversight')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'fee_oversight' ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'fee_oversight' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-emerald-700 text-white shadow-2xs'">
+                    <lucide-icon [name]="'wallet'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Fee &amp; Rooznama Oversight</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('ptm_interventions')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'heart'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>PTM & Remedial</span>
+                <button type="button" (click)="vm.setPrincipalTab('discipline')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'discipline' ? 'bg-gradient-to-r from-orange-600 via-orange-600 to-red-600 text-white shadow-md font-black border border-orange-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'discipline' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-orange-500 via-orange-600 to-red-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'shield-alert'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Discipline &amp; Hearings</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('inspections')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'clipboard-check'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Walkthroughs</span>
+                <button type="button" (click)="vm.setPrincipalTab('safeguarding')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'safeguarding' ? 'bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 text-white shadow-md font-black border border-rose-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'safeguarding' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-red-600 to-rose-700 text-white shadow-2xs'">
+                    <lucide-icon [name]="'shield-check'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Safeguarding &amp; Health</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('facilities_transport')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'truck'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Fleet & Facilities</span>
+                <button type="button" (click)="vm.setPrincipalTab('parent_complaints')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'parent_complaints' ? 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 text-white shadow-md font-black border border-amber-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'parent_complaints' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-orange-600 to-amber-700 text-white shadow-2xs'">
+                    <lucide-icon [name]="'message-square-warning'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Parent Complaints Log</span>
                 </button>
-                <button (click)="vm.setPrincipalTab('academic_reports')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all active:scale-95 flex items-center gap-1.5 bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs">
-                  <lucide-icon [name]="'download'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-                  <span>Audit Export</span>
+                <button type="button" (click)="vm.setPrincipalTab('student_certificates')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'student_certificates' ? 'bg-gradient-to-r from-rose-600 via-pink-600 to-purple-600 text-white shadow-md font-black border border-rose-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'student_certificates' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-pink-600 to-purple-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>TC &amp; Character Certs</span>
+                </button>
+                <button type="button" (click)="vm.setPrincipalTab('ptm_interventions')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'ptm_interventions' ? 'bg-gradient-to-r from-purple-600 via-purple-600 to-pink-600 text-white shadow-md font-black border border-purple-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'ptm_interventions' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-purple-600 to-pink-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'heart'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>PTM &amp; Remedial</span>
+                </button>
+                <button type="button" (click)="vm.setPrincipalTab('inspections')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'inspections' ? 'bg-gradient-to-r from-purple-600 via-purple-600 to-violet-600 text-white shadow-md font-black border border-purple-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'inspections' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-purple-600 to-violet-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'clipboard-check'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Campus Walkthrough Log</span>
+                </button>
+                <button type="button" (click)="vm.setPrincipalTab('facilities_transport')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'facilities_transport' ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'facilities_transport' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-teal-600 to-cyan-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'truck'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Facilities &amp; Transport</span>
+                </button>
+                <button type="button" (click)="vm.setPrincipalTab('academic_reports')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.principalTab === 'academic_reports' ? 'bg-gradient-to-r from-blue-600 via-blue-600 to-indigo-600 text-white shadow-md font-black border border-blue-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.principalTab === 'academic_reports' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-blue-600 via-blue-600 to-indigo-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'download'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Academic Data Export</span>
                 </button>
               </div>
 

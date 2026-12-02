@@ -1526,573 +1526,1352 @@
     </div>
   }
 
-  <!-- 6. PRINTABLE HIGH-FIDELITY 3-COPY BANK FEE VOUCHER MODAL -->
+  <!-- 6. PRINTABLE HIGH-FIDELITY 3-COPY BANK FEE VOUCHER MODAL (MATCHES STATEMENT & PRINT STUDIO DESIGN) -->
   @if (vm.isFeeChallanVoucherOpen && vm.voucherStudent) {
-    <div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
-      <div class="apple-card rounded-3xl max-w-5xl w-full p-6 space-y-6 printable-voucher max-h-[92vh] overflow-y-auto custom-scrollbar bg-white">
-        
-        <!-- Voucher Header & Actions -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300">Official Bank Challan</span>
-              <span class="text-xs font-mono font-extrabold text-slate-500">Challan #: CH-2026-{{ vm.voucherStudent?.rollNo || '1030' }}</span>
+    <div
+      class="fixed inset-0 z-[10060] flex items-center justify-center bg-slate-950/60 p-3 sm:p-5 backdrop-blur-md animate-fade-in"
+      (click)="vm.closeFeeChallanVoucher()"
+    >
+      <div
+        class="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-[28px] border border-white/80 bg-white shadow-[0_30px_70px_-15px_rgba(15,23,42,0.28)] animate-scale-up printable-voucher"
+        (click)="$event.stopPropagation()"
+      >
+        <!-- Single Scroll Viewport: Header + Tabs + Banners + Paper Preview scroll cleanly together -->
+        <div class="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+
+          <!-- Frosted Emerald-Glass Header (1:1 Parity with Campus Statement & Print Modal) -->
+          <div class="relative border-b border-slate-200/80 bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 px-5 py-4 sm:px-6 sm:py-5">
+            <div class="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-emerald-200/35 blur-2xl"></div>
+
+            <div class="relative z-10 flex items-start justify-between gap-3">
+              <div class="flex min-w-0 items-center gap-3.5 sm:gap-4">
+                <div class="relative shrink-0">
+                  @if (vm.safeVoucherLogoUrl && vm.printBranding.showLogoCrest !== false) {
+                    <div
+                      class="flex h-12 w-12 items-center justify-center border border-slate-200/80 bg-white p-1.5 shadow-md sm:h-14 sm:w-14 overflow-hidden"
+                      [class]="vm.printBranding.logoShape === 'circle' ? 'rounded-full' : 'rounded-2xl'"
+                    >
+                      <img
+                        [src]="vm.safeVoucherLogoUrl"
+                        alt="Campus logo"
+                        referrerpolicy="no-referrer"
+                        class="h-full w-full object-contain"
+                        [class.rounded-full]="vm.printBranding.logoShape === 'circle'"
+                      />
+                    </div>
+                  } @else {
+                    <div
+                      class="flex h-12 w-12 items-center justify-center border border-white/40 bg-gradient-to-br from-emerald-600 via-teal-600 to-slate-800 text-base font-black uppercase text-white shadow-md shadow-emerald-600/20 sm:h-14 sm:w-14 sm:text-lg"
+                      [class]="vm.printBranding.logoShape === 'circle' ? 'rounded-full' : 'rounded-2xl'"
+                    >
+                      {{ vm.printBranding.monogramInitials || 'SPA' }}
+                    </div>
+                  }
+                  <span class="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-emerald-500 shadow-xs">
+                    <span class="h-1.5 w-1.5 rounded-full bg-white"></span>
+                  </span>
+                </div>
+
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span
+                      class="inline-flex items-center rounded-lg border px-2 py-0.5 text-[10px] font-black uppercase tracking-wider"
+                      [class]="vm.voucherClearanceState.isPaid
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : (vm.voucherClearanceState.hasPendingSlip
+                          ? 'border-amber-200 bg-amber-50 text-amber-700'
+                          : (vm.voucherStudent?.feeStatus === 'Overdue' ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'))"
+                    >
+                      {{ vm.voucherClearanceState.isPaid ? 'PAID VERIFIED' : (vm.voucherClearanceState.hasPendingSlip ? 'SLIP UNDER REVIEW' : (vm.voucherStudent?.feeStatus || 'OFFICIAL CHALLAN')) }}
+                    </span>
+                    <span class="inline-flex items-center rounded-lg border border-slate-200/80 bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 truncate max-w-[190px]">
+                      {{ vm.printBranding.schoolName || vm.schoolName || 'SoftCode School ERP' }}
+                    </span>
+                    <span class="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-slate-500">
+                      {{ vm.voucherBarcodeValue }}
+                    </span>
+                  </div>
+
+                  <h2 class="mt-1 truncate text-lg font-black tracking-tight text-slate-900 sm:text-xl">
+                    {{ vm.regionTerms.voucherLabel || '3-Copy Bank Challan' }}
+                  </h2>
+
+                  <p class="mt-0.5 truncate text-xs font-semibold text-slate-500 sm:text-sm">
+                    {{ vm.voucherStudent?.name || 'Student' }} ({{ vm.voucherStudent?.grade || 'Campus' }} · Roll #{{ vm.voucherStudent?.rollNo || '1001' }}) ·
+                    {{ vm.primaryVoucherBankGateway?.bankName || (vm.regionProfile.isPakistan() ? 'Meezan Bank Limited' : vm.regionTerms.bankRailHint) }}
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                @if (vm.canManagePrintStudio) {
+                  <button
+                    type="button"
+                    (click)="vm.toggleVoucherCustomizer()"
+                    title="Customize challan layout and school logo"
+                    class="hidden sm:inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                    [class]="vm.isVoucherCustomizerOpen
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'border-slate-200/80 bg-white/90 text-slate-700 hover:bg-slate-100 hover:text-slate-900'"
+                  >
+                    <mat-icon class="!text-[15px] !w-[15px] !h-[15px]" [class]="vm.isVoucherCustomizerOpen ? 'text-emerald-400' : 'text-emerald-600'">tune</mat-icon>
+                    <span>Customize &amp; Logo</span>
+                  </button>
+                }
+                <button
+                  type="button"
+                  (click)="vm.closeFeeChallanVoucher()"
+                  title="Close"
+                  aria-label="Close modal"
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white/90 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+                >
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">close</mat-icon>
+                </button>
+              </div>
             </div>
-            <h3 class="font-black text-slate-900 text-lg mt-1">{{ vm.regionTerms.voucherLabel }}</h3>
-            <p class="text-xs text-slate-500">{{ vm.primaryVoucherBankGateway?.bankName || (vm.regionProfile.isPakistan() ? 'Meezan Bank Ltd / HBL' : vm.regionTerms.bankRailHint) }} Authorized Instrument</p>
-          </div>
-          <div class="flex items-center gap-2 flex-wrap">
-            @if (vm.canManagePrintStudio) {
+
+            <!-- iOS Segmented Tab Bar (5 Unified Print & Share Modes) -->
+            <div class="relative z-10 mt-4 inline-flex w-full sm:w-auto max-w-full items-center gap-1 rounded-2xl bg-slate-200/60 p-1 overflow-x-auto custom-scrollbar">
               <button
                 type="button"
-                (click)="vm.toggleVoucherCustomizer()"
-                class="px-3.5 py-2 rounded-xl border font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-xs transition-all active:scale-95"
-                [class]="vm.isVoucherCustomizerOpen
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50'">
-                <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">tune</mat-icon>
-                <span>Customize &amp; Logo</span>
+                (click)="vm.setVoucherFormatMode('a4')"
+                class="rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                [class]="vm.voucherFormatMode === 'a4' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+              >
+                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">description</mat-icon>
+                <span>A4 3-Copy Challan</span>
               </button>
-            }
-            <button type="button" (click)="vm.printThermalReceiptForStudentChallan(vm.voucherStudent)" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-md transition-all active:scale-95">
-              <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-emerald-400">receipt_long</mat-icon>
-              <span>80mm Thermal Slip</span>
-            </button>
-            <button type="button" (click)="vm.printBrandedA4ChallanForVoucher(vm.voucherStudent)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-md transition-all active:scale-95">
-              <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">picture_as_pdf</mat-icon>
-              <span>Branded A4 3-Copy PDF</span>
-            </button>
-            <button (click)="vm.printVoucher()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-md transition-all active:scale-95">
-              <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">print</mat-icon>
-              <span>Print Official 3-Copy Voucher</span>
-            </button>
-            <button (click)="vm.closeFeeChallanVoucher()" class="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 transition-colors cursor-pointer">
-              <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">close</mat-icon>
-            </button>
-          </div>
-        </div>
-
-        <!-- OWNER-ONLY CHALLAN CUSTOMIZATION & LOGO STUDIO DRAWER -->
-        @if (vm.canManagePrintStudio && vm.isVoucherCustomizerOpen) {
-          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5 space-y-4 text-xs">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
-              <div>
-                <h4 class="font-black text-slate-900 text-sm">Owner Challan Designer — Logo Upload, Corner Position &amp; Reset</h4>
-                <p class="text-[11px] text-slate-500">Top-right dummy crest is active by default. Upload your school logo, customize fields or section order, or reset cleanly.</p>
-              </div>
-              <div class="flex items-center gap-2 shrink-0 flex-wrap">
-                <button
-                  type="button"
-                  (click)="vm.resetVoucherToDefault()"
-                  class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 font-bold text-xs cursor-pointer inline-flex items-center gap-1">
-                  <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">restart_alt</mat-icon>
-                  <span>Reset to Default</span>
-                </button>
-                <button
-                  type="button"
-                  (click)="vm.saveVoucherCustomization()"
-                  class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs cursor-pointer inline-flex items-center gap-1.5 shadow-xs">
-                  <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">save</mat-icon>
-                  <span>Save &amp; Apply Changes</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                (click)="vm.setVoucherFormatMode('80mm')"
+                class="rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                [class]="vm.voucherFormatMode === '80mm' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+              >
+                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">receipt</mat-icon>
+                <span>80mm Rasheed</span>
+              </button>
+              <button
+                type="button"
+                (click)="vm.setVoucherFormatMode('58mm')"
+                class="rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                [class]="vm.voucherFormatMode === '58mm' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+              >
+                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">receipt_long</mat-icon>
+                <span>58mm Roll</span>
+              </button>
+              <button
+                type="button"
+                (click)="vm.setVoucherFormatMode('card')"
+                class="rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                [class]="vm.voucherFormatMode === 'card' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+              >
+                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">qr_code_2</mat-icon>
+                <span>QR Card</span>
+              </button>
+              <button
+                type="button"
+                (click)="vm.setVoucherFormatMode('whatsapp')"
+                class="rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                [class]="vm.voucherFormatMode === 'whatsapp' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+              >
+                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">chat</mat-icon>
+                <span>WhatsApp</span>
+              </button>
             </div>
+          </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              <!-- Column 1: School Logo Upload & Corner Position (5 cols) -->
-              <div class="lg:col-span-5 space-y-3 bg-white border border-slate-200 rounded-xl p-3.5">
-                <div class="flex items-center justify-between">
-                  <span class="font-black text-slate-900">1. School Logo &amp; Corner Placement</span>
-                  @if (vm.safeVoucherLogoUrl) {
+          <!-- Inline Action Feedback Banner (Includes Save Print File fallback for Mobile WebView) -->
+          @if (vm.voucherActionFeedback; as fb) {
+            <div
+              class="border-b px-5 py-2.5 text-xs font-bold transition-all"
+              [class]="fb.tone === 'warn'
+                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                : (fb.tone === 'info' ? 'bg-sky-50 border-sky-200 text-sky-800' : 'bg-emerald-50 border-emerald-200 text-emerald-700')"
+            >
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2 min-w-0">
+                  <mat-icon class="!text-[16px] !w-4 !h-4 shrink-0">
+                    {{ fb.tone === 'warn' ? 'warning' : (fb.tone === 'info' ? 'info' : 'check_circle') }}
+                  </mat-icon>
+                  <span class="truncate">{{ fb.message }}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  @if (fb.offerHtmlDownload) {
                     <button
                       type="button"
-                      (click)="vm.removeVoucherLogo()"
-                      class="text-[11px] font-bold text-rose-600 hover:text-rose-700 cursor-pointer inline-flex items-center gap-1">
-                      <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">delete</mat-icon>
-                      <span>Use Dummy Crest</span>
+                      (click)="vm.downloadVoucherHtmlFallback()"
+                      class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <mat-icon class="!text-[13px] !w-3.5 !h-3.5">download</mat-icon>
+                      <span>Save Print File</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="vm.downloadVoucherPdf()"
+                      class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <mat-icon class="!text-[13px] !w-3.5 !h-3.5">picture_as_pdf</mat-icon>
+                      <span>PDF</span>
                     </button>
                   }
-                </div>
-
-                <div
-                  (dragover)="vm.onVoucherLogoDragOver($event)"
-                  (dragleave)="vm.onVoucherLogoDragLeave($event)"
-                  (drop)="vm.onVoucherLogoDrop($event)"
-                  class="border-2 border-dashed rounded-xl p-3 transition-colors"
-                  [class]="vm.voucherLogoDragOver ? 'border-indigo-500 bg-indigo-50' : 'border-slate-300 bg-slate-50/70'">
-                  <div class="flex items-center justify-between gap-2.5 flex-wrap">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                      @if (vm.safeVoucherLogoUrl) {
-                        <img
-                          [src]="vm.safeVoucherLogoUrl"
-                          alt="School logo"
-                          referrerpolicy="no-referrer"
-                          class="w-10 h-10 object-contain border border-slate-200 bg-white p-0.5 shrink-0 overflow-hidden"
-                          [class.rounded-full]="vm.printBranding.logoShape === 'circle'"
-                          [class.rounded-lg]="vm.printBranding.logoShape !== 'circle'" />
-                      } @else {
-                        <div
-                          class="w-10 h-10 border border-slate-300 bg-white text-slate-900 font-black text-xs flex items-center justify-center shrink-0"
-                          [class.rounded-full]="vm.printBranding.logoShape === 'circle'"
-                          [class.rounded-lg]="vm.printBranding.logoShape !== 'circle'">
-                          {{ vm.printBranding.monogramInitials || 'SPA' }}
-                        </div>
-                      }
-                      <div class="min-w-0">
-                        <div class="font-bold text-slate-900 truncate">{{ vm.safeVoucherLogoUrl ? 'Custom Logo Active' : 'Dummy Logo Active' }}</div>
-                        <div class="text-[10px] text-slate-500">PNG / JPG / WebP / SVG</div>
-                      </div>
-                    </div>
-                    <label class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] cursor-pointer inline-flex items-center gap-1 shrink-0">
-                      <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">upload_file</mat-icon>
-                      <span>{{ vm.isProcessingVoucherLogo ? 'Uploading...' : (vm.safeVoucherLogoUrl ? 'Change Logo' : 'Upload Logo') }}</span>
-                      <input type="file" accept="image/*" (change)="vm.onVoucherLogoFileSelected($event)" class="hidden" />
-                    </label>
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2.5 text-[11px]">
-                  <div>
-                    <span class="block font-bold text-slate-600 mb-1">Logo Corner</span>
-                    <div class="grid grid-cols-3 gap-1">
-                      <button
-                        type="button"
-                        (click)="vm.setVoucherChallanLogoCorner('top-right')"
-                        class="py-1.5 rounded-lg border font-bold cursor-pointer"
-                        [class]="(vm.printBranding.challanLogoCorner || 'top-right') === 'top-right' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
-                        Right
-                      </button>
-                      <button
-                        type="button"
-                        (click)="vm.setVoucherChallanLogoCorner('top-left')"
-                        class="py-1.5 rounded-lg border font-bold cursor-pointer"
-                        [class]="vm.printBranding.challanLogoCorner === 'top-left' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
-                        Left
-                      </button>
-                      <button
-                        type="button"
-                        (click)="vm.setVoucherChallanLogoCorner('top-center')"
-                        class="py-1.5 rounded-lg border font-bold cursor-pointer"
-                        [class]="vm.printBranding.challanLogoCorner === 'top-center' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
-                        Center
-                      </button>
-                    </div>
-                  </div>
-                  <div>
-                    <label class="block font-bold text-slate-600 mb-1">Dummy Crest Text</label>
-                    <input
-                      type="text"
-                      maxlength="4"
-                      [value]="vm.printBranding.monogramInitials || 'SPA'"
-                      (input)="vm.updateVoucherBrandingText('monogramInitials', $any($event.target).value)"
-                      class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 font-mono font-black uppercase text-slate-900" />
-                  </div>
-                </div>
-
-                <div class="flex items-center justify-between gap-3 text-[11px] pt-1">
-                  <label class="inline-flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer shrink-0">
-                    <input
-                      type="checkbox"
-                      [checked]="vm.printBranding.showLogoCrest"
-                      (change)="vm.updateVoucherBrandingBool('showLogoCrest', $any($event.target).checked)"
-                      class="accent-slate-900" />
-                    <span>Show Corner Logo</span>
-                  </label>
-                  <div class="flex items-center gap-2 flex-1">
-                    <span class="font-bold text-slate-600 shrink-0">{{ vm.printBranding.logoSizePx || 44 }}px</span>
-                    <input
-                      type="range"
-                      min="28"
-                      max="76"
-                      step="2"
-                      [value]="vm.printBranding.logoSizePx || 44"
-                      (input)="vm.updateVoucherBrandingNumber('logoSizePx', $any($event.target).value)"
-                      class="flex-1 accent-slate-900 cursor-pointer" />
-                  </div>
+                  <button
+                    type="button"
+                    (click)="vm.clearVoucherActionFeedback()"
+                    class="opacity-60 hover:opacity-100 shrink-0 cursor-pointer"
+                    aria-label="Dismiss notice"
+                  >
+                    <mat-icon class="!text-[15px] !w-4 !h-4">close</mat-icon>
+                  </button>
                 </div>
               </div>
-
-              <!-- Column 2: Custom Challan Text Fields (4 cols) -->
-              <div class="lg:col-span-4 space-y-2.5 bg-white border border-slate-200 rounded-xl p-3.5 text-[11px]">
-                <span class="block font-black text-slate-900 text-xs">2. Customize Challan Labels</span>
-                <div class="grid grid-cols-2 gap-2">
-                  <div>
-                    <label class="block font-bold text-slate-600 mb-0.5">Ref Badge</label>
-                    <input
-                      type="text"
-                      [value]="vm.printBranding.challanRefLabel || 'REF: 2026-OCT'"
-                      (input)="vm.updateVoucherBrandingText('challanRefLabel', $any($event.target).value)"
-                      class="w-full px-2 py-1 rounded-lg border border-slate-200 font-mono font-bold text-slate-900" />
-                  </div>
-                  <div>
-                    <label class="block font-bold text-slate-600 mb-0.5">Due Date Label</label>
-                    <input
-                      type="text"
-                      [value]="vm.printBranding.challanDueDateLabel || '10th Oct 2026'"
-                      (input)="vm.updateVoucherBrandingText('challanDueDateLabel', $any($event.target).value)"
-                      class="w-full px-2 py-1 rounded-lg border border-slate-200 font-bold text-slate-900" />
-                  </div>
-                  <div>
-                    <label class="block font-bold text-slate-600 mb-0.5">Tuition Row</label>
-                    <input
-                      type="text"
-                      [value]="vm.printBranding.challanTuitionLabel || 'Monthly Tuition Fee'"
-                      (input)="vm.updateVoucherBrandingText('challanTuitionLabel', $any($event.target).value)"
-                      class="w-full px-2 py-1 rounded-lg border border-slate-200 text-slate-900" />
-                  </div>
-                  <div>
-                    <label class="block font-bold text-slate-600 mb-0.5">Lab Fund Row</label>
-                    <input
-                      type="text"
-                      [value]="vm.printBranding.challanLabLabel || 'Science & IT Lab Fund'"
-                      (input)="vm.updateVoucherBrandingText('challanLabLabel', $any($event.target).value)"
-                      class="w-full px-2 py-1 rounded-lg border border-slate-200 text-slate-900" />
-                  </div>
-                  <div>
-                    <label class="block font-bold text-slate-600 mb-0.5">Exam Fee Row</label>
-                    <input
-                      type="text"
-                      [value]="vm.printBranding.challanExamLabel || 'Exam & Transcripts Fee'"
-                      (input)="vm.updateVoucherBrandingText('challanExamLabel', $any($event.target).value)"
-                      class="w-full px-2 py-1 rounded-lg border border-slate-200 text-slate-900" />
-                  </div>
-                  <div>
-                    <label class="block font-bold text-slate-600 mb-0.5">Activity Fund Row</label>
-                    <input
-                      type="text"
-                      [value]="vm.printBranding.challanActivityLabel || 'Sports & Activity Fund'"
-                      (input)="vm.updateVoucherBrandingText('challanActivityLabel', $any($event.target).value)"
-                      class="w-full px-2 py-1 rounded-lg border border-slate-200 text-slate-900" />
-                  </div>
-                  <div>
-                    <label class="block font-bold text-slate-600 mb-0.5">Left Signatory</label>
-                    <input
-                      type="text"
-                      [value]="vm.printBranding.challanLeftSignLabel || 'Parent / Depositor Sign'"
-                      (input)="vm.updateVoucherBrandingText('challanLeftSignLabel', $any($event.target).value)"
-                      class="w-full px-2 py-1 rounded-lg border border-slate-200 text-slate-900" />
-                  </div>
-                  <div>
-                    <label class="block font-bold text-slate-600 mb-0.5">Right Signatory</label>
-                    <input
-                      type="text"
-                      [value]="vm.printBranding.challanRightSignLabel || 'Bank Teller Stamp & Sign'"
-                      (input)="vm.updateVoucherBrandingText('challanRightSignLabel', $any($event.target).value)"
-                      class="w-full px-2 py-1 rounded-lg border border-slate-200 text-slate-900" />
-                  </div>
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-0.5">Challan Authorization Note</label>
-                  <input
-                    type="text"
-                    [value]="vm.printBranding.footerNote || vm.schoolGatewaySettings.receiptFooterNote"
-                    (input)="vm.updateVoucherBrandingText('footerNote', $any($event.target).value)"
-                    class="w-full px-2 py-1 rounded-lg border border-slate-200 text-slate-900" />
-                </div>
-              </div>
-
-              <!-- Column 3: Section Order & Show/Hide (3 cols) -->
-              <div class="lg:col-span-3 space-y-2 bg-white border border-slate-200 rounded-xl p-3.5 text-[11px]">
-                <span class="block font-black text-slate-900 text-xs">3. Blocks Order (Drag / ↑ ↓)</span>
-                <div class="space-y-1">
-                  @for (secKey of vm.voucherSectionOrder; track secKey; let idx = $index) {
-                    <div
-                      draggable="true"
-                      (dragstart)="vm.onVoucherSectionDragStart($event, secKey)"
-                      (dragover)="vm.onVoucherSectionDragOver($event, secKey)"
-                      (drop)="vm.onVoucherSectionDrop($event, secKey)"
-                      (dragend)="vm.onVoucherSectionDragEnd()"
-                      class="flex items-center justify-between gap-1 px-2 py-1 rounded-lg border bg-slate-50 cursor-grab active:cursor-grabbing"
-                      [class]="vm.dragOverVoucherSectionKey === secKey
-                        ? 'border-indigo-500 bg-indigo-50'
-                        : (vm.isVoucherSectionHidden(secKey) ? 'border-slate-200 opacity-50' : 'border-slate-200')">
-                      <span class="font-bold text-slate-800 truncate text-[10.5px]">{{ vm.getVoucherSectionMeta(secKey).label }}</span>
-                      <div class="flex items-center gap-0.5 shrink-0">
-                        <button
-                          type="button"
-                          (click)="vm.moveVoucherSection(secKey, -1)"
-                          [disabled]="!vm.canMoveVoucherSection(idx, -1)"
-                          class="w-6 h-6 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center cursor-pointer">
-                          <mat-icon class="!text-[13px] !w-[13px] !h-[13px]">arrow_upward</mat-icon>
-                        </button>
-                        <button
-                          type="button"
-                          (click)="vm.moveVoucherSection(secKey, 1)"
-                          [disabled]="!vm.canMoveVoucherSection(idx, 1)"
-                          class="w-6 h-6 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center cursor-pointer">
-                          <mat-icon class="!text-[13px] !w-[13px] !h-[13px]">arrow_downward</mat-icon>
-                        </button>
-                        @if (!vm.getVoucherSectionMeta(secKey).locked) {
-                          <button
-                            type="button"
-                            (click)="vm.toggleVoucherSectionVisibility(secKey)"
-                            class="w-6 h-6 rounded border border-slate-200 bg-white hover:bg-slate-100 flex items-center justify-center cursor-pointer">
-                            <mat-icon class="!text-[13px] !w-[13px] !h-[13px]">{{ vm.isVoucherSectionHidden(secKey) ? 'visibility_off' : 'visibility' }}</mat-icon>
-                          </button>
-                        }
-                      </div>
-                    </div>
-                  }
-                </div>
-                <div class="flex items-center gap-3 pt-1 text-[10.5px] font-bold text-slate-700">
-                  <label class="inline-flex items-center gap-1 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      [checked]="vm.printBranding.showBarcodeVerification"
-                      (change)="vm.updateVoucherBrandingBool('showBarcodeVerification', $any($event.target).checked)"
-                      class="accent-slate-900" />
-                    <span>Barcode</span>
-                  </label>
-                  <label class="inline-flex items-center gap-1 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      [checked]="vm.printBranding.showQrVerification"
-                      (change)="vm.updateVoucherBrandingBool('showQrVerification', $any($event.target).checked)"
-                      class="accent-slate-900" />
-                    <span>2D QR</span>
-                  </label>
-                </div>
-              </div>
-            </div>
-          </div>
-        }
-
-        <!-- 3-Column Voucher Layout (Student Copy | School Copy | Bank Copy) -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 text-xs font-sans">
-          
-          <!-- Copy Loop for Student, School, Bank -->
-          @for (copyType of ['Student Copy', 'School Copy', 'Bank Branch Copy']; track copyType) {
-            <div class="p-5 rounded-2xl bg-white flex flex-col justify-between text-slate-900 space-y-4 scs-tile-3d border border-slate-200/90">
-              @for (secKey of vm.voucherSectionOrder; track secKey) {
-                @if (!vm.isVoucherSectionHidden(secKey)) {
-                  @switch (secKey) {
-                    @case ('header') {
-                      <!-- Copy Badge, Ref & School Logo (Default Top-Right Corner) -->
-                      @if (printBranding.challanLogoCorner === 'top-center') {
-                        <div class="space-y-2 pb-1">
-                          <div class="flex flex-col items-center gap-1 text-center">
-                            @if (safeVoucherLogoUrl) {
-                              <img
-                                [src]="safeVoucherLogoUrl"
-                                alt="School logo"
-                                referrerpolicy="no-referrer"
-                                [style.width.px]="(printBranding.logoSizePx || 44) * 0.85"
-                                [style.height.px]="(printBranding.logoSizePx || 44) * 0.85"
-                                class="object-contain border border-slate-200 bg-white p-0.5 shrink-0 overflow-hidden"
-                                [class.rounded-full]="printBranding.logoShape === 'circle'"
-                                [class.rounded-lg]="printBranding.logoShape !== 'circle'" />
-                            } @else if (printBranding.showLogoCrest) {
-                              <div
-                                class="w-9 h-9 border border-slate-300 bg-slate-50 text-slate-900 font-black text-[10.5px] flex items-center justify-center shrink-0 tracking-wider shadow-2xs"
-                                [class.rounded-full]="printBranding.logoShape === 'circle'"
-                                [class.rounded-xl]="printBranding.logoShape !== 'circle'">
-                                {{ printBranding.monogramInitials || 'SPA' }}
-                              </div>
-                            }
-                          </div>
-                          <div class="flex items-center justify-between gap-2">
-                            <span class="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-gradient-to-r from-emerald-600 to-teal-600 text-white tracking-wide">
-                              {{ copyType }}
-                            </span>
-                            <span class="text-[10px] font-mono text-slate-500 font-extrabold uppercase tracking-tight">
-                              {{ printBranding.challanRefLabel || 'REF: 2026-OCT' }}
-                            </span>
-                          </div>
-                        </div>
-                      } @else if (printBranding.challanLogoCorner === 'top-left') {
-                        <div class="flex items-start justify-between gap-2">
-                          <div class="flex items-center gap-2 min-w-0">
-                            @if (safeVoucherLogoUrl) {
-                              <img
-                                [src]="safeVoucherLogoUrl"
-                                alt="School logo"
-                                referrerpolicy="no-referrer"
-                                [style.width.px]="(printBranding.logoSizePx || 44) * 0.78"
-                                [style.height.px]="(printBranding.logoSizePx || 44) * 0.78"
-                                class="object-contain border border-slate-200 bg-white p-0.5 shrink-0 overflow-hidden"
-                                [class.rounded-full]="printBranding.logoShape === 'circle'"
-                                [class.rounded-lg]="printBranding.logoShape !== 'circle'" />
-                            } @else if (printBranding.showLogoCrest) {
-                              <div
-                                class="w-8 h-8 border border-slate-300 bg-slate-50 text-slate-900 font-black text-[10px] flex items-center justify-center shrink-0 tracking-wider"
-                                [class.rounded-full]="printBranding.logoShape === 'circle'"
-                                [class.rounded-lg]="printBranding.logoShape !== 'circle'">
-                                {{ printBranding.monogramInitials || 'SPA' }}
-                              </div>
-                            }
-                            <span class="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-gradient-to-r from-emerald-600 to-teal-600 text-white tracking-wide shrink-0">
-                              {{ copyType }}
-                            </span>
-                          </div>
-                          <span class="text-[10px] font-mono text-slate-500 font-extrabold uppercase tracking-tight shrink-0 pt-1">
-                            {{ printBranding.challanRefLabel || 'REF: 2026-OCT' }}
-                          </span>
-                        </div>
-                      } @else {
-                        <!-- Default Clean Layout + Top-Right Corner School Logo / Dummy Crest -->
-                        <div class="flex items-start justify-between gap-2">
-                          <span class="text-[10px] font-black uppercase px-2.5 py-1 rounded-md bg-gradient-to-r from-emerald-600 to-teal-600 text-white tracking-wide shrink-0">
-                            {{ copyType }}
-                          </span>
-                          <div class="flex items-center gap-2 shrink-0">
-                            <span class="text-[10px] font-mono text-slate-500 font-extrabold uppercase tracking-tight">
-                              {{ printBranding.challanRefLabel || 'REF: 2026-OCT' }}
-                            </span>
-                            @if (safeVoucherLogoUrl) {
-                              <img
-                                [src]="safeVoucherLogoUrl"
-                                alt="School logo"
-                                referrerpolicy="no-referrer"
-                                [style.width.px]="(printBranding.logoSizePx || 44) * 0.78"
-                                [style.height.px]="(printBranding.logoSizePx || 44) * 0.78"
-                                class="object-contain border border-slate-200 bg-white p-0.5 shrink-0 shadow-2xs overflow-hidden"
-                                [class.rounded-full]="printBranding.logoShape === 'circle'"
-                                [class.rounded-lg]="printBranding.logoShape !== 'circle'" />
-                            } @else if (printBranding.showLogoCrest) {
-                              <div
-                                title="Dummy School Logo — Customize in Owner Designer"
-                                class="w-8 h-8 border border-slate-300 bg-slate-50 text-slate-900 font-black text-[10px] flex items-center justify-center shrink-0 tracking-wider shadow-2xs"
-                                [class.rounded-full]="printBranding.logoShape === 'circle'"
-                                [class.rounded-lg]="printBranding.logoShape !== 'circle'">
-                                {{ printBranding.monogramInitials || 'SPA' }}
-                              </div>
-                            }
-                          </div>
-                        </div>
-                      }
-                    }
-
-                    @case ('meta') {
-                      <!-- Bank Details (Dynamic Owner Gateway Config) -->
-                      <div class="space-y-1">
-                        <div class="flex items-center justify-between gap-2">
-                          <span class="font-black text-slate-950 text-xs tracking-tight uppercase truncate">{{ primaryVoucherBankGateway?.bankName || 'MEEZAN BANK LTD / HBL' }}</span>
-                          <span class="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md shrink-0">Code: {{ primaryVoucherBankGateway?.branchCode || '0102' }}</span>
-                        </div>
-                        <p class="text-[11px] font-bold text-slate-700 truncate">A/C Title: <span class="font-black text-slate-950">{{ primaryVoucherBankGateway?.accountTitle || printBranding.schoolName || schoolName || 'SOFTCODE INTERNATIONAL SCHOOL' }}</span></p>
-                        <p class="text-[11px] font-mono font-bold text-slate-800 truncate">A/C #: <span class="font-black">{{ primaryVoucherBankGateway?.accountNumber || '0102-0105829102' }}</span></p>
-                        <p class="text-[10px] font-mono text-slate-500 truncate">IBAN: {{ primaryVoucherBankGateway?.iban || 'PK36MEZN0001020105829102' }}</p>
-                        @if (primaryVoucherRaastGateway?.raastId) {
-                          <p class="text-[10px] font-mono text-emerald-700 font-bold truncate">Raast IBFT: {{ primaryVoucherRaastGateway?.raastId }}</p>
-                        }
-                        @if (primaryVoucherOneBillGateway) {
-                          <p class="text-[10px] font-mono text-indigo-700 font-bold truncate">1Bill ID: {{ schoolGatewaySettings.oneBillPrefix || '10089' }}-{{ voucherStudent?.rollNo || '1030' }}</p>
-                        }
-                      </div>
-                    }
-
-                    @case ('person') {
-                      <!-- Student & Challan Details -->
-                      <div class="space-y-1.5 text-[11px]">
-                        <div class="flex justify-between items-center">
-                          <span class="text-slate-500 font-bold">Challan No:</span>
-                          <span class="font-mono font-black text-slate-950">CH-2026-{{ voucherStudent?.rollNo || '1030' }}</span>
-                        </div>
-                        <div class="flex justify-between items-center">
-                          <span class="text-slate-500 font-bold">Student Name:</span>
-                          <span class="font-black text-slate-950 truncate max-w-[160px]">{{ voucherStudent?.name || 'Pervaiz Ahmed Abbasi' }}</span>
-                        </div>
-                        <div class="flex justify-between items-center">
-                          <span class="text-slate-500 font-bold">Father / Guardian:</span>
-                          <span class="font-bold text-slate-900 truncate max-w-[160px]">{{ voucherStudent?.guardian || 'Ghansi' }}</span>
-                        </div>
-                        <div class="flex justify-between items-center">
-                          <span class="text-slate-500 font-bold">Class &amp; Section:</span>
-                          <span class="font-black text-slate-950">{{ voucherStudent?.grade || 'Class 1' }}</span>
-                        </div>
-                        <div class="flex justify-between items-center">
-                          <span class="text-slate-500 font-bold">Roll Number:</span>
-                          <span class="font-mono font-black text-slate-950">{{ voucherStudent?.rollNo || '1030' }}</span>
-                        </div>
-                        <div class="flex justify-between items-center">
-                          <span class="text-slate-600 font-extrabold">Due Date:</span>
-                          <span class="font-mono font-black text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md">{{ printBranding.challanDueDateLabel || '10th Oct 2026' }}</span>
-                        </div>
-                      </div>
-                    }
-
-                    @case ('amounts') {
-                      <!-- Itemized Fee Breakdown & Unified Payable Highlight -->
-                      <div class="space-y-3">
-                        <div class="space-y-1.5 text-[11px]">
-                          <div class="flex justify-between items-center text-[10px] font-black uppercase tracking-wider text-slate-400">
-                            <span>Fee Description</span>
-                            <span>Amount ({{ printBranding.currencySymbol || 'PKR' }})</span>
-                          </div>
-                          <div class="flex justify-between items-center">
-                            <span class="text-slate-800 font-medium">{{ printBranding.challanTuitionLabel || 'Monthly Tuition Fee' }}</span>
-                            <span class="font-mono font-black text-slate-950">{{ formatCurrency(voucherTuitionFee) }}</span>
-                          </div>
-                          <div class="flex justify-between items-center">
-                            <span class="text-slate-800 font-medium">{{ printBranding.challanLabLabel || 'Science & IT Lab Fund' }}</span>
-                            <span class="font-mono font-bold text-slate-800">1,500</span>
-                          </div>
-                          <div class="flex justify-between items-center">
-                            <span class="text-slate-800 font-medium">{{ printBranding.challanExamLabel || 'Exam & Transcripts Fee' }}</span>
-                            <span class="font-mono font-bold text-slate-800">1,200</span>
-                          </div>
-                          <div class="flex justify-between items-center">
-                            <span class="text-slate-800 font-medium">{{ printBranding.challanActivityLabel || 'Sports & Activity Fund' }}</span>
-                            <span class="font-mono font-bold text-slate-800">800</span>
-                          </div>
-                        </div>
-
-                        <div class="rounded-xl p-3 bg-gradient-to-r from-indigo-50 via-emerald-50/70 to-rose-50/60 space-y-1.5">
-                          <div class="flex justify-between items-center">
-                            <span class="text-[11px] font-black text-slate-950">Payable Within Due Date:</span>
-                            <span class="font-mono font-black text-sm text-indigo-950">{{ printBranding.currencySymbol || 'PKR' }} {{ formatCurrency(voucherWithinDueTotal) }}</span>
-                          </div>
-                          <div class="flex justify-between items-center">
-                            <span class="text-[11px] font-black text-rose-700">Payable After Due Date (+{{ schoolGatewaySettings.lateFeeFinePkr || 500 }}):</span>
-                            <span class="font-mono font-black text-xs text-rose-700">{{ printBranding.currencySymbol || 'PKR' }} {{ formatCurrency(voucherWithinDueTotal + (schoolGatewaySettings.lateFeeFinePkr || 500)) }}</span>
-                          </div>
-                        </div>
-                        @if (printBranding.footerNote || schoolGatewaySettings.receiptFooterNote) {
-                          <p class="text-[9px] text-slate-500 font-medium leading-tight">{{ printBranding.footerNote || schoolGatewaySettings.receiptFooterNote }}</p>
-                        }
-                      </div>
-                    }
-
-                    @case ('verification') {
-                      <!-- Scannable Code-128 Barcode & Raast/Bank 2D QR Code -->
-                      @if (printBranding.showBarcodeVerification || printBranding.showQrVerification) {
-                        <div
-                          class="flex items-center justify-between gap-2 pt-1"
-                          [class]="printBranding.verificationOrder === 'qr_first' ? 'flex-row-reverse' : 'flex-row'">
-                          @if (printBranding.showBarcodeVerification) {
-                            <div class="min-w-0 flex-1 text-left">
-                              <app-school-barcode [value]="voucherBarcodeValue" [label]="voucherBarcodeValue" [height]="32" [barWidth]="1.1" />
-                            </div>
-                          }
-                          @if (printBranding.showQrVerification) {
-                            <app-school-qr-code class="shrink-0" [value]="voucherQrPayload" [size]="50" [label]="'VERIFY QR'" />
-                          }
-                        </div>
-                      }
-                    }
-
-                    @case ('footer') {
-                      <!-- Signatures -->
-                      <div class="pt-2">
-                        <div class="grid grid-cols-2 gap-3 text-[9px] font-bold text-slate-600 text-center">
-                          <div>
-                            <div class="h-4"></div>
-                            <span class="block pt-1 border-t border-slate-300">{{ printBranding.challanLeftSignLabel || 'Parent / Depositor Sign' }}</span>
-                          </div>
-                          <div>
-                            <div class="h-4"></div>
-                            <span class="block pt-1 border-t border-slate-300">{{ printBranding.challanRightSignLabel || 'Bank Teller Stamp & Sign' }}</span>
-                          </div>
-                        </div>
-                      </div>
-                    }
-                  }
-                }
-              }
             </div>
           }
 
+          <!-- Main Modal Body -->
+          <main class="bg-white p-4 sm:p-6 space-y-5">
+
+            <!-- Live Cross-Portal Clearance Banner -->
+            @if (vm.voucherClearanceState.isPaid) {
+              <div class="rounded-2xl p-3.5 bg-emerald-50/90 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-start gap-2.5 text-xs">
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-emerald-600 shrink-0 mt-0.5">verified</mat-icon>
+                  <div>
+                    <p class="font-black text-emerald-950">Fee Cleared &amp; Synced Across School Portals</p>
+                    <p class="text-emerald-800">
+                      {{ vm.voucherClearanceState.paidByLabel }}
+                      @if (vm.voucherClearanceState.verifiedTxn?.txnRef || vm.voucherClearanceState.verifiedReceipt?.receiptNo) {
+                        · Ref: <span class="font-mono font-bold">{{ vm.voucherClearanceState.verifiedTxn?.txnRef || vm.voucherClearanceState.verifiedReceipt?.receiptNo }}</span>
+                      }
+                    </p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  @if (vm.voucherClearanceState.verifiedTxn?.proofScreenshot) {
+                    <button
+                      type="button"
+                      (click)="vm.openSlipScreenshotModal(vm.voucherClearanceState.verifiedTxn!)"
+                      class="px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-800 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <mat-icon class="!text-[14px] !w-3.5 !h-3.5">image</mat-icon>
+                      <span>View Deposit Slip</span>
+                    </button>
+                  }
+                  <span class="px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-800 font-black text-[10px]">PAID VERIFIED</span>
+                </div>
+              </div>
+            } @else if (vm.voucherClearanceState.hasPendingSlip && vm.voucherClearanceState.pendingSlipTxn; as pendingTx) {
+              <div class="rounded-2xl p-3.5 bg-amber-50/90 border border-amber-200 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-start gap-2.5 text-xs">
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-amber-600 shrink-0 mt-0.5">schedule</mat-icon>
+                  <div>
+                    <p class="font-black text-amber-950">Deposit Slip Submitted ({{ pendingTx.txnRef }}) — Pending School Verification</p>
+                    <p class="text-amber-800">Via {{ pendingTx.gatewayName }} · {{ vm.activeCurrencyCode }} {{ vm.formatCurrency(pendingTx.totalAmount) }}</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  @if (pendingTx.proofScreenshot) {
+                    <button
+                      type="button"
+                      (click)="vm.openSlipScreenshotModal(pendingTx)"
+                      class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <mat-icon class="!text-[14px] !w-3.5 !h-3.5">image</mat-icon>
+                      <span>View Uploaded Slip</span>
+                    </button>
+                  }
+                  <span class="px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-800 font-black text-[10px]">UNDER REVIEW</span>
+                </div>
+              </div>
+            }
+
+            <!-- OWNER-ONLY CHALLAN CUSTOMIZATION & LOGO STUDIO DRAWER -->
+            @if (vm.canManagePrintStudio && vm.isVoucherCustomizerOpen) {
+              <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5 space-y-4 text-xs">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+                  <div>
+                    <h4 class="font-black text-slate-900 text-sm">Owner Challan Designer — Logo Upload, Corner Position &amp; Reset</h4>
+                    <p class="text-[11px] text-slate-500">Upload your school logo, customize fields or section order, or reset cleanly.</p>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                    <button
+                      type="button"
+                      (click)="vm.resetVoucherToDefault()"
+                      class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 font-bold text-xs cursor-pointer inline-flex items-center gap-1">
+                      <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">restart_alt</mat-icon>
+                      <span>Reset to Default</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="vm.saveVoucherCustomization()"
+                      class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs cursor-pointer inline-flex items-center gap-1.5 shadow-xs">
+                      <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">save</mat-icon>
+                      <span>Save &amp; Apply Changes</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                  <!-- Column 1: School Logo Upload & Corner Position -->
+                  <div class="lg:col-span-5 space-y-3 bg-white border border-slate-200 rounded-xl p-3.5">
+                    <div class="flex items-center justify-between">
+                      <span class="font-black text-slate-900">1. School Logo &amp; Corner Placement</span>
+                      @if (vm.safeVoucherLogoUrl) {
+                        <button
+                          type="button"
+                          (click)="vm.removeVoucherLogo()"
+                          class="text-[11px] font-bold text-rose-600 hover:text-rose-700 cursor-pointer inline-flex items-center gap-1">
+                          <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">delete</mat-icon>
+                          <span>Use Dummy Crest</span>
+                        </button>
+                      }
+                    </div>
+
+                    <div
+                      (dragover)="vm.onVoucherLogoDragOver($event)"
+                      (dragleave)="vm.onVoucherLogoDragLeave($event)"
+                      (drop)="vm.onVoucherLogoDrop($event)"
+                      class="border-2 border-dashed rounded-xl p-3 transition-colors"
+                      [class]="vm.voucherLogoDragOver ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300 bg-slate-50/70'">
+                      <div class="flex items-center justify-between gap-2.5 flex-wrap">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          @if (vm.safeVoucherLogoUrl) {
+                            <img
+                              [src]="vm.safeVoucherLogoUrl"
+                              alt="School logo"
+                              referrerpolicy="no-referrer"
+                              class="w-10 h-10 object-contain border border-slate-200 bg-white p-0.5 shrink-0 overflow-hidden"
+                              [class.rounded-full]="vm.printBranding.logoShape === 'circle'"
+                              [class.rounded-lg]="vm.printBranding.logoShape !== 'circle'" />
+                          } @else {
+                            <div
+                              class="w-10 h-10 border border-slate-300 bg-white text-slate-900 font-black text-xs flex items-center justify-center shrink-0"
+                              [class.rounded-full]="vm.printBranding.logoShape === 'circle'"
+                              [class.rounded-lg]="vm.printBranding.logoShape !== 'circle'">
+                              {{ vm.printBranding.monogramInitials || 'SPA' }}
+                            </div>
+                          }
+                          <div class="min-w-0">
+                            <div class="font-bold text-slate-900 truncate">{{ vm.safeVoucherLogoUrl ? 'Custom Logo Active' : 'Dummy Logo Active' }}</div>
+                            <div class="text-[10px] text-slate-500">PNG / JPG / WebP / SVG</div>
+                          </div>
+                        </div>
+                        <label class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] cursor-pointer inline-flex items-center gap-1 shrink-0">
+                          <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">upload_file</mat-icon>
+                          <span>{{ vm.isProcessingVoucherLogo ? 'Uploading...' : (vm.safeVoucherLogoUrl ? 'Change Logo' : 'Upload Logo') }}</span>
+                          <input type="file" accept="image/*" (change)="vm.onVoucherLogoFileSelected($event)" class="hidden" />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5 text-[11px]">
+                      <div>
+                        <span class="block font-bold text-slate-600 mb-1">Logo Corner</span>
+                        <div class="grid grid-cols-3 gap-1">
+                          <button
+                            type="button"
+                            (click)="vm.setVoucherChallanLogoCorner('top-right')"
+                            class="py-1.5 rounded-lg border font-bold cursor-pointer"
+                            [class]="(vm.printBranding.challanLogoCorner || 'top-right') === 'top-right' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
+                            Right
+                          </button>
+                          <button
+                            type="button"
+                            (click)="vm.setVoucherChallanLogoCorner('top-left')"
+                            class="py-1.5 rounded-lg border font-bold cursor-pointer"
+                            [class]="vm.printBranding.challanLogoCorner === 'top-left' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
+                            Left
+                          </button>
+                          <button
+                            type="button"
+                            (click)="vm.setVoucherChallanLogoCorner('top-center')"
+                            class="py-1.5 rounded-lg border font-bold cursor-pointer"
+                            [class]="vm.printBranding.challanLogoCorner === 'top-center' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
+                            Center
+                          </button>
+                        </div>
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-600 mb-1">Dummy Crest Text</label>
+                        <input
+                          type="text"
+                          maxlength="4"
+                          [value]="vm.printBranding.monogramInitials || 'SPA'"
+                          (input)="vm.updateVoucherBrandingText('monogramInitials', $any($event.target).value)"
+                          class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 font-mono font-black uppercase text-slate-900" />
+                      </div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-3 text-[11px] pt-1">
+                      <label class="inline-flex items-center gap-1.5 font-bold text-slate-700 cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          [checked]="vm.printBranding.showLogoCrest"
+                          (change)="vm.updateVoucherBrandingBool('showLogoCrest', $any($event.target).checked)"
+                          class="accent-slate-900" />
+                        <span>Show Corner Logo</span>
+                      </label>
+                      <div class="flex items-center gap-2 flex-1">
+                        <span class="font-bold text-slate-600 shrink-0">{{ vm.printBranding.logoSizePx || 44 }}px</span>
+                        <input
+                          type="range"
+                          min="28"
+                          max="76"
+                          step="2"
+                          [value]="vm.printBranding.logoSizePx || 44"
+                          (input)="vm.updateVoucherBrandingNumber('logoSizePx', $any($event.target).value)"
+                          class="flex-1 accent-slate-900 cursor-pointer" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Column 2: Custom Challan Text Fields -->
+                  <div class="lg:col-span-4 space-y-2.5 bg-white border border-slate-200 rounded-xl p-3.5 text-[11px]">
+                    <span class="block font-black text-slate-900 text-xs">2. Customize Challan Labels</span>
+                    <div class="grid grid-cols-2 gap-2">
+                      <div>
+                        <label class="block font-bold text-slate-600 mb-0.5">Ref Badge</label>
+                        <input
+                          type="text"
+                          [value]="vm.printBranding.challanRefLabel || 'REF: 2026-OCT'"
+                          (input)="vm.updateVoucherBrandingText('challanRefLabel', $any($event.target).value)"
+                          class="w-full px-2 py-1 rounded-lg border border-slate-200 font-mono font-bold text-slate-900" />
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-600 mb-0.5">Due Date Label</label>
+                        <input
+                          type="text"
+                          [value]="vm.printBranding.challanDueDateLabel || '10th Oct 2026'"
+                          (input)="vm.updateVoucherBrandingText('challanDueDateLabel', $any($event.target).value)"
+                          class="w-full px-2 py-1 rounded-lg border border-slate-200 font-bold text-slate-900" />
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-600 mb-0.5">Tuition Row</label>
+                        <input
+                          type="text"
+                          [value]="vm.printBranding.challanTuitionLabel || 'Monthly Tuition Fee'"
+                          (input)="vm.updateVoucherBrandingText('challanTuitionLabel', $any($event.target).value)"
+                          class="w-full px-2 py-1 rounded-lg border border-slate-200 text-slate-900" />
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-600 mb-0.5">Lab Fund Row</label>
+                        <input
+                          type="text"
+                          [value]="vm.printBranding.challanLabLabel || 'Science & IT Lab Fund'"
+                          (input)="vm.updateVoucherBrandingText('challanLabLabel', $any($event.target).value)"
+                          class="w-full px-2 py-1 rounded-lg border border-slate-200 text-slate-900" />
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-600 mb-0.5">Exam Fee Row</label>
+                        <input
+                          type="text"
+                          [value]="vm.printBranding.challanExamLabel || 'Exam & Transcripts Fee'"
+                          (input)="vm.updateVoucherBrandingText('challanExamLabel', $any($event.target).value)"
+                          class="w-full px-2 py-1 rounded-lg border border-slate-200 text-slate-900" />
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-600 mb-0.5">Activity Fund Row</label>
+                        <input
+                          type="text"
+                          [value]="vm.printBranding.challanActivityLabel || 'Sports & Activity Fund'"
+                          (input)="vm.updateVoucherBrandingText('challanActivityLabel', $any($event.target).value)"
+                          class="w-full px-2 py-1 rounded-lg border border-slate-200 text-slate-900" />
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-600 mb-0.5">Left Signatory</label>
+                        <input
+                          type="text"
+                          [value]="vm.printBranding.challanLeftSignLabel || 'Parent / Depositor Sign'"
+                          (input)="vm.updateVoucherBrandingText('challanLeftSignLabel', $any($event.target).value)"
+                          class="w-full px-2 py-1 rounded-lg border border-slate-200 text-slate-900" />
+                      </div>
+                      <div>
+                        <label class="block font-bold text-slate-600 mb-0.5">Right Signatory</label>
+                        <input
+                          type="text"
+                          [value]="vm.printBranding.challanRightSignLabel || 'Bank Teller Stamp & Sign'"
+                          (input)="vm.updateVoucherBrandingText('challanRightSignLabel', $any($event.target).value)"
+                          class="w-full px-2 py-1 rounded-lg border border-slate-200 text-slate-900" />
+                      </div>
+                    </div>
+                    <div>
+                      <label class="block font-bold text-slate-600 mb-0.5">Challan Authorization Note</label>
+                      <input
+                        type="text"
+                        [value]="vm.printBranding.footerNote || vm.schoolGatewaySettings.receiptFooterNote"
+                        (input)="vm.updateVoucherBrandingText('footerNote', $any($event.target).value)"
+                        class="w-full px-2 py-1 rounded-lg border border-slate-200 text-slate-900" />
+                    </div>
+                  </div>
+
+                  <!-- Column 3: Section Order & Show/Hide -->
+                  <div class="lg:col-span-3 space-y-2 bg-white border border-slate-200 rounded-xl p-3.5 text-[11px]">
+                    <span class="block font-black text-slate-900 text-xs">3. Blocks Order (Drag / ↑ ↓)</span>
+                    <div class="space-y-1">
+                      @for (secKey of vm.voucherSectionOrder; track secKey; let idx = $index) {
+                        <div
+                          draggable="true"
+                          (dragstart)="vm.onVoucherSectionDragStart($event, secKey)"
+                          (dragover)="vm.onVoucherSectionDragOver($event, secKey)"
+                          (drop)="vm.onVoucherSectionDrop($event, secKey)"
+                          (dragend)="vm.onVoucherSectionDragEnd()"
+                          class="flex items-center justify-between gap-1 px-2 py-1 rounded-lg border bg-slate-50 cursor-grab active:cursor-grabbing"
+                          [class]="vm.dragOverVoucherSectionKey === secKey
+                            ? 'border-emerald-500 bg-emerald-50'
+                            : (vm.isVoucherSectionHidden(secKey) ? 'border-slate-200 opacity-50' : 'border-slate-200')">
+                          <span class="font-bold text-slate-800 truncate text-[10.5px]">{{ vm.getVoucherSectionMeta(secKey).label }}</span>
+                          <div class="flex items-center gap-0.5 shrink-0">
+                            <button
+                              type="button"
+                              (click)="vm.moveVoucherSection(secKey, -1)"
+                              [disabled]="!vm.canMoveVoucherSection(idx, -1)"
+                              class="w-6 h-6 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center cursor-pointer">
+                              <mat-icon class="!text-[13px] !w-[13px] !h-[13px]">arrow_upward</mat-icon>
+                            </button>
+                            <button
+                              type="button"
+                              (click)="vm.moveVoucherSection(secKey, 1)"
+                              [disabled]="!vm.canMoveVoucherSection(idx, 1)"
+                              class="w-6 h-6 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center cursor-pointer">
+                              <mat-icon class="!text-[13px] !w-[13px] !h-[13px]">arrow_downward</mat-icon>
+                            </button>
+                            @if (!vm.getVoucherSectionMeta(secKey).locked) {
+                              <button
+                                type="button"
+                                (click)="vm.toggleVoucherSectionVisibility(secKey)"
+                                class="w-6 h-6 rounded border border-slate-200 bg-white hover:bg-slate-100 flex items-center justify-center cursor-pointer">
+                                <mat-icon class="!text-[13px] !w-[13px] !h-[13px]">{{ vm.isVoucherSectionHidden(secKey) ? 'visibility_off' : 'visibility' }}</mat-icon>
+                              </button>
+                            }
+                          </div>
+                        </div>
+                      }
+                    </div>
+                    <div class="flex items-center gap-3 pt-1 text-[10.5px] font-bold text-slate-700">
+                      <label class="inline-flex items-center gap-1 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          [checked]="vm.printBranding.showBarcodeVerification"
+                          (change)="vm.updateVoucherBrandingBool('showBarcodeVerification', $any($event.target).checked)"
+                          class="accent-slate-900" />
+                        <span>Barcode</span>
+                      </label>
+                      <label class="inline-flex items-center gap-1 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          [checked]="vm.printBranding.showQrVerification"
+                          (change)="vm.updateVoucherBrandingBool('showQrVerification', $any($event.target).checked)"
+                          class="accent-slate-900" />
+                        <span>2D QR</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            }
+
+            <!-- FORMAT 1: A4 3-COPY BANK CHALLAN PAPER PREVIEW (MATCHES PRINT STUDIO PAPER DESIGN) -->
+            @if (vm.voucherFormatMode === 'a4') {
+              <section class="space-y-4">
+                <div class="rounded-2xl bg-slate-50/75 border border-slate-200/80 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5">
+                  <div class="min-w-0">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-emerald-600">A4 Landscape Print Sheet (3 Synchronized Copies)</p>
+                    <h3 class="text-sm font-black text-slate-900 truncate">Student Copy · School Copy · Bank Branch Copy</h3>
+                  </div>
+                  <div class="flex items-center gap-2 flex-wrap shrink-0">
+                    <button
+                      type="button"
+                      (click)="vm.downloadVoucherPdf()"
+                      class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    >
+                      <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">picture_as_pdf</mat-icon>
+                      <span>Download PDF</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="vm.downloadVoucherHtmlFallback()"
+                      class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    >
+                      <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">download</mat-icon>
+                      <span>Save Print File</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="vm.copyVoucherSummary()"
+                      class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-slate-600">content_copy</mat-icon>
+                      <span>Copy</span>
+                    </button>
+                    <button
+                      type="button"
+                      (click)="vm.setVoucherFormatMode('whatsapp')"
+                      class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">chat</mat-icon>
+                      <span>WhatsApp</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Dashed 3-Copy Paper Preview (1:1 with School Print Studio A4 Bank Challan Sheet) -->
+                <div class="w-full rounded-2xl bg-slate-100/75 border border-slate-200/80 p-3 sm:p-4">
+                  <div class="bg-white border border-slate-300 shadow-sm p-3 sm:p-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-[10.5px] font-sans">
+                      @for (copyType of ['Student Copy', 'School Copy', 'Bank Branch Copy']; track copyType) {
+                        <div class="border border-slate-300 border-dashed p-3 flex flex-col justify-between gap-2.5 bg-white text-slate-900">
+                          @for (secKey of vm.voucherSectionOrder; track secKey) {
+                            @if (!vm.isVoucherSectionHidden(secKey)) {
+                              @switch (secKey) {
+                                @case ('header') {
+                                  @if (vm.printBranding.challanLogoCorner === 'top-center') {
+                                    <div class="pb-2 border-b border-slate-200 space-y-2">
+                                      <div class="flex flex-col items-center text-center gap-1">
+                                        @if (vm.safeVoucherLogoUrl) {
+                                          <img
+                                            [src]="vm.safeVoucherLogoUrl"
+                                            alt="School logo"
+                                            referrerpolicy="no-referrer"
+                                            [style.width.px]="(vm.printBranding.logoSizePx || 44) * 0.72"
+                                            [style.height.px]="(vm.printBranding.logoSizePx || 44) * 0.72"
+                                            class="object-contain shrink-0 overflow-hidden"
+                                            [class]="vm.printBranding.logoShape === 'circle' ? 'rounded-full' : 'rounded'" />
+                                        } @else if (vm.printBranding.showLogoCrest) {
+                                          <div
+                                            class="w-8 h-8 border border-slate-300 bg-slate-50 text-slate-900 font-black text-[10px] flex items-center justify-center shrink-0 tracking-wider"
+                                            [class]="vm.printBranding.logoShape === 'circle' ? 'rounded-full' : 'rounded-lg'">
+                                            {{ vm.printBranding.monogramInitials || 'SPA' }}
+                                          </div>
+                                        }
+                                        <div class="font-black text-[11px] uppercase leading-tight text-slate-950 truncate max-w-full">
+                                          {{ vm.printBranding.schoolName || vm.schoolName || 'SoftCode International School' }}
+                                        </div>
+                                        @if (vm.printBranding.registrationNo) {
+                                          <div class="text-[8.5px] font-mono text-slate-500">{{ vm.printBranding.registrationNo }}</div>
+                                        }
+                                      </div>
+                                      <div class="flex items-center justify-between gap-2">
+                                        <span class="px-2 py-0.5 rounded-md bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-[9px] font-black uppercase">
+                                          {{ copyType }}
+                                        </span>
+                                        <span class="font-mono font-extrabold text-[9px] text-slate-600">{{ vm.printBranding.challanRefLabel || 'REF: 2026-OCT' }}</span>
+                                      </div>
+                                    </div>
+                                  } @else if (vm.printBranding.challanLogoCorner === 'top-left') {
+                                    <div class="pb-2 border-b border-slate-200 space-y-2">
+                                      <div class="flex items-center gap-2">
+                                        @if (vm.safeVoucherLogoUrl) {
+                                          <img
+                                            [src]="vm.safeVoucherLogoUrl"
+                                            alt="School logo"
+                                            referrerpolicy="no-referrer"
+                                            [style.width.px]="(vm.printBranding.logoSizePx || 44) * 0.68"
+                                            [style.height.px]="(vm.printBranding.logoSizePx || 44) * 0.68"
+                                            class="object-contain shrink-0 overflow-hidden"
+                                            [class]="vm.printBranding.logoShape === 'circle' ? 'rounded-full' : 'rounded'" />
+                                        } @else if (vm.printBranding.showLogoCrest) {
+                                          <div
+                                            class="w-8 h-8 border border-slate-300 bg-slate-50 text-slate-900 font-black text-[10px] flex items-center justify-center shrink-0 tracking-wider"
+                                            [class]="vm.printBranding.logoShape === 'circle' ? 'rounded-full' : 'rounded-lg'">
+                                            {{ vm.printBranding.monogramInitials || 'SPA' }}
+                                          </div>
+                                        }
+                                        <div class="min-w-0 flex-1">
+                                          <div class="font-black text-[10.5px] uppercase leading-tight text-slate-950 truncate">
+                                            {{ vm.printBranding.schoolName || vm.schoolName || 'SoftCode International School' }}
+                                          </div>
+                                          @if (vm.printBranding.registrationNo) {
+                                            <div class="text-[8.5px] font-mono text-slate-500 truncate">{{ vm.printBranding.registrationNo }}</div>
+                                          }
+                                        </div>
+                                      </div>
+                                      <div class="flex items-center justify-between gap-2">
+                                        <span class="px-2 py-0.5 rounded-md bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-[9px] font-black uppercase">
+                                          {{ copyType }}
+                                        </span>
+                                        <span class="font-mono font-extrabold text-[9px] text-slate-600">{{ vm.printBranding.challanRefLabel || 'REF: 2026-OCT' }}</span>
+                                      </div>
+                                    </div>
+                                  } @else {
+                                    <!-- Default Print-Studio Layout: School Name + Copy Badge + Top-Right Logo -->
+                                    <div class="pb-2 border-b border-slate-200 flex items-start justify-between gap-2">
+                                      <div class="min-w-0 flex-1 space-y-1">
+                                        <span class="inline-block px-2 py-0.5 rounded-md bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-[9px] font-black uppercase tracking-wide">
+                                          {{ copyType }}
+                                        </span>
+                                        <div class="font-black text-[10.5px] uppercase leading-tight text-slate-950 truncate">
+                                          {{ vm.printBranding.schoolName || vm.schoolName || 'SoftCode International School' }}
+                                        </div>
+                                        @if (vm.printBranding.registrationNo) {
+                                          <div class="text-[8.5px] font-mono text-slate-500 truncate">{{ vm.printBranding.registrationNo }}</div>
+                                        }
+                                      </div>
+                                      <div class="flex flex-col items-end gap-1 shrink-0">
+                                        <span class="font-mono font-extrabold text-[9px] text-slate-600">{{ vm.printBranding.challanRefLabel || 'REF: 2026-OCT' }}</span>
+                                        @if (vm.safeVoucherLogoUrl) {
+                                          <img
+                                            [src]="vm.safeVoucherLogoUrl"
+                                            alt="School logo"
+                                            referrerpolicy="no-referrer"
+                                            [style.width.px]="(vm.printBranding.logoSizePx || 44) * 0.68"
+                                            [style.height.px]="(vm.printBranding.logoSizePx || 44) * 0.68"
+                                            class="object-contain border border-slate-200 bg-white p-0.5 shrink-0 overflow-hidden"
+                                            [class]="vm.printBranding.logoShape === 'circle' ? 'rounded-full' : 'rounded'" />
+                                        } @else if (vm.printBranding.showLogoCrest) {
+                                          <div
+                                            class="w-8 h-8 border border-slate-300 bg-slate-50 text-slate-900 font-black text-[9.5px] flex items-center justify-center shrink-0 tracking-wider"
+                                            [class]="vm.printBranding.logoShape === 'circle' ? 'rounded-full' : 'rounded-lg'">
+                                            {{ vm.printBranding.monogramInitials || 'SPA' }}
+                                          </div>
+                                        }
+                                      </div>
+                                    </div>
+                                  }
+                                }
+
+                                @case ('meta') {
+                                  <div class="rounded border border-slate-200 bg-slate-50/80 p-2 space-y-0.5 text-[9.5px]">
+                                    <div class="flex items-center justify-between gap-2">
+                                      <span class="font-black text-slate-950 uppercase truncate">{{ vm.primaryVoucherBankGateway?.bankName || 'MEEZAN BANK LIMITED' }}</span>
+                                      <span class="text-[8.5px] font-mono font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded shrink-0">Code: {{ vm.primaryVoucherBankGateway?.branchCode || '0102' }}</span>
+                                    </div>
+                                    <div class="truncate"><strong>A/C Title:</strong> {{ vm.primaryVoucherBankGateway?.accountTitle || vm.printBranding.schoolName || vm.schoolName || 'SoftCode International School' }}</div>
+                                    <div class="font-mono truncate"><strong>A/C #:</strong> {{ vm.primaryVoucherBankGateway?.accountNumber || '0102-0105829102' }}</div>
+                                    <div class="font-mono text-slate-600 truncate"><strong>IBAN:</strong> {{ vm.primaryVoucherBankGateway?.iban || 'PK36MEZN0001020105829102' }}</div>
+                                    @if (vm.primaryVoucherRaastGateway?.raastId) {
+                                      <div class="font-mono text-emerald-700 font-bold truncate"><strong>Raast IBFT:</strong> {{ vm.primaryVoucherRaastGateway?.raastId }}</div>
+                                    }
+                                    @if (vm.primaryVoucherOneBillGateway) {
+                                      <div class="font-mono text-indigo-700 font-bold truncate"><strong>1Bill ID:</strong> {{ vm.schoolGatewaySettings.oneBillPrefix || '10089' }}-{{ vm.voucherStudent?.rollNo || '1001' }}</div>
+                                    }
+                                  </div>
+                                }
+
+                                @case ('person') {
+                                  <div class="space-y-1 text-[9.5px] tabular-nums">
+                                    <div class="flex justify-between border-b border-dotted border-slate-200 pb-0.5">
+                                      <span class="text-slate-500 font-semibold">Challan No:</span>
+                                      <span class="font-mono font-black text-slate-950">{{ vm.voucherBarcodeValue }}</span>
+                                    </div>
+                                    <div class="flex justify-between border-b border-dotted border-slate-200 pb-0.5">
+                                      <span class="text-slate-500 font-semibold">Student Name:</span>
+                                      <span class="font-black text-slate-950 truncate max-w-[155px]">{{ vm.voucherStudent?.name || 'Student' }}</span>
+                                    </div>
+                                    <div class="flex justify-between border-b border-dotted border-slate-200 pb-0.5">
+                                      <span class="text-slate-500 font-semibold">Father / Guardian:</span>
+                                      <span class="font-bold text-slate-800 truncate max-w-[155px]">{{ vm.voucherStudent?.guardian || (vm.currentPortalRole === 'parent' ? (vm.currentGuardianProfile?.name || 'Guardian') : 'Guardian') }}</span>
+                                    </div>
+                                    <div class="flex justify-between border-b border-dotted border-slate-200 pb-0.5">
+                                      <span class="text-slate-500 font-semibold">Class &amp; Roll:</span>
+                                      <span class="font-bold text-slate-900">{{ vm.voucherStudent?.grade || 'Class 10-A' }} · #{{ vm.voucherStudent?.rollNo || '1001' }}</span>
+                                    </div>
+                                    <div class="flex justify-between items-center pt-0.5">
+                                      <span class="text-slate-600 font-bold">Due Date:</span>
+                                      <span class="font-mono font-black text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded">{{ vm.printBranding.challanDueDateLabel || '10th Oct 2026' }}</span>
+                                    </div>
+                                  </div>
+                                }
+
+                                @case ('amounts') {
+                                  <div class="space-y-2">
+                                    <div class="space-y-1 text-[9.5px] tabular-nums">
+                                      <div class="flex justify-between text-[8.5px] font-black uppercase text-slate-400 border-b border-slate-200 pb-0.5">
+                                        <span>Fee Description</span>
+                                        <span>Amount ({{ vm.printBranding.currencySymbol || vm.activeCurrencyCode || 'PKR' }})</span>
+                                      </div>
+                                      <div class="flex justify-between border-b border-slate-100 pb-0.5">
+                                        <span>{{ vm.printBranding.challanTuitionLabel || 'Monthly Tuition Fee' }}</span>
+                                        <span class="font-mono font-black">{{ vm.formatCurrency(vm.voucherTuitionFee) }}</span>
+                                      </div>
+                                      <div class="flex justify-between border-b border-slate-100 pb-0.5">
+                                        <span>{{ vm.printBranding.challanLabLabel || 'Science & IT Lab Fund' }}</span>
+                                        <span class="font-mono font-bold">1,500</span>
+                                      </div>
+                                      <div class="flex justify-between border-b border-slate-100 pb-0.5">
+                                        <span>{{ vm.printBranding.challanExamLabel || 'Exam & Transcripts Fee' }}</span>
+                                        <span class="font-mono font-bold">1,200</span>
+                                      </div>
+                                      <div class="flex justify-between border-b border-slate-100 pb-0.5">
+                                        <span>{{ vm.printBranding.challanActivityLabel || 'Sports & Activity Fund' }}</span>
+                                        <span class="font-mono font-bold">800</span>
+                                      </div>
+                                    </div>
+                                    <div
+                                      class="rounded-md border p-2 space-y-1 tabular-nums"
+                                      [class]="vm.voucherClearanceState.isPaid
+                                        ? 'bg-emerald-50 border-emerald-400'
+                                        : 'bg-slate-50 border-slate-300'"
+                                    >
+                                      <div class="flex justify-between font-black text-[10px]">
+                                        <span>Payable Within Due Date:</span>
+                                        <span class="font-mono">{{ vm.printBranding.currencySymbol || vm.activeCurrencyCode || 'PKR' }} {{ vm.formatCurrency(vm.voucherWithinDueTotal) }}</span>
+                                      </div>
+                                      <div class="flex justify-between font-bold text-[9px] text-rose-700">
+                                        <span>After Due Date (+{{ vm.schoolGatewaySettings.lateFeeFinePkr || 500 }}):</span>
+                                        <span class="font-mono">{{ vm.printBranding.currencySymbol || vm.activeCurrencyCode || 'PKR' }} {{ vm.formatCurrency(vm.voucherWithinDueTotal + (vm.schoolGatewaySettings.lateFeeFinePkr || 500)) }}</span>
+                                      </div>
+                                      @if (vm.voucherClearanceState.isPaid) {
+                                        <div class="flex justify-between pt-1 border-t border-emerald-200 font-black text-[9.5px] text-emerald-800">
+                                          <span>Remaining Payable:</span>
+                                          <span class="font-mono">{{ vm.printBranding.currencySymbol || vm.activeCurrencyCode || 'PKR' }} 0 (PAID)</span>
+                                        </div>
+                                      }
+                                    </div>
+                                  </div>
+                                }
+
+                                @case ('verification') {
+                                  @if (vm.printBranding.showBarcodeVerification || vm.printBranding.showQrVerification) {
+                                    <div
+                                      class="flex items-center justify-between gap-2 pt-1"
+                                      [class]="vm.printBranding.verificationOrder === 'qr_first' ? 'flex-row-reverse' : 'flex-row'"
+                                    >
+                                      @if (vm.printBranding.showBarcodeVerification) {
+                                        <div class="min-w-0 flex-1 text-left">
+                                          <app-school-barcode [value]="vm.voucherBarcodeValue" [label]="vm.voucherBarcodeValue" [height]="26" [barWidth]="1.0" />
+                                        </div>
+                                      }
+                                      @if (vm.printBranding.showQrVerification) {
+                                        <app-school-qr-code class="shrink-0" [value]="vm.voucherQrPayload" [size]="44" />
+                                      }
+                                    </div>
+                                  }
+                                }
+
+                                @case ('footer') {
+                                  <div class="space-y-1.5 pt-1">
+                                    <div class="grid grid-cols-2 gap-3 text-center text-[8px] font-bold text-slate-600">
+                                      <div><div class="h-4 border-b border-slate-300 mb-0.5"></div>{{ vm.printBranding.challanLeftSignLabel || 'Parent / Depositor Sign' }}</div>
+                                      <div><div class="h-4 border-b border-slate-300 mb-0.5"></div>{{ vm.printBranding.challanRightSignLabel || 'Bank Teller Stamp & Sign' }}</div>
+                                    </div>
+                                    @if (vm.printBranding.footerNote || vm.schoolGatewaySettings.receiptFooterNote) {
+                                      <div class="text-center text-[8px] text-slate-500 leading-tight">{{ vm.printBranding.footerNote || vm.schoolGatewaySettings.receiptFooterNote }}</div>
+                                    }
+                                  </div>
+                                }
+                              }
+                            }
+                          }
+                        </div>
+                      }
+                    </div>
+                  </div>
+                </div>
+              </section>
+            } @else if (vm.voucherFormatMode === '80mm' || vm.voucherFormatMode === '58mm') {
+              <!-- FORMAT 2 & 3: LIVE 80MM / 58MM THERMAL RASHEED IN 3D CARD LAYOUT -->
+              <section class="flex flex-col items-center gap-4">
+                <div class="w-full rounded-2xl bg-slate-50/75 border border-slate-200/70 p-4 sm:p-6 flex flex-col items-center gap-3">
+                  <div
+                    class="p-4 sm:p-5 rounded-2xl bg-white flex flex-col justify-between text-slate-900 space-y-3.5 scs-tile-3d border border-slate-200/90 transition-all tabular-nums relative font-sans"
+                    [class]="vm.voucherFormatMode === '58mm' ? 'w-full max-w-[276px] text-[10px]' : 'w-full max-w-[356px] text-[11px]'"
+                  >
+                    @for (secKey of vm.voucherSectionOrder; track secKey) {
+                      @if (!vm.isVoucherSectionHidden(secKey)) {
+                        @switch (secKey) {
+                          @case ('header') {
+                            <div class="space-y-2.5">
+                              <div class="flex items-center justify-between gap-2">
+                                <span class="text-[9.5px] font-black uppercase px-2.5 py-1 rounded-md bg-gradient-to-r from-emerald-600 to-teal-600 text-white tracking-wide shrink-0">
+                                  STUDENT / GUARDIAN COPY
+                                </span>
+                                <span class="text-[9.5px] font-mono font-bold text-slate-500 uppercase tracking-tight">
+                                  {{ vm.voucherFormatMode.toUpperCase() }} SLIP
+                                </span>
+                              </div>
+
+                              @if (vm.printBranding.showLogoCrest !== false) {
+                                <div class="flex justify-center pt-3 pb-2">
+                                  @if (vm.safeVoucherLogoUrl) {
+                                    <img
+                                      [src]="vm.safeVoucherLogoUrl"
+                                      alt="School logo"
+                                      referrerpolicy="no-referrer"
+                                      [style.width.px]="vm.voucherFormatMode === '58mm' ? 58 : 66"
+                                      [style.height.px]="vm.voucherFormatMode === '58mm' ? 58 : 66"
+                                      class="object-contain border border-slate-200 bg-white p-1 shrink-0 shadow-2xs overflow-hidden"
+                                      [class]="vm.printBranding.logoShape === 'circle' ? 'rounded-full' : 'rounded-xl'"
+                                    />
+                                  } @else {
+                                    <div
+                                      [style.width.px]="vm.voucherFormatMode === '58mm' ? 58 : 66"
+                                      [style.height.px]="vm.voucherFormatMode === '58mm' ? 58 : 66"
+                                      class="border border-slate-300 bg-slate-50 text-slate-900 font-black text-sm flex items-center justify-center shrink-0 tracking-wider shadow-2xs"
+                                      [class]="vm.printBranding.logoShape === 'circle' ? 'rounded-full' : 'rounded-xl'"
+                                    >
+                                      {{ vm.printBranding.monogramInitials || 'SPA' }}
+                                    </div>
+                                  }
+                                </div>
+                              }
+
+                              <div class="space-y-0.5 text-center">
+                                <div class="font-black text-[13px] uppercase tracking-tight leading-tight text-slate-950">
+                                  {{ vm.printBranding.schoolName || vm.schoolName || 'SoftCode International School' }}
+                                </div>
+                                @if (vm.printBranding.campusTagline) {
+                                  <div class="text-[9px] uppercase font-bold tracking-wide text-slate-500 leading-tight">
+                                    {{ vm.printBranding.campusTagline }}
+                                  </div>
+                                }
+                                @if (vm.printBranding.registrationNo) {
+                                  <div class="text-[9.5px] font-mono text-slate-500 pt-0.5">{{ vm.printBranding.registrationNo }}</div>
+                                }
+                                @if (vm.printBranding.address) {
+                                  <div class="text-[10px] font-medium text-slate-600 leading-snug">{{ vm.printBranding.address }}</div>
+                                }
+                                @if (vm.printBranding.phone) {
+                                  <div class="text-[10px] font-mono font-bold text-slate-800">Tel: {{ vm.printBranding.phone }}</div>
+                                }
+                              </div>
+
+                              <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+                                <span class="text-[9.5px] font-black uppercase px-2.5 py-1 rounded-md bg-gradient-to-r from-emerald-600 to-teal-600 text-white tracking-wide truncate">
+                                  {{ vm.voucherClearanceState.isPaid ? 'VERIFIED FEE RECEIPT' : 'BANK / COUNTER FEE CHALLAN' }}
+                                </span>
+                                <span class="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md shrink-0 uppercase">
+                                  {{ vm.voucherStatusDisplayLabel }}
+                                </span>
+                              </div>
+                            </div>
+                          }
+
+                          @case ('meta') {
+                            <div class="space-y-1.5 text-[11px]">
+                              <div class="flex justify-between items-center gap-3">
+                                <span class="text-slate-500 font-bold shrink-0">Challan Ref:</span>
+                                <span class="font-mono font-black text-slate-950 text-right">{{ vm.voucherBarcodeValue }}</span>
+                              </div>
+                              <div class="flex justify-between items-center gap-3">
+                                <span class="text-slate-500 font-bold shrink-0">Bank Channel:</span>
+                                <span class="font-bold text-slate-900 text-right truncate">{{ vm.primaryVoucherBankGateway?.bankName || 'Meezan Bank Ltd' }}</span>
+                              </div>
+                              <div class="flex justify-between items-center gap-3">
+                                <span class="text-slate-500 font-bold shrink-0">Issued At:</span>
+                                <span class="font-mono font-black text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md text-right">{{ vm.voucherIssuedAtLabel }}</span>
+                              </div>
+                            </div>
+                          }
+
+                          @case ('person') {
+                            <div class="border-t border-slate-100 pt-2.5 space-y-1.5 text-[11px]">
+                              <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Student Particulars</div>
+                              <div class="flex justify-between items-baseline gap-2">
+                                <span class="text-slate-500 font-bold shrink-0">Student Name:</span>
+                                <span class="font-black text-slate-950 text-right truncate">{{ vm.voucherStudent?.name || 'Student' }}</span>
+                              </div>
+                              <div class="flex justify-between items-baseline gap-2">
+                                <span class="text-slate-500 font-bold shrink-0">Father / Guardian:</span>
+                                <span class="font-bold text-slate-900 text-right truncate">{{ vm.voucherStudent?.guardian || 'Guardian' }}</span>
+                              </div>
+                              <div class="flex justify-between items-baseline gap-2">
+                                <span class="text-slate-500 font-bold shrink-0">Class &amp; Roll:</span>
+                                <span class="font-black text-slate-950 text-right">{{ vm.voucherStudent?.grade || 'Campus' }} · #{{ vm.voucherStudent?.rollNo || '1001' }}</span>
+                              </div>
+                              <div class="flex justify-between items-baseline gap-2">
+                                <span class="text-slate-500 font-bold shrink-0">Due Date:</span>
+                                <span class="font-mono font-black text-rose-700 text-right">{{ vm.printBranding.challanDueDateLabel || '10th Oct 2026' }}</span>
+                              </div>
+                            </div>
+                          }
+
+                          @case ('amounts') {
+                            <div class="border-t border-slate-100 pt-2.5 space-y-2.5">
+                              <div class="space-y-1.5 text-[11px]">
+                                <div class="flex justify-between items-center text-[10px] font-black uppercase tracking-wider text-slate-400">
+                                  <span>Fee Description</span>
+                                  <span>Amount ({{ vm.printBranding.currencySymbol || vm.activeCurrencyCode || 'PKR' }})</span>
+                                </div>
+                                <div class="flex justify-between items-center gap-3">
+                                  <span class="text-slate-700 font-medium">{{ vm.printBranding.challanTuitionLabel || 'Monthly Tuition Fee' }}</span>
+                                  <span class="font-mono font-black text-slate-950">{{ vm.formatCurrency(vm.voucherTuitionFee) }}</span>
+                                </div>
+                                <div class="flex justify-between items-center gap-3">
+                                  <span class="text-slate-700 font-medium">{{ vm.printBranding.challanLabLabel || 'Science & IT Lab Fund' }}</span>
+                                  <span class="font-mono font-bold text-slate-800">1,500</span>
+                                </div>
+                                <div class="flex justify-between items-center gap-3">
+                                  <span class="text-slate-700 font-medium">{{ vm.printBranding.challanExamLabel || 'Exam & Transcripts Fee' }}</span>
+                                  <span class="font-mono font-bold text-slate-800">1,200</span>
+                                </div>
+                                <div class="flex justify-between items-center gap-3">
+                                  <span class="text-slate-700 font-medium">{{ vm.printBranding.challanActivityLabel || 'Sports & Activity Fund' }}</span>
+                                  <span class="font-mono font-bold text-slate-800">800</span>
+                                </div>
+                              </div>
+                              <div class="rounded-xl p-3 bg-gradient-to-r from-indigo-50 via-emerald-50/70 to-rose-50/60 border border-emerald-100/80 space-y-1">
+                                <div class="flex justify-between items-center gap-2">
+                                  <span class="text-[11px] font-black text-slate-950">{{ vm.voucherClearanceState.isPaid ? 'Total Verified Paid:' : 'Total Payable:' }}</span>
+                                  <span class="font-mono font-black text-sm text-indigo-950">{{ vm.printBranding.currencySymbol || vm.activeCurrencyCode || 'PKR' }} {{ vm.formatCurrency(vm.voucherWithinDueTotal) }}</span>
+                                </div>
+                                @if (!vm.voucherClearanceState.isPaid) {
+                                  <div class="flex justify-between items-center gap-2 text-[10px] font-bold text-rose-700">
+                                    <span>After Due Date:</span>
+                                    <span class="font-mono">{{ vm.printBranding.currencySymbol || vm.activeCurrencyCode || 'PKR' }} {{ vm.formatCurrency(vm.voucherWithinDueTotal + (vm.schoolGatewaySettings.lateFeeFinePkr || 500)) }}</span>
+                                  </div>
+                                }
+                              </div>
+                              @if (vm.printBranding.thermalDualCopy) {
+                                <div class="text-center text-[9px] font-bold uppercase tracking-wider text-slate-500 border-t border-dashed border-slate-300 pt-1.5">
+                                  ✂ Tear / Cut — Office Copy Printed Below
+                                </div>
+                              }
+                            </div>
+                          }
+
+                          @case ('verification') {
+                            @if (vm.printBranding.showBarcodeVerification !== false || vm.printBranding.showQrVerification !== false) {
+                              <div class="border-t border-slate-100 pt-2.5 text-center space-y-2">
+                                <div class="text-[9px] font-black uppercase tracking-widest text-slate-400">Verification</div>
+                                <div
+                                  class="flex items-center justify-center gap-2.5"
+                                  [class]="vm.printBranding.verificationOrder === 'side_by_side'
+                                    ? 'flex-row flex-wrap'
+                                    : (vm.printBranding.verificationOrder === 'qr_first' ? 'flex-col-reverse' : 'flex-col')"
+                                >
+                                  @if (vm.printBranding.showBarcodeVerification !== false) {
+                                    <app-school-barcode
+                                      [value]="vm.voucherBarcodeValue"
+                                      [label]="vm.voucherBarcodeValue"
+                                      [height]="vm.voucherFormatMode === '58mm' ? 28 : 34"
+                                      [barWidth]="vm.voucherFormatMode === '58mm' ? 1.05 : 1.25"
+                                    />
+                                  }
+                                  @if (vm.printBranding.showQrVerification !== false) {
+                                    <app-school-qr-code
+                                      [value]="vm.voucherQrPayload"
+                                      [size]="vm.voucherFormatMode === '58mm' ? 48 : 56"
+                                      [label]="'SCAN TO VERIFY'"
+                                    />
+                                  }
+                                </div>
+                              </div>
+                            }
+                          }
+
+                          @case ('footer') {
+                            <div class="border-t border-slate-100 pt-2.5 space-y-1.5 text-center">
+                              @if (vm.printBranding.challanRightSignLabel || vm.printBranding.signatoryTitle) {
+                                <div class="pt-2">
+                                  <span class="inline-block min-w-[150px] border-t border-slate-300 pt-1 text-[9px] font-bold text-slate-600 uppercase tracking-wide">
+                                    {{ vm.printBranding.challanRightSignLabel || vm.printBranding.signatoryTitle }}
+                                  </span>
+                                </div>
+                              }
+                              <p class="text-[9.5px] text-slate-500 font-medium leading-snug">
+                                {{ vm.printBranding.footerNote || vm.schoolGatewaySettings.receiptFooterNote }}
+                              </p>
+                              <div class="text-[8.5px] font-mono font-bold uppercase tracking-wider text-slate-400">
+                                {{ vm.printBranding.website ? vm.printBranding.website + ' · ' : '' }}{{ vm.voucherFormatMode.toUpperCase() }} POS
+                              </div>
+                            </div>
+                          }
+                        }
+                      }
+                    }
+                  </div>
+                </div>
+
+                <!-- Compact Quick Export Strip Below Thermal Slip -->
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    (click)="vm.downloadVoucherPdf()"
+                    class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-emerald-600">picture_as_pdf</mat-icon>
+                    <span>PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="vm.downloadVoucherHtmlFallback()"
+                    class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-slate-700">download</mat-icon>
+                    <span>Save Print File</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="vm.copyVoucherSummary()"
+                    class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-slate-600">content_copy</mat-icon>
+                    <span>Copy</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="vm.sendVoucherWhatsApp()"
+                    class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">chat</mat-icon>
+                    <span>WhatsApp</span>
+                  </button>
+                </div>
+              </section>
+            } @else if (vm.voucherFormatMode === 'card') {
+              <!-- FORMAT 4: DIGITAL QR VERIFICATION PASS (MATCHES STATEMENT MODAL QR CARD VIEW) -->
+              <section class="grid gap-5 lg:grid-cols-[1fr_290px]">
+                <div class="rounded-2xl bg-white p-5 shadow-xs border border-slate-200/70 space-y-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-slate-100">
+                    <div class="min-w-0">
+                      <p class="text-[10px] font-black uppercase tracking-widest text-emerald-600">Digital Verification Pass</p>
+                      <h3 class="text-base font-black text-slate-900 truncate">{{ vm.regionTerms.voucherLabel || '3-Copy Bank Challan' }}</h3>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <span class="rounded-lg bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600 border border-slate-200/70 font-mono">
+                        {{ vm.voucherBarcodeValue }}
+                      </span>
+                      <span class="rounded-lg bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 border border-emerald-200/70">
+                        {{ vm.voucherStatusDisplayLabel }}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div class="grid gap-3 sm:grid-cols-2">
+                    <div class="rounded-xl bg-slate-50/70 border border-slate-200/80 p-3.5">
+                      <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Student Name</p>
+                      <p class="mt-1 text-sm font-bold text-slate-900">{{ vm.voucherStudent?.name || 'Student' }}</p>
+                    </div>
+                    <div class="rounded-xl bg-slate-50/70 border border-slate-200/80 p-3.5">
+                      <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Father / Guardian</p>
+                      <p class="mt-1 text-sm font-bold text-slate-900">{{ vm.voucherStudent?.guardian || 'Guardian' }}</p>
+                    </div>
+                    <div class="rounded-xl bg-slate-50/70 border border-slate-200/80 p-3.5">
+                      <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Class &amp; Roll #</p>
+                      <p class="mt-1 text-sm font-bold text-slate-900">{{ vm.voucherStudent?.grade || 'Campus' }} · #{{ vm.voucherStudent?.rollNo || '1001' }}</p>
+                    </div>
+                    <div class="rounded-xl bg-slate-50/70 border border-slate-200/80 p-3.5">
+                      <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Due Date</p>
+                      <p class="mt-1 text-sm font-mono font-bold text-rose-700">{{ vm.printBranding.challanDueDateLabel || '10th Oct 2026' }}</p>
+                    </div>
+                    <div class="rounded-xl bg-slate-50/70 border border-slate-200/80 p-3.5 sm:col-span-2">
+                      <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Bank Account &amp; IBAN</p>
+                      <p class="mt-1 text-xs font-mono font-bold text-slate-900 break-all">
+                        {{ vm.primaryVoucherBankGateway?.bankName || 'Meezan Bank Limited' }} (Code: {{ vm.primaryVoucherBankGateway?.branchCode || '0102' }}) · A/C {{ vm.primaryVoucherBankGateway?.accountNumber || '0102-0105829102' }} · {{ vm.primaryVoucherBankGateway?.iban || 'PK36MEZN0001020105829102' }}
+                      </p>
+                    </div>
+                    <div class="rounded-xl bg-slate-50/70 border border-slate-200/80 p-3.5">
+                      <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">{{ vm.printBranding.challanTuitionLabel || 'Monthly Tuition Fee' }}</p>
+                      <p class="mt-1 text-sm font-mono font-black text-emerald-700">{{ vm.printBranding.currencySymbol || vm.activeCurrencyCode || 'PKR' }} {{ vm.formatCurrency(vm.voucherTuitionFee) }}</p>
+                    </div>
+                    <div class="rounded-xl bg-slate-50/70 border border-slate-200/80 p-3.5">
+                      <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Lab, Exam &amp; Activity Funds</p>
+                      <p class="mt-1 text-sm font-mono font-black text-emerald-700">{{ vm.printBranding.currencySymbol || vm.activeCurrencyCode || 'PKR' }} 3,500</p>
+                    </div>
+                  </div>
+
+                  <div class="rounded-xl bg-gradient-to-r from-emerald-50 via-teal-50/70 to-white border border-emerald-200/70 p-3.5 flex items-center justify-between gap-3 flex-wrap">
+                    <div>
+                      <p class="text-[10px] font-black uppercase tracking-wider text-emerald-700">Payable Within Due Date</p>
+                      <p class="text-xs font-semibold text-slate-500 mt-0.5">{{ vm.voucherIssuedAtLabel }}</p>
+                    </div>
+                    <span class="text-lg font-mono font-black text-emerald-700">
+                      {{ vm.printBranding.currencySymbol || vm.activeCurrencyCode || 'PKR' }} {{ vm.formatCurrency(vm.voucherWithinDueTotal) }}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Right Panel: Verification Code & Quick Actions -->
+                <div class="rounded-2xl bg-white p-5 shadow-xs border border-slate-200/70 flex flex-col justify-between gap-4">
+                  <div class="space-y-3.5">
+                    <div>
+                      <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Print &amp; Verification</p>
+                      <h3 class="text-base font-black text-slate-900">Quick Actions</h3>
+                    </div>
+
+                    @if (vm.printBranding.showQrVerification !== false || vm.printBranding.showBarcodeVerification !== false) {
+                      <div class="rounded-xl bg-slate-50/80 border border-slate-200/80 p-3 flex flex-col items-center gap-2 text-center">
+                        @if (vm.printBranding.showQrVerification !== false) {
+                          <app-school-qr-code [value]="vm.voucherQrPayload" [size]="84" />
+                        }
+                        @if (vm.printBranding.showBarcodeVerification !== false) {
+                          <app-school-barcode [value]="vm.voucherBarcodeValue" [height]="22" [barWidth]="0.95" />
+                        }
+                        <span class="font-mono text-[10px] font-bold text-slate-500">{{ vm.voucherBarcodeValue }}</span>
+                      </div>
+                    }
+
+                    <div class="space-y-2">
+                      <button
+                        type="button"
+                        (click)="vm.printActiveVoucherFormat()"
+                        [disabled]="vm.isVoucherPrinting"
+                        class="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-4 py-2.5 text-xs font-bold text-white shadow-xs disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <mat-icon class="!text-[16px] !w-4 !h-4">print</mat-icon>
+                        <span>{{ vm.isVoucherPrinting ? 'Printing...' : 'Print QR Card' }}</span>
+                      </button>
+
+                      <div class="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          (click)="vm.setVoucherFormatMode('80mm')"
+                          class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-2.5 text-xs font-bold text-white shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <mat-icon class="!text-[16px] !w-4 !h-4">receipt</mat-icon>
+                          <span>80mm Slip</span>
+                        </button>
+                        <button
+                          type="button"
+                          (click)="vm.setVoucherFormatMode('58mm')"
+                          class="w-full rounded-xl bg-teal-600 hover:bg-teal-700 px-3 py-2.5 text-xs font-bold text-white shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <mat-icon class="!text-[16px] !w-4 !h-4">receipt_long</mat-icon>
+                          <span>58mm Roll</span>
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        (click)="vm.downloadVoucherPdf()"
+                        class="w-full rounded-xl bg-slate-900 hover:bg-slate-800 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <mat-icon class="!text-[16px] !w-4 !h-4">picture_as_pdf</mat-icon>
+                        <span>Download Challan PDF</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        (click)="vm.sendVoucherWhatsApp()"
+                        class="w-full rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-4 py-2.5 text-xs font-bold text-emerald-700 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <mat-icon class="!text-[16px] !w-4 !h-4">chat</mat-icon>
+                        <span>Send WhatsApp</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="pt-3 border-t border-slate-100 space-y-2">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Export Challan</p>
+                    <div class="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        (click)="vm.downloadVoucherHtmlFallback()"
+                        class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-emerald-600">download</mat-icon>
+                        <span>Print File</span>
+                      </button>
+                      <button
+                        type="button"
+                        (click)="vm.copyVoucherSummary()"
+                        class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-slate-600">content_copy</mat-icon>
+                        <span>Copy</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            } @else {
+              <!-- FORMAT 5: WHATSAPP DISPATCH CARD -->
+              <section class="mx-auto max-w-xl rounded-2xl bg-white p-5 shadow-xs border border-slate-200/70 space-y-4">
+                <div class="flex items-start justify-between gap-3 pb-3.5 border-b border-slate-100">
+                  <div>
+                    <p class="text-[10px] font-black uppercase tracking-widest text-emerald-600">Direct Share</p>
+                    <h3 class="text-base font-black text-slate-900">WhatsApp Challan Dispatch</h3>
+                    <p class="text-xs font-medium text-slate-500 mt-0.5">Copy or send formatted 3-copy bank challan details directly via WhatsApp.</p>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="vm.copyVoucherWhatsApp()"
+                    class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 shrink-0 shadow-xs"
+                  >
+                    <mat-icon class="!text-[15px] !w-3.5 !h-3.5">{{ vm.voucherWhatsAppCopied ? 'check' : 'content_copy' }}</mat-icon>
+                    <span>{{ vm.voucherWhatsAppCopied ? 'Copied!' : 'Copy' }}</span>
+                  </button>
+                </div>
+
+                <label class="block">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    Recipient Phone (Optional)
+                  </span>
+                  <input
+                    type="tel"
+                    [value]="vm.voucherWhatsappPhone"
+                    (input)="vm.onVoucherWhatsAppPhoneInput($event)"
+                    placeholder="e.g. +92 300 1234567"
+                    class="mt-1.5 w-full sm:w-72 rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-mono font-bold text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition-all"
+                  />
+                </label>
+
+                <pre class="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200/80 text-xs font-mono text-slate-900 whitespace-pre-wrap break-words max-h-[320px] overflow-y-auto leading-relaxed">{{ vm.voucherWhatsAppText }}</pre>
+              </section>
+            }
+
+          </main>
         </div>
+
+        <!-- Clean Minimal Footer (1:1 Parity with Campus Statement & Print Modal) -->
+        <footer class="shrink-0 border-t border-slate-200/80 bg-white px-5 py-3.5 sm:px-6 flex items-center justify-between gap-2.5 flex-wrap">
+          <div class="flex items-center gap-2 flex-wrap">
+            @if (vm.voucherFormatMode !== 'a4') {
+              <button
+                type="button"
+                (click)="vm.setVoucherFormatMode('a4')"
+                class="rounded-xl bg-slate-100 hover:bg-slate-200 px-4 py-2 text-xs font-bold text-slate-800 transition-all cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">arrow_back</mat-icon>
+                <span>Back to A4 Challan</span>
+              </button>
+            } @else {
+              <button
+                type="button"
+                (click)="vm.closeFeeChallanVoucher()"
+                class="rounded-xl bg-slate-100 hover:bg-slate-200 px-4 py-2 text-xs font-bold text-slate-800 transition-all cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">close</mat-icon>
+                <span>Close</span>
+              </button>
+            }
+
+            @if ((vm.currentPortalRole === 'parent' || vm.currentPortalRole === 'student') && !vm.voucherClearanceState.isPaid && !vm.voucherClearanceState.hasPendingSlip && ((vm.currentPortalRole === 'parent' && vm.schoolGatewaySettings.allowOnlineParentPayment && vm.parentEnabledPaymentGateways.length > 0) || (vm.currentPortalRole === 'student' && vm.schoolGatewaySettings.allowOnlineStudentPayment && vm.studentEnabledPaymentGateways.length > 0))) {
+              <button
+                type="button"
+                (click)="vm.payVoucherOnline()"
+                class="rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3.5 py-2 text-xs font-extrabold text-emerald-700 cursor-pointer inline-flex items-center gap-1.5 transition-all active:scale-95"
+              >
+                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">credit_card</mat-icon>
+                <span>Pay Online / Upload Slip</span>
+              </button>
+            }
+          </div>
+
+          <div class="flex items-center gap-2">
+            @if (vm.voucherFormatMode !== 'whatsapp') {
+              <button
+                type="button"
+                (click)="vm.downloadVoucherHtmlFallback()"
+                title="Save printable HTML file for offline or mobile print"
+                class="rounded-xl bg-slate-100 hover:bg-slate-200 px-3.5 py-2 text-xs font-bold text-slate-800 transition-all cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-emerald-600">download</mat-icon>
+                <span class="hidden sm:inline">Save Print File</span>
+              </button>
+            }
+
+            @if (vm.voucherFormatMode === 'whatsapp') {
+              <button
+                type="button"
+                (click)="vm.sendVoucherWhatsApp()"
+                class="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-5 py-2 text-xs font-bold text-white shadow-xs transition-all cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">chat</mat-icon>
+                <span>Send WhatsApp</span>
+              </button>
+            } @else {
+              <button
+                type="button"
+                (click)="vm.printVoucher()"
+                [disabled]="vm.isVoucherPrinting"
+                class="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 px-5 py-2 text-xs font-bold text-white shadow-xs transition-all cursor-pointer inline-flex items-center gap-1.5"
+              >
+                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">print</mat-icon>
+                <span>{{ vm.isVoucherPrinting ? 'Printing...' : vm.primaryVoucherPrintLabel }}</span>
+              </button>
+            }
+          </div>
+        </footer>
 
       </div>
     </div>
@@ -5124,17 +5903,63 @@
   <!-- MODAL 2: PRINTABLE STUDENT / PERSONNEL ID CARD                            -->
   <!-- ========================================================================= -->
   @if (vm.isIdCardModalOpen && (vm.selectedCardStudent || vm.selectedCardPersonnel)) {
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md animate-fade-in">
-      <div class="apple-card rounded-3xl max-w-sm w-full p-6 space-y-4 bg-white border border-slate-200/80 shadow-2xl">
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-md animate-fade-in">
+      <div class="apple-card rounded-3xl max-w-sm w-full p-5 sm:p-6 space-y-4 bg-white border border-slate-200/80 shadow-2xl max-h-[92vh] overflow-y-auto custom-scrollbar">
         <div class="flex items-center justify-between pb-3 border-b border-slate-200">
           <h3 class="font-black text-slate-900 text-base flex items-center gap-2">
             <lucide-icon [name]="'qr-code'" class="w-5 h-5 text-indigo-600"></lucide-icon>
             <span>{{ vm.selectedCardPersonnel ? 'Official Staff / Faculty ID Card' : 'Official Student ID Card' }}</span>
           </h3>
-          <button (click)="vm.closeIdCardModal()" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer">
+          <button type="button" (click)="vm.closeIdCardModal()" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer" aria-label="Close modal">
             <lucide-icon [name]="'x'" class="w-5 h-5"></lucide-icon>
           </button>
         </div>
+
+        @if (vm.idCardActionFeedback; as fb) {
+          <div
+            class="rounded-2xl border px-3.5 py-2.5 text-[11px] font-bold transition-all"
+            [class]="fb.tone === 'warn'
+              ? 'bg-amber-50 border-amber-200 text-amber-900'
+              : (fb.tone === 'info' ? 'bg-sky-50 border-sky-200 text-sky-900' : 'bg-emerald-50 border-emerald-200 text-emerald-800')"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-2 min-w-0">
+                <mat-icon class="!text-[16px] !w-4 !h-4 shrink-0 mt-0.5">
+                  {{ fb.tone === 'warn' ? 'warning' : (fb.tone === 'info' ? 'info' : 'check_circle') }}
+                </mat-icon>
+                <span class="leading-snug">{{ fb.message }}</span>
+              </div>
+              <button
+                type="button"
+                (click)="vm.clearIdCardActionFeedback()"
+                class="opacity-60 hover:opacity-100 shrink-0 cursor-pointer"
+                aria-label="Dismiss notice"
+              >
+                <mat-icon class="!text-[15px] !w-4 !h-4">close</mat-icon>
+              </button>
+            </div>
+            @if (fb.offerHtmlDownload) {
+              <div class="flex items-center gap-2 flex-wrap mt-2 pt-2 border-t border-black/10">
+                <button
+                  type="button"
+                  (click)="vm.downloadIdCardHtmlFallback()"
+                  class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <mat-icon class="!text-[13px] !w-3.5 !h-3.5">download</mat-icon>
+                  <span>Save Print File</span>
+                </button>
+                <button
+                  type="button"
+                  (click)="fb.lastMode === 'sticker' ? vm.downloadCurrentStickerPdf() : vm.downloadIdCardPdf()"
+                  class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <mat-icon class="!text-[13px] !w-3.5 !h-3.5">picture_as_pdf</mat-icon>
+                  <span>{{ fb.lastMode === 'sticker' ? 'Sticker PDF' : 'Card PDF' }}</span>
+                </button>
+              </div>
+            }
+          </div>
+        }
 
         <!-- ID Card Graphic Preview (Executive White Theme with 3D Depth) -->
         <div class="p-6 rounded-3xl bg-white text-slate-900 space-y-4 scs-tile-3d border border-slate-200/90 text-center relative overflow-hidden group">
@@ -5223,15 +6048,52 @@
           }
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 flex-wrap">
-          <button (click)="vm.closeIdCardModal()" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs cursor-pointer">Close</button>
-          <button type="button" (click)="vm.printCurrentIdCardSticker()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5">
-            <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5 text-emerald-400"></lucide-icon>
-            <span>Sticker Label</span>
-          </button>
-          <button (click)="vm.printCard()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs cursor-pointer shadow flex items-center gap-1.5">
-            <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
-            <span>Print ID Card</span>
+        <div class="pt-3 border-t border-slate-200 space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              (click)="vm.downloadIdCardPdf()"
+              class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs cursor-pointer shadow-xs flex items-center justify-center gap-1.5 transition-all active:scale-95"
+              title="Download Official ID Card directly as PDF"
+            >
+              <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">picture_as_pdf</mat-icon>
+              <span>Download PDF</span>
+            </button>
+            <button
+              type="button"
+              (click)="vm.printCurrentIdCardSticker()"
+              class="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all active:scale-95"
+              title="Download or print Code-128 barcode sticker label for notebooks, gate pass or challan book"
+            >
+              <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5 text-emerald-400"></lucide-icon>
+              <span>Sticker Label</span>
+            </button>
+            <button
+              type="button"
+              (click)="vm.downloadIdCardHtmlFallback()"
+              class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all active:scale-95"
+              title="Save CR80 printable HTML file to open or print from any browser"
+            >
+              <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-slate-700">download</mat-icon>
+              <span>Save Print File</span>
+            </button>
+            <button
+              type="button"
+              [disabled]="vm.isCardPrinting"
+              (click)="vm.printCard()"
+              class="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white font-extrabold text-xs cursor-pointer shadow flex items-center justify-center gap-1.5 transition-all active:scale-95"
+            >
+              <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
+              <span>{{ vm.isCardPrinting ? 'Preparing...' : 'Print ID Card' }}</span>
+            </button>
+          </div>
+          <button
+            type="button"
+            (click)="vm.closeIdCardModal()"
+            class="w-full py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs cursor-pointer flex items-center justify-center gap-1.5"
+          >
+            <mat-icon class="!text-[14px] !w-3.5 !h-3.5">close</mat-icon>
+            <span>Close</span>
           </button>
         </div>
       </div>
@@ -5242,17 +6104,63 @@
   <!-- MODAL 3: EXAM ADMIT CARD / ROLL NO SLIP                                   -->
   <!-- ========================================================================= -->
   @if (vm.isAdmitCardModalOpen && vm.selectedCardStudent) {
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md animate-fade-in">
-      <div class="apple-card rounded-3xl max-w-md w-full p-6 space-y-4 bg-white border border-slate-200/80 shadow-2xl">
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-md animate-fade-in">
+      <div class="apple-card rounded-3xl max-w-md w-full p-5 sm:p-6 space-y-4 bg-white border border-slate-200/80 shadow-2xl max-h-[92vh] overflow-y-auto custom-scrollbar">
         <div class="flex items-center justify-between pb-3 border-b border-slate-200">
           <h3 class="font-black text-slate-900 text-base flex items-center gap-2">
             <lucide-icon [name]="'award'" class="w-5 h-5 text-emerald-600"></lucide-icon>
             <span>Exam Roll No. Slip / Admit Card</span>
           </h3>
-          <button (click)="vm.closeAdmitCardModal()" class="p-1 rounded-lg text-slate-400 hover:text-slate-600">
+          <button type="button" (click)="vm.closeAdmitCardModal()" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer" aria-label="Close modal">
             <lucide-icon [name]="'x'" class="w-5 h-5"></lucide-icon>
           </button>
         </div>
+
+        @if (vm.admitCardActionFeedback; as fb) {
+          <div
+            class="rounded-2xl border px-3.5 py-2.5 text-[11px] font-bold transition-all"
+            [class]="fb.tone === 'warn'
+              ? 'bg-amber-50 border-amber-200 text-amber-900'
+              : (fb.tone === 'info' ? 'bg-sky-50 border-sky-200 text-sky-900' : 'bg-emerald-50 border-emerald-200 text-emerald-800')"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-2 min-w-0">
+                <mat-icon class="!text-[16px] !w-4 !h-4 shrink-0 mt-0.5">
+                  {{ fb.tone === 'warn' ? 'warning' : (fb.tone === 'info' ? 'info' : 'check_circle') }}
+                </mat-icon>
+                <span class="leading-snug">{{ fb.message }}</span>
+              </div>
+              <button
+                type="button"
+                (click)="vm.clearAdmitCardActionFeedback()"
+                class="opacity-60 hover:opacity-100 shrink-0 cursor-pointer"
+                aria-label="Dismiss notice"
+              >
+                <mat-icon class="!text-[15px] !w-4 !h-4">close</mat-icon>
+              </button>
+            </div>
+            @if (fb.offerHtmlDownload) {
+              <div class="flex items-center gap-2 flex-wrap mt-2 pt-2 border-t border-black/10">
+                <button
+                  type="button"
+                  (click)="vm.downloadAdmitCardHtmlFallback()"
+                  class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <mat-icon class="!text-[13px] !w-3.5 !h-3.5">download</mat-icon>
+                  <span>Save Print File</span>
+                </button>
+                <button
+                  type="button"
+                  (click)="vm.downloadAdmitCardPdf()"
+                  class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <mat-icon class="!text-[13px] !w-3.5 !h-3.5">picture_as_pdf</mat-icon>
+                  <span>Admit PDF</span>
+                </button>
+              </div>
+            }
+          </div>
+        }
 
         <div class="p-5 rounded-2xl bg-white border border-slate-200 space-y-3 text-xs">
           <div class="text-center border-b border-slate-200 pb-2">
@@ -5297,11 +6205,37 @@
           </div>
         </div>
 
-        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
-          <button (click)="vm.closeAdmitCardModal()" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs cursor-pointer">Close</button>
-          <button (click)="vm.printCard()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs cursor-pointer shadow flex items-center gap-1.5">
-            <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
-            <span>Print Admit Card</span>
+        <div class="pt-3 border-t border-slate-200 space-y-2">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <button
+              type="button"
+              (click)="vm.downloadAdmitCardPdf()"
+              class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
+            >
+              <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">picture_as_pdf</mat-icon>
+              <span>Download PDF</span>
+            </button>
+            <button
+              type="button"
+              (click)="vm.downloadAdmitCardHtmlFallback()"
+              class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-xs cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-slate-700">download</mat-icon>
+              <span>Save File</span>
+            </button>
+            <button
+              type="button"
+              [disabled]="vm.isCardPrinting"
+              (click)="vm.printCard()"
+              class="col-span-2 sm:col-span-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white font-extrabold text-xs cursor-pointer shadow flex items-center justify-center gap-1.5"
+            >
+              <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
+              <span>{{ vm.isCardPrinting ? 'Preparing...' : 'Print Admit Card' }}</span>
+            </button>
+          </div>
+          <button type="button" (click)="vm.closeAdmitCardModal()" class="w-full py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs cursor-pointer flex items-center justify-center gap-1.5">
+            <mat-icon class="!text-[14px] !w-3.5 !h-3.5">close</mat-icon>
+            <span>Close</span>
           </button>
         </div>
       </div>
