@@ -1114,6 +1114,67 @@ export class BackendService {
     } catch { return { ok: false }; }
   }
 
+  async getSchoolHardwareDevices() {
+    try {
+      const res = await fetch('/api/school/attendance/hardware-devices', {
+        headers: this.getSchoolHeaders(false),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false, devices: [] }));
+    } catch { return { ok: false, devices: [] }; }
+  }
+
+  async saveSchoolHardwareDevice(payload: any) {
+    try {
+      const res = await fetch('/api/school/attendance/hardware-devices', {
+        method: 'POST',
+        headers: this.getSchoolHeaders(),
+        body: JSON.stringify(payload),
+        credentials: 'include',
+        signal: this.createTimeoutSignal(4500)
+      });
+      return await res.json();
+    } catch { return { ok: false }; }
+  }
+
+  async updateSchoolHardwareDevice(id: string, payload: any) {
+    try {
+      const res = await fetch(`/api/school/attendance/hardware-devices/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: this.getSchoolHeaders(),
+        body: JSON.stringify(payload),
+        credentials: 'include',
+        signal: this.createTimeoutSignal(4500)
+      });
+      return await res.json();
+    } catch { return { ok: false }; }
+  }
+
+  async deleteSchoolHardwareDevice(id: string) {
+    try {
+      const res = await fetch(`/api/school/attendance/hardware-devices/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: this.getSchoolHeaders(false),
+        credentials: 'include',
+        signal: this.createTimeoutSignal(3500)
+      });
+      return await res.json();
+    } catch { return { ok: false }; }
+  }
+
+  async submitSchoolHardwarePunch(payload: any) {
+    try {
+      const res = await fetch('/api/school/attendance/hardware-punch', {
+        method: 'POST',
+        headers: this.getSchoolHeaders(),
+        body: JSON.stringify(payload),
+        credentials: 'include',
+        signal: this.createTimeoutSignal(4500)
+      });
+      return await res.json();
+    } catch { return { ok: false }; }
+  }
+
   async getSchoolHomework() {
     try {
       const res = await fetch('/api/school/homework', { headers: this.getSchoolHeaders(false), credentials: 'include' });

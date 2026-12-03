@@ -162,7 +162,7 @@ test('WebAuthn Passkey enroll extracts SPKI from CBOR attestationObject, support
   assert.equal(loginRes.status, 200);
   const loginJson = await loginRes.json();
   assert.equal(loginJson.ok, true);
-  assert.ok(loginJson.token?.startsWith('scs_v1.'));
+  assert.ok(loginJson.token?.startsWith('scs_v2.') || loginJson.token?.startsWith('scs_v1.'));
   const adminToken = loginJson.token;
 
   // 2. Request register-options
@@ -364,7 +364,7 @@ test('WebAuthn Passkey enroll extracts SPKI from CBOR attestationObject, support
   assert.equal(verifyJson.ok, true);
   assert.equal(verifyJson.redirect, '/superadmin');
   assert.equal(verifyJson.user.role, 'super_admin');
-  assert.ok(verifyJson.token?.startsWith('scs_v1.'));
+  assert.ok(verifyJson.token?.startsWith('scs_v2.') || verifyJson.token?.startsWith('scs_v1.'));
 });
 
 test('Passkey cross-tenant credential hijack is blocked and registration with Passkey saves valid SPKI', async () => {
@@ -407,7 +407,7 @@ test('Passkey cross-tenant credential hijack is blocked and registration with Pa
   assert.equal(regRes.status, 200);
   const regJson = await regRes.json();
   assert.equal(regJson.ok, true);
-  assert.ok(regJson.token?.startsWith('scs_v1.'));
+  assert.ok(regJson.token?.startsWith('scs_v2.') || regJson.token?.startsWith('scs_v1.'));
 
   // Register a second tenant and try to enroll the first tenant's credentialId -> must return 409 PASSKEY_CREDENTIAL_IN_USE
   const reg2Res = await fetch(`${baseUrl}/api/auth/register`, {

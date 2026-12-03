@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { doc, setDoc, deleteDoc } from 'firebase/firestore';
 import {
   SCHOOL_STAFF,
@@ -1062,6 +1063,9 @@ export function registerStaffAttendanceRoutes(router, ctx) {
           scannerType: r.scanner_type || 'device_webauthn',
           credentialId: r.credential_id || '',
           publicKeySpki: r.public_key_spki || '',
+          deviceUserPin: r.device_user_pin || '',
+          rfidUid: r.rfid_uid || '',
+          hardwareDeviceId: r.hardware_device_id || '',
           fingerprintDescriptor: (() => { try { return JSON.parse(r.fingerprint_descriptor_json || '[]'); } catch { return []; } })(),
           fingerprintPreviewData: r.fingerprint_preview_data || '',
           fingerprintHash: r.fingerprint_hash,
@@ -1115,7 +1119,10 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     const memberCategory = String(b.memberCategory || 'student').trim().toLowerCase();
     const memberName = String(b.memberName || '').trim();
     const credentialId = String(b.credentialId || '').trim();
-    const descriptor = Array.isArray(b.fingerprintDescriptor) ? b.fingerprintDescriptor.map(Number) : [];
+    const deviceUserPin = String(b.deviceUserPin || '').trim();
+    const rfidUid = String(b.rfidUid || '').trim();
+    const hardwareDeviceId = String(b.hardwareDeviceId || '').trim();
+    const descriptor = Array.isArray(b.fingerprintDescriptor) ? b.fingerprintDescriptor.map(Number).filter((n) => Number.isFinite(n)) : [];
     if (!['student', 'teacher', 'staff', 'principal'].includes(memberCategory)) {
       return res.status(400).json({ ok: false, message: 'memberCategory must be student, teacher, staff, or principal.' });
     }
@@ -1128,15 +1135,15 @@ export function registerStaffAttendanceRoutes(router, ctx) {
         message: permCheck.message
       });
     }
-    if (!memberId || !memberName || (!credentialId && descriptor.length < 8)) {
+    if (!memberId || !memberName || (!credentialId && descriptor.length < 8 && !deviceUserPin && !rfidUid)) {
       return res.status(400).json({
         ok: false,
-        message: 'memberId, memberName, and valid biometric credentialId or fingerprintDescriptor are required.'
+        message: 'memberId, memberName, and a valid credentialId, fingerprintDescriptor, deviceUserPin, or rfidUid are required.'
       });
     }
     const id = b.id || `BFP-${memberCategory}-${memberId}`;
     const enrolledAt = String(b.enrolledAt || new Date().toISOString());
-    const scannerType = String(b.scannerType || (credentialId ? 'device_webauthn' : 'usb_optical_template'));
+    const scannerType = String(b.scannerType || (credentialId ? 'device_webauthn' : (deviceUserPin || rfidUid ? 'zkteco_push' : 'usb_optical_template')));
     const profile = {
       id,
       tenantId: tid,
@@ -1151,6 +1158,9 @@ export function registerStaffAttendanceRoutes(router, ctx) {
       scannerType,
       credentialId,
       publicKeySpki: String(b.publicKeySpki || ''),
+      deviceUserPin,
+      rfidUid,
+      hardwareDeviceId,
       fingerprintDescriptor: descriptor,
       fingerprintPreviewData: String(b.fingerprintPreviewData || ''),
       fingerprintHash: String(b.fingerprintHash || `BIO-FP-${memberId}`),
@@ -1164,12 +1174,13 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     if (sqliteDb) {
       sqliteDb.prepare(`
         INSERT OR REPLACE INTO local_school_fingerprint_profiles
-        (id, tenant_id, branch_id, wing_id, member_id, member_category, member_name, member_code, grade_or_dept, finger_label, scanner_type, credential_id, public_key_spki, fingerprint_descriptor_json, fingerprint_preview_data, fingerprint_hash, quality_score, lite_enabled, enrolled_by, enrolled_at, is_synced, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+        (id, tenant_id, branch_id, wing_id, member_id, member_category, member_name, member_code, grade_or_dept, finger_label, scanner_type, credential_id, public_key_spki, device_user_pin, rfid_uid, hardware_device_id, fingerprint_descriptor_json, fingerprint_preview_data, fingerprint_hash, quality_score, lite_enabled, enrolled_by, enrolled_at, is_synced, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
       `).run(
         profile.id, tid, profile.branchId, profile.wingId, profile.memberId, profile.memberCategory, enc(tid, profile.memberName),
         profile.memberCode, profile.gradeOrDept, profile.fingerLabel, profile.scannerType,
-        profile.credentialId, profile.publicKeySpki, JSON.stringify(profile.fingerprintDescriptor),
+        profile.credentialId, profile.publicKeySpki, profile.deviceUserPin, profile.rfidUid, profile.hardwareDeviceId,
+        JSON.stringify(profile.fingerprintDescriptor),
         profile.fingerprintPreviewData, profile.fingerprintHash, profile.qualityScore,
         profile.liteEnabled ? 1 : 0, profile.enrolledBy, profile.enrolledAt, new Date().toISOString()
       );
@@ -1198,6 +1209,9 @@ export function registerStaffAttendanceRoutes(router, ctx) {
         scannerType: profile.scannerType,
         credentialId: profile.credentialId,
         publicKeySpki: profile.publicKeySpki,
+        deviceUserPin: profile.deviceUserPin,
+        rfidUid: profile.rfidUid,
+        hardwareDeviceId: profile.hardwareDeviceId,
         fingerprintDescriptor: profile.fingerprintDescriptor,
         fingerprintPreviewData: profile.fingerprintPreviewData,
         fingerprintHash: profile.fingerprintHash,
@@ -1298,9 +1312,11 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     if (sqliteDb) {
       try {
         const scopeSql = buildScopeSql(scope);
+        const requestedLimit = Number(req.query?.limit || 0);
+        const limitClause = Number.isFinite(requestedLimit) && requestedLimit > 0 ? ` LIMIT ${Math.min(Math.floor(requestedLimit), 50000)}` : '';
         const rows = categoryFilter
-          ? sqliteDb.prepare(`SELECT * FROM local_school_attendance WHERE tenant_id = ? AND member_category = ?${scopeSql.sql} ORDER BY created_at DESC LIMIT 300`).all(tid, categoryFilter, ...scopeSql.params)
-          : sqliteDb.prepare(`SELECT * FROM local_school_attendance WHERE tenant_id = ?${scopeSql.sql} ORDER BY created_at DESC LIMIT 300`).all(tid, ...scopeSql.params);
+          ? sqliteDb.prepare(`SELECT * FROM local_school_attendance WHERE tenant_id = ? AND member_category = ?${scopeSql.sql} ORDER BY created_at DESC${limitClause}`).all(tid, categoryFilter, ...scopeSql.params)
+          : sqliteDb.prepare(`SELECT * FROM local_school_attendance WHERE tenant_id = ?${scopeSql.sql} ORDER BY created_at DESC${limitClause}`).all(tid, ...scopeSql.params);
         list = rows.map((r) => {
           const tsRaw = r.created_at ? new Date(r.created_at) : null;
           const derivedTime = tsRaw && !Number.isNaN(tsRaw.getTime())
@@ -1537,6 +1553,566 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     res.json({
       ok: true,
       message: `Absence alert notification logged for guardian of ${studentName || 'Student'} (${phone || 'on file'}) for date ${date || new Date().toISOString().split('T')[0]}.`
+    });
+  });
+
+  // =========================================================================
+  // DEDICATED GATE HARDWARE REGISTRY & EXTERNAL MACHINE PUSH / BRIDGE PUNCH
+  // Supports ZKTeco, Hikvision, eSSL, USB Optical Fingerprint, RFID & Turnstiles
+  // =========================================================================
+  const ALLOWED_HARDWARE_TYPES = new Set([
+    'zkteco_push',
+    'hikvision_face_terminal',
+    'essl_biometric',
+    'usb_optical_template',
+    'rfid_13mhz_reader',
+    'usb_hid_scanner',
+    'turnstile_gate'
+  ]);
+  const ALLOWED_CONNECTION_MODES = new Set(['webhook_push', 'lan_ip', 'usb_bridge', 'hid_wedge']);
+
+  const hashHardwareSecret = (secret) =>
+    crypto.createHash('sha256').update(String(secret || '')).digest('hex');
+
+  const verifyHardwareSecretHash = (rawSecret, expectedHex) => {
+    if (!rawSecret || !expectedHex || typeof expectedHex !== 'string') return false;
+    const candidateHex = hashHardwareSecret(rawSecret);
+    if (candidateHex.length !== expectedHex.length) return false;
+    try {
+      return crypto.timingSafeEqual(Buffer.from(candidateHex, 'hex'), Buffer.from(expectedHex, 'hex'));
+    } catch {
+      return false;
+    }
+  };
+
+  const mapHardwareDeviceRow = (r, nameMaps = null) => ({
+    id: r.id,
+    tenantId: r.tenant_id,
+    branchId: r.branch_id || DEFAULT_BRANCH_ID,
+    branchName: nameMaps ? nameMaps.branchName(r.branch_id || DEFAULT_BRANCH_ID) : undefined,
+    wingId: r.wing_id || DEFAULT_WING_ID,
+    wingName: nameMaps ? nameMaps.wingName(r.wing_id || DEFAULT_WING_ID) : undefined,
+    deviceName: r.device_name,
+    deviceType: r.device_type,
+    connectionMode: r.connection_mode || 'webhook_push',
+    hostOrEndpoint: r.host_or_endpoint || '',
+    gateName: r.gate_name || 'Main Gate 01',
+    hasDeviceSecret: Boolean(r.device_secret_hash),
+    status: r.status || 'ACTIVE',
+    lastHeartbeatAt: r.last_heartbeat_at || '',
+    lastPunchAt: r.last_punch_at || '',
+    punchCount: Number(r.punch_count || 0),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at
+  });
+
+  const cosineSimilarityVec = (a, b) => {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length < 8 || a.length !== b.length) return 0;
+    let dot = 0;
+    let na = 0;
+    let nb = 0;
+    for (let i = 0; i < a.length; i++) {
+      const va = Number(a[i]) || 0;
+      const vb = Number(b[i]) || 0;
+      dot += va * vb;
+      na += va * va;
+      nb += vb * vb;
+    }
+    const denom = Math.sqrt(na) * Math.sqrt(nb);
+    if (!denom) return 0;
+    return dot / denom;
+  };
+
+  router.get('/attendance/hardware-devices', rejectRestrictedRole(['student', 'parent', 'accountant']), (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.json({ ok: true, tenantId: tid, devices: [] });
+    const nameMaps = getBranchWingNameMaps(tid);
+    const scopeSql = buildScopeSql(scope);
+    const rows = sqliteDb
+      .prepare(`SELECT * FROM local_school_hardware_devices WHERE tenant_id = ?${scopeSql.sql} ORDER BY created_at DESC`)
+      .all(tid, ...scopeSql.params);
+    res.json({
+      ok: true,
+      tenantId: tid,
+      devices: rows.map((r) => mapHardwareDeviceRow(r, nameMaps))
+    });
+  });
+
+  router.post('/attendance/hardware-devices', rejectRestrictedRole(['student', 'parent', 'accountant', 'teacher', 'staff']), (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const b = req.body || {};
+    const deviceName = String(b.deviceName || '').trim();
+    const deviceType = String(b.deviceType || 'zkteco_push').trim().toLowerCase();
+    const connectionMode = String(b.connectionMode || 'webhook_push').trim().toLowerCase();
+    const hostOrEndpoint = String(b.hostOrEndpoint || '').trim();
+    const gateName = String(b.gateName || 'Main Gate 01').trim();
+    if (!deviceName) {
+      return res.status(400).json({ ok: false, message: 'deviceName is required.' });
+    }
+    if (!ALLOWED_HARDWARE_TYPES.has(deviceType)) {
+      return res.status(400).json({ ok: false, message: 'Unsupported hardware deviceType.' });
+    }
+    if (!ALLOWED_CONNECTION_MODES.has(connectionMode)) {
+      return res.status(400).json({ ok: false, message: 'Unsupported hardware connectionMode.' });
+    }
+    if (hostOrEndpoint && /^javascript:/i.test(hostOrEndpoint)) {
+      return res.status(400).json({ ok: false, message: 'Invalid hostOrEndpoint scheme.' });
+    }
+    const rawSecret = String(b.deviceSecret || '').trim() || `scshw_${crypto.randomBytes(18).toString('base64url')}`;
+    if (rawSecret.length < 12) {
+      return res.status(400).json({ ok: false, message: 'deviceSecret must be at least 12 characters.' });
+    }
+    const id = String(b.id || `DEV-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`);
+    const nowIso = new Date().toISOString();
+    sqliteDb.prepare(`
+      INSERT INTO local_school_hardware_devices
+      (id, tenant_id, branch_id, wing_id, device_name, device_type, connection_mode, host_or_endpoint, gate_name, device_secret_hash, status, is_synced, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', 0, ?, ?)
+    `).run(
+      id,
+      tid,
+      scope.writeBranchId,
+      scope.writeWingId,
+      deviceName,
+      deviceType,
+      connectionMode,
+      hostOrEndpoint,
+      gateName,
+      hashHardwareSecret(rawSecret),
+      nowIso,
+      nowIso
+    );
+    const saved = sqliteDb.prepare('SELECT * FROM local_school_hardware_devices WHERE id = ? AND tenant_id = ?').get(id, tid);
+    const nameMaps = getBranchWingNameMaps(tid);
+    recordAudit(tid, {
+      operatorName: String(req.headers['x-user-name'] || 'School Owner'),
+      operatorRole: resolveUserRole(req) || 'owner',
+      actionType: 'Attendance Hardware Device Registered',
+      category: 'Hardware & Biometrics',
+      entityId: id,
+      entityDescription: `${deviceName} (${deviceType}) @ ${gateName}`,
+      details: `Mode: ${connectionMode} | Branch: ${scope.writeBranchId}`,
+      severity: 'Authorized Configuration',
+      verifiedBy: 'School Attendance Hub'
+    });
+    res.status(201).json({
+      ok: true,
+      device: mapHardwareDeviceRow(saved, nameMaps),
+      deviceSecret: rawSecret
+    });
+  });
+
+  router.patch('/attendance/hardware-devices/:id', rejectRestrictedRole(['student', 'parent', 'accountant', 'teacher', 'staff']), (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const id = req.params.id;
+    const row = sqliteDb.prepare('SELECT * FROM local_school_hardware_devices WHERE id = ? AND tenant_id = ?').get(id, tid);
+    if (!row) return res.status(404).json({ ok: false, message: 'Hardware device not found for this tenant.' });
+    const scopeErr = assertRecordScopeAllowed(scope, row);
+    if (scopeErr) return res.status(scopeErr.status).json({ ok: false, error: scopeErr.error, message: scopeErr.message });
+
+    const b = req.body || {};
+    const nextStatus = b.status ? (String(b.status).toUpperCase() === 'DISABLED' ? 'DISABLED' : 'ACTIVE') : row.status;
+    const nextName = b.deviceName ? String(b.deviceName).trim() : row.device_name;
+    const nextGate = b.gateName ? String(b.gateName).trim() : row.gate_name;
+    const nextHost = b.hostOrEndpoint !== undefined ? String(b.hostOrEndpoint).trim() : row.host_or_endpoint;
+    const nextMode = b.connectionMode && ALLOWED_CONNECTION_MODES.has(String(b.connectionMode).trim().toLowerCase())
+      ? String(b.connectionMode).trim().toLowerCase()
+      : row.connection_mode;
+
+    let rotatedSecret;
+    let nextSecretHash = row.device_secret_hash;
+    if (b.rotateSecret === true) {
+      rotatedSecret = `scshw_${crypto.randomBytes(18).toString('base64url')}`;
+      nextSecretHash = hashHardwareSecret(rotatedSecret);
+    }
+
+    sqliteDb.prepare(`
+      UPDATE local_school_hardware_devices
+      SET device_name = ?, gate_name = ?, host_or_endpoint = ?, connection_mode = ?, status = ?, device_secret_hash = ?, updated_at = ?
+      WHERE id = ? AND tenant_id = ?
+    `).run(nextName, nextGate, nextHost, nextMode, nextStatus, nextSecretHash, new Date().toISOString(), id, tid);
+    const updated = sqliteDb.prepare('SELECT * FROM local_school_hardware_devices WHERE id = ? AND tenant_id = ?').get(id, tid);
+    const nameMaps = getBranchWingNameMaps(tid);
+    res.json({
+      ok: true,
+      device: mapHardwareDeviceRow(updated, nameMaps),
+      ...(rotatedSecret ? { deviceSecret: rotatedSecret } : {})
+    });
+  });
+
+  router.delete('/attendance/hardware-devices/:id', rejectRestrictedRole(['student', 'parent', 'accountant', 'teacher', 'staff']), (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const id = req.params.id;
+    const row = sqliteDb.prepare('SELECT id, branch_id, wing_id FROM local_school_hardware_devices WHERE id = ? AND tenant_id = ?').get(id, tid);
+    if (!row) return res.status(404).json({ ok: false, message: 'Hardware device not found for this tenant.' });
+    const scopeErr = assertRecordScopeAllowed(scope, row);
+    if (scopeErr) return res.status(scopeErr.status).json({ ok: false, error: scopeErr.error, message: scopeErr.message });
+    sqliteDb.prepare('DELETE FROM local_school_hardware_devices WHERE id = ? AND tenant_id = ?').run(id, tid);
+    res.json({ ok: true, id });
+  });
+
+  router.post('/attendance/hardware-punch', async (req, res) => {
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const b = req.body || {};
+    const authBearer = String(req.headers?.authorization || '').startsWith('Bearer ')
+      ? String(req.headers.authorization).slice(7).trim()
+      : '';
+    const rawSecret = String(req.headers?.['x-device-secret'] || b.deviceSecret || authBearer || '').trim();
+    const rawDeviceId = String(req.headers?.['x-device-id'] || b.deviceId || b.hardwareDeviceId || '').trim();
+
+    let tid;
+    let writeBranchId = DEFAULT_BRANCH_ID;
+    let writeWingId = DEFAULT_WING_ID;
+    let verifiedDevice = null;
+    let actorRole = 'hardware_terminal';
+
+    if (rawSecret || (rawDeviceId && !resolveUserRole(req))) {
+      if (!rawDeviceId || !rawSecret) {
+        return res.status(401).json({ ok: false, error: 'INVALID_DEVICE_CREDENTIALS', message: 'Both deviceId and deviceSecret are required for machine push.' });
+      }
+      const devRow = sqliteDb.prepare('SELECT * FROM local_school_hardware_devices WHERE id = ?').get(rawDeviceId);
+      if (!devRow || devRow.status !== 'ACTIVE' || !verifyHardwareSecretHash(rawSecret, devRow.device_secret_hash)) {
+        return res.status(401).json({ ok: false, error: 'INVALID_DEVICE_CREDENTIALS', message: 'Invalid or disabled attendance hardware device credentials.' });
+      }
+      verifiedDevice = devRow;
+      tid = devRow.tenant_id;
+      writeBranchId = devRow.branch_id || DEFAULT_BRANCH_ID;
+      writeWingId = devRow.wing_id || DEFAULT_WING_ID;
+    } else {
+      tid = resolveTenantId(req);
+      const role = resolveUserRole(req);
+      if (!role || ['parent', 'accountant'].includes(role)) {
+        return res.status(403).json({ ok: false, error: 'ROLE_FORBIDDEN', message: 'Authorized operator role or device secret is required.' });
+      }
+      const scope = resolveBranchWingScope(req);
+      if (scope.errorStatus) return sendScopeError(res, scope);
+      writeBranchId = scope.writeBranchId;
+      writeWingId = scope.writeWingId;
+      actorRole = role;
+      if (rawDeviceId) {
+        const devRow = sqliteDb.prepare('SELECT * FROM local_school_hardware_devices WHERE id = ? AND tenant_id = ?').get(rawDeviceId, tid);
+        if (!devRow || devRow.status !== 'ACTIVE') {
+          return res.status(404).json({ ok: false, error: 'DEVICE_NOT_FOUND', message: 'Registered hardware device not found or disabled for this tenant.' });
+        }
+        verifiedDevice = devRow;
+      }
+    }
+
+    const policy = loadTenantAttendancePolicy(tid);
+    const machineType = String(b.machineType || verifiedDevice?.device_type || 'zkteco_push').trim().toLowerCase();
+    const isFingerprintHardware =
+      machineType.includes('finger') || machineType.includes('optical') || machineType.includes('zkteco') || machineType.includes('essl');
+    if (isFingerprintHardware && policy.allowFingerprintAttendance === false) {
+      return res.status(403).json({
+        ok: false,
+        error: 'FINGERPRINT_DISABLED',
+        message: 'Fingerprint biometric attendance is currently disabled by School Owner policy.'
+      });
+    }
+
+    const deviceUserPin = String(b.deviceUserPin || b.biometricUserId || b.pin || '').trim();
+    const rfidUid = String(b.rfidUid || b.cardUid || '').trim();
+    const memberCode = String(b.memberCode || b.rollNo || b.empCode || '').trim();
+    const memberIdInput = String(b.memberId || '').trim();
+    const probeDescriptor = Array.isArray(b.fingerprintDescriptor)
+      ? b.fingerprintDescriptor.map(Number).filter((n) => Number.isFinite(n))
+      : [];
+
+    if (!deviceUserPin && !rfidUid && !memberCode && !memberIdInput && probeDescriptor.length < 8) {
+      return res.status(400).json({
+        ok: false,
+        message: 'Provide deviceUserPin, rfidUid, memberCode, memberId, or fingerprintDescriptor.'
+      });
+    }
+
+    let resolvedMember = null;
+    let matchConfidence = 100;
+
+    // 1 & 2. Fast SQLite lookup by Hardware Machine PIN or 13.56MHz RFID Card UID across 500-5,000+ profiles
+    if (!resolvedMember && deviceUserPin) {
+      const fpRow = sqliteDb
+        .prepare('SELECT * FROM local_school_fingerprint_profiles WHERE tenant_id = ? AND LOWER(device_user_pin) = LOWER(?) LIMIT 1')
+        .get(tid, deviceUserPin);
+      if (fpRow) {
+        resolvedMember = {
+          memberId: fpRow.member_id,
+          memberCategory: fpRow.member_category,
+          memberName: dec(tid, fpRow.member_name),
+          memberCode: fpRow.member_code || fpRow.member_id,
+          gradeOrDept: fpRow.grade_or_dept || 'Campus',
+          branchId: fpRow.branch_id || writeBranchId,
+          wingId: fpRow.wing_id || writeWingId
+        };
+      }
+    }
+
+    if (!resolvedMember && rfidUid) {
+      const fpRow = sqliteDb
+        .prepare('SELECT * FROM local_school_fingerprint_profiles WHERE tenant_id = ? AND LOWER(rfid_uid) = LOWER(?) LIMIT 1')
+        .get(tid, rfidUid);
+      if (fpRow) {
+        resolvedMember = {
+          memberId: fpRow.member_id,
+          memberCategory: fpRow.member_category,
+          memberName: dec(tid, fpRow.member_name),
+          memberCode: fpRow.member_code || fpRow.member_id,
+          gradeOrDept: fpRow.grade_or_dept || 'Campus',
+          branchId: fpRow.branch_id || writeBranchId,
+          wingId: fpRow.wing_id || writeWingId
+        };
+      }
+    }
+
+    // 3. Direct USB Optical Fingerprint Descriptor 1:N Similarity across all enrolled profiles
+    if (!resolvedMember && probeDescriptor.length >= 8) {
+      const fpRows = sqliteDb
+        .prepare('SELECT * FROM local_school_fingerprint_profiles WHERE tenant_id = ?')
+        .all(tid);
+      let bestSim = -1;
+      let bestRow = null;
+      for (const fpRow of fpRows) {
+        let vec = [];
+        try { vec = JSON.parse(fpRow.fingerprint_descriptor_json || '[]'); } catch { vec = []; }
+        if (!Array.isArray(vec) || vec.length !== probeDescriptor.length) continue;
+        const sim = cosineSimilarityVec(probeDescriptor, vec);
+        if (sim > bestSim) {
+          bestSim = sim;
+          bestRow = fpRow;
+        }
+      }
+      const pct = Math.max(0, Math.min(100, Math.round(bestSim * 100)));
+      const minThreshold = Number(policy.fingerprintConfidenceThreshold ?? 78);
+      if (bestRow && pct >= minThreshold) {
+        matchConfidence = pct;
+        resolvedMember = {
+          memberId: bestRow.member_id,
+          memberCategory: bestRow.member_category,
+          memberName: dec(tid, bestRow.member_name),
+          memberCode: bestRow.member_code || bestRow.member_id,
+          gradeOrDept: bestRow.grade_or_dept || 'Campus',
+          branchId: bestRow.branch_id || writeBranchId,
+          wingId: bestRow.wing_id || writeWingId
+        };
+      }
+    }
+
+    // 4. Fallback lookup by memberCode / memberId / deviceUserPin against core Student, Teacher, Staff, Principal tables
+    const codeCandidate = memberCode || deviceUserPin || rfidUid || memberIdInput;
+    if (!resolvedMember && codeCandidate) {
+      const stu = sqliteDb
+        .prepare('SELECT id, roll_no, full_name, grade, section, branch_id, wing_id FROM local_school_students WHERE tenant_id = ? AND (LOWER(roll_no) = LOWER(?) OR id = ?) LIMIT 1')
+        .get(tid, codeCandidate, memberIdInput || codeCandidate);
+      if (stu) {
+        resolvedMember = {
+          memberId: stu.id,
+          memberCategory: 'student',
+          memberName: dec(tid, stu.full_name),
+          memberCode: stu.roll_no || stu.id,
+          gradeOrDept: `${stu.grade || 'Class'}${stu.section ? ' - ' + stu.section : ''}`,
+          branchId: stu.branch_id || writeBranchId,
+          wingId: stu.wing_id || writeWingId
+        };
+      }
+    }
+    if (!resolvedMember && codeCandidate) {
+      const tch = sqliteDb
+        .prepare('SELECT id, emp_code, name, designation, department, branch_id, wing_id FROM local_school_teachers WHERE tenant_id = ? AND (LOWER(emp_code) = LOWER(?) OR id = ?) LIMIT 1')
+        .get(tid, codeCandidate, memberIdInput || codeCandidate);
+      if (tch) {
+        resolvedMember = {
+          memberId: tch.id,
+          memberCategory: 'teacher',
+          memberName: dec(tid, tch.name),
+          memberCode: tch.emp_code || tch.id,
+          gradeOrDept: tch.designation || tch.department || 'Faculty',
+          branchId: tch.branch_id || writeBranchId,
+          wingId: tch.wing_id || writeWingId
+        };
+      }
+    }
+    if (!resolvedMember && codeCandidate) {
+      const stf = sqliteDb
+        .prepare('SELECT id, emp_code, name, role_title, department, branch_id, wing_id FROM local_school_staff WHERE tenant_id = ? AND (LOWER(emp_code) = LOWER(?) OR id = ?) LIMIT 1')
+        .get(tid, codeCandidate, memberIdInput || codeCandidate);
+      if (stf) {
+        resolvedMember = {
+          memberId: stf.id,
+          memberCategory: 'staff',
+          memberName: dec(tid, stf.name),
+          memberCode: stf.emp_code || stf.id,
+          gradeOrDept: stf.role_title || stf.department || 'Staff',
+          branchId: stf.branch_id || writeBranchId,
+          wingId: stf.wing_id || writeWingId
+        };
+      }
+    }
+    if (!resolvedMember && codeCandidate) {
+      const pri = sqliteDb
+        .prepare('SELECT id, emp_code, name, role_title, department, branch_id, wing_id FROM local_school_principals WHERE tenant_id = ? AND (LOWER(emp_code) = LOWER(?) OR id = ?) LIMIT 1')
+        .get(tid, codeCandidate, memberIdInput || codeCandidate);
+      if (pri) {
+        resolvedMember = {
+          memberId: pri.id,
+          memberCategory: 'principal',
+          memberName: dec(tid, pri.name),
+          memberCode: pri.emp_code || pri.id,
+          gradeOrDept: pri.role_title || pri.department || 'Executive Directorate',
+          branchId: pri.branch_id || writeBranchId,
+          wingId: pri.wing_id || writeWingId
+        };
+      }
+    }
+
+    if (!resolvedMember) {
+      return res.status(404).json({
+        ok: false,
+        error: 'MEMBER_NOT_FOUND',
+        message: 'No enrolled student or staff profile matched that hardware PIN, RFID UID, code, or biometric template.'
+      });
+    }
+
+    if (!verifiedDevice && actorRole !== 'hardware_terminal') {
+      const permCheck = canRolePerformAttendanceAction(policy, actorRole, resolvedMember.memberCategory, 'camera');
+      if (!permCheck.allowed) {
+        return res.status(403).json({ ok: false, error: 'ROLE_FORBIDDEN', message: permCheck.message });
+      }
+    }
+
+    const date = String(b.date || new Date().toISOString().split('T')[0]);
+    const requestedPunch = String(b.punchType || 'AUTO').trim().toUpperCase();
+    const todayRows = sqliteDb
+      .prepare('SELECT punch_type FROM local_school_attendance WHERE tenant_id = ? AND student_id = ? AND date = ?')
+      .all(tid, resolvedMember.memberId, date);
+    const hasInToday = todayRows.some((r) => String(r.punch_type || 'IN').toUpperCase() !== 'OUT');
+    const punchType =
+      requestedPunch === 'OUT'
+        ? 'OUT'
+        : requestedPunch === 'IN'
+          ? 'IN'
+          : (policy.twoPunchEnabled && hasInToday ? 'OUT' : 'IN');
+
+    const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const checkInTime = String(b.checkInTime || b.punchTime || nowTimeStr);
+    const scheduledStartTime = String(policy.scheduledStartTime || '08:00');
+    const cutoffStr = String(policy.lateCutoffTime || '08:15');
+    const inMins = parseClockToMinutes(checkInTime);
+    const cutoffMins = parseClockToMinutes(cutoffStr);
+    const computedStatus =
+      punchType === 'IN' && inMins !== null && cutoffMins !== null && inMins > cutoffMins ? 'LATE' : 'PRESENT';
+    const lateMeta =
+      punchType === 'IN'
+        ? computeLateTimingMeta(checkInTime, scheduledStartTime, cutoffStr, computedStatus)
+        : { scheduledStartTime, lateMinutes: 0, lateByLabel: '' };
+
+    const gateName = String(b.gateName || verifiedDevice?.gate_name || verifiedDevice?.device_name || 'External Gate Terminal');
+    const verificationMode = `hardware_${machineType}`;
+    const verifiedBy = String(
+      b.verifiedBy || `${verifiedDevice?.device_name || machineType.toUpperCase()} · ${punchType}`
+    );
+    const recId = `att-hw-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+    const targetBranchId = verifiedDevice ? writeBranchId : (resolvedMember.branchId || writeBranchId);
+    const targetWingId = verifiedDevice ? writeWingId : (resolvedMember.wingId || writeWingId);
+
+    sqliteDb.prepare(`
+      INSERT OR REPLACE INTO local_school_attendance
+      (id, tenant_id, branch_id, wing_id, student_id, roll_no, student_name, grade, member_category, status, date, check_in_time, scheduled_start_time, late_minutes, late_by_label, punch_type, gate_name, verification_mode, confidence_score, verified_by, marked_by_role, remarks, is_synced)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+    `).run(
+      recId,
+      tid,
+      targetBranchId,
+      targetWingId,
+      resolvedMember.memberId,
+      resolvedMember.memberCode,
+      enc(tid, resolvedMember.memberName),
+      resolvedMember.gradeOrDept,
+      resolvedMember.memberCategory,
+      computedStatus,
+      date,
+      checkInTime,
+      scheduledStartTime,
+      Number.isFinite(lateMeta.lateMinutes) ? lateMeta.lateMinutes : 0,
+      lateMeta.lateByLabel,
+      punchType,
+      gateName,
+      verificationMode,
+      matchConfidence,
+      verifiedBy,
+      actorRole,
+      String(b.remarks || '').trim()
+    );
+
+    if (resolvedMember.memberCategory === 'staff') {
+      try {
+        sqliteDb.prepare('UPDATE local_school_staff SET attendance_status = ?, is_synced = 0 WHERE id = ? AND tenant_id = ?')
+          .run(computedStatus === 'LATE' ? 'Late' : 'Present', resolvedMember.memberId, tid);
+      } catch {}
+    } else if (resolvedMember.memberCategory === 'principal') {
+      try {
+        sqliteDb.prepare('UPDATE local_school_principals SET attendance_status = ?, is_synced = 0 WHERE id = ? AND tenant_id = ?')
+          .run(computedStatus === 'LATE' ? 'Late' : 'Present', resolvedMember.memberId, tid);
+      } catch {}
+    }
+
+    if (verifiedDevice) {
+      const nowIso = new Date().toISOString();
+      try {
+        sqliteDb.prepare(`
+          UPDATE local_school_hardware_devices
+          SET last_heartbeat_at = ?, last_punch_at = ?, punch_count = COALESCE(punch_count, 0) + 1, updated_at = ?
+          WHERE id = ? AND tenant_id = ?
+        `).run(nowIso, nowIso, nowIso, verifiedDevice.id, tid);
+      } catch {}
+    }
+
+    const record = {
+      id: recId,
+      tenantId: tid,
+      branchId: targetBranchId,
+      wingId: targetWingId,
+      studentId: resolvedMember.memberId,
+      rollNo: resolvedMember.memberCode,
+      studentName: resolvedMember.memberName,
+      grade: resolvedMember.gradeOrDept,
+      memberCategory: resolvedMember.memberCategory,
+      status: computedStatus,
+      date,
+      checkInTime,
+      scheduledStartTime,
+      lateMinutes: Number.isFinite(lateMeta.lateMinutes) ? lateMeta.lateMinutes : 0,
+      lateByLabel: lateMeta.lateByLabel,
+      punchType,
+      gateName,
+      verificationMode,
+      confidenceScore: matchConfidence,
+      verifiedBy,
+      markedByRole: actorRole,
+      isSynced: false
+    };
+
+    if (db) {
+      setDoc(doc(db, 'school_attendance', recId), { ...record, tenant_id: tid, is_synced: 1, synced_at: new Date().toISOString() }, { merge: true })
+        .then(() => {
+          try { sqliteDb.prepare('UPDATE local_school_attendance SET is_synced = 1 WHERE id = ? AND tenant_id = ?').run(recId, tid); } catch {}
+        })
+        .catch(() => {});
+    }
+
+    res.json({
+      ok: true,
+      message: `${resolvedMember.memberName} (${resolvedMember.memberCode}) punched ${punchType} via ${gateName}.`,
+      record
     });
   });
 }

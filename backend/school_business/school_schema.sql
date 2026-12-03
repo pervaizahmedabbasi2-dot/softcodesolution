@@ -218,6 +218,9 @@ CREATE TABLE IF NOT EXISTS local_school_fingerprint_profiles (
   scanner_type TEXT DEFAULT 'device_webauthn',
   credential_id TEXT,
   public_key_spki TEXT,
+  device_user_pin TEXT DEFAULT '',
+  rfid_uid TEXT DEFAULT '',
+  hardware_device_id TEXT DEFAULT '',
   fingerprint_descriptor_json TEXT NOT NULL DEFAULT '[]',
   fingerprint_preview_data TEXT,
   fingerprint_hash TEXT NOT NULL,
@@ -226,6 +229,27 @@ CREATE TABLE IF NOT EXISTS local_school_fingerprint_profiles (
   enrolled_by TEXT DEFAULT 'owner',
   enrolled_at TEXT NOT NULL,
   is_synced INTEGER DEFAULT 0,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Dedicated Attendance Hardware Devices (ZKTeco, Hikvision, eSSL, USB Optical, RFID, Turnstile)
+CREATE TABLE IF NOT EXISTS local_school_hardware_devices (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT DEFAULT 'tenant-root-platform',
+  branch_id TEXT DEFAULT 'BR-LHR-01',
+  wing_id TEXT DEFAULT 'WNG-LHR-SR',
+  device_name TEXT NOT NULL,
+  device_type TEXT NOT NULL,
+  connection_mode TEXT DEFAULT 'webhook_push',
+  host_or_endpoint TEXT DEFAULT '',
+  gate_name TEXT DEFAULT 'Main Gate 01',
+  device_secret_hash TEXT NOT NULL,
+  status TEXT DEFAULT 'ACTIVE',
+  last_heartbeat_at TEXT DEFAULT '',
+  last_punch_at TEXT DEFAULT '',
+  punch_count INTEGER DEFAULT 0,
+  is_synced INTEGER DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 

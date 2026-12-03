@@ -156,6 +156,36 @@ type LivePolicy struct {
 	UpdatedAt                   string                     `json:"updatedAt"`
 }
 
+// HardwareDeviceRecord represents a registered external biometric or gate scanner terminal
+type HardwareDeviceRecord struct {
+	ID              string `json:"id"`
+	TenantID        string `json:"tenantId"`
+	BranchID        string `json:"branchId"`
+	WingID          string `json:"wingId"`
+	DeviceName      string `json:"deviceName"`
+	DeviceType      string `json:"deviceType"`
+	ConnectionMode  string `json:"connectionMode"`
+	HostOrEndpoint  string `json:"hostOrEndpoint"`
+	GateName        string `json:"gateName"`
+	HasDeviceSecret bool   `json:"hasDeviceSecret"`
+	Status          string `json:"status"`
+	LastHeartbeatAt string `json:"lastHeartbeatAt,omitempty"`
+	LastPunchAt     string `json:"lastPunchAt,omitempty"`
+	PunchCount      int    `json:"punchCount"`
+}
+
+// HardwarePunchPayload represents a push punch event from ZKTeco, Hikvision, eSSL, USB Optical, or RFID gate reader
+type HardwarePunchPayload struct {
+	DeviceID              string    `json:"deviceId"`
+	MachineType           string    `json:"machineType"`
+	DeviceUserPIN         string    `json:"deviceUserPin,omitempty"`
+	RFIDUid               string    `json:"rfidUid,omitempty"`
+	MemberCode            string    `json:"memberCode,omitempty"`
+	PunchType             string    `json:"punchType,omitempty"`
+	PunchTime             string    `json:"punchTime,omitempty"`
+	FingerprintDescriptor []float64 `json:"fingerprintDescriptor,omitempty"`
+}
+
 // SchoolService provides offline-first database access for schools
 type SchoolService struct {
 	db *sql.DB

@@ -9,10 +9,10 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-// Security Parameters: Argon2id v=19, Memory 128MB, 4 passes, 2 threads
+// Security Parameters: Argon2id v=19, Memory 256MB, 4 passes, 2 threads
 const (
 	Argon2TimeCost   = 4
-	Argon2MemoryCost = 131072 // 128 MB (National Bank Grade)
+	Argon2MemoryCost = 262144 // 256 MB (Ultra-Hardened Bank Grade)
 	Argon2Threads    = 2
 	Argon2KeyLen     = 32
 	Argon2SaltLen    = 16

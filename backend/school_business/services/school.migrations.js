@@ -207,6 +207,9 @@ export function ensureColumnMigrations(sqliteDb) {
         scanner_type TEXT DEFAULT 'device_webauthn',
         credential_id TEXT,
         public_key_spki TEXT,
+        device_user_pin TEXT DEFAULT '',
+        rfid_uid TEXT DEFAULT '',
+        hardware_device_id TEXT DEFAULT '',
         fingerprint_descriptor_json TEXT NOT NULL DEFAULT '[]',
         fingerprint_preview_data TEXT,
         fingerprint_hash TEXT NOT NULL,
@@ -215,6 +218,25 @@ export function ensureColumnMigrations(sqliteDb) {
         enrolled_by TEXT DEFAULT 'owner',
         enrolled_at TEXT NOT NULL,
         is_synced INTEGER DEFAULT 0,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS local_school_hardware_devices (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT DEFAULT 'tenant-root-platform',
+        branch_id TEXT DEFAULT 'BR-LHR-01',
+        wing_id TEXT DEFAULT 'WNG-LHR-SR',
+        device_name TEXT NOT NULL,
+        device_type TEXT NOT NULL,
+        connection_mode TEXT DEFAULT 'webhook_push',
+        host_or_endpoint TEXT DEFAULT '',
+        gate_name TEXT DEFAULT 'Main Gate 01',
+        device_secret_hash TEXT NOT NULL,
+        status TEXT DEFAULT 'ACTIVE',
+        last_heartbeat_at TEXT DEFAULT '',
+        last_punch_at TEXT DEFAULT '',
+        punch_count INTEGER DEFAULT 0,
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
       CREATE TABLE IF NOT EXISTS local_school_attendance_policy (
@@ -642,6 +664,7 @@ export function ensureColumnMigrations(sqliteDb) {
       'local_school_principals',
       'local_school_face_profiles',
       'local_school_fingerprint_profiles',
+      'local_school_hardware_devices',
       'local_school_teachers',
       'local_school_exams',
       'local_school_results',
@@ -663,6 +686,15 @@ export function ensureColumnMigrations(sqliteDb) {
       safeAddCol(tbl, 'branch_id', "TEXT DEFAULT 'BR-LHR-01'");
       safeAddCol(tbl, 'wing_id', "TEXT DEFAULT 'WNG-LHR-SR'");
     }
+    safeAddCol('local_school_fingerprint_profiles', 'device_user_pin', "TEXT DEFAULT ''");
+    safeAddCol('local_school_fingerprint_profiles', 'rfid_uid', "TEXT DEFAULT ''");
+    safeAddCol('local_school_fingerprint_profiles', 'hardware_device_id', "TEXT DEFAULT ''");
+    try {
+      sqliteDb.exec(`
+        CREATE INDEX IF NOT EXISTS idx_school_fp_pin_rfid ON local_school_fingerprint_profiles (tenant_id, device_user_pin, rfid_uid);
+        CREATE INDEX IF NOT EXISTS idx_school_hw_devices_tenant ON local_school_hardware_devices (tenant_id, branch_id, status);
+      `);
+    } catch {}
     safeAddCol('local_school_lesson_plans', 'period', 'TEXT');
     safeAddCol('local_school_lesson_plans', 'teaching_aids', 'TEXT');
     safeAddCol('local_school_lesson_plans', 'homework_assigned', 'TEXT');

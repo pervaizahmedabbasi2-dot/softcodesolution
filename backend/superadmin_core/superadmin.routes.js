@@ -2,7 +2,8 @@ import express from 'express';
 import argon2 from 'argon2';
 import bcrypt from 'bcryptjs';
 import { collection, getDocs, doc, updateDoc } from 'firebase/firestore';
-import { getCryptoVault } from '../auth_security/crypto_vault.js';
+import { getCryptoVault, isEncryptedCiphertext } from '../auth_security/crypto_vault.js';
+import { SurgeBusyError, sharedArgon2Guard } from '../auth_security/surge_shield.js';
 
 export function createSuperAdminRouter(sqliteDb, db) {
   const router = express.Router();
@@ -10,14 +11,15 @@ export function createSuperAdminRouter(sqliteDb, db) {
 
   const makeHash = async (password) => {
     try {
-      return await argon2.hash(password, {
+      return await sharedArgon2Guard.run(() => argon2.hash(password, {
         type: argon2.argon2id,
-        memoryCost: Number(process.env.ARGON2_MEMORY_KB) || 131072,
+        memoryCost: Number(process.env.ARGON2_MEMORY_KB) || 262144,
         timeCost: 4,
         parallelism: 2,
         hashLength: 32
-      });
-    } catch {
+      }));
+    } catch (err) {
+      if (err instanceof SurgeBusyError || err?.name === 'SurgeBusyError') throw err;
       return await bcrypt.hash(password, 10);
     }
   };
@@ -50,7 +52,7 @@ export function createSuperAdminRouter(sqliteDb, db) {
                 status: r.status && r.status !== 'PENDING' ? r.status.toLowerCase() : (r.is_synced === 1 ? 'approved' : 'pending'),
                 plan: (r.business_type || 'General').toUpperCase() + ' Enterprise',
                 custom_domain: r.custom_domain || (r.tenant_id + '.softcode.local'),
-                vault_encrypted: String(r.email || '').startsWith('enc:v1:'),
+                vault_encrypted: isEncryptedCiphertext(r.email),
                 created_at: r.created_at
               };
             });

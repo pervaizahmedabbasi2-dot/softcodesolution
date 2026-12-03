@@ -137,8 +137,8 @@ test('Auth bot shield blocks honeypot submissions and validates registration wit
     .prepare('SELECT email, full_name, password_hash FROM local_tenants WHERE tenant_id = ?')
     .get(createdTenantId);
   assert.ok(storedRow, 'Tenant row must exist in SQLite');
-  assert.ok(storedRow.email.startsWith('enc:v1:'), 'Email must be encrypted at rest in SQLite');
-  assert.ok(storedRow.full_name.startsWith('enc:v1:'), 'Full name must be encrypted at rest in SQLite');
+  assert.ok(storedRow.email.startsWith('enc:v2:') || storedRow.email.startsWith('enc:v1:'), 'Email must be encrypted at rest in SQLite');
+  assert.ok(storedRow.full_name.startsWith('enc:v2:') || storedRow.full_name.startsWith('enc:v1:'), 'Full name must be encrypted at rest in SQLite');
   assert.ok(
     storedRow.password_hash.startsWith('$argon2id$') || storedRow.password_hash.startsWith('$2'),
     'Password must be hashed via Argon2id or bcrypt fallback'

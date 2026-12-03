@@ -15,7 +15,8 @@ import { getAuth } from 'firebase/auth';
 import { mountSoftCodePlatform } from './backend/softcodesolution_platform/index.js';
 import { createAuthRouter } from './backend/auth_security/auth.routes.js';
 import { createSuperAdminRouter } from './backend/superadmin_core/superadmin.routes.js';
-import { getCryptoVault } from './backend/auth_security/crypto_vault.js';
+import { getCryptoVault, isEncryptedCiphertext } from './backend/auth_security/crypto_vault.js';
+import { BoundedMap } from './backend/auth_security/surge_shield.js';
 import { ObservabilityEngine, authorizeMetricsRequest } from './backend/ops/observability.js';
 
 // 33 Business Domain Modules
@@ -186,7 +187,7 @@ async function runBackgroundAutoSync() {
           country: t.country,
           city: t.city,
           address: t.address,
-          vault_encrypted: String(t.email || '').startsWith('enc:v1:'),
+          vault_encrypted: isEncryptedCiphertext(t.email),
           status: 'PENDING',
           is_synced: 1,
           created_at: t.created_at,
@@ -401,7 +402,7 @@ async function runBackgroundAutoSync() {
             device_label: pk.device_label || 'Device Passkey',
             role: pk.role || 'client_admin',
             portal_type: pk.portal_type || 'platform',
-            vault_encrypted: String(pk.email || '').startsWith('enc:v1:'),
+            vault_encrypted: isEncryptedCiphertext(pk.email),
             is_synced: 1,
             created_at: pk.created_at || new Date().toISOString(),
             last_used_at: pk.last_used_at || null,
@@ -604,8 +605,33 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-// Global API Bot / Flood Rate Limiter (Sliding Window per IP)
-const apiRateMap = new Map();
+// Global In-Flight Request Load Shedder (protects event loop & health probes under extreme floods)
+let activeInFlightRequests = 0;
+const maxInFlightRequests = Math.max(50, Number(options.maxInFlightRequests ?? process.env.SCS_MAX_INFLIGHT_REQUESTS ?? 2500));
+app.use('/api', (req, res, next) => {
+  if (req.path === '/health' || req.path.startsWith('/metrics')) return next();
+  if (activeInFlightRequests >= maxInFlightRequests) {
+    res.setHeader('Retry-After', '2');
+    return res.status(503).json({
+      ok: false,
+      code: 'SERVICE_OVERLOADED',
+      message: 'Traffic surge shield active. Please retry shortly.'
+    });
+  }
+  activeInFlightRequests += 1;
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    activeInFlightRequests = Math.max(0, activeInFlightRequests - 1);
+  };
+  res.on('finish', release);
+  res.on('close', release);
+  next();
+});
+
+// Global API Bot / Flood Rate Limiter (Bounded Sliding Window per IP - Zero-OOM under IP floods)
+const apiRateMap = new BoundedMap(50000);
 const ratePruneIntervalId = setInterval(() => {
   const cutoff = Date.now() - 60000;
   for (const [ip, hits] of apiRateMap.entries()) {
@@ -623,6 +649,7 @@ app.use('/api', (req, res, next) => {
   const now = Date.now();
   const recent = (apiRateMap.get(ip) || []).filter((ts) => ts > now - 60000);
   if (recent.length >= rateLimitMaxPerMin) {
+    res.setHeader('Retry-After', '5');
     return res.status(429).json({
       ok: false,
       code: 'GLOBAL_RATE_LIMIT',
@@ -929,6 +956,11 @@ if (isMainModule) {
   const PORT = parseInt(portFromArg || envPort || process.env.DEFAULT_APP_PORT || '3000', 10);
 
   const server = http.createServer(app);
+  // Slowloris & socket-exhaustion protection
+  server.headersTimeout = 15000;
+  server.requestTimeout = 30000;
+  server.keepAliveTimeout = 5000;
+  server.maxRequestsPerSocket = 1000;
   attachLiveSignaling(server);
 
   server.listen(PORT, '0.0.0.0', () => {

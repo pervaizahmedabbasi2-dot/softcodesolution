@@ -68,29 +68,32 @@ export function getDefaultAttendancePolicy() {
         canEnrollFaces: true,
         liteModeAllowed: true,
         manualFallbackAllowed: true,
-        canExportReports: true
+        canExportReports: true,
+        selfCheckInEnabled: true
       },
       teacher: {
         enabled: true,
         canScanStudents: true,
-        canScanTeachers: false,
-        canScanStaff: false,
-        canScanPrincipal: false,
+        canScanTeachers: true,
+        canScanStaff: true,
+        canScanPrincipal: true,
         canEnrollFaces: true,
         liteModeAllowed: true,
-        manualFallbackAllowed: false,
-        canExportReports: false
+        manualFallbackAllowed: true,
+        canExportReports: true,
+        selfCheckInEnabled: true
       },
       staff: {
         enabled: true,
         canScanStudents: true,
-        canScanTeachers: false,
+        canScanTeachers: true,
         canScanStaff: true,
-        canScanPrincipal: false,
-        canEnrollFaces: false,
+        canScanPrincipal: true,
+        canEnrollFaces: true,
         liteModeAllowed: true,
-        manualFallbackAllowed: false,
-        canExportReports: false
+        manualFallbackAllowed: true,
+        canExportReports: true,
+        selfCheckInEnabled: true
       },
       student: {
         enabled: true,

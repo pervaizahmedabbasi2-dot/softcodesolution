@@ -85,6 +85,7 @@ export class SecurityComponent implements OnInit {
   readonly intruderPageSize = 5;
   totalLockedAccounts = 0;
   isLoadingIntruders = false;
+  vaultStatus: any = null;
 
   get paginatedIntruderLogs(): IntruderLog[] {
     const totalPages = Math.max(1, Math.ceil(this.intruderLogs.length / this.intruderPageSize));
@@ -100,6 +101,20 @@ export class SecurityComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadIntruders();
+    this.loadVaultStatus();
+  }
+
+  async loadVaultStatus(): Promise<void> {
+    try {
+      const res = await fetch('/api/auth/vault/status');
+      const data = await res.json();
+      if (data && data.ok) {
+        this.vaultStatus = data;
+        this.cdr.detectChanges();
+      }
+    } catch (e) {
+      console.warn('Could not load crypto vault status:', e);
+    }
   }
 
   async loadIntruders(): Promise<void> {

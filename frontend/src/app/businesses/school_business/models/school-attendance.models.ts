@@ -4,7 +4,48 @@ export type AttendanceVerificationMode = 'strict' | 'standard' | 'lite';
 
 export type AttendanceVerificationChannel = 'face' | 'fingerprint' | 'barcode';
 
-export type FingerprintScannerType = 'device_webauthn' | 'optical_image';
+export type FingerprintScannerType =
+  | 'device_webauthn'
+  | 'optical_image'
+  | 'usb_optical_template'
+  | 'zkteco_push'
+  | 'hikvision_face_terminal'
+  | 'essl_biometric'
+  | 'rfid_13mhz_reader'
+  | 'usb_hid_scanner'
+  | 'turnstile_gate';
+
+export type HardwareDeviceType =
+  | 'zkteco_push'
+  | 'hikvision_face_terminal'
+  | 'essl_biometric'
+  | 'usb_optical_template'
+  | 'rfid_13mhz_reader'
+  | 'usb_hid_scanner'
+  | 'turnstile_gate';
+
+export type HardwareConnectionMode = 'webhook_push' | 'lan_ip' | 'usb_bridge' | 'hid_wedge';
+
+export interface SchoolHardwareDeviceRecord {
+  id: string;
+  tenantId?: string;
+  branchId?: string;
+  branchName?: string;
+  wingId?: string;
+  wingName?: string;
+  deviceName: string;
+  deviceType: HardwareDeviceType;
+  connectionMode: HardwareConnectionMode;
+  hostOrEndpoint?: string;
+  gateName: string;
+  hasDeviceSecret?: boolean;
+  status: 'ACTIVE' | 'DISABLED' | string;
+  lastHeartbeatAt?: string;
+  lastPunchAt?: string;
+  punchCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
 
 export type AttendancePortalContext = 'owner' | 'principal' | 'teacher' | 'student' | 'staff';
 
@@ -131,6 +172,9 @@ export interface FingerprintProfileRecord {
   scannerType: FingerprintScannerType;
   credentialId: string;
   publicKeySpki?: string;
+  deviceUserPin?: string;
+  rfidUid?: string;
+  hardwareDeviceId?: string;
   fingerprintDescriptor: number[];
   fingerprintPreviewData: string;
   fingerprintHash: string;
@@ -441,33 +485,39 @@ export function createDefaultOwnerAttendancePolicy(): OwnerAttendancePolicy {
         canEnrollFaces: true,
         liteModeAllowed: true,
         manualFallbackAllowed: true,
-        canExportReports: true
+        canExportReports: true,
+        selfCheckInEnabled: true
       },
       teacher: {
         enabled: true,
         canScanStudents: true,
-        canScanTeachers: false,
-        canScanStaff: false,
+        canScanTeachers: true,
+        canScanStaff: true,
+        canScanPrincipal: true,
         canEnrollFaces: true,
         liteModeAllowed: true,
-        manualFallbackAllowed: false,
-        canExportReports: false
+        manualFallbackAllowed: true,
+        canExportReports: true,
+        selfCheckInEnabled: true
       },
       staff: {
         enabled: true,
         canScanStudents: true,
-        canScanTeachers: false,
+        canScanTeachers: true,
         canScanStaff: true,
-        canEnrollFaces: false,
+        canScanPrincipal: true,
+        canEnrollFaces: true,
         liteModeAllowed: true,
-        manualFallbackAllowed: false,
-        canExportReports: false
+        manualFallbackAllowed: true,
+        canExportReports: true,
+        selfCheckInEnabled: true
       },
       student: {
         enabled: true,
         canScanStudents: false,
         canScanTeachers: false,
         canScanStaff: false,
+        canScanPrincipal: false,
         canEnrollFaces: false,
         liteModeAllowed: true,
         manualFallbackAllowed: false,

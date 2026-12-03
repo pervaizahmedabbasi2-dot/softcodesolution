@@ -529,46 +529,170 @@
           <div
             [class]="kioskFullscreen()
               ? 'relative w-full h-full bg-slate-50 overflow-hidden'
-              : 'relative w-full h-72 sm:h-80 md:h-96 rounded-2xl sm:rounded-[22px] scs-tile-3d bg-gradient-to-b from-white via-slate-50/70 to-emerald-50/35 overflow-hidden border border-slate-200/90 transition-all'">
+              : 'relative w-full min-h-[19rem] sm:min-h-[22rem] rounded-2xl sm:rounded-[22px] scs-tile-3d bg-gradient-to-b from-white via-slate-50/70 to-emerald-50/35 overflow-hidden border border-slate-200/90 transition-all'">
 
-            <div class="absolute inset-0 flex flex-col items-center justify-center p-5 text-center text-slate-900 space-y-4">
-              <button type="button" (click)="verifyFingerprintScan()" [disabled]="isProcessingFingerScan()"
-                class="relative overflow-hidden w-24 h-24 rounded-[26px] bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-200 text-emerald-600 flex items-center justify-center shadow-sm cursor-pointer transition-all active:scale-95 disabled:opacity-60">
-                <lucide-icon [name]="isProcessingFingerScan() ? 'loader-2' : 'fingerprint'" class="w-12 h-12 relative z-[1]" [class.animate-spin]="isProcessingFingerScan()"></lucide-icon>
-                <div class="pointer-events-none absolute inset-1.5 z-10">
-                  <span class="absolute top-0 left-0 w-3.5 h-3.5 border-t-2 border-l-2 border-[#1D8EFF] rounded-tl-lg"></span>
-                  <span class="absolute top-0 right-0 w-3.5 h-3.5 border-t-2 border-r-2 border-[#1D8EFF] rounded-tr-lg"></span>
-                  <span class="absolute bottom-0 left-0 w-3.5 h-3.5 border-b-2 border-l-2 border-[#1D8EFF] rounded-bl-lg"></span>
-                  <span class="absolute bottom-0 right-0 w-3.5 h-3.5 border-b-2 border-r-2 border-[#1D8EFF] rounded-br-lg"></span>
-                  <div
-                    class="absolute left-1.5 right-1.5 h-[2.5px] rounded-full bg-gradient-to-r from-[#1D8EFF]/30 via-[#38BDF8] to-[#1D8EFF]/30 shadow-[0_0_12px_3px_rgba(29,142,255,0.65)]"
-                    [class]="isProcessingFingerScan() ? 'scs-scan-laser-sweep-sm' : 'bottom-2'"></div>
-                </div>
-              </button>
-
-              <div class="space-y-1.5 max-w-md">
-                <p class="text-sm sm:text-base font-black text-slate-900 tracking-tight">
-                  {{ isProcessingFingerScan() ? 'Scanning Mobile Fingerprint...' : 'Tap to Scan Mobile Fingerprint' }}
-                </p>
-                <p class="text-xs leading-relaxed" [class]="fingerSensorError() ? 'text-amber-700 font-semibold' : 'text-slate-600'">
-                  {{ fingerSensorError() || fingerScanStatus() || ('Uses ' + fingerSensorDeviceLabel() + ' for instant attendance.') }}
-                </p>
-              </div>
-
-              <div class="flex items-center justify-center gap-2 flex-wrap">
-                <button type="button" (click)="verifyFingerprintScan()" [disabled]="isProcessingFingerScan()"
-                  class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-md shadow-emerald-600/20 cursor-pointer inline-flex items-center gap-2 active:scale-[0.98] transition-all disabled:opacity-50">
-                  <lucide-icon [name]="'fingerprint'" class="w-4 h-4"></lucide-icon>
-                  <span>Scan Fingerprint</span>
+            <div class="relative z-[1] flex flex-col items-center justify-center p-4 sm:p-5 text-center text-slate-900 space-y-3.5 min-h-[19rem] sm:min-h-[22rem]">
+              <!-- Device Mode Switcher: Phone Camera Finger (Unlimited on 1 Phone) vs Touch Sensor vs External Machine -->
+              <div class="inline-flex p-1 rounded-xl bg-white border border-slate-200/90 shadow-2xs gap-1 flex-wrap justify-center">
+                <button type="button" (click)="fingerInputMode.set('phone_camera_finger'); fingerSensorError.set('')"
+                  class="px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all"
+                  [class]="fingerInputMode() === 'phone_camera_finger' ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'">
+                  Phone Camera Finger (Unlimited)
                 </button>
-                @if (fingerSensorError() || fingerScannerInsideIframe()) {
-                  <button type="button" (click)="fallbackScanToFaceCamera()"
-                    class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition-colors">
-                    <lucide-icon [name]="'scan-face'" class="w-4 h-4 text-emerald-600"></lucide-icon>
-                    <span>Use Face Camera</span>
-                  </button>
-                }
+                <button type="button" (click)="fingerInputMode.set('mobile_sensor'); fingerSensorError.set(''); stopFingerCamera()"
+                  class="px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all"
+                  [class]="fingerInputMode() === 'mobile_sensor' ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'">
+                  Phone Touch Sensor
+                </button>
+                <button type="button" (click)="fingerInputMode.set('external_machine'); fingerSensorError.set(''); stopFingerCamera()"
+                  class="px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all"
+                  [class]="fingerInputMode() === 'external_machine' ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'">
+                  USB / Wall Machine
+                </button>
               </div>
+
+              @if (fingerInputMode() === 'phone_camera_finger') {
+                <div class="w-full max-w-md space-y-3">
+                  <div class="relative w-full h-44 sm:h-52 rounded-2xl bg-slate-950 overflow-hidden border border-slate-200/90 shadow-inner">
+                    <video #fingerVerifyVideoEl
+                      class="w-full h-full object-cover"
+                      [class.hidden]="!fingerCamActive()"
+                      [style.transform]="fingerCamFacing() === 'user' ? 'scaleX(-1)' : 'none'"
+                      autoplay playsinline muted></video>
+
+                    @if (fingerCamActive()) {
+                      <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
+                        <div class="w-28 h-36 rounded-full border-2 border-dashed border-sky-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.28)] flex items-center justify-center">
+                          <span class="w-3 h-3 rounded-full border border-sky-300/80"></span>
+                        </div>
+                      </div>
+                    } @else {
+                      <div (click)="startFingerCamera('verify')"
+                        class="absolute inset-0 flex flex-col items-center justify-center p-4 text-center cursor-pointer bg-gradient-to-b from-slate-900 to-slate-950 text-white space-y-2">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
+                          <lucide-icon [name]="'fingerprint'" class="w-7 h-7"></lucide-icon>
+                        </div>
+                        <p class="text-xs font-bold">Tap to Open Phone Finger Camera</p>
+                        <p class="text-[11px] text-slate-300 max-w-xs leading-snug">
+                          Scan unlimited students on ONE phone — hold any student's fingertip inside the ring.
+                        </p>
+                      </div>
+                    }
+                  </div>
+
+                  <input #phoneFingerVerifyFileEl type="file" accept="image/*" capture="environment"
+                    (change)="onPhoneFingerVerifyFileSelected($event)" class="hidden" />
+
+                  <div class="flex items-center justify-center gap-2 flex-wrap">
+                    @if (!fingerCamActive()) {
+                      <button type="button" (click)="startFingerCamera('verify')" [disabled]="fingerCamStarting()"
+                        class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-md disabled:opacity-50">
+                        <lucide-icon [name]="'video'" class="w-4 h-4"></lucide-icon>
+                        <span>{{ fingerCamStarting() ? 'Starting Camera...' : 'Open Finger Camera' }}</span>
+                      </button>
+                    } @else {
+                      <button type="button" (click)="capturePhoneCameraFingerForVerify()" [disabled]="isProcessingFingerScan()"
+                        class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-md disabled:opacity-50">
+                        <lucide-icon [name]="isProcessingFingerScan() ? 'loader-2' : 'fingerprint'" class="w-4 h-4" [class.animate-spin]="isProcessingFingerScan()"></lucide-icon>
+                        <span>{{ isProcessingFingerScan() ? 'Matching Finger...' : 'Scan Finger Now' }}</span>
+                      </button>
+                    }
+                    <button type="button" (click)="flipFingerCamera('verify')"
+                      class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs">
+                      <lucide-icon [name]="'refresh-cw'" class="w-3.5 h-3.5 text-emerald-600"></lucide-icon>
+                      <span>{{ fingerCamFacing() === 'environment' ? 'Rear' : 'Front' }}</span>
+                    </button>
+                    <button type="button" (click)="phoneFingerVerifyFileEl.click()" [disabled]="isProcessingFingerScan()"
+                      class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs disabled:opacity-50">
+                      <lucide-icon [name]="'upload'" class="w-3.5 h-3.5 text-emerald-600"></lucide-icon>
+                      <span>Snap / Upload Photo</span>
+                    </button>
+                  </div>
+
+                  @if (fingerCamError() || fingerSensorError() || fingerScanStatus()) {
+                    <p class="text-[11px] font-semibold leading-snug"
+                      [class]="(fingerCamError() || fingerSensorError()) ? 'text-amber-700' : 'text-emerald-700'">
+                      {{ fingerCamError() || fingerSensorError() || fingerScanStatus() }}
+                    </p>
+                  }
+                </div>
+              } @else if (fingerInputMode() === 'mobile_sensor') {
+                <button type="button" (click)="verifyFingerprintScan()" [disabled]="isProcessingFingerScan()"
+                  class="relative overflow-hidden w-24 h-24 rounded-[26px] bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-200 text-emerald-600 flex items-center justify-center shadow-sm cursor-pointer transition-all active:scale-95 disabled:opacity-60">
+                  <lucide-icon [name]="isProcessingFingerScan() ? 'loader-2' : 'fingerprint'" class="w-12 h-12 relative z-[1]" [class.animate-spin]="isProcessingFingerScan()"></lucide-icon>
+                  <div class="pointer-events-none absolute inset-1.5 z-10">
+                    <span class="absolute top-0 left-0 w-3.5 h-3.5 border-t-2 border-l-2 border-[#1D8EFF] rounded-tl-lg"></span>
+                    <span class="absolute top-0 right-0 w-3.5 h-3.5 border-t-2 border-r-2 border-[#1D8EFF] rounded-tr-lg"></span>
+                    <span class="absolute bottom-0 left-0 w-3.5 h-3.5 border-b-2 border-l-2 border-[#1D8EFF] rounded-bl-lg"></span>
+                    <span class="absolute bottom-0 right-0 w-3.5 h-3.5 border-b-2 border-r-2 border-[#1D8EFF] rounded-br-lg"></span>
+                    <div
+                      class="absolute left-1.5 right-1.5 h-[2.5px] rounded-full bg-gradient-to-r from-[#1D8EFF]/30 via-[#38BDF8] to-[#1D8EFF]/30 shadow-[0_0_12px_3px_rgba(29,142,255,0.65)]"
+                      [class]="isProcessingFingerScan() ? 'scs-scan-laser-sweep-sm' : 'bottom-2'"></div>
+                  </div>
+                </button>
+
+                <div class="space-y-1 max-w-md">
+                  <p class="text-sm sm:text-base font-black text-slate-900 tracking-tight">
+                    {{ isProcessingFingerScan() ? 'Scanning Touch Sensor...' : 'Tap to Scan Touch Fingerprint' }}
+                  </p>
+                  <p class="text-xs leading-relaxed" [class]="fingerSensorError() ? 'text-amber-700 font-semibold' : 'text-slate-600'">
+                    {{ fingerSensorError() || fingerScanStatus() || ('Uses ' + fingerSensorDeviceLabel() + ' (chunked unlimited credentials). Or switch to Phone Camera Finger for unlimited student fingertips on one phone.') }}
+                  </p>
+                </div>
+
+                <div class="flex items-center justify-center gap-2 flex-wrap">
+                  <button type="button" (click)="verifyFingerprintScan()" [disabled]="isProcessingFingerScan()"
+                    class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow-md shadow-emerald-600/20 cursor-pointer inline-flex items-center gap-2 active:scale-[0.98] transition-all disabled:opacity-50">
+                    <lucide-icon [name]="'fingerprint'" class="w-4 h-4"></lucide-icon>
+                    <span>Scan Fingerprint</span>
+                  </button>
+                  @if (fingerSensorError() || fingerScannerInsideIframe()) {
+                    <button type="button" (click)="fallbackScanToFaceCamera()"
+                      class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-2xs transition-colors">
+                      <lucide-icon [name]="'scan-face'" class="w-4 h-4 text-emerald-600"></lucide-icon>
+                      <span>Use Face Camera</span>
+                    </button>
+                  }
+                </div>
+              } @else {
+                <div class="w-full max-w-md space-y-3 text-left bg-white/90 p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-black text-slate-900">USB Optical &amp; Gate Machine (Unlimited Students)</span>
+                    <span class="text-[10px] font-mono font-bold text-emerald-700">1:N Unlimited IDs</span>
+                  </div>
+                  <p class="text-[11px] text-slate-600 leading-snug">
+                    Scan on a USB Fingerprint Scanner (SecuGen / Mantra / ZKTeco USB) or verify by Machine Biometric PIN / RFID Card UID.
+                  </p>
+                  <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" [value]="externalMachinePinInput()"
+                      (input)="externalMachinePinInput.set($any($event.target).value)"
+                      (keyup.enter)="verifyExternalMachinePunch()"
+                      placeholder="Machine PIN (e.g. 1001), RFID UID, or Roll ID..."
+                      class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono font-bold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:outline-none" />
+                    <button type="button" (click)="verifyExternalMachinePunch()" [disabled]="isProcessingFingerScan()"
+                      class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold cursor-pointer whitespace-nowrap disabled:opacity-50">
+                      Verify PIN / RFID
+                    </button>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
+                    <button type="button" (click)="scanUsbBridgeInTerminal()" [disabled]="isProcessingFingerScan()"
+                      class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50">
+                      <lucide-icon [name]="isProcessingFingerScan() ? 'loader-2' : 'fingerprint'" class="w-3.5 h-3.5" [class.animate-spin]="isProcessingFingerScan()"></lucide-icon>
+                      <span>Capture from USB Optical Scanner</span>
+                    </button>
+                    <button type="button" (click)="fallbackScanToFaceCamera()"
+                      class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
+                      <lucide-icon [name]="'scan-face'" class="w-3.5 h-3.5 text-emerald-600"></lucide-icon>
+                      <span>Face Camera</span>
+                    </button>
+                  </div>
+                  @if (fingerSensorError() || fingerScanStatus()) {
+                    <p class="text-[11px] font-semibold leading-snug" [class]="fingerSensorError() ? 'text-amber-700' : 'text-emerald-700'">
+                      {{ fingerSensorError() || fingerScanStatus() }}
+                    </p>
+                  }
+                </div>
+              }
             </div>
 
             <!-- Shared Dynamic Island Overlay: Green Tick / Red Caution Duplicate / Unclear / Unregistered -->
@@ -2086,7 +2210,7 @@
           <div class="space-y-2.5">
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Select Existing {{ categoryLabel(enrollCategory()) }} Member</label>
-              <select [value]="enrollTargetMemberId()" (change)="enrollTargetMemberId.set($any($event.target).value)"
+              <select [value]="enrollTargetMemberId()" (change)="onEnrollMemberSelected($any($event.target).value)"
                 class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200/80 text-xs font-bold text-slate-900 focus:bg-white focus:border-emerald-500 focus:outline-none">
                 <option value="">-- Select Member --</option>
                 @for (m of enrollCategoryMembers(); track m.id) {
@@ -2125,6 +2249,39 @@
 
           @if (enrollChannel() === 'fingerprint') {
             <div class="space-y-4">
+              <!-- Device Mode Switch: Phone Camera Finger (Unlimited on 1 Phone) vs Touch Sensor vs External Machine -->
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="text-[11px] font-black text-slate-800">Fingerprint Capture Mode (No Student Limit)</span>
+                  <div class="inline-flex p-1 rounded-xl bg-white border border-slate-200 gap-1 flex-wrap">
+                    <button type="button" (click)="enrollFingerMode.set('phone_camera_finger'); enrollFingerError.set('')"
+                      class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all"
+                      [class]="enrollFingerMode() === 'phone_camera_finger' ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white' : 'text-slate-600 hover:text-slate-900'">
+                      Phone Camera Finger (Unlimited)
+                    </button>
+                    <button type="button" (click)="enrollFingerMode.set('mobile_sensor'); enrollFingerError.set(''); stopFingerCamera()"
+                      class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all"
+                      [class]="enrollFingerMode() === 'mobile_sensor' ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white' : 'text-slate-600 hover:text-slate-900'">
+                      Phone Touch Sensor
+                    </button>
+                    <button type="button" (click)="enrollFingerMode.set('external_machine'); enrollFingerError.set(''); stopFingerCamera()"
+                      class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all"
+                      [class]="enrollFingerMode() === 'external_machine' ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white' : 'text-slate-600 hover:text-slate-900'">
+                      USB / Wall Machine
+                    </button>
+                  </div>
+                </div>
+                <p class="text-[11px] text-slate-500 leading-snug">
+                  @if (enrollFingerMode() === 'phone_camera_finger') {
+                    Register unlimited students' fingers directly on ONE single phone camera (ridge descriptor stored per Student ID in SQLite — zero external hardware required).
+                  } @else if (enrollFingerMode() === 'mobile_sensor') {
+                    Registers via built-in touch fingerprint sensor (WebAuthn with unlimited chunked verification across credentials).
+                  } @else {
+                    Assigns a unique Machine User PIN, RFID UID, or USB Optical template per student so unlimited students can scan on ZKTeco / Hikvision / USB scanners.
+                  }
+                </p>
+              </div>
+
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Finger Designation</label>
                 <select [value]="enrollFingerLabel()" (change)="enrollFingerLabel.set($any($event.target).value)"
@@ -2137,29 +2294,137 @@
                 </select>
               </div>
 
-              <div class="relative w-full h-56 sm:h-64 rounded-[22px] scs-tile-3d bg-gradient-to-b from-white via-slate-50/70 to-emerald-50/35 overflow-hidden border border-slate-200/90 flex flex-col items-center justify-center p-5 text-center text-slate-900 space-y-3">
-                @if (enrollFingerCapture(); as efc) {
-                  <img [src]="efc.previewDataUrl" alt="Captured Fingerprint" referrerpolicy="no-referrer"
-                    class="w-24 h-24 rounded-2xl object-cover border-2 border-emerald-500 shadow-md" />
-                  <p class="text-xs font-bold text-emerald-700">
-                    Fingerprint Captured ({{ efc.deviceLabel }} · {{ efc.fingerprintHash }})
-                  </p>
-                } @else {
-                  <button type="button" (click)="captureDeviceFingerprintForEnroll()" [disabled]="isCapturingFingerEnroll() || !enrollTargetMemberId()"
-                    class="w-20 h-20 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-600 cursor-pointer transition-all active:scale-95 disabled:opacity-50">
-                    <lucide-icon [name]="isCapturingFingerEnroll() ? 'loader-2' : 'fingerprint'" class="w-10 h-10" [class.animate-spin]="isCapturingFingerEnroll()"></lucide-icon>
-                  </button>
-                  <p class="text-xs font-semibold text-slate-600 max-w-md">
-                    Tap below and touch your mobile fingerprint sensor for {{ enrollSelectedMember()?.name || 'member' }} ({{ enrollFingerLabel() }}).
-                  </p>
-                }
-              </div>
+              @if (enrollFingerMode() === 'phone_camera_finger') {
+                <div class="space-y-3">
+                  <div class="relative w-full h-56 sm:h-64 rounded-[22px] scs-tile-3d bg-slate-950 overflow-hidden border border-slate-200/90 flex flex-col items-center justify-center text-center">
+                    @if (enrollFingerCapture(); as efc) {
+                      <div class="w-full h-full flex flex-col items-center justify-center p-5 bg-gradient-to-b from-white via-slate-50/70 to-emerald-50/35 space-y-2.5">
+                        <img [src]="efc.previewDataUrl" alt="Captured Optical Fingerprint" referrerpolicy="no-referrer"
+                          class="w-24 h-24 rounded-2xl object-cover border-2 border-emerald-500 shadow-md" />
+                        <p class="text-xs font-bold text-emerald-700">
+                          Optical Finger Ready ({{ efc.deviceLabel }} · {{ efc.fingerprintHash }})
+                        </p>
+                      </div>
+                    } @else {
+                      <video #fingerEnrollVideoEl
+                        class="w-full h-full object-cover"
+                        [class.hidden]="!fingerCamActive()"
+                        [style.transform]="fingerCamFacing() === 'user' ? 'scaleX(-1)' : 'none'"
+                        autoplay playsinline muted></video>
+                      @if (fingerCamActive()) {
+                        <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
+                          <div class="w-28 h-36 rounded-full border-2 border-dashed border-sky-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.28)]"></div>
+                        </div>
+                      } @else {
+                        <div (click)="startFingerCamera('enroll')"
+                          class="absolute inset-0 flex flex-col items-center justify-center p-5 text-center cursor-pointer bg-gradient-to-b from-slate-900 to-slate-950 text-white space-y-2.5">
+                          <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
+                            <lucide-icon [name]="'fingerprint'" class="w-8 h-8"></lucide-icon>
+                          </div>
+                          <p class="text-xs font-bold">
+                            Tap to Open Phone Finger Camera for {{ enrollSelectedMember()?.name || 'Student / Staff' }}
+                          </p>
+                          <p class="text-[11px] text-slate-300 max-w-md leading-snug">
+                            Hold fingertip inside the ring and capture. Works for unlimited students from this single phone.
+                          </p>
+                        </div>
+                      }
+                    }
+                  </div>
 
-              <button type="button" (click)="captureDeviceFingerprintForEnroll()" [disabled]="isCapturingFingerEnroll() || !enrollTargetMemberId()"
-                class="w-full h-11 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.98] disabled:opacity-50 whitespace-nowrap">
-                <lucide-icon [name]="isCapturingFingerEnroll() ? 'loader-2' : 'fingerprint'" class="w-4 h-4" [class.animate-spin]="isCapturingFingerEnroll()"></lucide-icon>
-                <span>{{ isCapturingFingerEnroll() ? 'Waiting for Mobile Fingerprint Sensor...' : 'Scan Mobile / Device Fingerprint' }}</span>
-              </button>
+                  <input #phoneFingerEnrollFileEl type="file" accept="image/*" capture="environment"
+                    (change)="onPhoneFingerEnrollFileSelected($event)" class="hidden" />
+
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    @if (!fingerCamActive()) {
+                      <button type="button" (click)="startFingerCamera('enroll')" [disabled]="!enrollTargetMemberId() || fingerCamStarting()"
+                        class="h-10 px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50">
+                        <lucide-icon [name]="'video'" class="w-4 h-4"></lucide-icon>
+                        <span>{{ fingerCamStarting() ? 'Opening...' : 'Open Finger Camera' }}</span>
+                      </button>
+                    } @else {
+                      <button type="button" (click)="capturePhoneCameraFingerForEnroll()" [disabled]="isCapturingFingerEnroll() || !enrollTargetMemberId()"
+                        class="h-10 px-3.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50">
+                        <lucide-icon [name]="isCapturingFingerEnroll() ? 'loader-2' : 'camera'" class="w-4 h-4" [class.animate-spin]="isCapturingFingerEnroll()"></lucide-icon>
+                        <span>Snap Finger Frame</span>
+                      </button>
+                    }
+                    <button type="button" (click)="flipFingerCamera('enroll')"
+                      class="h-10 px-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5">
+                      <lucide-icon [name]="'refresh-cw'" class="w-4 h-4 text-emerald-600"></lucide-icon>
+                      <span>{{ fingerCamFacing() === 'environment' ? 'Rear Camera' : 'Front Camera' }}</span>
+                    </button>
+                    <button type="button" (click)="phoneFingerEnrollFileEl.click()" [disabled]="!enrollTargetMemberId() || isCapturingFingerEnroll()"
+                      class="h-10 px-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-50">
+                      <lucide-icon [name]="'upload'" class="w-4 h-4 text-emerald-600"></lucide-icon>
+                      <span>Snap / Upload Photo</span>
+                    </button>
+                  </div>
+                </div>
+              } @else if (enrollFingerMode() === 'external_machine') {
+                <div class="p-4 rounded-2xl bg-white border border-slate-200/90 space-y-3 text-xs">
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div>
+                      <label class="block text-[11px] font-bold text-slate-600 mb-1">Hardware Machine</label>
+                      <select [value]="enrollExternalMachineType()" (change)="enrollExternalMachineType.set($any($event.target).value)"
+                        class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-900">
+                        <option value="zkteco_push">ZKTeco / eSSL Wall Biometric</option>
+                        <option value="hikvision_face_terminal">Hikvision Face / Finger</option>
+                        <option value="usb_optical_template">USB Optical (SecuGen / Mantra)</option>
+                        <option value="rfid_13mhz_reader">13.56MHz RFID Smart Card</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold text-slate-600 mb-1">Machine User PIN (Unique ID)</label>
+                      <input type="text" [value]="enrollDeviceUserPin()" (input)="enrollDeviceUserPin.set($any($event.target).value)"
+                        placeholder="e.g. 1001 or STU-1001"
+                        class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono font-bold text-slate-900" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold text-slate-600 mb-1">RFID Card UID (Optional)</label>
+                      <input type="text" [value]="enrollRfidUid()" (input)="enrollRfidUid.set($any($event.target).value)"
+                        placeholder="Tap RFID card or enter UID"
+                        class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono font-bold text-slate-900" />
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2 flex-wrap pt-1">
+                    <button type="button" (click)="stageExternalMachineMapping()" [disabled]="!enrollTargetMemberId()"
+                      class="flex-1 min-w-[180px] h-10 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50">
+                      <lucide-icon [name]="'check-circle-2'" class="w-4 h-4"></lucide-icon>
+                      <span>Save Student PIN / RFID Machine ID</span>
+                    </button>
+                    <button type="button" (click)="captureUsbBridgeForEnroll()" [disabled]="isCapturingFingerEnroll() || !enrollTargetMemberId()"
+                      class="h-10 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50">
+                      <lucide-icon [name]="'fingerprint'" class="w-4 h-4"></lucide-icon>
+                      <span>Capture USB Optical Sensor</span>
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <div class="relative w-full h-56 sm:h-64 rounded-[22px] scs-tile-3d bg-gradient-to-b from-white via-slate-50/70 to-emerald-50/35 overflow-hidden border border-slate-200/90 flex flex-col items-center justify-center p-5 text-center text-slate-900 space-y-3">
+                  @if (enrollFingerCapture(); as efc) {
+                    <img [src]="efc.previewDataUrl" alt="Captured Fingerprint" referrerpolicy="no-referrer"
+                      class="w-24 h-24 rounded-2xl object-cover border-2 border-emerald-500 shadow-md" />
+                    <p class="text-xs font-bold text-emerald-700">
+                      Fingerprint Captured ({{ efc.deviceLabel }} · {{ efc.fingerprintHash }})
+                    </p>
+                  } @else {
+                    <button type="button" (click)="captureDeviceFingerprintForEnroll()" [disabled]="isCapturingFingerEnroll() || !enrollTargetMemberId()"
+                      class="w-20 h-20 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-600 cursor-pointer transition-all active:scale-95 disabled:opacity-50">
+                      <lucide-icon [name]="isCapturingFingerEnroll() ? 'loader-2' : 'fingerprint'" class="w-10 h-10" [class.animate-spin]="isCapturingFingerEnroll()"></lucide-icon>
+                    </button>
+                    <p class="text-xs font-semibold text-slate-600 max-w-md">
+                      Tap below and touch your mobile fingerprint sensor for {{ enrollSelectedMember()?.name || 'member' }} ({{ enrollFingerLabel() }}).
+                    </p>
+                  }
+                </div>
+
+                <button type="button" (click)="captureDeviceFingerprintForEnroll()" [disabled]="isCapturingFingerEnroll() || !enrollTargetMemberId()"
+                  class="w-full h-11 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.98] disabled:opacity-50 whitespace-nowrap">
+                  <lucide-icon [name]="isCapturingFingerEnroll() ? 'loader-2' : 'fingerprint'" class="w-4 h-4" [class.animate-spin]="isCapturingFingerEnroll()"></lucide-icon>
+                  <span>{{ isCapturingFingerEnroll() ? 'Waiting for Mobile Fingerprint Sensor...' : 'Scan Mobile / Device Fingerprint' }}</span>
+                </button>
+              }
 
               @if (enrollFingerError(); as ferr) {
                 <div class="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200/90 text-xs text-amber-950 space-y-2.5">
@@ -2355,9 +2620,9 @@
                       </div>
                     }
                     <div class="min-w-0">
-                      <p class="font-bold text-slate-900 truncate">{{ m.name }}</p>
+                      <p class="text-xs font-bold text-slate-900 truncate">{{ m.name }}</p>
                       <p class="text-[11px] text-slate-500 font-mono truncate">
-                        {{ m.code }} · {{ m.fingerprintProfile ? (m.fingerprintProfile.fingerLabel + ' · ' + m.fingerprintProfile.fingerprintHash) : 'Pending fingerprint' }}
+                        {{ m.code }} · {{ m.fingerprintProfile ? (m.fingerprintProfile.fingerLabel + (m.fingerprintProfile.deviceUserPin ? ' · PIN ' + m.fingerprintProfile.deviceUserPin : '') + (m.fingerprintProfile.rfidUid ? ' · RFID ' + m.fingerprintProfile.rfidUid : '') + ' · ' + m.fingerprintProfile.fingerprintHash) : 'Pending fingerprint' }}
                       </p>
                     </div>
                   </div>
@@ -2368,9 +2633,9 @@
                         <lucide-icon [name]="'trash-2'" class="w-3.5 h-3.5"></lucide-icon>
                       </button>
                     } @else {
-                      <button type="button" (click)="enrollTargetMemberId.set(m.id); captureDeviceFingerprintForEnroll()"
+                      <button type="button" (click)="onEnrollMemberSelected(m.id); enrollFingerMode() === 'mobile_sensor' ? captureDeviceFingerprintForEnroll() : (enrollFingerMode() === 'phone_camera_finger' ? startFingerCamera('enroll') : null)"
                         class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-[11px] font-bold cursor-pointer transition-colors shadow-xs">
-                        Scan Finger
+                        {{ enrollFingerMode() === 'external_machine' ? 'Assign PIN' : 'Scan Finger' }}
                       </button>
                     }
                   </div>
@@ -2711,14 +2976,23 @@
 
         <!-- Section C: Role Access Control Matrix & Individual Operator Lite Toggles -->
         <div class="apple-card scs-surface-3d rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 lg:p-6 space-y-5 min-w-0">
-          <div class="flex items-center gap-3 border-b border-slate-100 pb-3.5">
-            <div class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-violet-500 to-indigo-600 text-white flex items-center justify-center shadow-sm border border-white/30 shrink-0">
-              <lucide-icon [name]="'shield-check'" class="w-4 h-4"></lucide-icon>
+          <div class="flex items-center justify-between gap-3 flex-wrap border-b border-slate-100 pb-3.5">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-violet-500 to-indigo-600 text-white flex items-center justify-center shadow-sm border border-white/30 shrink-0">
+                <lucide-icon [name]="'shield-check'" class="w-4 h-4"></lucide-icon>
+              </div>
+              <div>
+                <h4 class="text-sm font-black text-slate-900 tracking-tight">Portal &amp; Role Access Permissions</h4>
+                <p class="text-[11px] font-medium text-slate-500">Define which roles can access Attendance, run Camera Face Verification, enroll faces/fingers, or scan leadership.</p>
+              </div>
             </div>
-            <div>
-              <h4 class="text-sm font-black text-slate-900 tracking-tight">Portal &amp; Role Access Permissions</h4>
-              <p class="text-[11px] font-medium text-slate-500">Define which roles can access Attendance, run Camera Face Verification, enroll faces, or scan leadership.</p>
-            </div>
+            @if (isOwner()) {
+              <button type="button" (click)="unlockAllRolePortalLimits()"
+                class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-xs active:scale-[0.98] transition-all whitespace-nowrap">
+                <lucide-icon [name]="'shield-check'" class="w-3.5 h-3.5"></lucide-icon>
+                <span>Unlock All Role Portals (No Limits)</span>
+              </button>
+            }
           </div>
 
           <div class="scs-tile-3d rounded-2xl overflow-hidden">
@@ -2866,6 +3140,135 @@
               <span>Save Owner Attendance Setup &amp; Permissions</span>
             </button>
           </div>
+        </div>
+
+        <!-- Section D: Multi-Device Hardware Options (Mobile-First vs Dedicated Gate Machines) -->
+        <div class="apple-card scs-surface-3d rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 lg:p-6 space-y-5 min-w-0">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-2xl bg-gradient-to-tr from-slate-800 to-slate-900 text-white flex items-center justify-center shadow-sm border border-white/30 shrink-0">
+                <lucide-icon [name]="'cpu'" class="w-4 h-4"></lucide-icon>
+              </div>
+              <div>
+                <h4 class="text-sm font-black text-slate-900 tracking-tight">Attendance Devices &amp; External Hardware Terminals (Optional)</h4>
+                <p class="text-[11px] font-medium text-slate-500">
+                  Run 100% hardware-free on Mobile/Tablets OR connect ZKTeco, Hikvision, eSSL, USB Optical Fingerprint, RFID &amp; Turnstile machines.
+                </p>
+              </div>
+            </div>
+            <button type="button" (click)="copyHardwareText(hardwarePushEndpoint(), 'Hardware Push URL')"
+              class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-[11px] font-mono font-bold text-slate-700 cursor-pointer inline-flex items-center gap-1.5 shrink-0">
+              <lucide-icon [name]="'copy'" class="w-3.5 h-3.5 text-emerald-600"></lucide-icon>
+              <span>Copy Machine Webhook URL</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div class="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 space-y-1">
+              <p class="font-black text-emerald-950">Option 1: Mobile / Tablet Only ($0 Extra Hardware)</p>
+              <p class="text-[11px] text-emerald-900 leading-relaxed">
+                Face Camera &amp; Card QR work for <strong>500+ students</strong> on any Android/iPhone/tablet. Phone built-in fingerprint works for staff self check-in.
+              </p>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
+              <p class="font-black text-slate-900">Option 2: Dedicated Gate Machines (500–5,000+ Fingerprints)</p>
+              <p class="text-[11px] text-slate-600 leading-relaxed">
+                Connect ZKTeco, Hikvision, eSSL wall terminals or USB optical fingerprint / 13.56MHz RFID readers using per-student Machine PINs below.
+              </p>
+            </div>
+          </div>
+
+          @if (createdHwSecretBanner(); as banner) {
+            <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 space-y-2 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-black text-amber-950">Save Credentials for "{{ banner.deviceName }}" (Shown Once)</span>
+                <button type="button" (click)="createdHwSecretBanner.set(null)" class="text-[11px] font-bold text-amber-800 hover:underline cursor-pointer">Dismiss</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
+                <div class="p-2 rounded-xl bg-white border border-amber-200 flex items-center justify-between gap-2">
+                  <span class="truncate">x-device-id: <strong>{{ banner.deviceId }}</strong></span>
+                  <button type="button" (click)="copyHardwareText(banner.deviceId, 'Device ID')" class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold cursor-pointer">Copy</button>
+                </div>
+                <div class="p-2 rounded-xl bg-white border border-amber-200 flex items-center justify-between gap-2">
+                  <span class="truncate">x-device-secret: <strong>{{ banner.secret }}</strong></span>
+                  <button type="button" (click)="copyHardwareText(banner.secret, 'Device Secret')" class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold cursor-pointer">Copy</button>
+                </div>
+              </div>
+            </div>
+          }
+
+          <div class="p-4 rounded-2xl scs-tile-3d space-y-3 text-xs">
+            <p class="font-black text-slate-900">Register New Gate / Biometric Terminal</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              <input type="text" [value]="newHwDeviceName()" (input)="newHwDeviceName.set($any($event.target).value)"
+                placeholder="Device Name (e.g. Gate 1 ZKTeco)"
+                class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-900" />
+              <select [value]="newHwDeviceType()" (change)="newHwDeviceType.set($any($event.target).value)"
+                class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-900">
+                <option value="zkteco_push">ZKTeco Fingerprint / Face</option>
+                <option value="hikvision_face_terminal">Hikvision MinMoe Terminal</option>
+                <option value="essl_biometric">eSSL / Matrix Biometric</option>
+                <option value="usb_optical_template">USB Optical (SecuGen / Mantra)</option>
+                <option value="rfid_13mhz_reader">13.56MHz RFID Gate Reader</option>
+                <option value="usb_hid_scanner">USB Barcode / QR Gun</option>
+                <option value="turnstile_gate">Turnstile Gate Controller</option>
+              </select>
+              <select [value]="newHwConnectionMode()" (change)="newHwConnectionMode.set($any($event.target).value)"
+                class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-900">
+                <option value="webhook_push">Cloud Push Webhook</option>
+                <option value="lan_ip">Local LAN IP Bridge</option>
+                <option value="usb_bridge">USB Driver Bridge</option>
+                <option value="hid_wedge">USB Keyboard Wedge</option>
+              </select>
+              <input type="text" [value]="newHwHostOrEndpoint()" (input)="newHwHostOrEndpoint.set($any($event.target).value)"
+                placeholder="LAN IP or Bridge URL (optional)"
+                class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono text-slate-900" />
+              <div class="flex gap-2">
+                <input type="text" [value]="newHwGateName()" (input)="newHwGateName.set($any($event.target).value)"
+                  placeholder="Gate Name"
+                  class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-900" />
+                <button type="button" (click)="registerHardwareDevice()" [disabled]="isSavingHwDevice()"
+                  class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold cursor-pointer whitespace-nowrap disabled:opacity-50">
+                  {{ isSavingHwDevice() ? 'Saving...' : 'Add' }}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          @if (hardwareDevices().length > 0) {
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              @for (dev of hardwareDevices(); track dev.id) {
+                <div class="p-3.5 rounded-2xl scs-tile-3d flex items-center justify-between gap-3">
+                  <div class="min-w-0 space-y-0.5">
+                    <div class="flex items-center gap-2">
+                      <span class="font-black text-slate-900 truncate">{{ dev.deviceName }}</span>
+                      <span class="px-2 py-0.5 rounded-md text-[10px] font-bold"
+                        [class]="dev.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'">
+                        {{ dev.status }}
+                      </span>
+                    </div>
+                    <p class="text-[11px] font-mono text-slate-500 truncate">
+                      {{ dev.id }} · {{ dev.deviceType }} · {{ dev.gateName }} · {{ dev.punchCount || 0 }} punches
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" (click)="toggleHardwareDeviceStatus(dev)"
+                      class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                      {{ dev.status === 'ACTIVE' ? 'Disable' : 'Enable' }}
+                    </button>
+                    <button type="button" (click)="deleteHardwareDevice(dev.id)" title="Delete hardware terminal"
+                      class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer">
+                      <lucide-icon [name]="'trash-2'" class="w-4 h-4"></lucide-icon>
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="text-[11px] text-slate-500 italic">
+              No dedicated wall/USB machines added yet — campus currently runs 100% hardware-free on Mobile Face, Card QR, and Staff Phone Sensors.
+            </p>
+          }
         </div>
       </div>
     }

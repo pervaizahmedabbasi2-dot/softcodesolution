@@ -17,6 +17,10 @@ type gatewaySecurityTenantKey struct{}
 type gatewaySecurityScopesKey struct{}
 type gatewaySecurityAPIKeyIDKey struct{}
 
+const gatewayMaxInFlightRequests = 2500
+
+var gatewayInFlightSem = make(chan struct{}, gatewayMaxInFlightRequests)
+
 type gatewayRateLimitBucket struct {
 	WindowStart time.Time
 	Count       int
@@ -27,6 +31,19 @@ var gatewayRateLimitStore = struct {
 	Items map[string]*gatewayRateLimitBucket
 }{
 	Items: make(map[string]*gatewayRateLimitBucket),
+}
+
+func gatewaySurgeMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case gatewayInFlightSem <- struct{}{}:
+			defer func() { <-gatewayInFlightSem }()
+			next.ServeHTTP(w, r)
+		default:
+			w.Header().Set("Retry-After", "2")
+			writeAPIError(w, http.StatusServiceUnavailable, "service_overloaded", "Traffic surge shield active. Please retry shortly.")
+		}
+	})
 }
 
 func gatewaySecurityHash(secret string) string {
@@ -170,7 +187,7 @@ func gatewaySecurityRateLimit(db *sql.DB, r *http.Request, keyID, tenantID strin
 }
 
 func gatewaySecurityMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return gatewaySurgeMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		apiKey := gatewaySecurityAPIKey(r)
 
 		if apiKey == "" {
@@ -235,7 +252,7 @@ func gatewaySecurityMiddleware(next http.Handler) http.Handler {
 		ctx = context.WithValue(ctx, gatewaySecurityAPIKeyIDKey{}, keyID)
 
 		next.ServeHTTP(w, r.WithContext(ctx))
-	})
+	}))
 }
 
 func gatewaySecurityTenantID(ctx context.Context) string {

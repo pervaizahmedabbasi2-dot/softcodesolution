@@ -1,0 +1,36 @@
+{
+  "description": "SoftCodeSolution Anycast Edge DDoS & Auth Surge Rules (Cloudflare WAF / Rate Limiting)",
+  "notes": [
+    "Deploy at Cloudflare Anycast Edge in front of Go/Node origin servers to absorb multi-million/billion req/sec L3/L4/L7 floods before origin ingress.",
+    "Lock origin firewall (UFW/Cloud Armor/Security Group) to accept traffic ONLY from Cloudflare IP ranges or Edge Tunnel."
+  ],
+  "rules": [
+    {
+      "name": "SCS-Edge-Auth-Rate-Limit",
+      "expression": "(http.request.uri.path in {\"/api/auth/login\" \"/api/auth/register\"})",
+      "ratelimit": {
+        "characteristics": ["ip.src"],
+        "period": 60,
+        "requests_per_period": 15,
+        "mitigation_timeout": 120
+      },
+      "action": "managed_challenge"
+    },
+    {
+      "name": "SCS-Edge-Global-API-Flood",
+      "expression": "(starts_with(http.request.uri.path, \"/api/\") and not starts_with(http.request.uri.path, \"/api/health\"))",
+      "ratelimit": {
+        "characteristics": ["ip.src"],
+        "period": 10,
+        "requests_per_period": 100,
+        "mitigation_timeout": 60
+      },
+      "action": "block"
+    },
+    {
+      "name": "SCS-Edge-Bot-Scanner-Block",
+      "expression": "(http.user_agent contains \"sqlmap\" or http.user_agent contains \"nikto\" or http.user_agent contains \"masscan\" or http.user_agent contains \"hydra\" or cf.bot_management.score lt 20)",
+      "action": "managed_challenge"
+    }
+  ]
+}

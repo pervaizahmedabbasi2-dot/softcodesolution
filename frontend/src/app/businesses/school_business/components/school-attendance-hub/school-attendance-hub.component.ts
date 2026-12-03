@@ -29,10 +29,14 @@ import {
   FaceProfileRecord,
   FaceVerificationLogRecord,
   FingerprintProfileRecord,
+  FingerprintScannerType,
+  HardwareConnectionMode,
+  HardwareDeviceType,
   LateSeverityKind,
   OwnerAttendancePolicy,
   PrincipalMemberRecord,
   RoleAttendancePermission,
+  SchoolHardwareDeviceRecord,
   StaffMemberRecord,
   createDefaultColumnSelection,
   createDefaultOwnerAttendancePolicy
@@ -80,6 +84,8 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   @ViewChild('gateBarcodeInputEl') gateBarcodeInputEl?: ElementRef<HTMLInputElement>;
   @ViewChild('gateQrVideoEl') gateQrVideoEl?: ElementRef<HTMLVideoElement>;
   @ViewChild('gateQrCanvasEl') gateQrCanvasEl?: ElementRef<HTMLCanvasElement>;
+  @ViewChild('fingerVerifyVideoEl') fingerVerifyVideoEl?: ElementRef<HTMLVideoElement>;
+  @ViewChild('fingerEnrollVideoEl') fingerEnrollVideoEl?: ElementRef<HTMLVideoElement>;
 
   // Inputs
   portalContext = input<AttendancePortalContext>('owner');
@@ -315,6 +321,34 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   enrollFingerError = signal<string>('');
   isCapturingFingerEnroll = signal<boolean>(false);
 
+  // Single-Phone Unlimited Finger Camera + Mobile Touch Sensor + External Hardware State
+  fingerInputMode = signal<'phone_camera_finger' | 'mobile_sensor' | 'external_machine'>('phone_camera_finger');
+  fingerCamActive = signal<boolean>(false);
+  fingerCamStarting = signal<boolean>(false);
+  fingerCamError = signal<string>('');
+  fingerCamFacing = signal<'environment' | 'user'>('environment');
+  private fingerCamStream: MediaStream | null = null;
+  externalMachinePinInput = signal<string>('');
+  usbBridgeUrl = signal<string>('http://127.0.0.1:4190/api/fingerprint/capture');
+  enrollFingerMode = signal<'phone_camera_finger' | 'mobile_sensor' | 'external_machine'>('phone_camera_finger');
+  enrollExternalMachineType = signal<FingerprintScannerType>('zkteco_push');
+  enrollDeviceUserPin = signal<string>('');
+  enrollRfidUid = signal<string>('');
+  hardwareDevices = signal<SchoolHardwareDeviceRecord[]>([]);
+  hardwareDevicesLoading = signal<boolean>(false);
+  newHwDeviceName = signal<string>('');
+  newHwDeviceType = signal<HardwareDeviceType>('zkteco_push');
+  newHwConnectionMode = signal<HardwareConnectionMode>('webhook_push');
+  newHwHostOrEndpoint = signal<string>('');
+  newHwGateName = signal<string>('Main Gate 01');
+  isSavingHwDevice = signal<boolean>(false);
+  createdHwSecretBanner = signal<{ deviceId: string; deviceName: string; secret: string } | null>(null);
+  readonly hardwarePushEndpoint = computed(() =>
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/api/school/attendance/hardware-punch`
+      : '/api/school/attendance/hardware-punch'
+  );
+
   // Add Staff inline drawer state (signal-based form, no ngModel)
   showAddStaffForm = signal<boolean>(false);
   newStaffName = signal<string>('');
@@ -536,6 +570,9 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       setTimeout(() => this.focusGateBarcodeInput(), 80);
     }
     void this.refreshFingerprintCapabilities();
+    if (this.isOwner() || this.canVerifyCameraCurrentPortal()) {
+      void this.loadHardwareDevices();
+    }
   }
 
   private async refreshFingerprintCapabilities(): Promise<void> {
@@ -566,6 +603,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       this.hidResetTimerId = null;
     }
     this.stopGateQrCamera();
+    this.stopFingerCamera();
     this.stopCamera(false);
   }
 
@@ -1362,6 +1400,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     }
 
     this.stopGateQrCamera();
+    this.stopFingerCamera();
     this.stopCamera(false);
     this.activeSubTab.set(tab);
     if (tab === 'students') this.activeCategory.set('student');
@@ -1404,9 +1443,11 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       this.stopCamera(false);
       void this.refreshFingerprintCapabilities();
     } else if (channel === 'barcode') {
+      this.stopFingerCamera();
       this.stopCamera(false);
       setTimeout(() => this.focusGateBarcodeInput(), 80);
     } else if (this.activeSubTab() === 'terminal' && this.keepCameraOn() && this.canVerifyCameraCurrentPortal()) {
+      this.stopFingerCamera();
       this.stopGateQrCamera();
       setTimeout(() => void this.startCamera('verify', true), 60);
     } else {
@@ -1554,7 +1595,11 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     const matchMember = (m: AttendanceMemberView): boolean => {
       const idLow = m.id.toLowerCase();
       const codeLow = m.code.toLowerCase();
+      const rfidLow = String(m.fingerprintProfile?.rfidUid || '').trim().toLowerCase();
+      const pinLow = String(m.fingerprintProfile?.deviceUserPin || '').trim().toLowerCase();
       const isEmp = m.category !== 'student';
+      if (rfidLow && rfidLow === norm) return true;
+      if (pinLow && pinLow === norm) return true;
       if (isExplicitEmp && !isEmp) return false;
       if (codeLow === norm || idLow === norm) return true;
       if (isEmp && (strippedEmp === codeLow || strippedEmp === idLow || `emp-${codeLow}` === norm || `emp-${idLow}` === norm)) {
@@ -2821,6 +2866,11 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
+    if (this.fingerInputMode() === 'phone_camera_finger') {
+      await this.capturePhoneCameraFingerForVerify();
+      return;
+    }
+
     if (this.scanScope() === 'targeted' && !targetId) {
       this.emitToast('Select a member in 1:1 Member mode before scanning fingerprint.', 'warning');
       return;
@@ -2890,6 +2940,351 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       });
     } finally {
       this.isProcessingFingerScan.set(false);
+    }
+  }
+
+  async verifyExternalMachinePunch(): Promise<void> {
+    const raw = this.externalMachinePinInput().trim();
+    if (!raw) {
+      this.fingerSensorError.set('Enter or scan a Student/Staff Machine PIN, RFID Card UID, or Roll ID.');
+      return;
+    }
+    if (this.isPortalLocked() || !this.canVerifyCameraCurrentPortal()) {
+      this.emitToast('Biometric attendance verification is restricted by School Owner permissions.', 'warning');
+      return;
+    }
+    const norm = raw.toLowerCase();
+    const pool = this.allCampusMembers();
+    const matched = pool.find((m) => {
+      const pin = String(m.fingerprintProfile?.deviceUserPin || '').trim().toLowerCase();
+      const rfid = String(m.fingerprintProfile?.rfidUid || '').trim().toLowerCase();
+      return (pin && pin === norm) || (rfid && rfid === norm) || m.code.toLowerCase() === norm || m.id.toLowerCase() === norm;
+    });
+
+    if (!matched) {
+      // Fallback check via backend (covers large rosters beyond active UI view)
+      this.isProcessingFingerScan.set(true);
+      this.fingerSensorError.set('');
+      try {
+        const res = await this.backend.submitSchoolHardwarePunch({
+          deviceUserPin: raw,
+          rfidUid: raw,
+          memberCode: raw,
+          machineType: 'zkteco_push',
+          punchType: this.gateMode() === 'in' ? 'IN' : this.gateMode() === 'out' ? 'OUT' : 'AUTO'
+        });
+        if (res?.ok && res.record) {
+          this.externalMachinePinInput.set('');
+          this.fingerScanStatus.set(`Verified on Hardware: ${res.record.studentName} (${res.record.punchType})`);
+          this.playMatchChime();
+          this.emitToast(res.message || `Hardware attendance recorded for ${res.record.studentName}.`, 'success');
+          return;
+        }
+        const errMsg = res?.message || `No student or staff profile matched PIN / RFID "${raw}".`;
+        this.fingerSensorError.set(errMsg);
+        this.playAlertTone('mismatch');
+      } finally {
+        this.isProcessingFingerScan.set(false);
+      }
+      return;
+    }
+
+    this.externalMachinePinInput.set('');
+    this.fingerSensorError.set('');
+    const prof = matched.fingerprintProfile;
+    this.fingerScanStatus.set(`Hardware Verified: ${matched.name} (${prof?.deviceUserPin || matched.code})`);
+    this.processMatchedMemberPunch({
+      memberKey: `${matched.category}:${matched.id}`,
+      memberId: matched.id,
+      memberCategory: matched.category,
+      memberName: matched.name,
+      memberCode: matched.code,
+      gradeOrDept: matched.subLabel || matched.sectionOrDept,
+      enrolledPhoto: prof?.fingerprintPreviewData || matched.image || '',
+      confidence: 100,
+      thresholdUsed: this.effectiveFingerprintThreshold(),
+      modeTag: `fingerprint_${prof?.scannerType || 'zkteco_push'}`,
+      verifiedByLabel: `External Biometric / Machine (${prof?.deviceUserPin || matched.code})`,
+      isAutoScan: false
+    });
+  }
+
+  async scanUsbBridgeInTerminal(): Promise<void> {
+    if (this.isPortalLocked() || !this.canVerifyCameraCurrentPortal()) {
+      this.emitToast('Biometric attendance verification is restricted by School Owner permissions.', 'warning');
+      return;
+    }
+    if (this.isProcessingFingerScan()) return;
+    this.isProcessingFingerScan.set(true);
+    this.fingerSensorError.set('');
+    this.fingerScanStatus.set('Waiting for USB Optical Fingerprint Scanner...');
+    try {
+      const cap = await this.fingerprintVerifier.captureFromUsbScannerBridge(this.usbBridgeUrl());
+      if (!cap.ok || cap.descriptor.length < 8) {
+        this.fingerSensorError.set(cap.reason || 'USB scanner did not return a fingerprint.');
+        this.fingerScanStatus.set('');
+        return;
+      }
+      const threshold = this.effectiveFingerprintThreshold();
+      const targetId = this.scanScope() === 'targeted' ? this.selectedTargetMemberId() : undefined;
+      const match = this.fingerprintVerifier.verifyOpticalFingerprint(
+        this.activeFingerprintProfiles(),
+        cap.descriptor,
+        threshold,
+        targetId
+      );
+      if (!match.matched || !match.profile) {
+        const msg = match.reason || 'USB fingerprint did not match any enrolled student or staff.';
+        this.fingerSensorError.set(msg);
+        this.fingerScanStatus.set('');
+        this.playAlertTone('mismatch');
+        return;
+      }
+      const prof = match.profile;
+      this.fingerScanStatus.set(`USB Optical Matched: ${prof.memberName} (${match.confidence}%)`);
+      this.processMatchedMemberPunch({
+        memberKey: `${prof.memberCategory}:${prof.memberId}`,
+        memberId: prof.memberId,
+        memberCategory: prof.memberCategory,
+        memberName: prof.memberName,
+        memberCode: prof.memberCode,
+        gradeOrDept: prof.gradeOrDept,
+        enrolledPhoto: prof.fingerprintPreviewData,
+        confidence: match.confidence,
+        thresholdUsed: threshold,
+        modeTag: 'fingerprint_usb_optical',
+        verifiedByLabel: `USB Optical Scanner (${prof.fingerLabel})`,
+        isAutoScan: false
+      });
+    } finally {
+      this.isProcessingFingerScan.set(false);
+    }
+  }
+
+  // Single-Phone Optical Camera Finger Scanner (Unlimited 500-10,000+ Students on 1 Phone)
+  async startFingerCamera(slot: 'verify' | 'enroll'): Promise<boolean> {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      this.fingerCamError.set('Camera not available in this browser. Tap Upload/Snap Photo to scan finger.');
+      return false;
+    }
+    this.stopFingerCamera();
+    this.fingerCamStarting.set(true);
+    this.fingerCamError.set('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: this.fingerCamFacing(), width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      this.fingerCamStream = stream;
+      this.fingerCamActive.set(true);
+      this.attachFingerCamStream(slot, stream, 10);
+      return true;
+    } catch {
+      try {
+        const fallback = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        this.fingerCamStream = fallback;
+        this.fingerCamActive.set(true);
+        this.attachFingerCamStream(slot, fallback, 10);
+        return true;
+      } catch {
+        this.fingerCamActive.set(false);
+        this.fingerCamError.set('Allow Camera access in browser OR tap "Snap / Upload Finger Photo" on your phone.');
+        return false;
+      }
+    } finally {
+      this.fingerCamStarting.set(false);
+    }
+  }
+
+  private attachFingerCamStream(slot: 'verify' | 'enroll', stream: MediaStream, retries: number): void {
+    const el = slot === 'verify' ? this.fingerVerifyVideoEl?.nativeElement : this.fingerEnrollVideoEl?.nativeElement;
+    if (el) {
+      el.muted = true;
+      el.playsInline = true;
+      el.autoplay = true;
+      el.setAttribute('playsinline', 'true');
+      el.srcObject = stream;
+      el.play().catch(() => {});
+      return;
+    }
+    if (retries > 0) {
+      setTimeout(() => this.attachFingerCamStream(slot, stream, retries - 1), 80);
+    }
+  }
+
+  stopFingerCamera(): void {
+    if (this.fingerCamStream) {
+      for (const t of this.fingerCamStream.getTracks()) {
+        t.stop();
+      }
+      this.fingerCamStream = null;
+    }
+    this.fingerCamActive.set(false);
+  }
+
+  flipFingerCamera(slot: 'verify' | 'enroll'): void {
+    this.fingerCamFacing.set(this.fingerCamFacing() === 'environment' ? 'user' : 'environment');
+    if (this.fingerCamActive()) {
+      void this.startFingerCamera(slot);
+    }
+  }
+
+  async capturePhoneCameraFingerForVerify(): Promise<void> {
+    if (this.isPortalLocked() || !this.canVerifyCameraCurrentPortal()) {
+      this.emitToast('Biometric attendance verification is restricted by School Owner permissions.', 'warning');
+      return;
+    }
+    const videoEl = this.fingerVerifyVideoEl?.nativeElement;
+    if (!this.fingerCamActive() || !videoEl || videoEl.readyState < 2) {
+      const started = await this.startFingerCamera('verify');
+      if (started) {
+        this.fingerScanStatus.set('Camera ready — hold fingertip inside the blue ring and tap Scan Finger Now.');
+      }
+      return;
+    }
+    if (this.isProcessingFingerScan()) return;
+    this.isProcessingFingerScan.set(true);
+    this.fingerSensorError.set('');
+    try {
+      const cap = this.fingerprintVerifier.captureOpticalFingerFromVideo(
+        videoEl,
+        undefined,
+        'Live Finger',
+        this.fingerCamFacing() === 'user'
+      );
+      if (!cap.ok || cap.descriptor.length < 8) {
+        this.fingerSensorError.set(cap.reason || 'Could not capture clear fingertip image.');
+        return;
+      }
+      this.matchPhoneOpticalFingerCapture(cap);
+    } finally {
+      this.isProcessingFingerScan.set(false);
+    }
+  }
+
+  async onPhoneFingerVerifyFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input?.files?.[0];
+    if (!file) return;
+    input.value = '';
+    this.isProcessingFingerScan.set(true);
+    this.fingerSensorError.set('');
+    try {
+      const cap = await this.fingerprintVerifier.captureOpticalFingerFromFile(file);
+      if (!cap.ok || cap.descriptor.length < 8) {
+        this.fingerSensorError.set(cap.reason || 'Could not read fingertip ridges from image.');
+        return;
+      }
+      this.matchPhoneOpticalFingerCapture(cap);
+    } finally {
+      this.isProcessingFingerScan.set(false);
+    }
+  }
+
+  private matchPhoneOpticalFingerCapture(cap: FingerprintCaptureResult): void {
+    const threshold = this.effectiveFingerprintThreshold();
+    const targetId = this.scanScope() === 'targeted' ? this.selectedTargetMemberId() : undefined;
+    const match = this.fingerprintVerifier.verifyOpticalFingerprint(
+      this.activeFingerprintProfiles(),
+      cap.descriptor,
+      threshold,
+      targetId
+    );
+    if (!match.matched || !match.profile) {
+      const reason = match.reason || 'Phone camera finger scan did not match any enrolled student or staff.';
+      this.fingerSensorError.set(reason);
+      this.playAlertTone('mismatch');
+      this.triggerScanOverlay(
+        {
+          kind: 'mismatch',
+          title: 'Finger Not Matched',
+          subtitle: reason,
+          badgeText: 'PHONE CAMERA FINGER'
+        },
+        2200
+      );
+      return;
+    }
+    const prof = match.profile;
+    this.fingerScanStatus.set(`Verified via Phone Finger Camera: ${prof.memberName} (${match.confidence}%)`);
+    this.processMatchedMemberPunch({
+      memberKey: `${prof.memberCategory}:${prof.memberId}`,
+      memberId: prof.memberId,
+      memberCategory: prof.memberCategory,
+      memberName: prof.memberName,
+      memberCode: prof.memberCode,
+      gradeOrDept: prof.gradeOrDept,
+      enrolledPhoto: prof.fingerprintPreviewData,
+      snapUrl: cap.previewDataUrl,
+      confidence: match.confidence,
+      thresholdUsed: threshold,
+      modeTag: 'fingerprint_phone_camera',
+      verifiedByLabel: `Phone Optical Finger (${prof.fingerLabel})`,
+      isAutoScan: false
+    });
+  }
+
+  async capturePhoneCameraFingerForEnroll(): Promise<void> {
+    if (!this.canEnrollCurrentPortal() || !this.canUseFingerprint()) {
+      this.emitToast('Fingerprint enrollment is restricted by School Owner permissions.', 'warning');
+      return;
+    }
+    const member = this.enrollSelectedMember();
+    if (!member) {
+      this.emitToast('Select an existing student or member before capturing fingerprint.', 'warning');
+      return;
+    }
+    const videoEl = this.fingerEnrollVideoEl?.nativeElement;
+    if (!this.fingerCamActive() || !videoEl || videoEl.readyState < 2) {
+      await this.startFingerCamera('enroll');
+      return;
+    }
+    this.isCapturingFingerEnroll.set(true);
+    this.enrollFingerError.set('');
+    try {
+      const cap = this.fingerprintVerifier.captureOpticalFingerFromVideo(
+        videoEl,
+        { id: member.id, category: member.category, name: member.name, code: member.code, sectionOrDept: member.subLabel },
+        this.enrollFingerLabel(),
+        this.fingerCamFacing() === 'user'
+      );
+      if (!cap.ok) {
+        this.enrollFingerError.set(cap.reason || 'Hold fingertip clearly inside the ring and snap again.');
+        return;
+      }
+      cap.deviceUserPin = this.enrollDeviceUserPin().trim() || member.code;
+      this.enrollFingerCapture.set(cap);
+      this.playMatchChime();
+      this.emitToast(`Phone optical fingerprint captured for ${member.name}! Click Save Fingerprint Profile.`, 'success');
+    } finally {
+      this.isCapturingFingerEnroll.set(false);
+    }
+  }
+
+  async onPhoneFingerEnrollFileSelected(event: Event): Promise<void> {
+    const member = this.enrollSelectedMember();
+    const input = event.target as HTMLInputElement;
+    const file = input?.files?.[0];
+    if (!file || !member) return;
+    input.value = '';
+    this.isCapturingFingerEnroll.set(true);
+    this.enrollFingerError.set('');
+    try {
+      const cap = await this.fingerprintVerifier.captureOpticalFingerFromFile(
+        file,
+        { id: member.id, category: member.category, name: member.name, code: member.code, sectionOrDept: member.subLabel },
+        this.enrollFingerLabel()
+      );
+      if (!cap.ok) {
+        this.enrollFingerError.set(cap.reason || 'Could not extract finger texture from selected photo.');
+        return;
+      }
+      cap.deviceUserPin = this.enrollDeviceUserPin().trim() || member.code;
+      this.enrollFingerCapture.set(cap);
+      this.playMatchChime();
+      this.emitToast(`Finger photo processed for ${member.name}. Click Save Fingerprint Profile.`, 'success');
+    } finally {
+      this.isCapturingFingerEnroll.set(false);
     }
   }
 
@@ -3446,6 +3841,84 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  onEnrollMemberSelected(memberId: string): void {
+    this.enrollTargetMemberId.set(memberId);
+    this.enrollFingerCapture.set(null);
+    this.enrollFingerError.set('');
+    const member = this.enrollCategoryMembers().find((m) => m.id === memberId);
+    if (member) {
+      const existingPin = member.fingerprintProfile?.deviceUserPin || member.code || '';
+      const existingRfid = member.fingerprintProfile?.rfidUid || '';
+      this.enrollDeviceUserPin.set(existingPin);
+      this.enrollRfidUid.set(existingRfid);
+    } else {
+      this.enrollDeviceUserPin.set('');
+      this.enrollRfidUid.set('');
+    }
+  }
+
+  async captureUsbBridgeForEnroll(): Promise<void> {
+    if (!this.canEnrollCurrentPortal() || !this.canUseFingerprint()) {
+      this.emitToast('Fingerprint enrollment is restricted by School Owner permissions.', 'warning');
+      return;
+    }
+    const member = this.enrollSelectedMember();
+    if (!member) {
+      this.emitToast('Select a member before scanning from USB Optical Scanner.', 'warning');
+      return;
+    }
+    this.isCapturingFingerEnroll.set(true);
+    this.enrollFingerError.set('');
+    try {
+      const cap = await this.fingerprintVerifier.captureFromUsbScannerBridge(
+        this.usbBridgeUrl(),
+        { id: member.id, category: member.category, name: member.name, code: member.code, sectionOrDept: member.subLabel },
+        this.enrollFingerLabel(),
+        'usb_optical_template'
+      );
+      if (!cap.ok) {
+        this.enrollFingerError.set(cap.reason || 'USB Optical Scanner unavailable.');
+        return;
+      }
+      cap.deviceUserPin = this.enrollDeviceUserPin().trim() || member.code;
+      cap.rfidUid = this.enrollRfidUid().trim();
+      this.enrollFingerCapture.set(cap);
+      this.playMatchChime();
+      this.emitToast(`USB Optical template captured for ${member.name}. Click Save Fingerprint Profile.`, 'success');
+    } finally {
+      this.isCapturingFingerEnroll.set(false);
+    }
+  }
+
+  stageExternalMachineMapping(): void {
+    if (!this.canEnrollCurrentPortal() || !this.canUseFingerprint()) {
+      this.emitToast('Fingerprint enrollment is restricted by School Owner permissions.', 'warning');
+      return;
+    }
+    const member = this.enrollSelectedMember();
+    if (!member) {
+      this.emitToast('Select an existing member first.', 'warning');
+      return;
+    }
+    const pin = this.enrollDeviceUserPin().trim() || member.code;
+    const rfid = this.enrollRfidUid().trim();
+    if (!pin && !rfid) {
+      this.emitToast('Enter a Machine Biometric PIN or RFID Card UID.', 'warning');
+      return;
+    }
+    this.enrollDeviceUserPin.set(pin);
+    const cap = this.fingerprintVerifier.createExternalMachineMapping({
+      member: { id: member.id, category: member.category, name: member.name, code: member.code, sectionOrDept: member.subLabel },
+      fingerLabel: this.enrollFingerLabel(),
+      scannerType: this.enrollExternalMachineType(),
+      deviceUserPin: pin,
+      rfidUid: rfid
+    });
+    this.enrollFingerError.set('');
+    this.enrollFingerCapture.set(cap);
+    this.saveEnrolledFingerprintProfile();
+  }
+
   saveEnrolledFingerprintProfile(): void {
     if (!this.canEnrollCurrentPortal() || !this.canUseFingerprint()) {
       this.emitToast('Fingerprint enrollment is restricted by School Owner permissions.', 'warning');
@@ -3454,7 +3927,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     const memberId = this.enrollTargetMemberId();
     const capture = this.enrollFingerCapture();
     if (!memberId || !capture || !capture.ok) {
-      this.emitToast('Select a member and capture their fingerprint before saving.', 'warning');
+      this.emitToast('Select a member and capture their fingerprint or assign Machine PIN before saving.', 'warning');
       return;
     }
     const cat = this.enrollCategory();
@@ -3479,6 +3952,9 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       scannerType: capture.scannerType,
       credentialId: capture.credentialId,
       publicKeySpki: capture.publicKeySpki,
+      deviceUserPin: capture.deviceUserPin || this.enrollDeviceUserPin().trim() || '',
+      rfidUid: capture.rfidUid || this.enrollRfidUid().trim() || '',
+      hardwareDeviceId: capture.hardwareDeviceId || '',
       fingerprintDescriptor: capture.descriptor,
       fingerprintPreviewData: capture.previewDataUrl,
       fingerprintHash: capture.fingerprintHash,
@@ -3494,7 +3970,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     this.fingerprintEnrolled.emit(profile);
     this.playMatchChime();
     this.enrollFingerCapture.set(null);
-    this.emitToast(`${member.name} fingerprint saved! Ready for biometric IN/OUT attendance.`, 'success');
+    this.emitToast(`${member.name} biometric mapping saved! Ready for IN/OUT attendance.`, 'success');
   }
 
   removeEnrolledFingerprint(profileId: string): void {
@@ -3503,6 +3979,91 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this.fingerprintRemoved.emit(profileId);
+  }
+
+  // Dedicated External Attendance Hardware Device Management (Owner Setup Tab)
+  async loadHardwareDevices(): Promise<void> {
+    this.hardwareDevicesLoading.set(true);
+    try {
+      const res = await this.backend.getSchoolHardwareDevices();
+      if (res?.ok && Array.isArray(res.devices)) {
+        this.hardwareDevices.set(res.devices);
+      }
+    } finally {
+      this.hardwareDevicesLoading.set(false);
+    }
+  }
+
+  async registerHardwareDevice(): Promise<void> {
+    if (!this.isOwner()) {
+      this.emitToast('Only School Owner can register gate biometric hardware.', 'warning');
+      return;
+    }
+    const name = this.newHwDeviceName().trim();
+    if (!name) {
+      this.emitToast('Enter a Device Name (e.g., Main Gate ZKTeco K40).', 'warning');
+      return;
+    }
+    this.isSavingHwDevice.set(true);
+    try {
+      const res = await this.backend.saveSchoolHardwareDevice({
+        deviceName: name,
+        deviceType: this.newHwDeviceType(),
+        connectionMode: this.newHwConnectionMode(),
+        hostOrEndpoint: this.newHwHostOrEndpoint().trim(),
+        gateName: this.newHwGateName().trim() || 'Main Gate 01'
+      });
+      if (!res?.ok || !res.device) {
+        this.emitToast(res?.message || 'Could not register hardware device.', 'warning');
+        return;
+      }
+      this.hardwareDevices.update((list) => [res.device, ...list]);
+      if (res.deviceSecret) {
+        this.createdHwSecretBanner.set({
+          deviceId: res.device.id,
+          deviceName: res.device.deviceName,
+          secret: res.deviceSecret
+        });
+      }
+      this.newHwDeviceName.set('');
+      this.newHwHostOrEndpoint.set('');
+      this.emitToast(`Hardware terminal "${res.device.deviceName}" registered!`, 'success');
+    } finally {
+      this.isSavingHwDevice.set(false);
+    }
+  }
+
+  async toggleHardwareDeviceStatus(dev: SchoolHardwareDeviceRecord): Promise<void> {
+    if (!this.isOwner()) return;
+    const nextStatus = dev.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
+    const res = await this.backend.updateSchoolHardwareDevice(dev.id, { status: nextStatus });
+    if (res?.ok && res.device) {
+      this.hardwareDevices.update((list) => list.map((d) => (d.id === dev.id ? res.device : d)));
+      this.emitToast(`${dev.deviceName} marked ${nextStatus}.`, 'info');
+    }
+  }
+
+  async deleteHardwareDevice(id: string): Promise<void> {
+    if (!this.isOwner()) return;
+    const res = await this.backend.deleteSchoolHardwareDevice(id);
+    if (res?.ok) {
+      this.hardwareDevices.update((list) => list.filter((d) => d.id !== id));
+      if (this.createdHwSecretBanner()?.deviceId === id) {
+        this.createdHwSecretBanner.set(null);
+      }
+      this.emitToast('Hardware device removed.', 'info');
+    }
+  }
+
+  async copyHardwareText(value: string, label: string): Promise<void> {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+        this.emitToast(`${label} copied to clipboard.`, 'success');
+        return;
+      }
+    } catch {}
+    this.emitToast(`${label}: ${value}`, 'info');
   }
 
   handleRosterStatusAction(member: AttendanceMemberView, status: 'Present' | 'Late' | 'Absent' | 'On Leave'): void {
@@ -3709,6 +4270,76 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     if (cat === 'teacher') return this.teacherMembers();
     if (cat === 'principal') return this.principalMembers();
     return this.staffMembers();
+  }
+
+  unlockAllRolePortalLimits(): void {
+    if (!this.isOwner()) {
+      this.emitToast('Only School Owner can unlock all role portal permissions.', 'warning');
+      return;
+    }
+    this.policyDraft.update((d) => ({
+      ...d,
+      liteModeEnabled: true,
+      allowFingerprintAttendance: true,
+      categories: {
+        student: { ...d.categories.student, enabled: true, liteEnabled: true, allowSelfCheckIn: true },
+        teacher: { ...d.categories.teacher, enabled: true, liteEnabled: true, allowSelfCheckIn: true },
+        staff: { ...d.categories.staff, enabled: true, liteEnabled: true, allowSelfCheckIn: true },
+        principal: { ...d.categories.principal, enabled: true, liteEnabled: true, allowSelfCheckIn: true }
+      },
+      roleAccess: {
+        principal: {
+          enabled: true,
+          canScanStudents: true,
+          canScanTeachers: true,
+          canScanStaff: true,
+          canScanPrincipal: true,
+          canEnrollFaces: true,
+          liteModeAllowed: true,
+          manualFallbackAllowed: true,
+          canExportReports: true,
+          selfCheckInEnabled: true
+        },
+        teacher: {
+          enabled: true,
+          canScanStudents: true,
+          canScanTeachers: true,
+          canScanStaff: true,
+          canScanPrincipal: true,
+          canEnrollFaces: true,
+          liteModeAllowed: true,
+          manualFallbackAllowed: true,
+          canExportReports: true,
+          selfCheckInEnabled: true
+        },
+        staff: {
+          enabled: true,
+          canScanStudents: true,
+          canScanTeachers: true,
+          canScanStaff: true,
+          canScanPrincipal: true,
+          canEnrollFaces: true,
+          liteModeAllowed: true,
+          manualFallbackAllowed: true,
+          canExportReports: true,
+          selfCheckInEnabled: true
+        },
+        student: {
+          enabled: true,
+          canScanStudents: true,
+          canScanTeachers: false,
+          canScanStaff: false,
+          canScanPrincipal: false,
+          canEnrollFaces: true,
+          liteModeAllowed: true,
+          manualFallbackAllowed: false,
+          canExportReports: false,
+          selfCheckInEnabled: true
+        }
+      }
+    }));
+    this.policySaved.emit(this.clonePolicy(this.policyDraft()));
+    this.emitToast('All role portal attendance & biometric enrollment limits unlocked and saved!', 'success');
   }
 
   commitOwnerPolicy(): void {

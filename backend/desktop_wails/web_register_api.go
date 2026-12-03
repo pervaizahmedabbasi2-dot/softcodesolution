@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -438,11 +439,26 @@ type argon2idParams struct {
 
 func defaultArgon2idParams() argon2idParams {
 	return argon2idParams{
-		memory:      64 * 1024,
+		memory:      256 * 1024,
 		iterations:  3,
 		parallelism: 2,
 		saltLength:  16,
 		keyLength:   32,
+	}
+}
+
+// argon2SlotSem bounds simultaneous 256MB Argon2id operations in Go to prevent OOM crashes under floods.
+var argon2SlotSem = make(chan struct{}, 4)
+var errArgon2SurgeBusy = errors.New("argon2 authentication queue busy under surge load")
+
+func acquireArgon2Slot(timeout time.Duration) (func(), error) {
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case argon2SlotSem <- struct{}{}:
+		return func() { <-argon2SlotSem }, nil
+	case <-timer.C:
+		return nil, errArgon2SurgeBusy
 	}
 }
 
@@ -453,6 +469,12 @@ func generateArgon2idHash(password string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
+
+	release, err := acquireArgon2Slot(8 * time.Second)
+	if err != nil {
+		return "", err
+	}
+	defer release()
 
 	hash := argon2.IDKey(
 		[]byte(password),
@@ -492,6 +514,12 @@ func verifyArgon2idHash(password string, encodedHash string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+
+	release, err := acquireArgon2Slot(8 * time.Second)
+	if err != nil {
+		return false, err
+	}
+	defer release()
 
 	actualHash := argon2.IDKey(
 		[]byte(password),

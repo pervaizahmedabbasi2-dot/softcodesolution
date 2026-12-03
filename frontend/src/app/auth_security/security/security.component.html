@@ -76,6 +76,56 @@
     </div>
   </div>
 
+  <!-- Post-Quantum Level-5 Hybrid Cryptography Posture -->
+  <div *ngIf="vaultStatus" class="scs-surface-3d rounded-[24px] border-emerald-200/80 p-6 space-y-4">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-slate-900 to-emerald-700 text-white shadow-md flex items-center justify-center shrink-0">
+          <lucide-icon [name]="icons.Lock" class="w-5 h-5"></lucide-icon>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-base font-black text-slate-900">Post-Quantum Level-5 Hybrid Crypto Vault</h3>
+            <span class="px-2.5 py-0.5 text-[10px] font-black bg-emerald-100 text-emerald-800 rounded-full uppercase tracking-wider">
+              {{ vaultStatus.suite || 'NIST_PQ_LEVEL_5_HYBRID' }}
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5">{{ vaultStatus.architecture }}</p>
+        </div>
+      </div>
+      <button (click)="loadVaultStatus()" class="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-extrabold rounded-xl flex items-center gap-2 transition-all shrink-0">
+        <lucide-icon [name]="icons.RefreshCcw" class="w-3.5 h-3.5"></lucide-icon>
+        Refresh Vault
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+      <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80">
+        <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">PQ Key Encapsulation</p>
+        <p class="font-bold text-slate-900 mt-1">{{ vaultStatus.algorithms?.keyProtection }}</p>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80">
+        <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Cascading Data Ciphers</p>
+        <p class="font-bold text-slate-900 mt-1">{{ vaultStatus.algorithms?.fieldEncryption }}</p>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80">
+        <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Password &amp; VIP KDF</p>
+        <p class="font-bold text-slate-900 mt-1">{{ vaultStatus.algorithms?.passwordsAndKdf }}</p>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80">
+        <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Integrity &amp; Backups</p>
+        <p class="font-bold text-slate-900 mt-1">{{ vaultStatus.algorithms?.integrityAndBackups }}</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-4 text-[11px] font-semibold text-slate-600 pt-1">
+      <span>Tenant Keys: <strong class="text-slate-900">{{ vaultStatus.metrics?.totalTenantKeys ?? 0 }}</strong></span>
+      <span>PQ-Wrapped Keys: <strong class="text-emerald-700">{{ vaultStatus.metrics?.pqProtectedTenantKeys ?? 0 }}</strong></span>
+      <span>Encrypted Domain Records: <strong class="text-slate-900">{{ vaultStatus.metrics?.encryptedDomainRecords ?? 0 }}</strong></span>
+      <span>Protected Domains: <strong class="text-slate-900">{{ vaultStatus.coverage?.allBusinessDomainsProtected ?? 35 }}</strong></span>
+    </div>
+  </div>
+
   <!-- Intruder Detection & Security Lock Vault Section -->
   <div class="scs-surface-3d rounded-[24px] border-rose-200/90 p-6 space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-rose-100">

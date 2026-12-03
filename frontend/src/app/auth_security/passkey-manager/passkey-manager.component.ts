@@ -253,7 +253,7 @@ export class PasskeyManagerComponent {
   private checkSignedSession(): boolean {
     try {
       const token = typeof localStorage !== 'undefined' ? localStorage.getItem('scs_auth_session') || '' : '';
-      if (!token.startsWith('scs_v1.')) {
+      if (!token.startsWith('scs_v2.') && !token.startsWith('scs_v1.')) {
         this.sessionUpgradeRequired.set(true);
         return false;
       }

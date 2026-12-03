@@ -4,23 +4,29 @@ import argon2 from 'argon2';
 import bcrypt from 'bcryptjs';
 import { collection, addDoc, getDocs, query, where, doc, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { getCryptoVault } from './crypto_vault.js';
+import { AuthSurgeShield, BoundedMap, SurgeBusyError, sharedArgon2Guard } from './surge_shield.js';
 
 export function createAuthRouter(sqliteDb, db) {
   const router = express.Router();
   const vault = getCryptoVault(sqliteDb);
 
-  const ARGON2_MEM_COST = Number(process.env.ARGON2_MEMORY_KB) || 131072; // 128 MB per password hash
+  const ARGON2_MEM_COST = Number(process.env.ARGON2_MEMORY_KB) || 262144; // 256 MB per password hash
   const BOT_HMAC_SECRET = process.env.SCS_BOT_SECRET || crypto.randomBytes(32).toString('hex');
   const SESSION_HMAC_KEY = crypto
+    .createHmac('sha3-512', String(process.env.SCS_SESSION_SECRET || vault.blindKey || BOT_HMAC_SECRET))
+    .update('scs-session-v2')
+    .digest();
+  const LEGACY_SESSION_HMAC_KEY = crypto
     .createHmac('sha256', String(process.env.SCS_SESSION_SECRET || vault.blindKey || BOT_HMAC_SECRET))
     .update('scs-session-v1')
     .digest();
   const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   const POW_DIFFICULTY = 3; // Requires SHA-256 hash starting with '000'
   const CHALLENGE_TTL_MS = 5 * 60 * 1000;
-  const USED_CHALLENGE_NONCES = new Map();
-  const AUTH_IP_RATE = new Map();
-  const PASSKEY_CHALLENGES = new Map();
+  const USED_CHALLENGE_NONCES = new BoundedMap(50000);
+  const AUTH_IP_RATE = new BoundedMap(50000);
+  const PASSKEY_CHALLENGES = new BoundedMap(50000);
+  const authSurgeShield = new AuthSurgeShield();
   const GENERIC_LOGIN_ERROR = 'Invalid credentials. Please verify your details.';
   const BLOCKED_BOT_UA_RE = /(sqlmap|nikto|hydra|burpsuite|gobuster|dirbuster|masscan|nmap|acunetix|nessus|zgrab)/i;
 
@@ -66,19 +72,21 @@ export function createAuthRouter(sqliteDb, db) {
       exp: Date.now() + SESSION_TTL_MS
     };
     const payloadB64u = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-    const sigB64u = crypto.createHmac('sha256', SESSION_HMAC_KEY).update(payloadB64u).digest('base64url');
-    return `scs_v1.${payloadB64u}.${sigB64u}`;
+    const sigB64u = crypto.createHmac('sha3-512', SESSION_HMAC_KEY).update(payloadB64u).digest('base64url');
+    return `scs_v2.${payloadB64u}.${sigB64u}`;
   };
 
   const verifySessionRequest = (req) => {
     const authHeader = String(req.headers.authorization || '');
     const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
     const token = bearer || String(req.headers['x-scs-session'] || '').trim();
-    if (!token || !token.startsWith('scs_v1.')) return null;
+    if (!token || (!token.startsWith('scs_v2.') && !token.startsWith('scs_v1.'))) return null;
     const parts = token.split('.');
     if (parts.length !== 3) return null;
-    const [, payloadB64u, sigB64u] = parts;
-    const expectedSig = crypto.createHmac('sha256', SESSION_HMAC_KEY).update(payloadB64u).digest('base64url');
+    const [prefix, payloadB64u, sigB64u] = parts;
+    const expectedSig = prefix === 'scs_v2'
+      ? crypto.createHmac('sha3-512', SESSION_HMAC_KEY).update(payloadB64u).digest('base64url')
+      : crypto.createHmac('sha256', LEGACY_SESSION_HMAC_KEY).update(payloadB64u).digest('base64url');
     if (sigB64u.length !== expectedSig.length) return null;
     try {
       if (!crypto.timingSafeEqual(Buffer.from(sigB64u), Buffer.from(expectedSig))) return null;
@@ -104,36 +112,47 @@ export function createAuthRouter(sqliteDb, db) {
   const makeArgon2idHash = async (password) => {
     if (!password) return '';
     try {
-      return await argon2.hash(password, {
+      return await sharedArgon2Guard.run(() => argon2.hash(password, {
         type: argon2.argon2id,
         memoryCost: ARGON2_MEM_COST,
         timeCost: 4,
         parallelism: 2,
         hashLength: 32
-      });
+      }));
     } catch (err) {
+      if (err instanceof SurgeBusyError || err?.name === 'SurgeBusyError') throw err;
       console.warn('[Argon2id Engine] Hashing warning, using Bcrypt fallback:', err.message);
       return await bcrypt.hash(password, 10);
     }
+  };
+
+  const needsPasswordHashUpgrade = (storedHash) => {
+    const hashStr = String(storedHash || '');
+    if (!hashStr) return false;
+    if (!hashStr.startsWith('$argon2id$')) return true;
+    const match = hashStr.match(/m=(\d+)/);
+    const memKb = match ? Number(match[1]) : 0;
+    return memKb < ARGON2_MEM_COST;
   };
 
   const verifyPassword = async (password, storedHash) => {
     if (!password || !storedHash) return false;
     try {
       if (storedHash.startsWith('$argon2id$') || storedHash.startsWith('$argon2i$')) {
-        return await argon2.verify(storedHash, password);
+        return await sharedArgon2Guard.run(() => argon2.verify(storedHash, password));
       }
       if (storedHash.startsWith('$2a$') || storedHash.startsWith('$2b$') || storedHash.startsWith('$2y$')) {
         return await bcrypt.compare(password, storedHash);
       }
     } catch (err) {
+      if (err instanceof SurgeBusyError || err?.name === 'SurgeBusyError') throw err;
       console.warn('[Argon2id Engine] Verification warning:', err.message);
     }
     return password === storedHash || storedHash === ('hash_' + password.slice(0, 8));
   };
 
-  // Failed attempt tracker per email & IP
-  const FAILED_LOGIN_ATTEMPTS = new Map();
+  // Bounded failed attempt tracker per email & IP
+  const FAILED_LOGIN_ATTEMPTS = new BoundedMap(50000);
 
   function logIntruderEvent(email, ip, userAgent, attempts, clientMeta, companyName, ownerName, phone, businessType) {
     if (!sqliteDb) return;
@@ -278,7 +297,18 @@ export function createAuthRouter(sqliteDb, db) {
       return { ok: false, status: 429, code: 'RATE_LIMIT', message: 'Too many attempts detected. Please wait 60 seconds and try again.' };
     }
 
+    // 4. Adaptive Global Auth Surge Shield: require single-use PoW during traffic spikes (or strict prod mode)
+    authSurgeShield.recordHit();
     const defense = body.botDefense;
+    if (authSurgeShield.isSurgeActive() && (!defense || typeof defense !== 'object')) {
+      return {
+        ok: false,
+        status: 429,
+        code: 'AUTH_SURGE_POW_REQUIRED',
+        message: 'High traffic surge protection active. Please complete human verification challenge and retry.'
+      };
+    }
+
     if (defense && typeof defense === 'object') {
       // 4. Behavioral Timing Trap (humans cannot realistically fill/submit in < 400ms)
       if (defense.formTimingMs !== undefined && Number(defense.formTimingMs) < 400) {
@@ -630,7 +660,7 @@ export function createAuthRouter(sqliteDb, db) {
           fieldEncryption: 'AES-256-GCM Per-Tenant Envelope + HMAC Blind Index',
           passwordPolicyVerified: true,
           botShieldVerified: !!(data.botDefense?.challengeToken),
-          memoryCost: '128MB (131072KB)',
+          memoryCost: `${Math.round(ARGON2_MEM_COST / 1024)}MB (${ARGON2_MEM_COST}KB)`,
           iterations: 4,
           parallelism: 2
         },
@@ -655,6 +685,14 @@ export function createAuthRouter(sqliteDb, db) {
         }
       });
     } catch (error) {
+      if (error instanceof SurgeBusyError || error?.name === 'SurgeBusyError') {
+        res.setHeader('Retry-After', '3');
+        return res.status(error.status || 429).json({
+          ok: false,
+          code: error.code || 'AUTH_SURGE_BUSY',
+          message: error.message
+        });
+      }
       res.status(500).json({
         ok: false,
         code: 'REGISTRATION_ERROR',
@@ -917,6 +955,19 @@ export function createAuthRouter(sqliteDb, db) {
 
       FAILED_LOGIN_ATTEMPTS.delete(attemptKey);
 
+      if (sqliteDb && needsPasswordHashUpgrade(storedHash)) {
+        try {
+          const upgradedHash = await makeArgon2idHash(password);
+          if (upgradedHash) {
+            if (authSource === 'LOCAL_SQLITE_AUTH_USERS' && foundUser.id) {
+              sqliteDb.prepare('UPDATE auth_users SET password_hash = ? WHERE id = ?').run(upgradedHash, foundUser.id);
+            } else if (authSource === 'LOCAL_SQLITE_TENANTS' && foundUser.tenant_id) {
+              sqliteDb.prepare('UPDATE local_tenants SET password_hash = ? WHERE tenant_id = ?').run(upgradedHash, foundUser.tenant_id);
+            }
+          }
+        } catch {}
+      }
+
       const role = foundUser.role || 'client_admin';
       const company_name = foundUser.company_name || foundUser.business_name || 'Enterprise Client';
       const tenant_id = foundUser.tenant_id || ('tenant-' + Date.now());
@@ -942,6 +993,14 @@ export function createAuthRouter(sqliteDb, db) {
         token: issueSessionToken(userObj)
       });
     } catch (error) {
+      if (error instanceof SurgeBusyError || error?.name === 'SurgeBusyError') {
+        res.setHeader('Retry-After', '3');
+        return res.status(error.status || 429).json({
+          ok: false,
+          code: error.code || 'AUTH_SURGE_BUSY',
+          message: error.message
+        });
+      }
       console.error('[SECURITY ERROR] Login error:', error);
       res.status(500).json({ ok: false, message: 'Authentication error. Please try again.' });
     }

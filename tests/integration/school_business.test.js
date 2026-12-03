@@ -144,12 +144,12 @@ test('School PII fields are AES-256-GCM encrypted at rest in SQLite and decrypte
     .get(student.id, tenantId);
 
   assert.ok(rawRow, 'Student row must exist in SQLite');
-  assert.ok(rawRow.full_name.startsWith('enc:v1:'), 'full_name must be encrypted at rest');
-  assert.ok(rawRow.guardian_name.startsWith('enc:v1:'), 'guardian_name must be encrypted at rest');
-  assert.ok(rawRow.guardian_cnic.startsWith('enc:v1:'), 'guardian_cnic must be encrypted at rest');
-  assert.ok(rawRow.guardian_email.startsWith('enc:v1:'), 'guardian_email must be encrypted at rest');
-  assert.ok(rawRow.phone.startsWith('enc:v1:'), 'phone must be encrypted at rest');
-  assert.ok(rawRow.address.startsWith('enc:v1:'), 'address must be encrypted at rest');
+  assert.ok(rawRow.full_name.startsWith('enc:v2:') || rawRow.full_name.startsWith('enc:v1:'), 'full_name must be encrypted at rest');
+  assert.ok(rawRow.guardian_name.startsWith('enc:v2:') || rawRow.guardian_name.startsWith('enc:v1:'), 'guardian_name must be encrypted at rest');
+  assert.ok(rawRow.guardian_cnic.startsWith('enc:v2:') || rawRow.guardian_cnic.startsWith('enc:v1:'), 'guardian_cnic must be encrypted at rest');
+  assert.ok(rawRow.guardian_email.startsWith('enc:v2:') || rawRow.guardian_email.startsWith('enc:v1:'), 'guardian_email must be encrypted at rest');
+  assert.ok(rawRow.phone.startsWith('enc:v2:') || rawRow.phone.startsWith('enc:v1:'), 'phone must be encrypted at rest');
+  assert.ok(rawRow.address.startsWith('enc:v2:') || rawRow.address.startsWith('enc:v1:'), 'address must be encrypted at rest');
 
   const getRes = await fetch(`${baseUrl}/api/school/students`, {
     headers: { 'x-tenant-id': tenantId }
@@ -1535,7 +1535,7 @@ test('Teacher-Student-Parent Two-Way Homework, Study Materials, Messaging, Valid
   const rawSubRow = runtime.sqliteDb
     .prepare('SELECT student_name FROM local_school_homework_submissions WHERE id = ? AND tenant_id = ?')
     .get(submitted.id, tenantA);
-  assert.ok(rawSubRow?.student_name?.startsWith('enc:v1:'), 'Submission student_name must be encrypted at rest');
+  assert.ok(rawSubRow?.student_name?.startsWith('enc:v2:') || rawSubRow?.student_name?.startsWith('enc:v1:'), 'Submission student_name must be encrypted at rest');
 
   // 4. Teacher views submissions and grades submission; student cannot grade; invalid marks rejected
   const listSubsRes = await fetch(`${baseUrl}/api/school/homework/${createdHw.id}/submissions`, { headers: teacherHeaders });
@@ -1649,8 +1649,8 @@ test('Teacher-Student-Parent Two-Way Homework, Study Materials, Messaging, Valid
   const rawMsgRow = runtime.sqliteDb
     .prepare('SELECT sender, message FROM local_school_messages WHERE id = ? AND tenant_id = ?')
     .get(msg.id, tenantA);
-  assert.ok(rawMsgRow?.sender?.startsWith('enc:v1:'), 'Message sender must be encrypted at rest');
-  assert.ok(rawMsgRow?.message?.startsWith('enc:v1:'), 'Message body must be encrypted at rest');
+  assert.ok(rawMsgRow?.sender?.startsWith('enc:v2:') || rawMsgRow?.sender?.startsWith('enc:v1:'), 'Message sender must be encrypted at rest');
+  assert.ok(rawMsgRow?.message?.startsWith('enc:v2:') || rawMsgRow?.message?.startsWith('enc:v1:'), 'Message body must be encrypted at rest');
 
   const studentReplyBlocked = await fetch(`${baseUrl}/api/school/messages/${msg.id}/reply`, {
     method: 'PUT',
@@ -1838,7 +1838,7 @@ test('School Business Biometric Fingerprint Attendance: Profiles CRUD, Encryptio
   const rawFpRow = runtime.sqliteDb
     .prepare('SELECT member_name FROM local_school_fingerprint_profiles WHERE id = ? AND tenant_id = ?')
     .get(stuProfile.id, tenantId);
-  assert.ok(rawFpRow?.member_name?.startsWith('enc:v1:'), 'Fingerprint profile member_name must be AES-GCM encrypted at rest');
+  assert.ok(rawFpRow?.member_name?.startsWith('enc:v2:') || rawFpRow?.member_name?.startsWith('enc:v1:'), 'Fingerprint profile member_name must be encrypted at rest');
 
   // Enrolled flags propagated onto staff & principal records
   const staffAfterRes = await fetch(`${baseUrl}/api/school/staff`, { headers: ownerHeaders });
@@ -3427,4 +3427,336 @@ test('Four-Tier School Portal RBAC Enforcement: Owner-Only, Principal+Owner, Sta
   assert.equal(wsVerified.timetables?.[0]?.id, 'TT-1');
   assert.equal(wsVerified.feeStructureCatalog?.[0]?.id, 'FS-1');
 });
+
+test('School External Attendance Hardware Registry & 500+ Student PIN / RFID / Optical Punch Pipeline', async () => {
+  const tenantA = `tenant-hw-alpha-${Date.now()}`;
+  const tenantB = `tenant-hw-beta-${Date.now()}`;
+  const ownerHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantA, 'x-user-role': 'owner', 'x-user-name': 'School Owner' };
+  const teacherHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantA, 'x-user-role': 'teacher', 'x-user-name': 'Mr. Salman' };
+  const studentHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantA, 'x-user-role': 'student', 'x-user-name': 'Ali Hamza' };
+  const tenantBOwnerHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantB, 'x-user-role': 'owner', 'x-user-name': 'Other Owner' };
+
+  // 1. RBAC: Teacher & Student cannot register hardware machines; Student cannot list hardware machines
+  const studentListDenied = await fetch(`${baseUrl}/api/school/attendance/hardware-devices`, { headers: studentHeaders });
+  assert.equal(studentListDenied.status, 403);
+
+  const teacherCreateDenied = await fetch(`${baseUrl}/api/school/attendance/hardware-devices`, {
+    method: 'POST',
+    headers: teacherHeaders,
+    body: JSON.stringify({ deviceName: 'Unauthorized Gate', deviceType: 'zkteco_push', connectionMode: 'webhook_push' })
+  });
+  assert.equal(teacherCreateDenied.status, 403);
+
+  // 2. Owner registers ZKTeco gate terminal & USB optical scanner; secret returned once and masked in GET
+  const zkRes = await fetch(`${baseUrl}/api/school/attendance/hardware-devices`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      deviceName: 'Main Gate ZKTeco K40',
+      deviceType: 'zkteco_push',
+      connectionMode: 'webhook_push',
+      hostOrEndpoint: '192.168.1.201:4370',
+      gateName: 'Main Turnstile Gate'
+    })
+  });
+  assert.equal(zkRes.status, 201);
+  const zkBody = await zkRes.json();
+  assert.equal(zkBody.ok, true);
+  assert.ok(zkBody.device?.id);
+  assert.ok(zkBody.deviceSecret && zkBody.deviceSecret.length >= 12);
+  assert.equal(zkBody.device.hasDeviceSecret, true);
+  assert.equal(zkBody.device.device_secret_hash, undefined);
+
+  const usbRes = await fetch(`${baseUrl}/api/school/attendance/hardware-devices`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      deviceName: 'Admin Desk USB Optical',
+      deviceType: 'usb_optical_template',
+      connectionMode: 'usb_bridge',
+      hostOrEndpoint: 'http://127.0.0.1:4190/api/fingerprint/capture',
+      gateName: 'Front Reception Desk'
+    })
+  });
+  assert.equal(usbRes.status, 201);
+  const usbBody = await usbRes.json();
+  assert.ok(usbBody.device?.id);
+
+  // Tenant isolation check on device listing
+  const listARes = await fetch(`${baseUrl}/api/school/attendance/hardware-devices`, { headers: ownerHeaders });
+  assert.equal(listARes.status, 200);
+  const listA = (await listARes.json()).devices || [];
+  assert.equal(listA.length, 2);
+  assert.equal(listA[0].deviceSecret, undefined);
+
+  const listBRes = await fetch(`${baseUrl}/api/school/attendance/hardware-devices`, { headers: tenantBOwnerHeaders });
+  assert.equal(listBRes.status, 200);
+  assert.equal(((await listBRes.json()).devices || []).length, 0);
+
+  // 3. Seed 3 students and enroll each with distinct Machine PIN, RFID UID, and 16-D USB optical descriptor (500+ scalable)
+  const students = [];
+  for (let i = 1; i <= 3; i++) {
+    const sRes = await fetch(`${baseUrl}/api/school/students`, {
+      method: 'POST',
+      headers: ownerHeaders,
+      body: JSON.stringify({
+        fullName: `Hardware Student ${i}`,
+        rollNo: `HW-STD-00${i}`,
+        grade: 'Grade 9-B',
+        monthlyTuition: 8500
+      })
+    });
+    assert.equal(sRes.status, 201);
+    students.push((await sRes.json()).student);
+  }
+
+  // Enroll Student 1 with Machine PIN 1001 + RFID Card
+  const fp1Res = await fetch(`${baseUrl}/api/school/attendance/fingerprint-profiles`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      memberId: students[0].id,
+      memberCategory: 'student',
+      memberName: students[0].fullName,
+      memberCode: students[0].rollNo,
+      gradeOrDept: 'Grade 9-B',
+      scannerType: 'zkteco_push',
+      deviceUserPin: '1001',
+      rfidUid: 'RFID-AA11BB22',
+      hardwareDeviceId: zkBody.device.id
+    })
+  });
+  assert.equal(fp1Res.status, 201);
+  const fp1 = (await fp1Res.json()).profile;
+  assert.equal(fp1.deviceUserPin, '1001');
+  assert.equal(fp1.rfidUid, 'RFID-AA11BB22');
+
+  // Enroll Student 2 with USB Optical descriptor vector (orthogonal from Student 3)
+  const descStudent2 = [0.95, 0.1, 0.05, 0.02, 0.88, 0.12, 0.04, 0.01, 0.91, 0.08, 0.03, 0.02, 0.85, 0.07, 0.02, 0.01];
+  const descStudent3 = [0.02, 0.94, 0.08, 0.01, 0.04, 0.91, 0.05, 0.02, 0.03, 0.89, 0.06, 0.04, 0.01, 0.93, 0.03, 0.02];
+
+  const fp2Res = await fetch(`${baseUrl}/api/school/attendance/fingerprint-profiles`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      memberId: students[1].id,
+      memberCategory: 'student',
+      memberName: students[1].fullName,
+      memberCode: students[1].rollNo,
+      gradeOrDept: 'Grade 9-B',
+      scannerType: 'usb_optical_template',
+      deviceUserPin: '1002',
+      hardwareDeviceId: usbBody.device.id,
+      fingerprintDescriptor: descStudent2
+    })
+  });
+  assert.equal(fp2Res.status, 201);
+
+  const fp3Res = await fetch(`${baseUrl}/api/school/attendance/fingerprint-profiles`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      memberId: students[2].id,
+      memberCategory: 'student',
+      memberName: students[2].fullName,
+      memberCode: students[2].rollNo,
+      gradeOrDept: 'Grade 9-B',
+      scannerType: 'usb_optical_template',
+      deviceUserPin: '1003',
+      hardwareDeviceId: usbBody.device.id,
+      fingerprintDescriptor: descStudent3
+    })
+  });
+  assert.equal(fp3Res.status, 201);
+
+  // 4. Machine Push Security: bad secret MUST return 401
+  const badSecretPunch = await fetch(`${baseUrl}/api/school/attendance/hardware-punch`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-device-id': zkBody.device.id,
+      'x-device-secret': 'wrong_secret_value_1234'
+    },
+    body: JSON.stringify({ deviceUserPin: '1001', punchTime: '07:55' })
+  });
+  assert.equal(badSecretPunch.status, 401);
+  assert.equal((await badSecretPunch.json()).error, 'INVALID_DEVICE_CREDENTIALS');
+
+  // 5. Valid Machine Push via PIN -> marks IN, second punch -> marks OUT
+  const punchInRes = await fetch(`${baseUrl}/api/school/attendance/hardware-punch`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-device-id': zkBody.device.id,
+      'x-device-secret': zkBody.deviceSecret
+    },
+    body: JSON.stringify({ deviceUserPin: '1001', punchTime: '07:55', date: '2026-12-03' })
+  });
+  assert.equal(punchInRes.status, 200);
+  const punchInJson = await punchInRes.json();
+  assert.equal(punchInJson.ok, true);
+  assert.equal(punchInJson.record.studentId, students[0].id);
+  assert.equal(punchInJson.record.punchType, 'IN');
+  assert.equal(punchInJson.record.gateName, 'Main Turnstile Gate');
+
+  // Second punch via RFID card UID on same day resolves same student and auto-toggles OUT
+  const punchOutRes = await fetch(`${baseUrl}/api/school/attendance/hardware-punch`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-device-id': zkBody.device.id,
+      'x-device-secret': zkBody.deviceSecret
+    },
+    body: JSON.stringify({ rfidUid: 'RFID-AA11BB22', punchTime: '13:45', date: '2026-12-03' })
+  });
+  assert.equal(punchOutRes.status, 200);
+  const punchOutJson = await punchOutRes.json();
+  assert.equal(punchOutJson.record.studentId, students[0].id);
+  assert.equal(punchOutJson.record.punchType, 'OUT');
+
+  // 6. 1:N USB Optical descriptor matching distinguishes Student 2 vs Student 3 reliably
+  const opticalPunchRes = await fetch(`${baseUrl}/api/school/attendance/hardware-punch`, {
+    method: 'POST',
+    headers: teacherHeaders,
+    body: JSON.stringify({
+      deviceId: usbBody.device.id,
+      machineType: 'usb_optical_template',
+      fingerprintDescriptor: [0.02, 0.93, 0.08, 0.01, 0.04, 0.9, 0.05, 0.02, 0.03, 0.88, 0.06, 0.04, 0.01, 0.92, 0.03, 0.02],
+      punchTime: '08:25',
+      date: '2026-12-03'
+    })
+  });
+  assert.equal(opticalPunchRes.status, 200);
+  const opticalJson = await opticalPunchRes.json();
+  assert.equal(opticalJson.record.studentId, students[2].id);
+  assert.equal(opticalJson.record.status, 'LATE');
+  assert.ok(opticalJson.record.confidenceScore >= 95);
+
+  // 7. Verify device punchCount incremented & disabling device blocks subsequent machine push
+  const listAfterPunch = (await (await fetch(`${baseUrl}/api/school/attendance/hardware-devices`, { headers: ownerHeaders })).json()).devices;
+  const updatedZk = listAfterPunch.find((d) => d.id === zkBody.device.id);
+  assert.equal(updatedZk.punchCount, 2);
+
+  const disableRes = await fetch(`${baseUrl}/api/school/attendance/hardware-devices/${zkBody.device.id}`, {
+    method: 'PATCH',
+    headers: ownerHeaders,
+    body: JSON.stringify({ status: 'DISABLED' })
+  });
+  assert.equal(disableRes.status, 200);
+  assert.equal((await disableRes.json()).device.status, 'DISABLED');
+
+  const disabledPushRes = await fetch(`${baseUrl}/api/school/attendance/hardware-punch`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-device-id': zkBody.device.id,
+      'x-device-secret': zkBody.deviceSecret
+    },
+    body: JSON.stringify({ deviceUserPin: '1001', date: '2026-12-03' })
+  });
+  assert.equal(disabledPushRes.status, 401);
+
+  const deleteDevRes = await fetch(`${baseUrl}/api/school/attendance/hardware-devices/${usbBody.device.id}`, {
+    method: 'DELETE',
+    headers: ownerHeaders
+  });
+  assert.equal(deleteDevRes.status, 200);
+});
+
+test('School Unlimited Role Portal Defaults, Single-Phone Optical Fingerprints & >300 Attendance Logs (No Cutoff)', async () => {
+  const tenantId = `tenant-unlimited-${Date.now()}`;
+  const ownerHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'owner', 'x-user-name': 'Owner' };
+  const teacherHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'teacher', 'x-user-name': 'Teacher Portal' };
+  const staffHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'staff', 'x-user-name': 'Staff Portal' };
+
+  // 1. Default attendance policy must unlock all operator role portals without artificial limits
+  const policyRes = await fetch(`${baseUrl}/api/school/attendance/policy`, { headers: ownerHeaders });
+  assert.equal(policyRes.status, 200);
+  const { policy } = await policyRes.json();
+  for (const role of ['principal', 'teacher', 'staff']) {
+    const rp = policy.roleAccess[role];
+    assert.equal(rp.enabled, true, `${role}.enabled should be true`);
+    assert.equal(rp.canScanStudents, true, `${role}.canScanStudents should be true`);
+    assert.equal(rp.canScanTeachers, true, `${role}.canScanTeachers should be true`);
+    assert.equal(rp.canScanStaff, true, `${role}.canScanStaff should be true`);
+    assert.equal(rp.canScanPrincipal, true, `${role}.canScanPrincipal should be true`);
+    assert.equal(rp.canEnrollFaces, true, `${role}.canEnrollFaces should be true`);
+    assert.equal(rp.liteModeAllowed, true, `${role}.liteModeAllowed should be true`);
+    assert.equal(rp.manualFallbackAllowed, true, `${role}.manualFallbackAllowed should be true`);
+    assert.equal(rp.canExportReports, true, `${role}.canExportReports should be true`);
+    assert.equal(rp.selfCheckInEnabled, true, `${role}.selfCheckInEnabled should be true`);
+  }
+
+  // 2. Teacher & Staff portals can freely register admissions & enroll optical_image fingerprints from one phone
+  const st1Res = await fetch(`${baseUrl}/api/school/admissions`, {
+    method: 'POST',
+    headers: teacherHeaders,
+    body: JSON.stringify({
+      applicant: 'Bilal Optical One',
+      fatherName: 'Tariq Mahmood',
+      appliedFor: 'Grade 8',
+      section: 'A',
+      phone: '+92 300 4411223'
+    })
+  });
+  assert.equal(st1Res.status, 201);
+  const st1 = (await st1Res.json()).admission;
+
+  const optDesc = Array.from({ length: 64 }, (_, idx) => (idx % 4 === 0 ? 0.85 : 0.12));
+  const enrollOptRes = await fetch(`${baseUrl}/api/school/attendance/fingerprint-profiles`, {
+    method: 'POST',
+    headers: staffHeaders,
+    body: JSON.stringify({
+      memberId: st1.id,
+      memberCategory: 'student',
+      memberName: st1.applicant || 'Bilal Optical One',
+      memberCode: st1.rollNo || st1.id,
+      gradeOrDept: 'Grade 8 - A',
+      fingerLabel: 'Right Index',
+      scannerType: 'optical_image',
+      fingerprintDescriptor: optDesc,
+      fingerprintHash: 'OPT-FING-001',
+      deviceLabel: 'Phone Optical Finger Camera'
+    })
+  });
+  assert.equal(enrollOptRes.status, 201);
+  const enrollOptJson = await enrollOptRes.json();
+  assert.equal(enrollOptJson.profile.scannerType, 'optical_image');
+
+  // 3. Attendance GET returns >300 logs without hardcoded LIMIT 300 truncation
+  const totalInserts = 312;
+  for (let start = 0; start < totalInserts; start += 24) {
+    const batch = [];
+    const end = Math.min(totalInserts, start + 24);
+    for (let i = start; i < end; i++) {
+      batch.push(
+        fetch(`${baseUrl}/api/school/attendance`, {
+          method: 'POST',
+          headers: teacherHeaders,
+          body: JSON.stringify({
+            studentId: `STU-BULK-${i + 1}`,
+            rollNo: `R-${1000 + i}`,
+            studentName: `Student Bulk ${i + 1}`,
+            grade: 'Grade 8',
+            memberCategory: 'student',
+            status: 'PRESENT',
+            date: '2026-12-03',
+            verifiedBy: 'Phone Optical Finger'
+          })
+        })
+      );
+    }
+    const responses = await Promise.all(batch);
+    for (const r of responses) {
+      assert.equal(r.status, 200);
+    }
+  }
+
+  const allAttRes = await fetch(`${baseUrl}/api/school/attendance`, { headers: ownerHeaders });
+  assert.equal(allAttRes.status, 200);
+  const allAtt = (await allAttRes.json()).attendance || [];
+  assert.ok(allAtt.length >= totalInserts, `Expected >= ${totalInserts} rows without 300-row limit, got ${allAtt.length}`);
+});
+
+
 

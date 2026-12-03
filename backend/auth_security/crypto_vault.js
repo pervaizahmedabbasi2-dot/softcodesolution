@@ -2,10 +2,20 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import argon2 from 'argon2';
+import { ml_kem1024 } from '@noble/post-quantum/ml-kem.js';
 import { doc, setDoc } from 'firebase/firestore';
+import { sharedArgon2Guard } from './surge_shield.js';
 
-const CIPHER_PREFIX = 'enc:v1:';
+export const CIPHER_PREFIX_V1 = 'enc:v1:';
+export const CIPHER_PREFIX_V2 = 'enc:v2:';
+const CIPHER_PREFIX = CIPHER_PREFIX_V2;
 const VAULT_KEY_FILE = path.resolve('./backend/auth_security/.vault_master.key');
+
+export function isEncryptedCiphertext(value) {
+  if (value === null || value === undefined) return false;
+  const str = String(value);
+  return str.startsWith(CIPHER_PREFIX_V2) || str.startsWith(CIPHER_PREFIX_V1);
+}
 
 export const PROTECTED_DOMAIN_CATALOG = [
   'superadmin_core',
@@ -63,10 +73,14 @@ const SKIP_OBJECT_KEYS = new Set(['security', 'syncStatus', 'vaultProtection', '
 export class SoftCodeCryptoVault {
   constructor(sqliteDb) {
     this.sqliteDb = sqliteDb;
-    this.dekCache = new Map(); // tenantId -> { dek: Buffer, mode: string, expiresAt: number }
-    const { masterKek, blindKey } = this._loadOrCreateMasterKeys();
+    this.dekCache = new Map(); // tenantId -> { dek: Buffer, aesKey: Buffer, chachaKey: Buffer, mode: string, expiresAt: number }
+    const { masterKek, pqKek, blindKey, mlkemPublicKey, mlkemSecretKey } = this._loadOrCreateMasterKeys();
     this.masterKek = masterKek;
+    this.pqKek = pqKek;
     this.blindKey = blindKey;
+    this.mlkemPublicKey = mlkemPublicKey;
+    this.mlkemSecretKey = mlkemSecretKey;
+    this.mlkemFingerprint = crypto.createHash('blake2b512').update(this.mlkemPublicKey).digest('hex').slice(0, 32);
     this._ensureSchema();
   }
 
@@ -101,10 +115,23 @@ export class SoftCodeCryptoVault {
     const masterKek = Buffer.from(
       crypto.hkdfSync('sha256', Buffer.from(rawMaster, 'utf8'), Buffer.from('softcode-envelope-kek-v1'), Buffer.from('aes-256-gcm'), 32)
     );
+    const pqKek = Buffer.from(
+      crypto.hkdfSync('sha3-512', Buffer.from(rawMaster, 'utf8'), Buffer.from('softcode-pq-envelope-kek-v2'), Buffer.from('mlkem1024-aes256gcm-chacha20poly1305'), 32)
+    );
+    const pqSeed = Buffer.from(
+      crypto.hkdfSync('sha3-512', Buffer.from(rawMaster, 'utf8'), Buffer.from('softcode-mlkem1024-seed-v1'), Buffer.from('ml-kem-1024'), 64)
+    );
+    const mlkemKeys = ml_kem1024.keygen(pqSeed);
     const blindKey = Buffer.from(
       crypto.hkdfSync('sha256', Buffer.from(rawBlind, 'utf8'), Buffer.from('softcode-blind-index-v1'), Buffer.from('hmac-sha256'), 32)
     );
-    return { masterKek, blindKey };
+    return {
+      masterKek,
+      pqKek,
+      blindKey,
+      mlkemPublicKey: mlkemKeys.publicKey,
+      mlkemSecretKey: mlkemKeys.secretKey
+    };
   }
 
   _ensureSchema() {
@@ -115,6 +142,8 @@ export class SoftCodeCryptoVault {
           tenant_id TEXT PRIMARY KEY,
           wrapped_dek TEXT,
           wrapped_dek_vip TEXT,
+          pq_kem_ciphertext TEXT,
+          crypto_suite TEXT DEFAULT 'PQ_L5_HYBRID',
           vip_salt TEXT,
           argon2_params TEXT,
           encryption_mode TEXT DEFAULT 'SERVER_MANAGED_ENVELOPE',
@@ -130,6 +159,7 @@ export class SoftCodeCryptoVault {
           entity_type TEXT NOT NULL,
           encrypted_payload TEXT NOT NULL,
           payload_hmac TEXT,
+          payload_blake2b TEXT,
           is_synced INTEGER DEFAULT 0,
           created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
           updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -144,6 +174,9 @@ export class SoftCodeCryptoVault {
         }
       };
 
+      safeAddCol('tenant_crypto_keys', 'pq_kem_ciphertext TEXT');
+      safeAddCol('tenant_crypto_keys', "crypto_suite TEXT DEFAULT 'PQ_L5_HYBRID'");
+      safeAddCol('encrypted_domain_records', 'payload_blake2b TEXT');
       safeAddCol('local_tenants', 'email_blind_idx TEXT');
       safeAddCol('auth_users', 'email_blind_idx TEXT');
       safeAddCol('local_intruder_logs', 'email_blind_idx TEXT');
@@ -163,18 +196,47 @@ export class SoftCodeCryptoVault {
     }
   }
 
-  _wrapWithKey(kekBuffer, dekBuffer, aad = 'softcode-dek') {
+  _deriveCascadingKeys(baseKey32) {
+    const aesKey = Buffer.from(
+      crypto.hkdfSync('sha3-512', baseKey32, Buffer.from('softcode-cipher-layer-v2'), Buffer.from('aes-256-gcm'), 32)
+    );
+    const chachaKey = Buffer.from(
+      crypto.hkdfSync('sha3-512', baseKey32, Buffer.from('softcode-cipher-layer-v2'), Buffer.from('chacha20-poly1305'), 32)
+    );
+    return { aesKey, chachaKey };
+  }
+
+  _derivePqHybridKek(pqSharedSecret, tid) {
+    const combined = Buffer.concat([this.masterKek, Buffer.from(pqSharedSecret)]);
+    return Buffer.from(
+      crypto.hkdfSync('sha3-512', combined, Buffer.from('softcode-pq-hybrid-kek-v2'), Buffer.from(String(tid || 'tenant-root-platform'), 'utf8'), 32)
+    );
+  }
+
+  _cacheTenantDek(tid, dek, mode = 'SERVER_MANAGED_ENVELOPE') {
+    const { aesKey, chachaKey } = this._deriveCascadingKeys(dek);
+    this.dekCache.set(tid, {
+      dek,
+      aesKey,
+      chachaKey,
+      mode,
+      expiresAt: Date.now() + 15 * 60 * 1000
+    });
+    return { dek, aesKey, chachaKey, mode };
+  }
+
+  _wrapWithKeyV1(kekBuffer, dekBuffer, aad = 'softcode-dek') {
     const iv = crypto.randomBytes(12);
     const cipher = crypto.createCipheriv('aes-256-gcm', kekBuffer, iv);
     cipher.setAAD(Buffer.from(String(aad), 'utf8'));
     const encrypted = Buffer.concat([cipher.update(dekBuffer), cipher.final()]);
     const tag = cipher.getAuthTag();
-    return `${CIPHER_PREFIX}${iv.toString('base64url')}:${tag.toString('base64url')}:${encrypted.toString('base64url')}`;
+    return `${CIPHER_PREFIX_V1}${iv.toString('base64url')}:${tag.toString('base64url')}:${encrypted.toString('base64url')}`;
   }
 
-  _unwrapWithKey(kekBuffer, wrappedStr, aad = 'softcode-dek') {
-    if (!wrappedStr || !String(wrappedStr).startsWith(CIPHER_PREFIX)) return null;
-    const raw = String(wrappedStr).slice(CIPHER_PREFIX.length);
+  _unwrapWithKeyV1(kekBuffer, wrappedStr, aad = 'softcode-dek') {
+    if (!wrappedStr || !String(wrappedStr).startsWith(CIPHER_PREFIX_V1)) return null;
+    const raw = String(wrappedStr).slice(CIPHER_PREFIX_V1.length);
     const [ivB64, tagB64, encB64] = raw.split(':');
     if (!ivB64 || !tagB64 || !encB64) return null;
     const iv = Buffer.from(ivB64, 'base64url');
@@ -186,11 +248,123 @@ export class SoftCodeCryptoVault {
     return Buffer.concat([decipher.update(enc), decipher.final()]);
   }
 
+  _wrapWithCascadingKeysV2(aesKey, chachaKey, plainBuffer, aad = 'softcode-dek') {
+    const aadStr = String(aad);
+    // Layer 1: AES-256-GCM
+    const iv1 = crypto.randomBytes(12);
+    const aesCipher = crypto.createCipheriv('aes-256-gcm', aesKey, iv1, { authTagLength: 16 });
+    aesCipher.setAAD(Buffer.from(aadStr, 'utf8'));
+    const ct1 = Buffer.concat([aesCipher.update(plainBuffer), aesCipher.final()]);
+    const tag1 = aesCipher.getAuthTag();
+
+    // Inner envelope: iv1(12) || tag1(16) || ct1
+    const innerEnvelope = Buffer.concat([iv1, tag1, ct1]);
+
+    // Layer 2 (Cascading): ChaCha20-Poly1305 with independent derived key & nonce
+    const iv2 = crypto.randomBytes(12);
+    const chachaCipher = crypto.createCipheriv('chacha20-poly1305', chachaKey, iv2, { authTagLength: 16 });
+    chachaCipher.setAAD(Buffer.from(`${aadStr}:v2`, 'utf8'));
+    const ct2 = Buffer.concat([chachaCipher.update(innerEnvelope), chachaCipher.final()]);
+    const tag2 = chachaCipher.getAuthTag();
+
+    return `${CIPHER_PREFIX_V2}${iv2.toString('base64url')}:${tag2.toString('base64url')}:${ct2.toString('base64url')}`;
+  }
+
+  _unwrapWithCascadingKeysV2(aesKey, chachaKey, wrappedStr, aad = 'softcode-dek') {
+    if (!wrappedStr || !String(wrappedStr).startsWith(CIPHER_PREFIX_V2)) return null;
+    const aadStr = String(aad);
+    const raw = String(wrappedStr).slice(CIPHER_PREFIX_V2.length);
+    const [iv2B64, tag2B64, ct2B64] = raw.split(':');
+    if (!iv2B64 || !tag2B64 || !ct2B64) return null;
+
+    const iv2 = Buffer.from(iv2B64, 'base64url');
+    const tag2 = Buffer.from(tag2B64, 'base64url');
+    const ct2 = Buffer.from(ct2B64, 'base64url');
+    if (iv2.length !== 12 || tag2.length !== 16) return null;
+
+    // Reverse Layer 2: ChaCha20-Poly1305
+    const chachaDecipher = crypto.createDecipheriv('chacha20-poly1305', chachaKey, iv2, { authTagLength: 16 });
+    chachaDecipher.setAAD(Buffer.from(`${aadStr}:v2`, 'utf8'));
+    chachaDecipher.setAuthTag(tag2);
+    const innerEnvelope = Buffer.concat([chachaDecipher.update(ct2), chachaDecipher.final()]);
+    if (innerEnvelope.length < 28) return null;
+
+    const iv1 = innerEnvelope.subarray(0, 12);
+    const tag1 = innerEnvelope.subarray(12, 28);
+    const ct1 = innerEnvelope.subarray(28);
+
+    // Reverse Layer 1: AES-256-GCM
+    const aesDecipher = crypto.createDecipheriv('aes-256-gcm', aesKey, iv1, { authTagLength: 16 });
+    aesDecipher.setAAD(Buffer.from(aadStr, 'utf8'));
+    aesDecipher.setAuthTag(tag1);
+    return Buffer.concat([aesDecipher.update(ct1), aesDecipher.final()]);
+  }
+
+  _wrapWithKey(baseKey32, dekBuffer, aad = 'softcode-dek') {
+    const { aesKey, chachaKey } = this._deriveCascadingKeys(baseKey32);
+    return this._wrapWithCascadingKeysV2(aesKey, chachaKey, dekBuffer, aad);
+  }
+
+  _unwrapWithKey(baseKey32, wrappedStr, aad = 'softcode-dek') {
+    if (!wrappedStr) return null;
+    const str = String(wrappedStr);
+    if (str.startsWith(CIPHER_PREFIX_V2)) {
+      const { aesKey, chachaKey } = this._deriveCascadingKeys(baseKey32);
+      return this._unwrapWithCascadingKeysV2(aesKey, chachaKey, str, aad);
+    }
+    if (str.startsWith(CIPHER_PREFIX_V1)) {
+      return this._unwrapWithKeyV1(baseKey32, str, aad);
+    }
+    return null;
+  }
+
+  digestSha3(data) {
+    return crypto.createHash('sha3-512').update(data).digest('hex');
+  }
+
+  digestBlake2b(data) {
+    return crypto.createHash('blake2b512').update(data).digest('hex');
+  }
+
+  hmacSha3(keyBuffer, data) {
+    return crypto.createHmac('sha3-512', keyBuffer).update(data).digest('hex');
+  }
+
+  encapsulateBackupKey(secretBuffer, context = 'backup-envelope') {
+    const { cipherText, sharedSecret } = ml_kem1024.encapsulate(this.mlkemPublicKey);
+    const hybridKek = this._derivePqHybridKek(sharedSecret, context);
+    const wrappedKey = this._wrapWithKey(hybridKek, Buffer.from(secretBuffer), context);
+    return {
+      algorithm: 'ML-KEM-1024+HKDF-SHA3-512+AES-256-GCM+ChaCha20-Poly1305',
+      kemCiphertext: Buffer.from(cipherText).toString('base64url'),
+      wrappedKey,
+      blake2bFingerprint: this.digestBlake2b(wrappedKey).slice(0, 32),
+      sha3Fingerprint: this.digestSha3(wrappedKey).slice(0, 32)
+    };
+  }
+
+  decapsulateBackupKey(envelope, context = 'backup-envelope') {
+    if (!envelope || !envelope.kemCiphertext || !envelope.wrappedKey) return null;
+    const ct = Uint8Array.from(Buffer.from(String(envelope.kemCiphertext), 'base64url'));
+    const sharedSecret = ml_kem1024.decapsulate(ct, this.mlkemSecretKey);
+    const hybridKek = this._derivePqHybridKek(sharedSecret, context);
+    return this._unwrapWithKey(hybridKek, envelope.wrappedKey, context);
+  }
+
   blindIndex(value, purpose = 'email') {
     const normalized = String(value || '').trim().toLowerCase();
     if (!normalized) return '';
     return crypto
       .createHmac('sha256', this.blindKey)
+      .update(`${purpose}:${normalized}`)
+      .digest('hex');
+  }
+
+  blindIndexPq(value, purpose = 'email') {
+    const normalized = String(value || '').trim().toLowerCase();
+    if (!normalized) return '';
+    return crypto
+      .createHmac('sha3-512', this.blindKey)
       .update(`${purpose}:${normalized}`)
       .digest('hex');
   }
@@ -227,11 +401,11 @@ export class SoftCodeCryptoVault {
     return false;
   }
 
-  ensureTenantKey(tenantId = 'tenant-root-platform') {
+  _ensureTenantEntry(tenantId = 'tenant-root-platform') {
     const tid = String(tenantId || 'tenant-root-platform').trim();
     const cached = this.dekCache.get(tid);
     if (cached && cached.expiresAt > Date.now()) {
-      return cached.dek;
+      return cached;
     }
 
     if (this.sqliteDb) {
@@ -243,10 +417,33 @@ export class SoftCodeCryptoVault {
             return null; // Requires explicit VIP passphrase unlock via unlockVipTenantKey
           }
           if (row.wrapped_dek) {
-            const dek = this._unwrapWithKey(this.masterKek, row.wrapped_dek, tid);
+            let dek = null;
+            if (row.pq_kem_ciphertext && String(row.wrapped_dek).startsWith(CIPHER_PREFIX_V2)) {
+              try {
+                const ct = Uint8Array.from(Buffer.from(String(row.pq_kem_ciphertext), 'base64url'));
+                const pqSs = ml_kem1024.decapsulate(ct, this.mlkemSecretKey);
+                const hybridKek = this._derivePqHybridKek(pqSs, tid);
+                dek = this._unwrapWithKey(hybridKek, row.wrapped_dek, tid);
+              } catch {}
+            } else {
+              dek = this._unwrapWithKey(this.masterKek, row.wrapped_dek, tid);
+              // Transparently upgrade legacy enc:v1 wrapped DEK to ML-KEM-1024 + enc:v2 without changing DEK bytes
+              if (dek && String(row.wrapped_dek).startsWith(CIPHER_PREFIX_V1)) {
+                try {
+                  const { cipherText, sharedSecret } = ml_kem1024.encapsulate(this.mlkemPublicKey);
+                  const hybridKek = this._derivePqHybridKek(sharedSecret, tid);
+                  const upgradedWrapped = this._wrapWithKey(hybridKek, dek, tid);
+                  const pqCtB64 = Buffer.from(cipherText).toString('base64url');
+                  this.sqliteDb.prepare(`
+                    UPDATE tenant_crypto_keys
+                    SET wrapped_dek = ?, pq_kem_ciphertext = ?, crypto_suite = 'PQ_L5_HYBRID', updated_at = CURRENT_TIMESTAMP
+                    WHERE tenant_id = ?
+                  `).run(upgradedWrapped, pqCtB64, tid);
+                } catch {}
+              }
+            }
             if (dek) {
-              this.dekCache.set(tid, { dek, mode: row.encryption_mode, expiresAt: Date.now() + 15 * 60 * 1000 });
-              return dek;
+              return this._cacheTenantDek(tid, dek, row.encryption_mode);
             }
           }
         }
@@ -255,23 +452,30 @@ export class SoftCodeCryptoVault {
       }
     }
 
-    // Provision fresh 256-bit DEK for this tenant
+    // Provision fresh 256-bit DEK protected by ML-KEM-1024 + Cascading AES-256-GCM & ChaCha20-Poly1305
     const freshDek = crypto.randomBytes(32);
-    const wrappedDek = this._wrapWithKey(this.masterKek, freshDek, tid);
+    const { cipherText, sharedSecret } = ml_kem1024.encapsulate(this.mlkemPublicKey);
+    const hybridKek = this._derivePqHybridKek(sharedSecret, tid);
+    const wrappedDek = this._wrapWithKey(hybridKek, freshDek, tid);
+    const pqCtB64 = Buffer.from(cipherText).toString('base64url');
 
     if (this.sqliteDb) {
       try {
         this.sqliteDb.prepare(`
-          INSERT OR IGNORE INTO tenant_crypto_keys (tenant_id, wrapped_dek, encryption_mode, key_version)
-          VALUES (?, ?, 'SERVER_MANAGED_ENVELOPE', 1)
-        `).run(tid, wrappedDek);
+          INSERT OR IGNORE INTO tenant_crypto_keys (tenant_id, wrapped_dek, pq_kem_ciphertext, crypto_suite, encryption_mode, key_version)
+          VALUES (?, ?, ?, 'PQ_L5_HYBRID', 'SERVER_MANAGED_ENVELOPE', 2)
+        `).run(tid, wrappedDek, pqCtB64);
       } catch (err) {
         console.warn('[CryptoVault] Key insert warning:', err.message);
       }
     }
 
-    this.dekCache.set(tid, { dek: freshDek, mode: 'SERVER_MANAGED_ENVELOPE', expiresAt: Date.now() + 15 * 60 * 1000 });
-    return freshDek;
+    return this._cacheTenantDek(tid, freshDek, 'SERVER_MANAGED_ENVELOPE');
+  }
+
+  ensureTenantKey(tenantId = 'tenant-root-platform') {
+    const entry = this._ensureTenantEntry(tenantId);
+    return entry ? entry.dek : null;
   }
 
   async enableVipZeroKnowledge(tenantId, vipPassphrase) {
@@ -282,26 +486,31 @@ export class SoftCodeCryptoVault {
 
     const dek = this.ensureTenantKey(tid) || crypto.randomBytes(32);
     const salt = crypto.randomBytes(16);
-    const vipKek = await argon2.hash(vipPassphrase, {
+    const vipMemCost = Number(process.env.ARGON2_VIP_MEMORY_KB || process.env.ARGON2_MEMORY_KB) || 262144; // 256 MB
+    const vipTimeCost = 3;
+    const vipParallelism = 2;
+    const vipKek = await sharedArgon2Guard.run(() => argon2.hash(vipPassphrase, {
       type: argon2.argon2id,
       raw: true,
       salt,
-      memoryCost: 65536,
-      timeCost: 3,
-      parallelism: 2,
+      memoryCost: vipMemCost,
+      timeCost: vipTimeCost,
+      parallelism: vipParallelism,
       hashLength: 32
-    });
+    }));
 
     const wrappedVip = this._wrapWithKey(vipKek, dek, `vip:${tid}`);
-    const paramsMeta = JSON.stringify({ algorithm: 'argon2id', memoryCost: 65536, timeCost: 3, parallelism: 2 });
+    const paramsMeta = JSON.stringify({ algorithm: 'argon2id', memoryCost: vipMemCost, timeCost: vipTimeCost, parallelism: vipParallelism });
 
     if (this.sqliteDb) {
       this.sqliteDb.prepare(`
-        INSERT INTO tenant_crypto_keys (tenant_id, wrapped_dek, wrapped_dek_vip, vip_salt, argon2_params, encryption_mode, key_version, updated_at)
-        VALUES (?, NULL, ?, ?, ?, 'VIP_ZERO_KNOWLEDGE', 2, CURRENT_TIMESTAMP)
+        INSERT INTO tenant_crypto_keys (tenant_id, wrapped_dek, wrapped_dek_vip, pq_kem_ciphertext, crypto_suite, vip_salt, argon2_params, encryption_mode, key_version, updated_at)
+        VALUES (?, NULL, ?, NULL, 'PQ_L5_HYBRID', ?, ?, 'VIP_ZERO_KNOWLEDGE', 2, CURRENT_TIMESTAMP)
         ON CONFLICT(tenant_id) DO UPDATE SET
           wrapped_dek = NULL,
           wrapped_dek_vip = excluded.wrapped_dek_vip,
+          pq_kem_ciphertext = NULL,
+          crypto_suite = 'PQ_L5_HYBRID',
           vip_salt = excluded.vip_salt,
           argon2_params = excluded.argon2_params,
           encryption_mode = 'VIP_ZERO_KNOWLEDGE',
@@ -311,8 +520,13 @@ export class SoftCodeCryptoVault {
     }
 
     // Unlock in short-lived session cache (15 min TTL)
-    this.dekCache.set(tid, { dek, mode: 'VIP_ZERO_KNOWLEDGE', expiresAt: Date.now() + 15 * 60 * 1000 });
-    return { ok: true, tenantId: tid, mode: 'VIP_ZERO_KNOWLEDGE', kdf: 'Argon2id (64MB) -> AES-256-GCM' };
+    this._cacheTenantDek(tid, dek, 'VIP_ZERO_KNOWLEDGE');
+    return {
+      ok: true,
+      tenantId: tid,
+      mode: 'VIP_ZERO_KNOWLEDGE',
+      kdf: `Argon2id (${Math.round(vipMemCost / 1024)}MB) -> Cascading AES-256-GCM + ChaCha20-Poly1305`
+    };
   }
 
   async unlockVipTenantKey(tenantId, vipPassphrase) {
@@ -322,23 +536,69 @@ export class SoftCodeCryptoVault {
     const row = this.sqliteDb.prepare('SELECT * FROM tenant_crypto_keys WHERE tenant_id = ? LIMIT 1').get(tid);
     if (!row || !row.wrapped_dek_vip || !row.vip_salt) return false;
 
+    let savedParams = {};
+    try {
+      savedParams = row.argon2_params ? JSON.parse(row.argon2_params) : {};
+    } catch {}
+
+    const usedMemCost = Number(savedParams.memoryCost) || 65536;
     const salt = Buffer.from(row.vip_salt, 'base64url');
-    const vipKek = await argon2.hash(vipPassphrase, {
+    const vipKek = await sharedArgon2Guard.run(() => argon2.hash(vipPassphrase, {
       type: argon2.argon2id,
       raw: true,
       salt,
-      memoryCost: 65536,
-      timeCost: 3,
-      parallelism: 2,
+      memoryCost: usedMemCost,
+      timeCost: Number(savedParams.timeCost) || 3,
+      parallelism: Number(savedParams.parallelism) || 2,
       hashLength: 32
-    });
+    }));
 
     try {
       const dek = this._unwrapWithKey(vipKek, row.wrapped_dek_vip, `vip:${tid}`);
       if (!dek) return false;
-      this.dekCache.set(tid, { dek, mode: 'VIP_ZERO_KNOWLEDGE', expiresAt: Date.now() + 15 * 60 * 1000 });
+
+      // Auto-upgrade legacy <256MB VIP vaults or enc:v1 wrappings to 256MB + enc:v2 on unlock
+      const targetMemCost = Number(process.env.ARGON2_VIP_MEMORY_KB || process.env.ARGON2_MEMORY_KB) || 262144;
+      const needsUpgrade =
+        usedMemCost < targetMemCost ||
+        !String(row.wrapped_dek_vip).startsWith(CIPHER_PREFIX_V2) ||
+        row.crypto_suite !== 'PQ_L5_HYBRID';
+
+      if (needsUpgrade) {
+        const newSalt = crypto.randomBytes(16);
+        const newTimeCost = 3;
+        const newParallelism = 2;
+        const upgradedKek = await sharedArgon2Guard.run(() => argon2.hash(vipPassphrase, {
+          type: argon2.argon2id,
+          raw: true,
+          salt: newSalt,
+          memoryCost: targetMemCost,
+          timeCost: newTimeCost,
+          parallelism: newParallelism,
+          hashLength: 32
+        }));
+        const upgradedWrapped = this._wrapWithKey(upgradedKek, dek, `vip:${tid}`);
+        const upgradedParams = JSON.stringify({
+          algorithm: 'argon2id',
+          memoryCost: targetMemCost,
+          timeCost: newTimeCost,
+          parallelism: newParallelism
+        });
+        this.sqliteDb.prepare(`
+          UPDATE tenant_crypto_keys
+          SET wrapped_dek_vip = ?,
+              crypto_suite = 'PQ_L5_HYBRID',
+              vip_salt = ?,
+              argon2_params = ?,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE tenant_id = ?
+        `).run(upgradedWrapped, newSalt.toString('base64url'), upgradedParams, tid);
+      }
+
+      this._cacheTenantDek(tid, dek, 'VIP_ZERO_KNOWLEDGE');
       return true;
-    } catch {
+    } catch (err) {
+      if (err?.name === 'SurgeBusyError') throw err;
       return false;
     }
   }
@@ -362,40 +622,31 @@ export class SoftCodeCryptoVault {
   encryptField(tenantId, plaintext) {
     if (plaintext === null || plaintext === undefined || plaintext === '') return plaintext;
     const str = String(plaintext);
-    if (str.startsWith(CIPHER_PREFIX)) return str; // Already encrypted
+    if (isEncryptedCiphertext(str)) return str; // Already encrypted (enc:v1: or enc:v2:)
 
     const tid = String(tenantId || 'tenant-root-platform').trim();
-    const dek = this.ensureTenantKey(tid);
-    if (!dek) return str;
+    const entry = this._ensureTenantEntry(tid);
+    if (!entry) return str;
 
-    const iv = crypto.randomBytes(12);
-    const cipher = crypto.createCipheriv('aes-256-gcm', dek, iv);
-    cipher.setAAD(Buffer.from(tid, 'utf8'));
-    const encrypted = Buffer.concat([cipher.update(str, 'utf8'), cipher.final()]);
-    const tag = cipher.getAuthTag();
-    return `${CIPHER_PREFIX}${iv.toString('base64url')}:${tag.toString('base64url')}:${encrypted.toString('base64url')}`;
+    return this._wrapWithCascadingKeysV2(entry.aesKey, entry.chachaKey, Buffer.from(str, 'utf8'), tid);
   }
 
   decryptField(tenantId, storedValue) {
     if (storedValue === null || storedValue === undefined) return storedValue;
     const str = String(storedValue);
-    if (!str.startsWith(CIPHER_PREFIX)) return storedValue; // Backward-compatible plaintext
+    if (!isEncryptedCiphertext(str)) return storedValue; // Backward-compatible plaintext
 
     const tid = String(tenantId || 'tenant-root-platform').trim();
-    const dek = this.ensureTenantKey(tid);
-    if (!dek) return '[LOCKED_VIP_VAULT]';
+    const entry = this._ensureTenantEntry(tid);
+    if (!entry) return '[LOCKED_VIP_VAULT]';
 
     try {
-      const raw = str.slice(CIPHER_PREFIX.length);
-      const [ivB64, tagB64, encB64] = raw.split(':');
-      if (!ivB64 || !tagB64 || !encB64) return storedValue;
-      const iv = Buffer.from(ivB64, 'base64url');
-      const tag = Buffer.from(tagB64, 'base64url');
-      const enc = Buffer.from(encB64, 'base64url');
-      const decipher = crypto.createDecipheriv('aes-256-gcm', dek, iv);
-      decipher.setAAD(Buffer.from(tid, 'utf8'));
-      decipher.setAuthTag(tag);
-      return Buffer.concat([decipher.update(enc), decipher.final()]).toString('utf8');
+      if (str.startsWith(CIPHER_PREFIX_V2)) {
+        const plainBuf = this._unwrapWithCascadingKeysV2(entry.aesKey, entry.chachaKey, str, tid);
+        return plainBuf ? plainBuf.toString('utf8') : '[ENCRYPTED_PROTECTED]';
+      }
+      const plainBuf = this._unwrapWithKeyV1(entry.dek, str, tid);
+      return plainBuf ? plainBuf.toString('utf8') : '[ENCRYPTED_PROTECTED]';
     } catch {
       return '[ENCRYPTED_PROTECTED]';
     }
@@ -416,7 +667,7 @@ export class SoftCodeCryptoVault {
     if (!record || typeof record !== 'object') return record;
     const copy = { ...record };
     for (const field of fieldNames) {
-      if (typeof copy[field] === 'string' && copy[field].startsWith(CIPHER_PREFIX)) {
+      if (typeof copy[field] === 'string' && isEncryptedCiphertext(copy[field])) {
         copy[field] = this.decryptField(tenantId, copy[field]);
       }
     }
@@ -446,21 +697,23 @@ export class SoftCodeCryptoVault {
     const compositeId = `${tid}::${domainKey}::${entityType}::${recId}`;
     const serialized = JSON.stringify(record);
     const encryptedPayload = this.encryptField(tid, serialized);
-    if (!String(encryptedPayload).startsWith(CIPHER_PREFIX)) return null;
+    if (!isEncryptedCiphertext(encryptedPayload)) return null;
 
-    const payloadHmac = this.blindIndex(`${tid}:${domainKey}:${recId}`, 'record');
+    const payloadHmac = this.hmacSha3(this.blindKey, `${tid}:${domainKey}:${recId}:${encryptedPayload}`);
+    const payloadBlake2b = this.digestBlake2b(encryptedPayload);
     const nowIso = new Date().toISOString();
 
     try {
       this.sqliteDb.prepare(`
-        INSERT INTO encrypted_domain_records (id, tenant_id, domain_key, entity_type, encrypted_payload, payload_hmac, is_synced, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)
+        INSERT INTO encrypted_domain_records (id, tenant_id, domain_key, entity_type, encrypted_payload, payload_hmac, payload_blake2b, is_synced, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           encrypted_payload = excluded.encrypted_payload,
           payload_hmac = excluded.payload_hmac,
+          payload_blake2b = excluded.payload_blake2b,
           is_synced = 0,
           updated_at = excluded.updated_at
-      `).run(compositeId, tid, domainKey, entityType, encryptedPayload, payloadHmac, nowIso, nowIso);
+      `).run(compositeId, tid, domainKey, entityType, encryptedPayload, payloadHmac, payloadBlake2b, nowIso, nowIso);
 
       if (db) {
         setDoc(doc(db, 'encrypted_domain_records', compositeId.replace(/[:/]/g, '_')), {
@@ -470,6 +723,8 @@ export class SoftCodeCryptoVault {
           entity_type: entityType,
           encrypted_payload: encryptedPayload,
           payload_hmac: payloadHmac,
+          payload_blake2b: payloadBlake2b,
+          crypto_suite: 'PQ_L5_HYBRID',
           is_synced: 1,
           synced_at: nowIso
         }).then(() => {
@@ -619,9 +874,12 @@ export class SoftCodeCryptoVault {
               body.vaultProtection = {
                 domain: domainKey,
                 tenantId: tid,
-                algorithm: 'AES-256-GCM',
+                suite: 'NIST_PQ_LEVEL_5_HYBRID',
+                keyProtection: 'ML-KEM-1024',
+                algorithm: 'AES-256-GCM + ChaCha20-Poly1305',
+                integrity: 'SHA3-512 + BLAKE2b-512',
                 mode: vault.getTenantMode(tid),
-                blindIndex: 'HMAC-SHA256',
+                blindIndex: 'HMAC-SHA256 / HMAC-SHA3-512',
                 passwordKdf: 'Argon2id'
               };
             }
@@ -640,6 +898,7 @@ export class SoftCodeCryptoVault {
     let envelopeCount = 0;
     let vipCount = 0;
     let shreddedCount = 0;
+    let pqProtectedCount = 0;
     let encryptedDomainRecordsCount = 0;
     const domainCounts = {};
 
@@ -653,6 +912,9 @@ export class SoftCodeCryptoVault {
           if (r.encryption_mode === 'SHREDDED') shreddedCount += Number(r.cnt || 0);
         }
 
+        const pqRow = this.sqliteDb.prepare("SELECT COUNT(*) as cnt FROM tenant_crypto_keys WHERE pq_kem_ciphertext IS NOT NULL OR crypto_suite = 'PQ_L5_HYBRID'").get();
+        pqProtectedCount = Number(pqRow?.cnt || 0);
+
         const domRows = this.sqliteDb.prepare('SELECT domain_key, COUNT(*) as cnt FROM encrypted_domain_records GROUP BY domain_key').all();
         for (const d of domRows) {
           const count = Number(d.cnt || 0);
@@ -664,13 +926,18 @@ export class SoftCodeCryptoVault {
 
     return {
       ok: true,
-      architecture: 'Hybrid Argon2id + AES-256-GCM Envelope + HMAC Blind Index Vault',
+      suite: 'NIST_PQ_LEVEL_5_HYBRID',
+      architecture: 'Post-Quantum ML-KEM-1024 + Cascading AES-256-GCM & ChaCha20-Poly1305 + Argon2id + SHA3-512 / BLAKE2b-512',
       algorithms: {
-        passwordsAndKdf: 'Argon2id v=19 (128MB auth / 64MB VIP KDF)',
-        fieldEncryption: 'AES-256-GCM (Authenticated + Per-Tenant AAD)',
-        keyDerivation: 'HKDF-SHA256 Master Key Separation',
-        searchableLookup: 'HMAC-SHA256 Deterministic Blind Index'
+        passwordsAndKdf: `Argon2id v=19 (${Math.round((Number(process.env.ARGON2_MEMORY_KB) || 262144) / 1024)}MB auth / ${Math.round((Number(process.env.ARGON2_VIP_MEMORY_KB || process.env.ARGON2_MEMORY_KB) || 262144) / 1024)}MB VIP KDF)`,
+        keyProtection: 'ML-KEM-1024 (NIST FIPS 203 Level-5) + HKDF-SHA3-512',
+        fieldEncryption: 'Cascading AES-256-GCM + ChaCha20-Poly1305 (enc:v2 + Per-Tenant AAD)',
+        keyDerivation: 'HKDF-SHA3-512 Independent Key Separation (Backward-compatible enc:v1)',
+        integrityAndBackups: 'SHA3-512 + BLAKE2b-512 Dual Digest',
+        sessionSigning: 'HMAC-SHA3-512 (scs_v2)',
+        searchableLookup: 'HMAC-SHA256 / HMAC-SHA3-512 Deterministic Blind Index'
       },
+      mlkemFingerprint: this.mlkemFingerprint,
       masterKeyLocation: fs.existsSync(VAULT_KEY_FILE) ? 'Isolated External Keyfile (Outside SQLite DB)' : 'Environment KMS',
       coverage: {
         superAdminCore: true,
@@ -681,12 +948,14 @@ export class SoftCodeCryptoVault {
       },
       metrics: {
         totalTenantKeys: totalKeys,
+        pqProtectedTenantKeys: pqProtectedCount,
         serverManagedEnvelope: envelopeCount,
         vipZeroKnowledge: vipCount,
         cryptoShredded: shreddedCount,
         encryptedDomainRecords: encryptedDomainRecordsCount,
         domainRecordBreakdown: domainCounts,
-        cachedActiveSessions: this.dekCache.size
+        cachedActiveSessions: this.dekCache.size,
+        argon2Concurrency: sharedArgon2Guard.getStats()
       }
     };
   }

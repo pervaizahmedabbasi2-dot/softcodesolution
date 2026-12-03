@@ -15,6 +15,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/crypto/blake2b"
+	"golang.org/x/crypto/sha3"
 )
 
 type Manifest struct {
@@ -24,6 +27,10 @@ type Manifest struct {
 	SQLite                string    `json:"sqlite"`
 	PostgresSHA           string    `json:"postgres_sha256"`
 	SQLiteSHA             string    `json:"sqlite_sha256"`
+	PostgresSHA3          string    `json:"postgres_sha3_512,omitempty"`
+	SQLiteSHA3            string    `json:"sqlite_sha3_512,omitempty"`
+	PostgresBLAKE2b       string    `json:"postgres_blake2b_512,omitempty"`
+	SQLiteBLAKE2b         string    `json:"sqlite_blake2b_512,omitempty"`
 	SizeBytes             int64     `json:"size_bytes"`
 	Status                string    `json:"status"`
 	OfficeMirrorPath      string    `json:"office_mirror_path,omitempty"`
@@ -216,15 +223,22 @@ func (s *Service) Create() (*Result, error) {
 		)
 	}
 
+	pgSHA3, pgBLAKE2b, _ := filePQHashes(postgresFile)
+	sqliteSHA3, sqliteBLAKE2b, _ := filePQHashes(sqliteFile)
+
 	manifest := Manifest{
-		ID:          id,
-		CreatedAt:   time.Now().UTC(),
-		Postgres:    filepath.Base(postgresFile),
-		SQLite:      filepath.Base(sqliteFile),
-		PostgresSHA: pgHash,
-		SQLiteSHA:   sqliteHash,
-		SizeBytes:   pgSize + sqliteSize,
-		Status:      "verified",
+		ID:              id,
+		CreatedAt:       time.Now().UTC(),
+		Postgres:        filepath.Base(postgresFile),
+		SQLite:          filepath.Base(sqliteFile),
+		PostgresSHA:     pgHash,
+		SQLiteSHA:       sqliteHash,
+		PostgresSHA3:    pgSHA3,
+		SQLiteSHA3:      sqliteSHA3,
+		PostgresBLAKE2b: pgBLAKE2b,
+		SQLiteBLAKE2b:   sqliteBLAKE2b,
+		SizeBytes:       pgSize + sqliteSize,
+		Status:          "verified",
 	}
 
 	// Office Mirror
@@ -748,6 +762,32 @@ func (s *Service) Verify(id string) (*Manifest, error) {
 		)
 	}
 
+	if manifest.PostgresSHA3 != "" || manifest.PostgresBLAKE2b != "" {
+		pgSHA3, pgBLAKE2b, err := filePQHashes(filepath.Join(dir, manifest.Postgres))
+		if err != nil {
+			return nil, err
+		}
+		if manifest.PostgresSHA3 != "" && pgSHA3 != manifest.PostgresSHA3 {
+			return nil, errors.New("postgres backup SHA3-512 checksum mismatch")
+		}
+		if manifest.PostgresBLAKE2b != "" && pgBLAKE2b != manifest.PostgresBLAKE2b {
+			return nil, errors.New("postgres backup BLAKE2b-512 checksum mismatch")
+		}
+	}
+
+	if manifest.SQLiteSHA3 != "" || manifest.SQLiteBLAKE2b != "" {
+		sqliteSHA3, sqliteBLAKE2b, err := filePQHashes(filepath.Join(dir, manifest.SQLite))
+		if err != nil {
+			return nil, err
+		}
+		if manifest.SQLiteSHA3 != "" && sqliteSHA3 != manifest.SQLiteSHA3 {
+			return nil, errors.New("sqlite backup SHA3-512 checksum mismatch")
+		}
+		if manifest.SQLiteBLAKE2b != "" && sqliteBLAKE2b != manifest.SQLiteBLAKE2b {
+			return nil, errors.New("sqlite backup BLAKE2b-512 checksum mismatch")
+		}
+	}
+
 	manifest.Status = "verified"
 
 	return &manifest, nil
@@ -844,6 +884,26 @@ func fileHash(file string) (string, int64, error) {
 	}
 
 	return hex.EncodeToString(h.Sum(nil)), n, nil
+}
+
+func filePQHashes(file string) (string, string, error) {
+	f, err := os.Open(file)
+	if err != nil {
+		return "", "", err
+	}
+	defer f.Close()
+
+	hSha3 := sha3.New512()
+	hBlake2b, err := blake2b.New512(nil)
+	if err != nil {
+		return "", "", err
+	}
+
+	if _, err := io.Copy(io.MultiWriter(hSha3, hBlake2b), f); err != nil {
+		return "", "", err
+	}
+
+	return hex.EncodeToString(hSha3.Sum(nil)), hex.EncodeToString(hBlake2b.Sum(nil)), nil
 }
 
 func commandExists(name string) bool {

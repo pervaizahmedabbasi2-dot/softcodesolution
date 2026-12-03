@@ -134,3 +134,30 @@ ALTER TABLE local_school_live_policies ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS isolate_tenant_live_policies ON local_school_live_policies;
 CREATE POLICY isolate_tenant_live_policies ON local_school_live_policies
     USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+CREATE TABLE IF NOT EXISTS local_school_hardware_devices (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(64) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(64) DEFAULT 'WNG-LHR-SR',
+    device_name VARCHAR(255) NOT NULL,
+    device_type VARCHAR(64) NOT NULL,
+    connection_mode VARCHAR(64) DEFAULT 'webhook_push',
+    host_or_endpoint TEXT DEFAULT '',
+    gate_name VARCHAR(128) DEFAULT 'Main Gate 01',
+    device_secret_hash VARCHAR(128) NOT NULL,
+    status VARCHAR(32) DEFAULT 'ACTIVE',
+    last_heartbeat_at VARCHAR(64) DEFAULT '',
+    last_punch_at VARCHAR(64) DEFAULT '',
+    punch_count INTEGER DEFAULT 0,
+    is_synced INTEGER DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_school_hw_devices_tenant ON local_school_hardware_devices(tenant_id, branch_id, status);
+
+ALTER TABLE local_school_hardware_devices ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_hw_devices ON local_school_hardware_devices;
+CREATE POLICY isolate_tenant_hw_devices ON local_school_hardware_devices
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
