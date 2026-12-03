@@ -730,9 +730,9 @@
               <h3 class="text-lg font-black text-slate-900 mt-1">Terminal Assessment Result Slip — {{ vm.currentStudentProfile.grade }}</h3>
               <p class="text-xs text-slate-500">Student: <strong>{{ vm.currentStudentProfile.name }}</strong> (Roll #{{ vm.currentStudentProfile.rollNo }}) • Section: <strong>{{ vm.currentStudentProfile.section || 'A' }}</strong></p>
             </div>
-            <button (click)="vm.printStudentResultSlip()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs cursor-pointer shadow-xs flex items-center gap-1.5">
-              <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
-              <span>Print Official Result Slip</span>
+            <button type="button" (click)="vm.printStudentResultSlip()" class="px-4 py-2 rounded-xl bg-[#0f2e63] hover:bg-[#163f85] text-white font-extrabold text-xs cursor-pointer shadow-xs flex items-center gap-1.5 transition-all active:scale-95">
+              <lucide-icon [name]="'award'" class="w-4 h-4 text-amber-300"></lucide-icon>
+              <span>View Official Result Card</span>
             </button>
           </div>
 

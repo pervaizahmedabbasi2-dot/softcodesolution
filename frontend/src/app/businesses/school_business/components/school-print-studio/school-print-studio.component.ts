@@ -411,11 +411,11 @@ export class SchoolPrintStudioComponent implements OnDestroy {
   });
 
   readonly sampleDmcSubjects = [
-    { subject: 'English Literature & Comp.', maxMarks: 100, obtainedMarks: 91, grade: 'A+', remarks: 'Distinction' },
-    { subject: 'Mathematics (Core)', maxMarks: 100, obtainedMarks: 95, grade: 'A+', remarks: 'Top 5% in Class' },
-    { subject: 'Physics & Practical', maxMarks: 100, obtainedMarks: 88, grade: 'A', remarks: 'Very Good' },
-    { subject: 'Computer Science', maxMarks: 100, obtainedMarks: 94, grade: 'A+', remarks: 'Lab Merit' },
-    { subject: 'Urdu & Islamiat', maxMarks: 100, obtainedMarks: 86, grade: 'A', remarks: 'Commendable' }
+    { subject: 'Physics', maxMarks: 100, obtainedMarks: 100, theoryMarks: 95, practicalMarks: 5, maxPractical: 15, grade: 'A+', remarks: 'Distinction' },
+    { subject: 'Chemistry', maxMarks: 100, obtainedMarks: 100, theoryMarks: 96, practicalMarks: 4, maxPractical: 15, grade: 'A+', remarks: 'Distinction' },
+    { subject: 'Biology / Computer', maxMarks: 100, obtainedMarks: 100, theoryMarks: 97, practicalMarks: 3, maxPractical: 15, grade: 'A+', remarks: 'Lab Merit' },
+    { subject: 'English', maxMarks: 100, obtainedMarks: 94, theoryMarks: 94, practicalMarks: 0, maxPractical: 0, grade: 'A+', remarks: 'Top 5% in Class' },
+    { subject: 'Urdu', maxMarks: 100, obtainedMarks: 93, theoryMarks: 93, practicalMarks: 0, maxPractical: 0, grade: 'A+', remarks: 'Commendable' }
   ];
 
   readonly dmcTotals = computed(() => {
@@ -995,11 +995,7 @@ export class SchoolPrintStudioComponent implements OnDestroy {
     this.selectedTableScope.set(scopeId || '__global__');
     this.selectedFormat.set('table_statement');
     const eff = this.effectiveTablePreview();
-    if (eff.defaultFormat === '80mm' || eff.defaultFormat === '58mm') {
-      this.tablePreviewSubMode.set(eff.defaultFormat);
-    } else {
-      this.tablePreviewSubMode.set('a4_slip');
-    }
+    this.tablePreviewSubMode.set(eff.defaultFormat === '58mm' ? '58mm' : '80mm');
   }
 
   setTableThermalPaper(width: ThermalPaperWidth): void {
@@ -1008,8 +1004,9 @@ export class SchoolPrintStudioComponent implements OnDestroy {
   }
 
   setTableDefaultPaper(fmt: TablePrintDefaultFormat): void {
-    this.updateActiveTableSetting({ defaultFormat: fmt });
-    this.tablePreviewSubMode.set(fmt === 'a4' ? 'a4_slip' : fmt);
+    const resolved: ThermalPaperWidth = fmt === '58mm' ? '58mm' : '80mm';
+    this.updateActiveTableSetting({ defaultFormat: resolved });
+    this.tablePreviewSubMode.set(resolved);
   }
 
   onSelectTableScopeChange(event: Event): void {
@@ -1598,14 +1595,18 @@ export class SchoolPrintStudioComponent implements OnDestroy {
         html = buildResultDmcHtml(
           {
             dmcNo,
-            examTitle: b.dmcExamTitle || 'Mid-Term Examination 2026',
+            examTitle: b.dmcExamTitle || 'Annual Examination 2026',
             session: b.dmcSessionLabel || 'Session 2026-27',
             studentName: stu.name,
             guardianName: stu.guardian,
             rollNo: stu.rollNo,
             grade: stu.grade,
+            photoDataUrl: stu.photoDataUrl,
+            initials: stu.initials,
             subjects: this.sampleDmcSubjects,
-            classRank: '2nd / 42',
+            classRank: '1st',
+            positionLabel: '1st',
+            controllerTitle: b.signatoryTitle || 'Controller of Examinations',
             qrPayload: signed.qrToken,
             printId: signed.printId,
             generatedBy: 'School Owner (Print Studio)'

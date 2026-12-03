@@ -1226,7 +1226,7 @@ export class SchoolTableSchemaService {
     open: false,
     tableId: '',
     title: '',
-    initialFormat: 'a4',
+    initialFormat: '80mm',
     directDataset: null
   });
   readonly printStudioJumpRequest = signal<{
@@ -3224,7 +3224,9 @@ export class SchoolTableSchemaService {
     const entry = this.tableRegistry.get(cleanId);
     const resolvedTitle = (schema.customTitle || fallbackTitle || entry?.title || cleanId.replace(/_/g, ' ')).trim();
     const eff = resolveEffectiveTableBranding(this.printBranding(), cleanId, this.resolveCanonicalTableId(cleanId));
-    const initialFormat = opts?.initialFormat || eff.defaultFormat || 'a4';
+    const rawFmt = opts?.initialFormat || eff.defaultFormat || '80mm';
+    const initialFormat: '80mm' | '58mm' | 'whatsapp' =
+      rawFmt === '58mm' || rawFmt === 'whatsapp' ? rawFmt : '80mm';
     this.statementModalState.set({
       open: true,
       tableId: cleanId,
@@ -3248,6 +3250,9 @@ export class SchoolTableSchemaService {
   ): void {
     const rawId = (dataset.tableId || 'custom_statement').replace(/_single_record$/, '');
     const eff = resolveEffectiveTableBranding(this.printBranding(), rawId, this.resolveCanonicalTableId(rawId));
+    const rawFmt = opts?.initialFormat || eff.defaultFormat || '80mm';
+    const initialFormat: '80mm' | '58mm' | 'whatsapp' =
+      rawFmt === '58mm' || rawFmt === 'whatsapp' ? rawFmt : '80mm';
     this.statementModalState.set({
       open: true,
       tableId: dataset.tableId || 'custom_statement',
@@ -3255,7 +3260,7 @@ export class SchoolTableSchemaService {
       presetFromDate: opts?.presetFromDate || '',
       presetToDate: opts?.presetToDate || '',
       presetSearch: opts?.presetSearch || '',
-      initialFormat: opts?.initialFormat || eff.defaultFormat || 'a4',
+      initialFormat,
       directDataset: dataset
     });
   }
@@ -3275,6 +3280,9 @@ export class SchoolTableSchemaService {
       : cleanTitle;
     const cleanId = (opts.tableId || '').trim();
     const eff = resolveEffectiveTableBranding(this.printBranding(), cleanId, this.resolveCanonicalTableId(cleanId));
+    const rawFmt = opts.initialFormat || eff.defaultFormat || '80mm';
+    const initialFormat: '80mm' | '58mm' | 'whatsapp' =
+      rawFmt === '58mm' || rawFmt === 'whatsapp' ? rawFmt : '80mm';
     this.openDirectStatement(
       {
         tableId: `${opts.tableId}_single_record`,
@@ -3285,7 +3293,7 @@ export class SchoolTableSchemaService {
         rows: [opts.values]
       },
       {
-        initialFormat: opts.initialFormat || eff.defaultFormat || 'a4'
+        initialFormat
       }
     );
   }

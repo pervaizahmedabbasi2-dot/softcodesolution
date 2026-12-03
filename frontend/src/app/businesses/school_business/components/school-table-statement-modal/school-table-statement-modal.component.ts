@@ -12,22 +12,14 @@ import { MatIconModule } from '@angular/material/icon';
 import { BackendService } from '../../../../services/backend.service';
 import { SchoolTableSchemaService } from '../../services/school-table-schema.service';
 import {
-  PdfGenericCardEntry,
-  downloadStudentsTablePdf,
-  downloadTableCardsPdf
-} from '../../services/school-pdf-export.util';
-import {
   DEFAULT_SCHOOL_PRINT_BRANDING,
   PrintSectionKey,
   resolveEffectiveTableBranding,
   sanitizeBrandingLogoUrl
 } from '../../utils/school-print-templates.util';
 import {
-  buildSchoolStatementA4Html,
-  buildSchoolStatementCardHtml,
   buildSchoolStatementThermalHtml,
   buildSchoolStatementWhatsAppText,
-  buildStatementCriteriaSubtitle,
   computeStatementAmounts,
   filterStatementRows,
   formatStatementMoney,
@@ -39,7 +31,7 @@ import {
 } from '../../../../shared/hardware/thermal-print.util';
 import { SchoolBarcodeComponent, SchoolQrCodeComponent } from '../school-barcode/school-barcode.component';
 
-type StatementFormatMode = 'a4' | '80mm' | '58mm' | 'card' | 'whatsapp';
+type StatementFormatMode = '80mm' | '58mm' | 'whatsapp';
 
 interface ActionFeedbackState {
   message: string;
@@ -152,17 +144,8 @@ interface ActionFeedbackState {
               </div>
             </div>
 
-            <!-- iOS Segmented Tab Bar (Matches Client Popup 3D Pill Bar) -->
+            <!-- iOS Segmented Tab Bar (3 Options: 80mm Rasheed, 58mm Roll, WhatsApp) -->
             <div class="relative z-10 mt-4 inline-flex w-full sm:w-auto max-w-full items-center gap-1 rounded-2xl bg-slate-200/60 p-1 overflow-x-auto custom-scroll">
-              <button
-                type="button"
-                (click)="selectFormat('a4')"
-                class="rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                [class]="activeFormat() === 'a4' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
-              >
-                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">description</mat-icon>
-                <span>{{ isSingleRecord() ? 'A4 Slip' : 'A4 Statement' }}</span>
-              </button>
               <button
                 type="button"
                 (click)="selectFormat('80mm')"
@@ -180,15 +163,6 @@ interface ActionFeedbackState {
               >
                 <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">receipt_long</mat-icon>
                 <span>58mm Roll</span>
-              </button>
-              <button
-                type="button"
-                (click)="selectFormat('card')"
-                class="rounded-xl px-3.5 py-2 text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                [class]="activeFormat() === 'card' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
-              >
-                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">qr_code_2</mat-icon>
-                <span>QR Card</span>
               </button>
               <button
                 type="button"
@@ -371,288 +345,7 @@ interface ActionFeedbackState {
 
           <!-- Modal Body (Flows inside scrollable container so header scrolls away cleanly) -->
           <main class="bg-white p-4 sm:p-6">
-            @if ((activeFormat() === 'a4' || activeFormat() === 'card') && isSingleRecord()) {
-              <!-- DIGITAL QR VERIFICATION PASS & A4 SLIP -->
-              <section class="grid gap-5 lg:grid-cols-[1fr_290px]">
-                <!-- Left Panel: Record Verification Particulars -->
-                <div class="rounded-2xl bg-white p-5 shadow-xs border border-slate-200/70">
-                  <div class="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-slate-100">
-                    <div class="min-w-0">
-                      <p class="text-[10px] font-black uppercase tracking-widest text-emerald-600">
-                        {{ activeFormat() === 'card' ? 'Digital Verification Pass' : 'Printable A4 Record Slip' }}
-                      </p>
-                      <h3 class="text-base font-black text-slate-900 truncate">{{ effectiveTitle() }}</h3>
-                    </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                      <span class="rounded-lg bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600 border border-slate-200/70 tabular-nums">
-                        {{ singleRecordFields().length }} Fields
-                      </span>
-                      <span class="rounded-lg bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700 border border-emerald-200/70">
-                        {{ primaryStatusValue() || 'Verified Record' }}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                    @for (fld of singleRecordFields(); track $index) {
-                      <div
-                        class="rounded-xl bg-slate-50/70 hover:bg-white border border-slate-200/80 p-3.5 transition-colors"
-                        [class.sm:col-span-2]="isLongCardText(fld.value)"
-                      >
-                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          {{ fld.label }}
-                        </p>
-                        @if (fld.isStatus) {
-                          <div class="mt-1.5">
-                            <span [class]="getStatusPillClass(fld.value)">{{ fld.value }}</span>
-                          </div>
-                        } @else {
-                          <p
-                            class="mt-1 text-sm break-words leading-snug"
-                            [class]="fld.value === '—' ? 'font-semibold text-slate-400' : (fld.isAmount ? 'font-mono font-black text-emerald-700' : 'font-bold text-slate-900')"
-                          >
-                            {{ fld.value }}
-                          </p>
-                        }
-                      </div>
-                    }
-                  </div>
-
-                  @if (amountSummary().amountColumns.length > 0) {
-                    <div class="mt-4 rounded-xl bg-gradient-to-r from-emerald-50 via-teal-50/70 to-white border border-emerald-200/70 p-3.5 flex items-center justify-between gap-3 flex-wrap">
-                      <div>
-                        <p class="text-[10px] font-black uppercase tracking-wider text-emerald-700">Verified Total Amount</p>
-                        <p class="text-xs font-semibold text-slate-500 mt-0.5">{{ issuedAtLabel() }}</p>
-                      </div>
-                      <span class="text-lg font-mono font-black text-emerald-700">
-                        {{ amountSummary().currency }} {{ formatMoney(amountSummary().primaryTotal) }}
-                      </span>
-                    </div>
-                  }
-                </div>
-
-                <!-- Right Panel: Verification Code, Quick Actions & Export -->
-                <div class="rounded-2xl bg-white p-5 shadow-xs border border-slate-200/70 flex flex-col justify-between gap-4">
-                  <div class="space-y-3.5">
-                    <div>
-                      <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Print &amp; Verification</p>
-                      <h3 class="text-base font-black text-slate-900">Quick Actions</h3>
-                    </div>
-
-                    @if (branding().showQrVerification !== false || branding().showBarcodeVerification !== false) {
-                      <div class="rounded-xl bg-slate-50/80 border border-slate-200/80 p-3 flex flex-col items-center gap-2 text-center">
-                        @if (branding().showQrVerification !== false) {
-                          <app-school-qr-code [value]="qrPayload()" [size]="84" />
-                        }
-                        @if (branding().showBarcodeVerification !== false) {
-                          <app-school-barcode [value]="statementRef()" [height]="22" [barWidth]="0.95" />
-                        }
-                        <span class="font-mono text-[10px] font-bold text-slate-500">{{ statementRef() }}</span>
-                      </div>
-                    }
-
-                    <div class="space-y-2">
-                      <button
-                        type="button"
-                        (click)="printCurrentFormat()"
-                        [disabled]="isPrinting()"
-                        class="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-4 py-2.5 text-xs font-bold text-white shadow-xs disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <mat-icon class="!text-[16px] !w-4 !h-4">print</mat-icon>
-                        <span>{{ isPrinting() ? 'Printing...' : (activeFormat() === 'card' ? 'Print QR Card' : 'Print A4 Slip') }}</span>
-                      </button>
-
-                      <div class="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          (click)="selectFormat('80mm')"
-                          class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-2.5 text-xs font-bold text-white shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <mat-icon class="!text-[16px] !w-4 !h-4">receipt</mat-icon>
-                          <span>80mm Slip</span>
-                        </button>
-                        <button
-                          type="button"
-                          (click)="selectFormat('58mm')"
-                          class="w-full rounded-xl bg-teal-600 hover:bg-teal-700 px-3 py-2.5 text-xs font-bold text-white shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <mat-icon class="!text-[16px] !w-4 !h-4">receipt_long</mat-icon>
-                          <span>58mm Roll</span>
-                        </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        (click)="downloadFilteredCardsPdf()"
-                        class="w-full rounded-xl bg-slate-900 hover:bg-slate-800 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <mat-icon class="!text-[16px] !w-4 !h-4">picture_as_pdf</mat-icon>
-                        <span>Download Record PDF</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        (click)="sendWhatsApp()"
-                        class="w-full rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-4 py-2.5 text-xs font-bold text-emerald-700 transition-all flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <mat-icon class="!text-[16px] !w-4 !h-4">chat</mat-icon>
-                        <span>Send WhatsApp</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div class="pt-3 border-t border-slate-100 space-y-2">
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Export Record</p>
-                    <div class="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        (click)="downloadFilteredCsv()"
-                        class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-emerald-600">download</mat-icon>
-                        <span>CSV</span>
-                      </button>
-                      <button
-                        type="button"
-                        (click)="copyRecordSummary()"
-                        class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-slate-600">content_copy</mat-icon>
-                        <span>Copy</span>
-                      </button>
-                    </div>
-                    @if (branding().signatoryTitle) {
-                      <p class="pt-1 text-center text-[10px] font-semibold text-slate-400 truncate">
-                        {{ branding().signatoryTitle }}
-                      </p>
-                    }
-                  </div>
-                </div>
-              </section>
-            } @else if (activeFormat() === 'a4' || activeFormat() === 'card') {
-              <!-- PRINTABLE A4 SLIP / STATEMENT REGISTER -->
-              <section class="space-y-4">
-                <div class="rounded-2xl bg-white p-5 shadow-xs border border-slate-200/70 space-y-4">
-                  <div class="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
-                    <div class="min-w-0">
-                      <p class="text-[10px] font-black uppercase tracking-widest text-emerald-600">{{ isSingleRecord() ? 'Printable A4 Record Slip' : 'Campus Statement Register' }}</p>
-                      <h3 class="text-base font-black text-slate-900 truncate">{{ effectiveTitle() }}</h3>
-                      <p class="text-xs font-semibold text-slate-500 mt-0.5">{{ criteriaSubtitle() }}</p>
-                    </div>
-                    <div class="flex items-center gap-2 flex-wrap shrink-0">
-                      <button
-                        type="button"
-                        (click)="downloadFilteredTablePdf()"
-                        class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
-                      >
-                        <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">picture_as_pdf</mat-icon>
-                        <span>Table PDF</span>
-                      </button>
-                      <button
-                        type="button"
-                        (click)="downloadFilteredCardsPdf()"
-                        class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-emerald-600">view_agenda</mat-icon>
-                        <span>Cards PDF</span>
-                      </button>
-                      <button
-                        type="button"
-                        (click)="downloadFilteredCsv()"
-                        class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-slate-600">download</mat-icon>
-                        <span>CSV</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div class="rounded-xl border border-slate-200/80 overflow-hidden bg-white">
-                    <div class="overflow-x-auto">
-                      <table data-scs-no-details="1" class="w-full text-left border-collapse text-xs tabular-nums">
-                        <thead class="bg-slate-50 text-slate-700 uppercase font-black text-[10px] border-b border-slate-200">
-                          <tr>
-                            <th class="px-3 py-2.5 border-r border-slate-200/80">#</th>
-                            @for (hdr of data.headers; track $index) {
-                              <th
-                                class="px-3 py-2.5 border-r border-slate-200/80 last:border-r-0 whitespace-nowrap"
-                                [class.text-right]="amountColIndexSet().has($index)"
-                              >
-                                {{ hdr }}
-                              </th>
-                            }
-                          </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                          @for (row of filteredRows(); track $index) {
-                            <tr class="hover:bg-emerald-50/35 transition-colors" [class.bg-slate-50/40]="$odd">
-                              <td class="px-3 py-2 font-mono text-slate-500 border-r border-slate-100">{{ $index + 1 }}</td>
-                              @for (hdr of data.headers; track $index; let cIdx = $index) {
-                                <td
-                                  class="px-3 py-2 border-r border-slate-100 last:border-r-0 text-slate-800 font-medium"
-                                  [class.text-right]="amountColIndexSet().has(cIdx)"
-                                  [class.font-mono]="amountColIndexSet().has(cIdx)"
-                                  [class.font-bold]="amountColIndexSet().has(cIdx)"
-                                >
-                                  {{ row[cIdx] || '—' }}
-                                </td>
-                              }
-                            </tr>
-                          } @empty {
-                            <tr>
-                              <td [attr.colspan]="data.headers.length + 1" class="px-4 py-8 text-center text-slate-500 font-bold">
-                                No records match your current search or date range filter.
-                              </td>
-                            </tr>
-                          }
-                        </tbody>
-                        @if (filteredRows().length > 0 && amountSummary().amountColumns.length > 0) {
-                          <tfoot class="bg-slate-900 text-white font-black text-xs">
-                            <tr>
-                              <td class="px-3 py-2.5">TOTAL</td>
-                              @for (hdr of data.headers; track $index; let cIdx = $index) {
-                                @if (amountColumnByIndex().get(cIdx); as sumCol) {
-                                  <td class="px-3 py-2.5 text-right font-mono whitespace-nowrap">
-                                    {{ amountSummary().currency }} {{ formatMoney(sumCol.total) }}
-                                  </td>
-                                } @else {
-                                  <td class="px-3 py-2.5 opacity-80">
-                                    {{ cIdx === 0 ? filteredRows().length + ' Rows' : '' }}
-                                  </td>
-                                }
-                              }
-                            </tr>
-                          </tfoot>
-                        }
-                      </table>
-                    </div>
-                  </div>
-
-                  @if (amountSummary().amountColumns.length > 0 || branding().showQrVerification !== false || branding().showBarcodeVerification !== false) {
-                    <div class="pt-2 flex items-center justify-between gap-4 flex-wrap">
-                      @if (amountSummary().amountColumns.length > 0) {
-                        <div class="rounded-xl bg-emerald-50 border border-emerald-200/80 px-4 py-2.5 flex items-center gap-3">
-                          <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700">
-                            {{ amountSummary().hasInflowOutflowSplit ? 'Net Balance' : 'Statement Total' }}
-                          </span>
-                          <span class="text-base font-mono font-black text-emerald-800">
-                            {{ amountSummary().currency }} {{ formatMoney(amountSummary().primaryTotal) }}
-                          </span>
-                        </div>
-                      }
-                      <div class="flex items-center gap-3 ml-auto">
-                        @if (branding().showBarcodeVerification !== false) {
-                          <app-school-barcode [value]="statementRef()" [height]="22" [barWidth]="0.95" />
-                        }
-                        @if (branding().showQrVerification !== false) {
-                          <app-school-qr-code [value]="qrPayload()" [size]="46" />
-                        }
-                      </div>
-                    </div>
-                  }
-                </div>
-              </section>
-            } @else if (activeFormat() === '80mm' || activeFormat() === '58mm') {
+            @if (activeFormat() === '80mm' || activeFormat() === '58mm') {
               <!-- 1:1 THERMAL POS SLIP IN OFFICIAL CHALLAN 3D CARD LAYOUT -->
               <section class="flex flex-col items-center gap-4">
                 <div class="w-full rounded-2xl bg-slate-50/75 border border-slate-200/70 p-4 sm:p-6 flex flex-col items-center gap-3">
@@ -895,42 +588,6 @@ interface ActionFeedbackState {
                     }
                   </div>
                 </div>
-
-                <!-- Compact Quick Export Strip Below Receipt -->
-                <div class="flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    (click)="downloadFilteredCardsPdf()"
-                    class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-emerald-600">picture_as_pdf</mat-icon>
-                    <span>PDF</span>
-                  </button>
-                  <button
-                    type="button"
-                    (click)="downloadFilteredCsv()"
-                    class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-slate-600">download</mat-icon>
-                    <span>CSV</span>
-                  </button>
-                  <button
-                    type="button"
-                    (click)="copyRecordSummary()"
-                    class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-slate-600">content_copy</mat-icon>
-                    <span>Copy</span>
-                  </button>
-                  <button
-                    type="button"
-                    (click)="sendWhatsApp()"
-                    class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">chat</mat-icon>
-                    <span>WhatsApp</span>
-                  </button>
-                </div>
               </section>
             } @else {
               <!-- WhatsApp Message Preview (Matches Client Overview Card) -->
@@ -970,27 +627,16 @@ interface ActionFeedbackState {
           </main>
           </div>
 
-          <!-- Clean Minimal Footer (Matches SuperAdmin Client Overview Popup) -->
+          <!-- Clean Minimal Footer -->
           <footer class="shrink-0 border-t border-slate-200/80 bg-white px-5 py-3.5 sm:px-6 flex items-center justify-between gap-3">
-            @if (activeFormat() !== 'a4') {
-              <button
-                type="button"
-                (click)="selectFormat('a4')"
-                class="rounded-xl bg-slate-100 hover:bg-slate-200 px-4 py-2 text-xs font-bold text-slate-800 transition-all cursor-pointer inline-flex items-center gap-1.5"
-              >
-                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">arrow_back</mat-icon>
-                <span>{{ isSingleRecord() ? 'Back to A4 Slip' : 'Back to Statement' }}</span>
-              </button>
-            } @else {
-              <button
-                type="button"
-                (click)="close()"
-                class="rounded-xl bg-slate-100 hover:bg-slate-200 px-4 py-2 text-xs font-bold text-slate-800 transition-all cursor-pointer inline-flex items-center gap-1.5"
-              >
-                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">close</mat-icon>
-                <span>Close</span>
-              </button>
-            }
+            <button
+              type="button"
+              (click)="close()"
+              class="rounded-xl bg-slate-100 hover:bg-slate-200 px-4 py-2 text-xs font-bold text-slate-800 transition-all cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">close</mat-icon>
+              <span>Close</span>
+            </button>
 
             <div class="flex items-center gap-2">
               @if (activeFormat() === 'whatsapp') {
@@ -1031,7 +677,7 @@ export class SchoolTableStatementModalComponent {
   readonly searchQuery = signal<string>('');
   readonly fromDate = signal<string>('');
   readonly toDate = signal<string>('');
-  readonly activeFormat = signal<StatementFormatMode>('a4');
+  readonly activeFormat = signal<StatementFormatMode>('80mm');
   readonly whatsappPhone = signal<string>('');
   readonly copiedWhatsApp = signal<boolean>(false);
   readonly isPrinting = signal<boolean>(false);
@@ -1049,7 +695,11 @@ export class SchoolTableStatementModalComponent {
         this.searchQuery.set(state.presetSearch || '');
         this.fromDate.set(state.presetFromDate || '');
         this.toDate.set(state.presetToDate || '');
-        this.activeFormat.set(state.initialFormat || 'a4');
+        const normalizedFmt: StatementFormatMode =
+          state.initialFormat === '58mm' || state.initialFormat === 'whatsapp'
+            ? state.initialFormat
+            : '80mm';
+        this.activeFormat.set(normalizedFmt);
         this.copiedWhatsApp.set(false);
         this.isPrinting.set(false);
         this.actionFeedback.set(null);
@@ -1150,14 +800,6 @@ export class SchoolTableStatementModalComponent {
     );
   });
 
-  readonly amountColumnByIndex = computed(() => {
-    const map = new Map<number, { colIndex: number; label: string; total: number }>();
-    for (const c of this.amountSummary().amountColumns) {
-      map.set(c.colIndex, c);
-    }
-    return map;
-  });
-
   readonly safeLogoUrl = computed(() => sanitizeBrandingLogoUrl(this.branding().logoDataUrl));
 
   readonly monogramText = computed(() => {
@@ -1165,43 +807,17 @@ export class SchoolTableStatementModalComponent {
     return mono.slice(0, 4) || 'SPA';
   });
 
-  readonly accentColor = computed(() => {
-    const c = this.branding().headerAccentColor || '';
-    return /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#0f172a';
-  });
-
   readonly stampBadgeText = computed(() => {
     const s = this.branding().stampLabel;
     return s && s !== 'NONE' ? s : 'VERIFIED';
   });
 
-  readonly compactContactLine = computed(() => {
-    const b = this.branding();
-    return [b.address, b.phone ? `Tel: ${b.phone}` : ''].filter(Boolean).join(' · ');
-  });
-
   readonly primaryPrintLabel = computed(() => {
-    const mode = this.activeFormat();
-    if (mode === '80mm') return 'Print 80mm Rasheed';
-    if (mode === '58mm') return 'Print 58mm Roll';
-    if (mode === 'card') return 'Print QR Card';
-    return this.isSingleRecord() ? 'Print A4 Slip' : 'Print Statement';
+    return this.activeFormat() === '58mm' ? 'Print 58mm Roll' : 'Print 80mm Rasheed';
   });
 
   isLongThermalText(value: string): boolean {
     return String(value || '').trim().length > 32;
-  }
-
-  isLongCardText(value: string): boolean {
-    return String(value || '').trim().length > 42;
-  }
-
-  getStatusPillClass(value: string): string {
-    const v = String(value || '').toLowerCase();
-    if (/unpaid|overdue|pending|due|late|fail|absent|rejected|cancelled/.test(v)) {
-      return 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-50 text-amber-800 border border-amber-200';
-    }
-    return 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200';
   }
 
   readonly statementRef = computed(() => {
@@ -1219,19 +835,6 @@ export class SchoolTableStatementModalComponent {
       hour: '2-digit',
       minute: '2-digit'
     });
-  });
-
-  readonly criteriaSubtitle = computed(() => {
-    const data = this.dataset();
-    return buildStatementCriteriaSubtitle(
-      {
-        searchQuery: this.searchQuery(),
-        fromDate: this.fromDate(),
-        toDate: this.toDate()
-      },
-      this.filteredRows().length,
-      data?.rows.length || 0
-    );
   });
 
   readonly qrPayload = computed(() => {
@@ -1420,7 +1023,7 @@ export class SchoolTableStatementModalComponent {
       fromDate: this.fromDate(),
       toDate: this.toDate()
     };
-    const mode = this.activeFormat();
+    const mode: '80mm' | '58mm' = this.activeFormat() === '58mm' ? '58mm' : '80mm';
     const params = {
       tableId: data.tableId,
       canonicalTableId: this.canonicalTableId(),
@@ -1435,24 +1038,10 @@ export class SchoolTableStatementModalComponent {
       qrPayload: signedQrToken,
       generatedBy: data.roleLabel || 'Campus Portal'
     };
-    if (mode === '80mm' || mode === '58mm') {
-      return {
-        html: buildSchoolStatementThermalHtml(params, mode),
-        label: `${mode} Rasheed`,
-        filename: `${data.safeBaseName}_${mode}_rasheed.html`
-      };
-    }
-    if (mode === 'card') {
-      return {
-        html: buildSchoolStatementCardHtml(params),
-        label: 'QR Verification Card',
-        filename: `${data.safeBaseName}_qr_card.html`
-      };
-    }
     return {
-      html: buildSchoolStatementA4Html(params),
-      label: this.isSingleRecord() ? 'Record Card' : 'Statement',
-      filename: `${data.safeBaseName}_a4.html`
+      html: buildSchoolStatementThermalHtml(params, mode),
+      label: mode === '58mm' ? '58mm Roll' : '80mm Rasheed',
+      filename: `${data.safeBaseName}_${mode}_rasheed.html`
     };
   }
 
@@ -1507,7 +1096,7 @@ export class SchoolTableStatementModalComponent {
       if (ok) {
         this.showFeedback(`Print dialog opened for ${built.label}.`, 'success', true);
       } else {
-        this.showFeedback(`Browser print preview blocked — tap Save Print File or PDF.`, 'warn', true);
+        this.showFeedback('Browser print preview blocked — tap Save Print File.', 'warn', true);
       }
     } finally {
       this.isPrinting.set(false);
@@ -1525,109 +1114,8 @@ export class SchoolTableStatementModalComponent {
     if (ok) {
       this.showFeedback(`Saved printable file (${this.lastBuiltFilename}).`, 'success');
     } else {
-      this.showFeedback('Unable to save printable file. Please use PDF.', 'warn');
+      this.showFeedback('Unable to save printable file.', 'warn');
     }
-  }
-
-  downloadFilteredTablePdf(): void {
-    const data = this.dataset();
-    if (!data) return;
-    const rows = this.filteredRows();
-    if (rows.length === 0) {
-      this.showFeedback('No records matched your filter for Table PDF.', 'warn');
-      return;
-    }
-    try {
-      const branding = this.schemaService.getPdfBranding(data.tableId);
-      const subtitle = `${data.roleLabel} | ${this.criteriaSubtitle()}`;
-      downloadStudentsTablePdf({
-        title: `${this.effectiveTitle()} (Statement Register)`,
-        subtitle,
-        headers: data.headers,
-        rows,
-        filename: `${data.safeBaseName}_statement_table.pdf`,
-        footerLabel: `${branding.schoolName || 'SoftCode School ERP'} | ${this.statementRef()} | Statement PDF`,
-        emptyMessage: 'No records matched the selected search or date range filter.',
-        branding
-      });
-      this.showFeedback(`Table PDF downloaded (${rows.length} record${rows.length === 1 ? '' : 's'}).`, 'success');
-    } catch {
-      this.showFeedback('Could not generate Table PDF. Please try again.', 'warn');
-    }
-  }
-
-  downloadFilteredCardsPdf(): void {
-    const data = this.dataset();
-    if (!data) return;
-    const rows = this.filteredRows();
-    if (rows.length === 0) {
-      this.showFeedback('No records matched your filter for PDF.', 'warn');
-      return;
-    }
-    try {
-      const branding = this.schemaService.getPdfBranding(data.tableId);
-      const titleText = this.effectiveTitle();
-      const cards: PdfGenericCardEntry[] = rows.map((row, idx) => {
-        const fields = data.headers.map((h, hIdx) => ({
-          label: h || `Field ${hIdx + 1}`,
-          value: row[hIdx] || '-'
-        }));
-        const nonEmpty = row.filter((v) => v && v !== '-' && v !== '—');
-        const statusField = fields.find((f) => /status|grade|result|fee|state/i.test(f.label));
-        return {
-          title: nonEmpty[0] || `Record #${idx + 1}`,
-          subtitle: `${data.roleLabel} | ${titleText} | Entry #${idx + 1}`,
-          badgeText: statusField?.value && statusField.value !== '-' ? statusField.value : `#${idx + 1}`,
-          fields
-        };
-      });
-      downloadTableCardsPdf({
-        title: this.isSingleRecord() ? `${titleText} (Record Slip)` : `${titleText} (Statement Cards)`,
-        subtitle: `${data.roleLabel} | ${this.criteriaSubtitle()}`,
-        cards,
-        filename: this.isSingleRecord() ? `${data.safeBaseName}_card.pdf` : `${data.safeBaseName}_statement_cards.pdf`,
-        footerLabel: `${branding.schoolName || 'SoftCode School ERP'} | ${this.statementRef()} | PDF`,
-        emptyMessage: 'No records matched the selected search or date range filter.',
-        branding
-      });
-      this.showFeedback(
-        this.isSingleRecord()
-          ? 'PDF downloaded.'
-          : `Cards PDF downloaded (${cards.length} card${cards.length === 1 ? '' : 's'}).`,
-        'success'
-      );
-    } catch {
-      this.showFeedback('Could not generate PDF. Please try again.', 'warn');
-    }
-  }
-
-  downloadFilteredCsv(): void {
-    const data = this.dataset();
-    if (!data || typeof document === 'undefined') return;
-    const rows = this.filteredRows();
-    if (rows.length === 0) {
-      this.showFeedback('No records matched your filter for CSV export.', 'warn');
-      return;
-    }
-    const csvLines: string[][] = [data.headers, ...rows];
-    const csv = csvLines
-      .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${data.safeBaseName}_statement.csv`;
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      try {
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      } catch {}
-    }, 1000);
-    this.showFeedback(`CSV exported (${rows.length} row${rows.length === 1 ? '' : 's'}).`, 'success');
   }
 
   sendWhatsApp(): void {
@@ -1647,25 +1135,6 @@ export class SchoolTableStatementModalComponent {
       }, 400);
     }
     this.showFeedback('Message copied & WhatsApp opened.', 'success');
-  }
-
-  copyRecordSummary(): void {
-    const lines = [
-      `${this.branding().schoolName} — ${this.effectiveTitle()} (${this.statementRef()})`,
-      ...this.singleRecordFields().map((f) => `${f.label}: ${f.value}`)
-    ];
-    const txt = lines.join('\n');
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(txt).then(() => {
-        this.showFeedback('Record details copied to clipboard.', 'success');
-      }).catch(() => {
-        this.fallbackCopy(txt, true);
-        this.showFeedback('Record details copied to clipboard.', 'success');
-      });
-      return;
-    }
-    this.fallbackCopy(txt, true);
-    this.showFeedback('Record details copied to clipboard.', 'success');
   }
 
   copyWhatsAppText(silentFeedback = false): void {

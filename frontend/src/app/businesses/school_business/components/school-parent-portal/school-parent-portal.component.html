@@ -796,9 +796,9 @@
               <h3 class="text-lg font-black text-slate-900">Child Academic Terminal Report Card</h3>
               <p class="text-xs text-slate-500">Student: <strong>{{ vm.selectedParentChild?.name || 'Zayan Ahmed Khan' }}</strong> • {{ vm.selectedParentChild?.grade || 'Class 10-A' }} • Session 2026-27</p>
             </div>
-            <button (click)="vm.printStudentResultSlip()" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs cursor-pointer shadow-xs flex items-center gap-1.5">
-              <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
-              <span>Download Terminal Result</span>
+            <button type="button" (click)="vm.printStudentResultSlip()" class="px-4 py-2 rounded-xl bg-[#0f2e63] hover:bg-[#163f85] text-white font-extrabold text-xs cursor-pointer shadow-xs flex items-center gap-1.5 transition-all active:scale-95">
+              <lucide-icon [name]="'award'" class="w-4 h-4 text-amber-300"></lucide-icon>
+              <span>View Official Result Card</span>
             </button>
           </div>
 

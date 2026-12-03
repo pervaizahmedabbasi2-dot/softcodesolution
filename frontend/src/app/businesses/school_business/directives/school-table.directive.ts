@@ -840,7 +840,7 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
     return td;
   }
 
-  private createToolbarIcon(kind: 'csv' | 'table' | 'cards' | 'statement' | 'qr' | 'columns', sizeClass = 'w-3.5 h-3.5'): SVGSVGElement {
+  private createToolbarIcon(kind: 'csv' | 'table' | 'cards' | 'statement' | 'columns', sizeClass = 'w-3.5 h-3.5'): SVGSVGElement {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
@@ -858,11 +858,9 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
           ? ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', 'M14 2v6h6', 'M16 13H8', 'M16 17H8', 'M10 9H8']
           : kind === 'statement'
             ? ['M6 9V2h12v7', 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2', 'M6 14h12v8H6z']
-            : kind === 'qr'
-              ? ['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M3 14h7v7H3z', 'M14 14h3v3h-3z', 'M19 14h2v2h-2z', 'M14 19h2v2h-2z', 'M18 18h3v3h-3z']
-              : kind === 'columns'
-                ? ['M9 3v18', 'M15 3v18', 'M3 9h18', 'M3 15h18', 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z']
-                : ['M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z', 'M4 12h16', 'M12 4v16'];
+            : kind === 'columns'
+              ? ['M9 3v18', 'M15 3v18', 'M3 9h18', 'M3 15h18', 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z']
+              : ['M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z', 'M4 12h16', 'M12 4v16'];
 
     for (const d of paths) {
       const p = document.createElementNS(ns, 'path');
@@ -999,15 +997,15 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
       .map((b) => ((b.getAttribute('title') || '') + ' ' + (b.getAttribute('aria-label') || '')).toLowerCase())
       .join(' ');
 
-    const hasNativeQr = /\bid\s*card\b/.test(existingText) || /\b(id\s*card|qr)\b/.test(existingTitles);
     const hasNativePrintSlip =
-      /\bstatement\b/.test(existingText) ||
-      /statement\s*&\s*print|record\s*slip\s*\(a4/.test(existingTitles);
+      /\bstatement\b|\bprint\s*3-copy\b|\bview\s*\/\s*print\b|\bprint\s*\/\s*view\s*challan\b|\b80mm\s*slip\b|\bborrow\s*slip\b|\bthermal\b/.test(
+        existingText
+      ) ||
+      /statement\s*&\s*print|record\s*slip\s*\(a4|print\s*record\s*slip|print\s*3-copy|thermal\s*receipt/.test(
+        existingTitles
+      );
 
-    const needsQr = !hasNativeQr;
-    const needsPrintSlip = !hasNativePrintSlip;
-
-    if (!needsQr && !needsPrintSlip) return;
+    if (hasNativePrintSlip) return;
 
     const quickBar = document.createElement('div');
     quickBar.setAttribute('data-scs-row-quick-actions', '1');
@@ -1015,48 +1013,24 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
     quickBar.setAttribute('data-scs-ignore-detail', '1');
     quickBar.className = 'inline-flex items-center justify-end gap-1 align-middle whitespace-nowrap';
 
-    if (needsQr) {
-      const qrBtn = document.createElement('button');
-      qrBtn.type = 'button';
-      qrBtn.title = 'View QR Verification & Digital Record Card';
-      qrBtn.className =
-        'p-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 cursor-pointer inline-flex items-center justify-center transition-colors';
-      qrBtn.appendChild(this.createToolbarIcon('qr', 'w-3.5 h-3.5'));
-      qrBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.openRowFullDetailsPopup(
-          tableId,
-          effectiveTableTitle,
-          headerRow,
-          sourceTr,
-          rowLabel,
-          actionsColIndex,
-          'card'
-        );
-      });
-      quickBar.appendChild(qrBtn);
-    }
-
-    if (needsPrintSlip) {
-      const printBtn = document.createElement('button');
-      printBtn.type = 'button';
-      printBtn.title = 'Print Record Slip (A4 / 80mm & 58mm Rasheed / PDF / WhatsApp)';
-      printBtn.className =
-        'p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer inline-flex items-center justify-center transition-colors';
-      printBtn.appendChild(this.createToolbarIcon('statement', 'w-3.5 h-3.5'));
-      printBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.openRowFullDetailsPopup(
-          tableId,
-          effectiveTableTitle,
-          headerRow,
-          sourceTr,
-          rowLabel,
-          actionsColIndex
-        );
-      });
-      quickBar.appendChild(printBtn);
-    }
+    const printBtn = document.createElement('button');
+    printBtn.type = 'button';
+    printBtn.title = 'Print Record Slip (80mm Rasheed / 58mm Roll / WhatsApp)';
+    printBtn.className =
+      'p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 cursor-pointer inline-flex items-center justify-center transition-colors';
+    printBtn.appendChild(this.createToolbarIcon('statement', 'w-3.5 h-3.5'));
+    printBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.openRowFullDetailsPopup(
+        tableId,
+        effectiveTableTitle,
+        headerRow,
+        sourceTr,
+        rowLabel,
+        actionsColIndex
+      );
+    });
+    quickBar.appendChild(printBtn);
 
     const innerFlex = !isAutoCell
       ? (Array.from(targetActTd.children).find(
@@ -1153,7 +1127,7 @@ export class SchoolTableDirective implements AfterViewInit, OnDestroy {
       statementBtn.type = 'button';
       statementBtn.className =
         'px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-[11px] inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer whitespace-nowrap';
-      statementBtn.title = 'Search, filter by date range, view & print (A4 / 80mm / 58mm Rasheed / PDF / WhatsApp)';
+      statementBtn.title = 'Search, filter by date range, view & print (80mm Rasheed / 58mm Roll / WhatsApp)';
       statementBtn.appendChild(this.createToolbarIcon('statement'));
       const stmtTxt = document.createElement('span');
       stmtTxt.textContent = 'Statement & Print';

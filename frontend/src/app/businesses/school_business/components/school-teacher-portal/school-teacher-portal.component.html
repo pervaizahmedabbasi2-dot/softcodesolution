@@ -1405,6 +1405,7 @@
                     </div>
                   </th>
                   <th class="px-4 py-3.5">Faculty Remarks</th>
+                  <th class="px-4 py-3.5 text-right whitespace-nowrap">Result Card</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 font-medium">
@@ -1453,12 +1454,21 @@
                         placeholder="Add teacher remark..."
                         class="w-full px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-medium text-slate-700 focus:outline-emerald-600">
                     </td>
+                    <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        (click)="vm.openStudentDMCForGradebookRow(student)"
+                        class="px-2.5 py-1.5 rounded-lg bg-[#0f2e63] hover:bg-[#163f85] text-white font-black text-[10px] cursor-pointer inline-flex items-center gap-1 shadow-2xs active:scale-95 transition-all">
+                        <lucide-icon [name]="'award'" class="w-3 h-3 text-amber-300"></lucide-icon>
+                        <span>Result Card</span>
+                      </button>
+                    </td>
                   </tr>
                 }
 
                 @if (vm.getFilteredGradebook().length === 0) {
                   <tr>
-                    <td colspan="8" class="px-4 py-10 text-center text-slate-400">
+                    <td colspan="9" class="px-4 py-10 text-center text-slate-400">
                       <p class="text-xs font-bold text-slate-600">No student records found matching "{{ vm.gradebookSearch }}"</p>
                       <p class="text-[11px] text-slate-400 mt-1">Try searching by a different name, roll # or clear the search query.</p>
                     </td>

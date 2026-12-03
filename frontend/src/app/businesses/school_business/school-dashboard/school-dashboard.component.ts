@@ -2478,6 +2478,21 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   printStudentResultSlip(): void {
+    if (this.currentPortalRole === 'parent') {
+      const child = this.selectedParentChild;
+      if (child) {
+        this.openStudentDMCForStudent(child);
+        return;
+      }
+    }
+    const student =
+      (this.activeStudents || []).find((s) => s.id === this.activeStudentId) ||
+      this.currentStudentProfile ||
+      (this.activeStudents && this.activeStudents[0]);
+    if (student) {
+      this.openStudentDMCForStudent(student);
+      return;
+    }
     if (typeof window !== 'undefined') window.print();
   }
 
@@ -3186,6 +3201,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       case 'invoices': return 'file-text';
       case 'expenses': return 'receipt';
       case 'exams': return 'trophy';
+      case 'result_cards': return 'award';
       case 'timetable': return 'calendar';
       case 'reports': return 'file-text';
       case 'transport': return 'bus';
@@ -3222,6 +3238,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       case 'payment_gateway': return 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600';
       case 'reports': return 'bg-gradient-to-tr from-pink-500 via-pink-600 to-rose-500';
       case 'exams': return 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600';
+      case 'result_cards': return 'bg-gradient-to-tr from-[#0f2e63] via-blue-700 to-indigo-700';
       case 'timetable': return 'bg-gradient-to-tr from-cyan-500 via-blue-600 to-indigo-600';
       case 'lesson_plans': return 'bg-gradient-to-tr from-indigo-600 via-purple-600 to-blue-600';
       case 'library': return 'bg-gradient-to-tr from-purple-500 via-purple-600 to-indigo-600';
@@ -3252,6 +3269,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       case 'exams':
       case 'alumni':
       case 'assets': return 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 border-amber-500/30';
+      case 'result_cards': return 'bg-gradient-to-r from-[#0f2e63] via-blue-800 to-indigo-800 border-blue-700/40';
       case 'reports': return 'bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600 border-pink-500/30';
       case 'attendance':
       case 'library':
@@ -5377,6 +5395,7 @@ INSTRUCTIONS:
     { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard, badge: 'LIVE' },
     { id: 'live_classes', label: 'Live Classes & Meetings', shortLabel: 'Live Classes & Meetings', icon: Activity, badge: 'LIVE' },
     { id: 'students', label: 'Students & Parents', shortLabel: 'Students & Parents', icon: Users, count: 'Live' },
+    { id: 'result_cards', label: 'Result Cards (DMC)', shortLabel: 'Result Cards (DMC)', icon: Award, badge: 'DMC' },
     { id: 'teachers', label: 'Faculty & Staff', shortLabel: 'Faculty & Staff', icon: GraduationCap, count: 'Live' },
     { id: 'admissions', label: 'Admissions & Inquiries', shortLabel: 'Admissions & Inquiries', icon: BookOpen, badge: 'New' },
     { id: 'stage_wise', label: 'Stage-Wise Operations', shortLabel: 'Stage-Wise Operations', icon: Layers, badge: 'Nur-10' },
@@ -16434,7 +16453,11 @@ INSTRUCTIONS:
       this.setPrincipalTab(principalOnlyTabs[tab]);
       return;
     }
-    const nextTab = tab as SchoolDashboardTab;
+    let nextTab = tab as SchoolDashboardTab;
+    if ((tab as string) === 'result_cards') {
+      this.examsSubTab = 'class_results';
+      nextTab = 'exams';
+    }
     const storedRole = typeof localStorage !== 'undefined' ? localStorage.getItem('activeSchoolRole') : null;
     if (this.currentPortalRole !== 'owner' && storedRole && storedRole !== 'owner' && nextTab === 'attendance') {
       if (this.currentPortalRole === 'parent') {
@@ -16809,7 +16832,7 @@ INSTRUCTIONS:
       recordLabel: `${student.name} (#${student.rollNo})`,
       headers,
       values,
-      initialFormat: 'a4'
+      initialFormat: '80mm'
     });
   }
 
@@ -16857,7 +16880,7 @@ INSTRUCTIONS:
         recordLabel: `${raw.name || 'Teacher'} (${raw.empCode || raw.id || ''})`,
         headers,
         values,
-        initialFormat: 'a4'
+        initialFormat: '80mm'
       });
       return;
     }
@@ -16886,7 +16909,7 @@ INSTRUCTIONS:
       recordLabel: `${raw.name || 'Staff'} (${raw.empCode || raw.id || ''})`,
       headers,
       values,
-      initialFormat: 'a4'
+      initialFormat: '80mm'
     });
   }
 
@@ -16936,7 +16959,7 @@ INSTRUCTIONS:
       recordLabel: `${adm.applicant} (#${adm.id})`,
       headers,
       values,
-      initialFormat: 'a4'
+      initialFormat: '80mm'
     });
   }
 
@@ -27219,10 +27242,126 @@ INSTRUCTIONS:
   selectedDMCResult: any = null;
   dmcAcademicYear: string = '2025 - 2026';
   dmcExamTitle: string = 'Annual Terminal Examinations 2026';
+  dmcControllerTitle: string = 'Controller of Examinations';
+  isDmcPrinting: boolean = false;
+  dmcActionFeedback: {
+    message: string;
+    tone: 'success' | 'warn' | 'info';
+    offerHtmlDownload?: boolean;
+  } | null = null;
+  private dmcFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastBuiltDmcHtml: string = '';
+  private lastBuiltDmcFilename: string = 'official_result_card.html';
+
+  clearDmcActionFeedback(): void {
+    this.dmcActionFeedback = null;
+    if (this.dmcFeedbackTimer !== null) {
+      clearTimeout(this.dmcFeedbackTimer);
+      this.dmcFeedbackTimer = null;
+    }
+    this.cdr.detectChanges();
+  }
+
+  private showDmcFeedback(
+    message: string,
+    tone: 'success' | 'warn' | 'info',
+    offerHtmlDownload = false
+  ): void {
+    this.dmcActionFeedback = { message, tone, offerHtmlDownload };
+    if (this.dmcFeedbackTimer !== null) {
+      clearTimeout(this.dmcFeedbackTimer);
+    }
+    this.dmcFeedbackTimer = setTimeout(() => {
+      this.dmcActionFeedback = null;
+      this.dmcFeedbackTimer = null;
+      this.cdr.detectChanges();
+    }, offerHtmlDownload ? 10500 : 4800);
+    this.cdr.detectChanges();
+  }
+
+  formatOrdinalRank(rank?: number | string | null): string {
+    const n = Number(rank);
+    if (!Number.isFinite(n) || n <= 0) return '1st';
+    const rem100 = n % 100;
+    if (rem100 >= 11 && rem100 <= 13) return `${n}th`;
+    switch (n % 10) {
+      case 1: return `${n}st`;
+      case 2: return `${n}nd`;
+      case 3: return `${n}rd`;
+      default: return `${n}th`;
+    }
+  }
+
+  buildDmcResultFromStudent(stu: StudentRecord): {
+    rank: number;
+    student: StudentRecord;
+    totalMarks: number;
+    obtainedMarks: number;
+    percentage: number;
+    grade: string;
+    status: 'Pass' | 'Fail';
+  } {
+    const existing = this.filteredClassResults.find(
+      (r) => r.student.id === stu.id || (stu.rollNo && r.student.rollNo === stu.rollNo)
+    );
+    if (existing) return existing;
+
+    const marks = this.getStudentMarkData(stu.id);
+    const total = Math.max(100, Number(marks.total || 100) * 5.5);
+    const pct = Math.min(99, Math.max(40, Math.round((marks.obtained / Math.max(1, marks.total)) * 100)));
+    const obtained = Math.round((pct / 100) * total);
+    const rollNum = parseInt(String(stu.rollNo || '1'), 10) || 1;
+    const rank = Math.max(1, Math.min(10, (rollNum % 5) + 1));
+    return {
+      rank,
+      student: stu,
+      totalMarks: Math.round(total),
+      obtainedMarks: obtained,
+      percentage: pct,
+      grade: this.calculateGrade(pct),
+      status: pct >= 40 ? 'Pass' : 'Fail'
+    };
+  }
+
+  openStudentDMCForStudent(student?: StudentRecord | null): void {
+    const stu = student || this.activeStudentPersona;
+    if (!stu) return;
+    this.openStudentDMC(this.buildDmcResultFromStudent(stu));
+  }
+
+  openStudentDMCForGradebookRow(row: any): void {
+    if (!row) return;
+    const matched = (this.activeStudents || []).find(
+      (s) => s.id === row.studentId || s.rollNo === row.rollNo || s.name === row.name
+    );
+    if (matched) {
+      const base = this.buildDmcResultFromStudent(matched);
+      if (row.rank) base.rank = Number(row.rank) || base.rank;
+      if (row.obtainedMarks && row.maxMarks) {
+        const pct = Math.min(99, Math.max(35, Math.round((Number(row.obtainedMarks) / Math.max(1, Number(row.maxMarks))) * 100)));
+        base.percentage = pct;
+        base.grade = row.grade || this.calculateGrade(pct);
+        base.status = pct >= 40 ? 'Pass' : 'Fail';
+      }
+      this.openStudentDMC(base);
+      return;
+    }
+    this.openStudentDMCForStudent({
+      ...this.activeStudentPersona,
+      id: row.studentId || row.rollNo || 'ST-1001',
+      rollNo: row.rollNo || '1001',
+      name: row.name || 'Student',
+      image: row.image || this.activeStudentPersona.image
+    });
+  }
 
   openStudentDMC(res: any): void {
-    if (!this.assertRoleAllowed(['owner', 'principal'], 'Generating official Detailed Marks Certificates')) return;
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher', 'student', 'parent'], 'Viewing official Result Card (DMC)')) return;
     this.selectedDMCResult = res;
+    this.dmcActionFeedback = null;
+    this.lastBuiltDmcHtml = '';
+    const roll = res?.student?.rollNo || res?.student?.id || '1001';
+    this.lastBuiltDmcFilename = `Result_Card_DMC-${roll}.html`;
     this.isDMCModalOpen = true;
     this.cdr.detectChanges();
   }
@@ -27230,63 +27369,208 @@ INSTRUCTIONS:
   closeStudentDMC(): void {
     this.isDMCModalOpen = false;
     this.selectedDMCResult = null;
+    this.dmcActionFeedback = null;
+    if (this.dmcFeedbackTimer !== null) {
+      clearTimeout(this.dmcFeedbackTimer);
+      this.dmcFeedbackTimer = null;
+    }
     this.cdr.detectChanges();
   }
 
-  async printStudentDMC(): Promise<void> {
+  getDmcSummaryMetrics(res: any): {
+    totalMax: number;
+    totalObtained: number;
+    percentageLabel: string;
+    overallGrade: string;
+    resultWord: 'Pass' | 'Fail';
+    positionLabel: string;
+    noteText: string;
+  } {
+    const breakdown = this.getStudentDMCSubjectBreakdown(res);
+    const totalMax = breakdown.reduce((a, b) => a + b.maxTotal, 0) || Number(res?.totalMarks || 550);
+    const totalObtained = breakdown.reduce((a, b) => a + b.obtainedTotal, 0) || Number(res?.obtainedMarks || 450);
+    const pctNum = totalMax > 0 ? (totalObtained / totalMax) * 100 : Number(res?.percentage || 0);
+    const percentageLabel = (Math.round(pctNum * 100) / 100).toFixed(2).replace(/\.00$/, '');
+    const overallGrade = this.calculateGrade(pctNum);
+    const resultWord: 'Pass' | 'Fail' = pctNum >= 40 ? 'Pass' : 'Fail';
+    const positionLabel = this.formatOrdinalRank(res?.rank);
+    const examTitle = this.printBranding.dmcExamTitle || this.dmcExamTitle || 'Annual Examination 2026';
+    const classLabel = `${res?.student?.grade || 'Class'}${res?.student?.section ? ` (${res.student.section})` : ''}`;
+    const noteText =
+      resultWord === 'Pass'
+        ? `Congratulations! You have secured ${positionLabel} Position in ${classLabel} (${examTitle}).`
+        : `Candidate needs academic improvement in ${classLabel} (${examTitle}). Please contact the Class In-Charge.`;
+    return { totalMax, totalObtained, percentageLabel, overallGrade, resultWord, positionLabel, noteText };
+  }
+
+  private buildCurrentDmcPrintPayload(signed?: { qrToken?: string; printId?: string }): {
+    html: string;
+    filename: string;
+    dmcNo: string;
+    studentName: string;
+  } | null {
     const res = this.selectedDMCResult;
-    if (!res || !res.student) return;
+    if (!res || !res.student) return null;
     const stu = res.student;
     const dmcNo = `DMC-2026-${stu.rollNo || stu.id}`;
+    const metrics = this.getDmcSummaryMetrics(res);
     const subjects = this.getStudentDMCSubjectBreakdown(res).map((s) => ({
       subject: s.name,
       maxMarks: s.maxTotal,
       obtainedMarks: s.obtainedTotal,
+      theoryMarks: s.obtainedTheory,
+      practicalMarks: s.obtainedPractical,
+      maxTheory: s.maxTheory,
+      maxPractical: s.maxPractical,
       grade: s.grade,
       remarks: s.remarks
     }));
-    const signed = await this.registerSignedPrintForDoc({
-      docType: 'result_dmc',
-      docLabel: `Official Result DMC (${dmcNo})`,
-      tableId: 'academics_gradebook_results',
-      tableTitle: 'Academics & Class Result Sheet',
-      portalTab: 'exams',
-      rowKey: stu.rollNo || stu.id,
-      rowLabel: stu.name,
-      subjectName: stu.name,
-      rollOrCode: dmcNo,
-      statusSnapshot: 'EVALUATED'
-    });
     const html = buildResultDmcHtml(
       {
         dmcNo,
-        examTitle: this.printBranding.dmcExamTitle || this.dmcExamTitle || 'Annual Terminal Examinations 2026',
+        examTitle: this.printBranding.dmcExamTitle || this.dmcExamTitle || 'Annual Examination 2026',
         session: this.printBranding.dmcSessionLabel || this.dmcAcademicYear || '2025 - 2026',
         studentName: stu.name,
         guardianName: stu.guardian || 'Guardian',
         rollNo: stu.rollNo || '1001',
         grade: `${stu.grade || 'Class'}${stu.section ? ` (${stu.section})` : ''}`,
+        photoDataUrl: stu.image,
+        initials: this.getStaffInitials(stu.name),
+        branchName: stu.branchName || this.activeScopeSummaryLabel || 'Main Campus',
         subjects,
-        classRank: res.rank ? `#${res.rank}` : 'Evaluated',
+        classRank: metrics.positionLabel,
+        positionLabel: metrics.positionLabel,
+        congratulationNote: metrics.noteText,
+        controllerTitle: this.dmcControllerTitle || this.printBranding.signatoryTitle || 'Controller of Examinations',
         attendancePercent: stu.attendance || '96%',
-        qrPayload: signed.qrToken,
-        printId: signed.printId,
+        qrPayload: signed?.qrToken || `DMC:${dmcNo}|ROLL:${stu.rollNo}|PCT:${metrics.percentageLabel}%`,
+        printId: signed?.printId,
         generatedBy: this.activeQrActorName
       },
       this.printBranding
     );
-    const ok = await printHtmlInHiddenFrame(html);
-    this.showToast(
-      ok ? `Prepared branded Official DMC for ${stu.name} (Roll #${stu.rollNo}).` : 'Print dialog unavailable in this view.',
-      ok ? 'success' : 'warning'
+    return {
+      html,
+      filename: `${dmcNo}_Official_Result_Card.html`,
+      dmcNo,
+      studentName: stu.name
+    };
+  }
+
+  downloadStudentDMCHtmlFallback(): void {
+    if (!this.lastBuiltDmcHtml) {
+      const built = this.buildCurrentDmcPrintPayload();
+      if (!built) return;
+      this.lastBuiltDmcHtml = built.html;
+      this.lastBuiltDmcFilename = built.filename;
+    }
+    const ok = downloadPrintableHtmlFile(this.lastBuiltDmcHtml, this.lastBuiltDmcFilename);
+    this.showDmcFeedback(
+      ok
+        ? `Saved printable Result Card (${this.lastBuiltDmcFilename}). Open in any browser to print or share.`
+        : 'Unable to save printable file. Please tap Download PDF.',
+      ok ? 'success' : 'warn'
     );
+  }
+
+  downloadStudentDMCPdf(): void {
+    const res = this.selectedDMCResult;
+    if (!res || !res.student) return;
+    const stu = res.student;
+    const dmcNo = `DMC-2026-${stu.rollNo || stu.id}`;
+    try {
+      const branding = this.tableSchemaService.getPdfBranding('academics_gradebook_results');
+      const metrics = this.getDmcSummaryMetrics(res);
+      const breakdown = this.getStudentDMCSubjectBreakdown(res);
+      const subjectFields = breakdown.map((s) => ({
+        label: s.name,
+        value: s.maxPractical > 0
+          ? `Theory ${s.obtainedTheory} + Prac ${s.obtainedPractical} = ${s.obtainedTotal}/${s.maxTotal} (${s.grade})`
+          : `Theory ${s.obtainedTheory}/${s.maxTotal} (${s.grade}) · ${s.remarks}`
+      }));
+      downloadTableCardsPdf({
+        title: `Official Result Card — ${this.printBranding.dmcExamTitle || this.dmcExamTitle || 'Annual Examination 2026'}`,
+        subtitle: `${stu.name} · Roll #${stu.rollNo || '1001'} · ${stu.grade || 'Class'}${stu.section ? ` (${stu.section})` : ''}`,
+        cards: [{
+          title: `${stu.name} — Result: ${metrics.resultWord} · Position: ${metrics.positionLabel}`,
+          subtitle: `Father's Name: ${stu.guardian || 'Guardian'} · Session: ${this.printBranding.dmcSessionLabel || this.dmcAcademicYear}`,
+          badgeText: `${metrics.percentageLabel}% (${metrics.overallGrade})`,
+          fields: [
+            { label: 'DMC Reference #', value: dmcNo },
+            { label: 'Grand Total', value: `${metrics.totalObtained} / ${metrics.totalMax}` },
+            { label: 'Overall Percentage', value: `${metrics.percentageLabel}%` },
+            { label: 'Result & Position', value: `${metrics.resultWord} · Position ${metrics.positionLabel}` },
+            ...subjectFields,
+            { label: 'Official Note', value: metrics.noteText },
+            { label: 'Signed By', value: this.dmcControllerTitle || 'Controller of Examinations' }
+          ]
+        }],
+        filename: `${dmcNo}_Official_Result_Card.pdf`,
+        footerLabel: `${branding.schoolName || this.schoolName || 'SoftCode School ERP'} | ${dmcNo} | Official Result Card PDF`,
+        emptyMessage: 'No result details available.',
+        branding
+      });
+      this.showDmcFeedback(`Official Result Card PDF downloaded (${dmcNo}).`, 'success');
+    } catch {
+      this.showDmcFeedback('Could not generate Result Card PDF. Please tap Save Print File.', 'warn', true);
+    }
+  }
+
+  async printStudentDMC(): Promise<void> {
+    if (this.isDmcPrinting) return;
+    const res = this.selectedDMCResult;
+    if (!res || !res.student) return;
+    this.isDmcPrinting = true;
+    this.cdr.detectChanges();
+    try {
+      const stu = res.student;
+      const dmcNo = `DMC-2026-${stu.rollNo || stu.id}`;
+      const signed = await this.registerSignedPrintForDoc({
+        docType: 'result_dmc',
+        docLabel: `Official Result Card (${dmcNo})`,
+        tableId: 'academics_gradebook_results',
+        tableTitle: 'Academics & Class Result Sheet',
+        portalTab: 'exams',
+        rowKey: stu.rollNo || stu.id,
+        rowLabel: stu.name,
+        subjectName: stu.name,
+        rollOrCode: dmcNo,
+        statusSnapshot: 'EVALUATED'
+      });
+      const built = this.buildCurrentDmcPrintPayload(signed);
+      if (!built) return;
+      this.lastBuiltDmcHtml = built.html;
+      this.lastBuiltDmcFilename = built.filename;
+      const restricted = this.isEmbeddedPrintRestricted();
+      const ok = await printHtmlInHiddenFrame(built.html);
+      if (!ok || restricted) {
+        downloadPrintableHtmlFile(built.html, built.filename);
+        this.showDmcFeedback(
+          `Mobile print preview blocked — saved printable Result Card (${built.filename}) or tap PDF.`,
+          'info',
+          true
+        );
+        this.showToast(`Saved Official Result Card file (${built.filename}).`, 'success');
+      } else {
+        this.showDmcFeedback(
+          `Print dialog opened for Result Card (${dmcNo}). Tap Download PDF or Save File anytime.`,
+          'success',
+          true
+        );
+        this.showToast(`Prepared Official Result Card for ${stu.name} (Roll #${stu.rollNo}).`, 'success');
+      }
+    } finally {
+      this.isDmcPrinting = false;
+      this.cdr.detectChanges();
+    }
   }
 
   shareDMCWhatsApp(res: any): void {
     if (!res || !res.student) return;
+    const metrics = this.getDmcSummaryMetrics(res);
     const phone = (res.student.guardianPhone || '').replace(/[^0-9]/g, '');
     const text = encodeURIComponent(
-      `Assalam-o-Alaikum Respected Guardian of ${res.student.name} (Roll #${res.student.rollNo}),\n\nOfficial Terminal Report Card (DMC) for ${this.dmcExamTitle} has been verified.\n\n📊 Total Marks: ${res.obtainedMarks} / ${res.totalMarks}\n🎯 Overall Percentage: ${res.percentage}%\n🏆 Class Merit Rank: #${res.rank} (${res.rank <= 3 ? 'Position Holder 🥇' : 'Passed & Promoted'})\n🎖️ Letter Grade: ${res.grade}\n\nPrincipal & Directorate of Examinations,\n${this.schoolName || 'The Premier Grammar School & College'}.`
+      `Assalam-o-Alaikum Respected Guardian of ${res.student.name} (Roll #${res.student.rollNo}),\n\nOfficial Result Card (DMC) for ${this.printBranding.dmcExamTitle || this.dmcExamTitle} has been issued.\n\n📊 Grand Total: ${metrics.totalObtained} / ${metrics.totalMax}\n🎯 Percentage: ${metrics.percentageLabel}% (Grade ${metrics.overallGrade})\n🏆 Result: ${metrics.resultWord} · Position: ${metrics.positionLabel}\n\n${this.dmcControllerTitle || 'Controller of Examinations'},\n${this.schoolName || 'The Premier Grammar School & College'}.`
     );
     const url = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
     if (typeof window !== 'undefined') {
@@ -27312,25 +27596,24 @@ INSTRUCTIONS:
     const basePct = res.percentage || 78;
 
     const subjects = [
-      { code: 'ENG-101', name: 'English Language & Literature', maxTheory: 75, maxPractical: 0, maxTotal: 75 },
-      { code: 'URD-102', name: 'Urdu Qawaid-o-Insha', maxTheory: 75, maxPractical: 0, maxTotal: 75 },
-      { code: 'MTH-103', name: 'Mathematics (Algebra & Geometry)', maxTheory: 75, maxPractical: 0, maxTotal: 75 },
-      { code: 'PHY-104', name: 'Physics (Theory & Practical)', maxTheory: 60, maxPractical: 15, maxTotal: 75 },
-      { code: 'CHM-105', name: 'Chemistry (Theory & Practical)', maxTheory: 60, maxPractical: 15, maxTotal: 75 },
-      { code: 'BIO-106', name: 'Biology / Computer Studies', maxTheory: 60, maxPractical: 15, maxTotal: 75 },
-      { code: 'ISL-107', name: 'Islamic Studies & Ethics', maxTheory: 50, maxPractical: 0, maxTotal: 50 },
-      { code: 'PST-108', name: 'Pakistan Studies & Civics', maxTheory: 50, maxPractical: 0, maxTotal: 50 }
+      { code: 'PHY-101', name: 'Physics', maxTheory: 85, maxPractical: 15, maxTotal: 100 },
+      { code: 'CHM-102', name: 'Chemistry', maxTheory: 85, maxPractical: 15, maxTotal: 100 },
+      { code: 'BIO-103', name: 'Biology / Computer', maxTheory: 85, maxPractical: 15, maxTotal: 100 },
+      { code: 'ENG-104', name: 'English', maxTheory: 100, maxPractical: 0, maxTotal: 100 },
+      { code: 'URD-105', name: 'Urdu', maxTheory: 100, maxPractical: 0, maxTotal: 100 },
+      { code: 'MTH-106', name: 'Mathematics', maxTheory: 100, maxPractical: 0, maxTotal: 100 },
+      { code: 'ISL-107', name: 'Islamic Studies & Ethics', maxTheory: 50, maxPractical: 0, maxTotal: 50 }
     ];
 
     return subjects.map((sub, idx) => {
-      const variation = ((rollNum * 13 + idx * 7) % 15) - 7;
+      const variation = ((rollNum * 13 + idx * 7) % 13) - 6;
       const subPct = Math.min(99, Math.max(38, basePct + variation));
       const obtTotal = Math.round((subPct / 100) * sub.maxTotal);
       let obtTheory = obtTotal;
       let obtPractical = 0;
       if (sub.maxPractical > 0) {
-        obtPractical = Math.min(sub.maxPractical, Math.round((subPct / 100) * sub.maxPractical));
-        obtTheory = obtTotal - obtPractical;
+        obtPractical = Math.min(sub.maxPractical, Math.max(0, Math.round((subPct / 100) * sub.maxPractical)));
+        obtTheory = Math.max(0, obtTotal - obtPractical);
       }
       const grade = this.calculateGrade(subPct);
       return {

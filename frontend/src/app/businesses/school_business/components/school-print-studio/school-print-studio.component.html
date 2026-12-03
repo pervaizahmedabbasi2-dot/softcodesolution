@@ -155,7 +155,7 @@
             </div>
             <p class="text-[11px] leading-snug"
               [class]="selectedFormat() === 'table_statement' ? 'text-slate-300' : 'text-slate-600'">
-              Row Action Slip · Full Statement · 80mm &amp; 58mm Rasheed · QR Card
+              80mm Rasheed · 58mm Roll · WhatsApp Dispatch
             </p>
             <div class="flex items-center justify-between gap-2 pt-1.5 border-t text-[10px] font-bold"
               [class]="selectedFormat() === 'table_statement' ? 'border-white/15 text-emerald-300' : 'border-slate-100 text-slate-700'">
@@ -648,7 +648,7 @@
                   }
                 </div>
                 <p class="text-[11px] text-slate-600 leading-relaxed">
-                  <strong class="text-slate-800">Normal Table Engine:</strong> Every table below prints via A4 Row Slip, Full A4 Statement, 80mm/58mm Rasheed &amp; QR Card.
+                  <strong class="text-slate-800">Normal Table Engine:</strong> Every table below prints via 80mm Rasheed, 58mm Roll &amp; WhatsApp.
                   <span class="mx-1 text-slate-300">|</span>
                   <strong class="text-slate-800">Khaas Designs:</strong> Tables tagged <span class="font-bold text-indigo-700">Khaas</span> also have a custom dedicated template (left sidebar).
                 </p>
@@ -855,54 +855,22 @@
                 }
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 <div>
                   <span class="block font-bold text-slate-600 mb-1">Default Print Paper</span>
-                  <div class="grid grid-cols-3 gap-1">
+                  <div class="grid grid-cols-2 gap-1">
                     <button type="button" (click)="setTableDefaultPaper('80mm')" class="py-1.5 rounded-lg border font-bold cursor-pointer"
-                      [class]="effectiveTablePreview().defaultFormat === '80mm' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
-                      80mm
+                      [class]="effectiveTablePreview().defaultFormat !== '58mm' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
+                      80mm Rasheed
                     </button>
                     <button type="button" (click)="setTableDefaultPaper('58mm')" class="py-1.5 rounded-lg border font-bold cursor-pointer"
                       [class]="effectiveTablePreview().defaultFormat === '58mm' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
-                      58mm
-                    </button>
-                    <button type="button" (click)="setTableDefaultPaper('a4')" class="py-1.5 rounded-lg border font-bold cursor-pointer"
-                      [class]="effectiveTablePreview().defaultFormat === 'a4' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
-                      A4
+                      58mm Roll
                     </button>
                   </div>
                 </div>
 
-                <div>
-                  <span class="block font-bold text-slate-600 mb-1">A4 Page Orientation</span>
-                  <div class="grid grid-cols-2 gap-1">
-                    <button type="button" (click)="updateActiveTableSetting({ a4Orientation: 'landscape' })" class="py-1.5 rounded-lg border font-bold cursor-pointer"
-                      [class]="effectiveTablePreview().a4Orientation === 'landscape' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
-                      Landscape
-                    </button>
-                    <button type="button" (click)="updateActiveTableSetting({ a4Orientation: 'portrait' })" class="py-1.5 rounded-lg border font-bold cursor-pointer"
-                      [class]="effectiveTablePreview().a4Orientation === 'portrait' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
-                      Portrait
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <span class="block font-bold text-slate-600 mb-1">Single Row Slip Style</span>
-                  <div class="grid grid-cols-2 gap-1">
-                    <button type="button" (click)="updateActiveTableSetting({ slipLayout: 'voucher_grid' })" class="py-1.5 rounded-lg border font-bold cursor-pointer"
-                      [class]="effectiveTablePreview().slipLayout === 'voucher_grid' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
-                      Voucher Cards
-                    </button>
-                    <button type="button" (click)="updateActiveTableSetting({ slipLayout: 'ledger_row' })" class="py-1.5 rounded-lg border font-bold cursor-pointer"
-                      [class]="effectiveTablePreview().slipLayout === 'ledger_row' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
-                      Table Row
-                    </button>
-                  </div>
-                </div>
-
-                <div class="flex flex-col justify-end gap-1.5 pb-0.5">
+                <div class="flex flex-col justify-end gap-1.5 pb-0.5 lg:col-span-2">
                   <label class="inline-flex items-center gap-2 cursor-pointer font-bold text-slate-700">
                     <input
                       type="checkbox"
@@ -929,25 +897,13 @@
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Live Print Mode:</span>
                   <div class="inline-flex flex-wrap gap-1">
-                    <button type="button" (click)="tablePreviewSubMode.set('a4_slip')" class="px-2.5 py-1 rounded-lg border font-bold cursor-pointer"
-                      [class]="tablePreviewSubMode() === 'a4_slip' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
-                      Row Action Slip (A4)
-                    </button>
-                    <button type="button" (click)="tablePreviewSubMode.set('a4_statement')" class="px-2.5 py-1 rounded-lg border font-bold cursor-pointer"
-                      [class]="tablePreviewSubMode() === 'a4_statement' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
-                      Full Statement (A4)
-                    </button>
                     <button type="button" (click)="tablePreviewSubMode.set('80mm')" class="px-2.5 py-1 rounded-lg border font-bold cursor-pointer"
                       [class]="tablePreviewSubMode() === '80mm' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
                       80mm Rasheed
                     </button>
                     <button type="button" (click)="tablePreviewSubMode.set('58mm')" class="px-2.5 py-1 rounded-lg border font-bold cursor-pointer"
                       [class]="tablePreviewSubMode() === '58mm' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'">
-                      58mm Rasheed
-                    </button>
-                    <button type="button" (click)="tablePreviewSubMode.set('card')" class="px-2.5 py-1 rounded-lg border font-bold cursor-pointer"
-                      [class]="tablePreviewSubMode() === 'card' ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-slate-700 border-slate-200'">
-                      QR Card
+                      58mm Roll
                     </button>
                   </div>
                 </div>
@@ -1613,8 +1569,11 @@
                             <div class="text-[10px] text-slate-500">{{ effectiveBranding().registrationNo }} · {{ effectiveBranding().address }}</div>
                           </div>
                         </div>
-                        <div class="text-center font-black uppercase tracking-wider text-xs py-1.5 bg-slate-50 border border-slate-200">
-                          Detailed Marks Certificate — {{ effectiveBranding().dmcExamTitle }}
+                        <div class="text-center mt-2">
+                          <span class="inline-block px-5 py-1 rounded-md text-white font-black uppercase tracking-wider text-xs"
+                            [style.backgroundColor]="effectiveBranding().headerAccentColor">
+                            Result Card — {{ effectiveBranding().dmcExamTitle }}
+                          </span>
                         </div>
                       </div>
                     }
@@ -1628,47 +1587,63 @@
                     }
 
                     @case ('person') {
-                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1.5 border border-slate-200 p-3 text-[11px]">
-                        <div class="flex justify-between"><span class="text-slate-500">Student Name:</span><strong>{{ resolvedStudent().name }}</strong></div>
-                        <div class="flex justify-between"><span class="text-slate-500">Roll No:</span><strong class="font-mono">#{{ resolvedStudent().rollNo }}</strong></div>
-                        <div class="flex justify-between"><span class="text-slate-500">Guardian:</span><span>{{ resolvedStudent().guardian }}</span></div>
-                        <div class="flex justify-between"><span class="text-slate-500">Class:</span><strong>{{ resolvedStudent().grade }}</strong></div>
+                      <div class="flex items-center justify-between gap-4 border border-slate-200 p-3 rounded-lg text-[11px]">
+                        <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5">
+                          <div class="flex justify-between gap-2"><span class="text-slate-500">Student Name:</span><strong>{{ resolvedStudent().name }}</strong></div>
+                          <div class="flex justify-between gap-2"><span class="text-slate-500">Roll No:</span><strong class="font-mono">#{{ resolvedStudent().rollNo }}</strong></div>
+                          <div class="flex justify-between gap-2"><span class="text-slate-500">Father's Name:</span><span>{{ resolvedStudent().guardian }}</span></div>
+                          <div class="flex justify-between gap-2"><span class="text-slate-500">Class:</span><strong>{{ resolvedStudent().grade }}</strong></div>
+                        </div>
+                        <div class="w-16 h-20 rounded-md border border-slate-300 overflow-hidden bg-slate-100 shrink-0 flex items-center justify-center">
+                          @if (resolvedStudent().image) {
+                            <img [src]="resolvedStudent().image" [alt]="resolvedStudent().name" referrerpolicy="no-referrer" class="w-full h-full object-cover" />
+                          } @else {
+                            <span class="font-black text-slate-600 text-sm">{{ resolvedStudent().initials }}</span>
+                          }
+                        </div>
                       </div>
                     }
 
                     @case ('amounts') {
                       <div class="space-y-3">
+                        <div class="flex items-center justify-between px-4 py-1.5 rounded-md text-white text-xs font-black"
+                          [style.backgroundColor]="effectiveBranding().headerAccentColor">
+                          <span>Result: {{ dmcTotals().statusLabel }}</span>
+                          <span class="inline-flex items-center gap-1 text-amber-300">
+                            <mat-icon class="!text-[16px] !w-4 !h-4">emoji_events</mat-icon>
+                          </span>
+                          <span>Position: 1st</span>
+                        </div>
                         <div class="overflow-x-auto">
                           <table class="w-full text-left border-collapse text-[11px] tabular-nums">
                             <thead>
-                              <tr class="text-white text-[10px] uppercase" [style.backgroundColor]="effectiveBranding().headerAccentColor">
-                                <th class="px-3 py-2">#</th>
+                              <tr class="bg-slate-200 text-slate-900 text-[10px] uppercase">
                                 <th class="px-3 py-2">Subject</th>
-                                <th class="px-3 py-2 text-right">Max</th>
-                                <th class="px-3 py-2 text-right">Obtained</th>
-                                <th class="px-3 py-2 text-center">Grade</th>
-                                <th class="px-3 py-2">Remarks</th>
+                                <th class="px-3 py-2 text-center">Theory Marks</th>
+                                <th class="px-3 py-2 text-center">Practical Marks</th>
+                                <th class="px-3 py-2 text-center">Total Marks</th>
+                                <th class="px-3 py-2 text-center">Remarks</th>
                               </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-200">
-                              @for (sub of sampleDmcSubjects; track sub.subject; let idx = $index) {
+                              @for (sub of sampleDmcSubjects; track sub.subject) {
                                 <tr>
-                                  <td class="px-3 py-1.5 font-mono">{{ idx + 1 }}</td>
                                   <td class="px-3 py-1.5 font-bold">{{ sub.subject }}</td>
-                                  <td class="px-3 py-1.5 text-right font-mono">{{ sub.maxMarks }}</td>
-                                  <td class="px-3 py-1.5 text-right font-mono font-black">{{ sub.obtainedMarks }}</td>
-                                  <td class="px-3 py-1.5 text-center font-black">{{ sub.grade }}</td>
-                                  <td class="px-3 py-1.5 text-slate-600">{{ sub.remarks }}</td>
+                                  <td class="px-3 py-1.5 text-center font-mono">{{ sub.theoryMarks }}</td>
+                                  <td class="px-3 py-1.5 text-center font-mono">{{ sub.maxPractical > 0 ? sub.practicalMarks : '--' }}</td>
+                                  <td class="px-3 py-1.5 text-center font-mono font-black">{{ sub.obtainedMarks }} / {{ sub.maxMarks }}</td>
+                                  <td class="px-3 py-1.5 text-center text-slate-700 font-bold">{{ sub.grade }} · {{ sub.remarks }}</td>
                                 </tr>
                               }
                             </tbody>
+                            <tfoot>
+                              <tr class="bg-sky-50 border-t-2 border-slate-700 font-black text-slate-900">
+                                <td class="px-3 py-2 text-center">Grand Total</td>
+                                <td colspan="2" class="px-3 py-2 text-center font-mono">{{ dmcTotals().obt }} / {{ dmcTotals().max }}</td>
+                                <td colspan="2" class="px-3 py-2 text-center">Percentage: {{ dmcTotals().pct }}%</td>
+                              </tr>
+                            </tfoot>
                           </table>
-                        </div>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 p-3 text-center tabular-nums">
-                          <div><div class="text-[9px] uppercase text-slate-500 font-bold">Total Marks</div><div class="font-mono font-black text-sm">{{ dmcTotals().obt }} / {{ dmcTotals().max }}</div></div>
-                          <div><div class="text-[9px] uppercase text-slate-500 font-bold">Percentage</div><div class="font-mono font-black text-sm">{{ dmcTotals().pct }}%</div></div>
-                          <div><div class="text-[9px] uppercase text-slate-500 font-bold">Class Rank</div><div class="font-black text-sm">2nd / 42</div></div>
-                          <div><div class="text-[9px] uppercase text-slate-500 font-bold">Status</div><div class="font-black text-sm" [class]="dmcTotals().statusLabel === 'FAIL' ? 'text-rose-700' : (dmcTotals().statusLabel === 'COMPARTMENT' ? 'text-amber-700' : 'text-emerald-700')">{{ dmcTotals().statusLabel }}</div></div>
                         </div>
                       </div>
                     }
@@ -2615,7 +2590,7 @@
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div>
               <h4 class="font-black text-slate-900 text-sm">4. School Tables &amp; Row Action Slips (All Portals)</h4>
-              <p class="text-[11px] text-slate-500">Customize A4 / 80mm / 58mm Rasheed design, Watermark, and Field Logos globally or per table.</p>
+              <p class="text-[11px] text-slate-500">Customize 80mm Rasheed / 58mm Roll design, Watermark, and Field Logos globally or per table.</p>
             </div>
             @if (overrideCount() > 0) {
               <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-black text-[10px]">
@@ -2665,41 +2640,29 @@
               </div>
             } @else {
               <div>
-                <label class="block font-bold text-slate-700 mb-1">Default Row Slip Layout</label>
+                <label class="block font-bold text-slate-700 mb-1">Default Paper Size</label>
                 <select
-                  [value]="effectiveTablePreview().slipLayout"
-                  (change)="updateActiveTableSetting({ slipLayout: $any($event.target).value })"
+                  [value]="effectiveTablePreview().defaultFormat === '58mm' ? '58mm' : '80mm'"
+                  (change)="updateActiveTableSetting({ defaultFormat: $any($event.target).value })"
                   class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-900 bg-white"
                 >
-                  <option value="voucher_grid">2-Column Voucher Field Cards</option>
-                  <option value="ledger_row">Tabular Ledger Row Grid</option>
+                  <option value="80mm">80mm Rasheed</option>
+                  <option value="58mm">58mm Roll</option>
                 </select>
               </div>
             }
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block font-bold text-slate-700 mb-1">Default Format</label>
               <select
-                [value]="effectiveTablePreview().defaultFormat"
+                [value]="effectiveTablePreview().defaultFormat === '58mm' ? '58mm' : '80mm'"
                 (change)="updateActiveTableSetting({ defaultFormat: $any($event.target).value })"
                 class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-900 bg-white"
               >
-                <option value="a4">A4 Statement / Slip</option>
-                <option value="80mm">80mm Thermal Rasheed</option>
-                <option value="58mm">58mm Thermal Rasheed</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">A4 Orientation</label>
-              <select
-                [value]="effectiveTablePreview().a4Orientation"
-                (change)="updateActiveTableSetting({ a4Orientation: $any($event.target).value })"
-                class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-900 bg-white"
-              >
-                <option value="landscape">A4 Landscape</option>
-                <option value="portrait">A4 Portrait</option>
+                <option value="80mm">80mm Rasheed</option>
+                <option value="58mm">58mm Roll</option>
               </select>
             </div>
             <div class="flex flex-col justify-end gap-1.5 pb-1">
