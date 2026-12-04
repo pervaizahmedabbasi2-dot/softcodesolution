@@ -656,10 +656,10 @@ app.use('/api', (req, res, next) => {
 const apiRateMap = new BoundedMap(50000);
 const ratePruneIntervalId = setInterval(() => {
   const cutoff = Date.now() - 60000;
-  for (const [ip, hits] of apiRateMap.entries()) {
+  for (const [ip, hits] of Array.from(apiRateMap.entries())) {
     const recent = hits.filter((ts) => ts > cutoff);
     if (recent.length === 0) apiRateMap.delete(ip);
-    else apiRateMap.set(ip, recent);
+    else if (recent.length !== hits.length) apiRateMap.set(ip, recent);
   }
 }, 60000);
 ratePruneIntervalId.unref();

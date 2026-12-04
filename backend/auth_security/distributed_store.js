@@ -31,13 +31,13 @@ export class DistributedSecurityStore {
   }
 
   pruneLocal(now = Date.now()) {
-    for (const [nonce, exp] of this.localNonces.entries()) {
+    for (const [nonce, exp] of Array.from(this.localNonces.entries())) {
       if (exp < now) this.localNonces.delete(nonce);
     }
-    for (const [key, hits] of this.localRate.entries()) {
+    for (const [key, hits] of Array.from(this.localRate.entries())) {
       const recent = hits.filter((ts) => ts > now - 60000);
       if (recent.length === 0) this.localRate.delete(key);
-      else this.localRate.set(key, recent);
+      else if (recent.length !== hits.length) this.localRate.set(key, recent);
     }
   }
 
