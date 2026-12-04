@@ -33,6 +33,7 @@ export interface OfficialMarksheetConfig {
   controllerTitle: string;
   secondarySignatoryTitle: string;
   footerNote: string;
+  logoDataUrl?: string;
 }
 
 export interface StudentResultCardConfig {
@@ -58,6 +59,7 @@ export interface StudentResultCardConfig {
   principalTitle: string;
   parentTitle: string;
   footerNote: string;
+  logoDataUrl?: string;
 }
 
 export interface AcademicDocPolicy {
@@ -122,7 +124,8 @@ export function createDefaultAcademicDocPolicy(): AcademicDocPolicy {
       controllerName: 'Controller of Examinations',
       controllerTitle: 'Controller of Examinations',
       secondarySignatoryTitle: 'Principal / Head of Institution',
-      footerNote: 'This Official Detail Marks Certificate (DMC) is a computer-generated academic record verified by QR/Barcode. Any alteration invalidates this document.'
+      footerNote: 'This Official Detail Marks Certificate (DMC) is a computer-generated academic record verified by QR/Barcode. Any alteration invalidates this document.',
+      logoDataUrl: ''
     },
     resultCardConfig: {
       docTitle: 'Student Result Card',
@@ -146,7 +149,8 @@ export function createDefaultAcademicDocPolicy(): AcademicDocPolicy {
       classTeacherTitle: 'Class Teacher',
       principalTitle: 'Principal',
       parentTitle: 'Parent / Guardian',
-      footerNote: 'Progress Result Card issued for parents & student review. For official board/transfer marks verification, obtain an Official Marksheet (DMC).'
+      footerNote: 'Progress Result Card issued for parents & student review. For official board/transfer marks verification, obtain an Official Marksheet (DMC).',
+      logoDataUrl: ''
     }
   };
 }

@@ -1204,7 +1204,8 @@ export function registerAcademicsCommsRoutes(router, ctx) {
       controllerName: 'Controller of Examinations',
       controllerTitle: 'Controller of Examinations',
       secondarySignatoryTitle: 'Principal / Head of Institution',
-      footerNote: 'This Official Detail Marks Certificate (DMC) is a computer-generated academic record verified by QR/Barcode. Any alteration invalidates this document.'
+      footerNote: 'This Official Detail Marks Certificate (DMC) is a computer-generated academic record verified by QR/Barcode. Any alteration invalidates this document.',
+      logoDataUrl: ''
     },
     resultCardConfig: {
       docTitle: 'Student Result Card',
@@ -1228,7 +1229,8 @@ export function registerAcademicsCommsRoutes(router, ctx) {
       classTeacherTitle: 'Class Teacher',
       principalTitle: 'Principal',
       parentTitle: 'Parent / Guardian',
-      footerNote: 'Progress Result Card issued for parents & student review. For official board/transfer marks verification, obtain an Official Marksheet (DMC).'
+      footerNote: 'Progress Result Card issued for parents & student review. For official board/transfer marks verification, obtain an Official Marksheet (DMC).',
+      logoDataUrl: ''
     }
   });
 
@@ -1241,6 +1243,16 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     if (val === undefined || val === null) return fallback;
     const cleaned = String(val).replace(/[\u0000-\u001F\u007F]/g, '').trim();
     return cleaned ? cleaned.slice(0, maxLen) : fallback;
+  };
+
+  const safeLogoDataUrl = (val, fallback = '') => {
+    if (val === undefined || val === null) return String(fallback || '');
+    const s = String(val).trim();
+    if (s === '') return '';
+    if (s.length <= 750000 && /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s)) {
+      return s;
+    }
+    return String(fallback || '');
   };
 
   const mergeAcademicDocPolicy = (base, incoming) => {
@@ -1284,7 +1296,8 @@ export function registerAcademicsCommsRoutes(router, ctx) {
         controllerName: clampStr(incM.controllerName, curM.controllerName, 100),
         controllerTitle: clampStr(incM.controllerTitle, curM.controllerTitle, 100),
         secondarySignatoryTitle: clampStr(incM.secondarySignatoryTitle, curM.secondarySignatoryTitle, 100),
-        footerNote: clampStr(incM.footerNote, curM.footerNote, 320)
+        footerNote: clampStr(incM.footerNote, curM.footerNote, 320),
+        logoDataUrl: safeLogoDataUrl(incM.logoDataUrl, curM.logoDataUrl)
       },
       resultCardConfig: {
         docTitle: clampStr(incRc.docTitle, curR.docTitle, 100),
@@ -1308,7 +1321,8 @@ export function registerAcademicsCommsRoutes(router, ctx) {
         classTeacherTitle: clampStr(incRc.classTeacherTitle, curR.classTeacherTitle, 80),
         principalTitle: clampStr(incRc.principalTitle, curR.principalTitle, 80),
         parentTitle: clampStr(incRc.parentTitle, curR.parentTitle, 80),
-        footerNote: clampStr(incRc.footerNote, curR.footerNote, 320)
+        footerNote: clampStr(incRc.footerNote, curR.footerNote, 320),
+        logoDataUrl: safeLogoDataUrl(incRc.logoDataUrl, curR.logoDataUrl)
       }
     };
   };

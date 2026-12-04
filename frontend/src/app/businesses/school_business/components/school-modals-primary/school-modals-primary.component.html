@@ -6502,11 +6502,12 @@
             }
 
             <!-- Header -->
+            @let mcLogoUrl = vm.getEffectiveAcademicDocLogo('marksheet');
             <div class="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-4 pb-4 border-b-2" [style.borderColor]="activeAccent">
               <div class="flex items-center gap-3.5 text-center sm:text-left flex-col sm:flex-row">
-                @if (vm.printSafeLogoUrl) {
+                @if (mcLogoUrl) {
                   <div class="w-16 h-16 rounded-2xl border-2 border-slate-200 bg-white p-1.5 flex items-center justify-center shrink-0">
-                    <img [src]="vm.printSafeLogoUrl" [alt]="vm.schoolName" referrerpolicy="no-referrer" class="w-full h-full object-contain">
+                    <img [src]="mcLogoUrl" [alt]="vm.schoolName" referrerpolicy="no-referrer" class="w-full h-full object-contain">
                   </div>
                 } @else {
                   <div class="w-16 h-16 rounded-2xl text-white flex items-center justify-center shrink-0 shadow-md" [style.backgroundColor]="activeAccent">
@@ -6694,11 +6695,12 @@
             class="border-2 rounded-2xl p-4 sm:p-6 bg-white space-y-4 relative shadow-inner"
             [style.borderColor]="activeAccent">
             <!-- Header -->
+            @let rcLogoUrl = vm.getEffectiveAcademicDocLogo('result_card');
             <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pb-4 border-b-2" [style.borderColor]="activeAccent">
               <div class="flex items-center gap-3.5 text-center sm:text-left flex-col sm:flex-row">
-                @if (vm.printSafeLogoUrl) {
+                @if (rcLogoUrl) {
                   <div class="w-16 h-16 rounded-2xl border border-slate-200 bg-white p-1.5 flex items-center justify-center shrink-0">
-                    <img [src]="vm.printSafeLogoUrl" [alt]="vm.schoolName" referrerpolicy="no-referrer" class="w-full h-full object-contain">
+                    <img [src]="rcLogoUrl" [alt]="vm.schoolName" referrerpolicy="no-referrer" class="w-full h-full object-contain">
                   </div>
                 } @else {
                   <div class="w-16 h-16 rounded-2xl text-white flex items-center justify-center shrink-0 shadow-md" [style.backgroundColor]="activeAccent">
@@ -7063,9 +7065,56 @@
 
           <!-- TAB 2: CUSTOMIZE RESULT CARD -->
           @if (vm.academicDocPolicyTab === 'result_card') {
+            @let draftRcLogo = vm.getDraftAcademicDocLogo('result_card');
             <div class="flex items-center justify-between gap-2">
               <p class="text-xs font-bold text-slate-600">Student Result Card (Progress Report with Attendance, Conduct & Remarks)</p>
               <button type="button" (click)="vm.resetAcademicDocPolicyDefaults('result_card')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">Reset Defaults</button>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 flex-wrap">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl border border-slate-200 bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                  @if (draftRcLogo) {
+                    <img [src]="draftRcLogo" alt="Result Card Logo" referrerpolicy="no-referrer" class="w-full h-full object-contain">
+                  } @else if (vm.printSafeLogoUrl) {
+                    <img [src]="vm.printSafeLogoUrl" alt="School Default Logo" referrerpolicy="no-referrer" class="w-full h-full object-contain opacity-65">
+                  } @else {
+                    <mat-icon class="!text-[22px] !w-[22px] !h-[22px] text-slate-400">school</mat-icon>
+                  }
+                </div>
+                <div>
+                  <p class="text-xs font-black text-slate-800">Result Card Logo</p>
+                  <p class="text-[10px] font-semibold text-slate-500">
+                    @if (draftRcLogo) {
+                      Custom Result Card logo active (PNG/JPG/WebP/SVG).
+                    } @else if (vm.printSafeLogoUrl) {
+                      Using default school logo. Upload to set a separate Result Card logo.
+                    } @else {
+                      Upload school crest or emblem (PNG, JPG, WebP, SVG).
+                    }
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-black cursor-pointer inline-flex items-center gap-1.5 shadow-xs">
+                  <mat-icon class="!text-[14px] !w-3.5 !h-3.5">upload</mat-icon>
+                  <span>{{ vm.isProcessingAcademicDocLogo ? 'Processing...' : (draftRcLogo ? 'Change Logo' : 'Upload Logo') }}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    [disabled]="vm.isProcessingAcademicDocLogo"
+                    (change)="vm.onAcademicDocLogoSelected('result_card', $event)"
+                    class="hidden">
+                </label>
+                @if (draftRcLogo) {
+                  <button
+                    type="button"
+                    (click)="vm.clearAcademicDocLogo('result_card')"
+                    class="px-2.5 py-1.5 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-700 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
+                    <mat-icon class="!text-[14px] !w-3.5 !h-3.5">delete_outline</mat-icon>
+                    <span>Remove</span>
+                  </button>
+                }
+              </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
               <label class="block">
@@ -7136,9 +7185,56 @@
 
           <!-- TAB 3: CUSTOMIZE OFFICIAL MARKSHEET (DMC) -->
           @if (vm.academicDocPolicyTab === 'marksheet') {
+            @let draftMcLogo = vm.getDraftAcademicDocLogo('marksheet');
             <div class="flex items-center justify-between gap-2">
               <p class="text-xs font-bold text-slate-600">Official Marksheet (DMC — Formal Detail Marks Certificate)</p>
               <button type="button" (click)="vm.resetAcademicDocPolicyDefaults('marksheet')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">Reset Defaults</button>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 flex-wrap">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl border border-slate-200 bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                  @if (draftMcLogo) {
+                    <img [src]="draftMcLogo" alt="Marksheet DMC Logo" referrerpolicy="no-referrer" class="w-full h-full object-contain">
+                  } @else if (vm.printSafeLogoUrl) {
+                    <img [src]="vm.printSafeLogoUrl" alt="School Default Logo" referrerpolicy="no-referrer" class="w-full h-full object-contain opacity-65">
+                  } @else {
+                    <mat-icon class="!text-[22px] !w-[22px] !h-[22px] text-slate-400">account_balance</mat-icon>
+                  }
+                </div>
+                <div>
+                  <p class="text-xs font-black text-slate-800">Marksheet (DMC) Logo</p>
+                  <p class="text-[10px] font-semibold text-slate-500">
+                    @if (draftMcLogo) {
+                      Custom Official Marksheet (DMC) logo active (PNG/JPG/WebP/SVG).
+                    } @else if (vm.printSafeLogoUrl) {
+                      Using default school logo. Upload to set a separate Marksheet (DMC) logo.
+                    } @else {
+                      Upload institution emblem or board crest (PNG, JPG, WebP, SVG).
+                    }
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="px-3 py-1.5 rounded-xl bg-[#0f2e63] hover:bg-slate-800 text-white text-[11px] font-black cursor-pointer inline-flex items-center gap-1.5 shadow-xs">
+                  <mat-icon class="!text-[14px] !w-3.5 !h-3.5">upload</mat-icon>
+                  <span>{{ vm.isProcessingAcademicDocLogo ? 'Processing...' : (draftMcLogo ? 'Change Logo' : 'Upload Logo') }}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    [disabled]="vm.isProcessingAcademicDocLogo"
+                    (change)="vm.onAcademicDocLogoSelected('marksheet', $event)"
+                    class="hidden">
+                </label>
+                @if (draftMcLogo) {
+                  <button
+                    type="button"
+                    (click)="vm.clearAcademicDocLogo('marksheet')"
+                    class="px-2.5 py-1.5 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-700 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
+                    <mat-icon class="!text-[14px] !w-3.5 !h-3.5">delete_outline</mat-icon>
+                    <span>Remove</span>
+                  </button>
+                }
+              </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
               <label class="block">

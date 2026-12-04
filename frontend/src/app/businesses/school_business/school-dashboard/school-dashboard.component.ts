@@ -27344,6 +27344,7 @@ INSTRUCTIONS:
   academicDocPolicyLoading = false;
   academicDocPolicySaving = false;
   academicDocIssuing = false;
+  isProcessingAcademicDocLogo = false;
   isAcademicDocPolicyModalOpen = false;
   academicDocPolicyTab: 'access' | 'result_card' | 'marksheet' | 'register' = 'access';
   activeAcademicDocMode: AcademicDocType = 'marksheet';
@@ -27491,6 +27492,89 @@ INSTRUCTIONS:
       this.academicDocPolicyDraft.resultCardConfig = { ...def.resultCardConfig };
     }
     this.showToast(`Reset ${target === 'marksheet' ? 'Official Marksheet (DMC)' : 'Result Card'} fields to default. Click Save Changes to apply.`, 'info');
+    this.cdr.detectChanges();
+  }
+
+  getDraftAcademicDocLogo(target: 'result_card' | 'marksheet'): string {
+    const raw = target === 'marksheet'
+      ? this.academicDocPolicyDraft?.marksheetConfig?.logoDataUrl
+      : this.academicDocPolicyDraft?.resultCardConfig?.logoDataUrl;
+    return sanitizeBrandingLogoUrl(raw);
+  }
+
+  getEffectiveAcademicDocLogo(mode: AcademicDocType = this.activeAcademicDocMode): string {
+    const raw = mode === 'marksheet'
+      ? this.academicDocPolicy?.marksheetConfig?.logoDataUrl
+      : this.academicDocPolicy?.resultCardConfig?.logoDataUrl;
+    return sanitizeBrandingLogoUrl(raw) || this.printSafeLogoUrl;
+  }
+
+  onAcademicDocLogoSelected(target: 'result_card' | 'marksheet', event: Event): void {
+    const inputEl = event.target as HTMLInputElement | null;
+    const file = inputEl?.files?.[0];
+    if (inputEl) {
+      inputEl.value = '';
+    }
+    if (!file) return;
+    if (!this.canDelegateAcademicDocsForCurrentRole && !this.canCustomizeAcademicDocsForCurrentRole) {
+      this.showToast('Only School Owner (or a delegated role) can customize Result Card & Marksheet logos.', 'warning');
+      return;
+    }
+    void this.processAcademicDocLogoFile(target, file);
+  }
+
+  private async processAcademicDocLogoFile(target: 'result_card' | 'marksheet', file: File): Promise<void> {
+    if (!file.type.startsWith('image/')) {
+      this.showToast('Please select a valid PNG, JPG, WebP, or SVG logo image.', 'warning');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      this.showToast('Logo file size must be under 8MB.', 'warning');
+      return;
+    }
+    this.isProcessingAcademicDocLogo = true;
+    this.cdr.detectChanges();
+    try {
+      const scaled = await this.scaleVoucherLogoToPng(file);
+      const safe = sanitizeBrandingLogoUrl(scaled);
+      if (!safe) {
+        this.showToast('Unable to decode image file. Please choose a PNG or JPG logo.', 'warning');
+        return;
+      }
+      if (target === 'marksheet') {
+        this.academicDocPolicyDraft.marksheetConfig = {
+          ...this.academicDocPolicyDraft.marksheetConfig,
+          logoDataUrl: safe
+        };
+      } else {
+        this.academicDocPolicyDraft.resultCardConfig = {
+          ...this.academicDocPolicyDraft.resultCardConfig,
+          logoDataUrl: safe
+        };
+      }
+      const label = target === 'marksheet' ? 'Marksheet (DMC)' : 'Result Card';
+      this.showToast(`${label} logo uploaded. Click Save Changes to persist.`, 'success');
+    } catch {
+      this.showToast('Error loading logo file. Please try another PNG or JPG.', 'warning');
+    } finally {
+      this.isProcessingAcademicDocLogo = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  clearAcademicDocLogo(target: 'result_card' | 'marksheet'): void {
+    if (!this.canDelegateAcademicDocsForCurrentRole && !this.canCustomizeAcademicDocsForCurrentRole) return;
+    if (target === 'marksheet') {
+      this.academicDocPolicyDraft.marksheetConfig = {
+        ...this.academicDocPolicyDraft.marksheetConfig,
+        logoDataUrl: ''
+      };
+    } else {
+      this.academicDocPolicyDraft.resultCardConfig = {
+        ...this.academicDocPolicyDraft.resultCardConfig,
+        logoDataUrl: ''
+      };
+    }
     this.cdr.detectChanges();
   }
 
@@ -27818,6 +27902,8 @@ INSTRUCTIONS:
 
     if (mode === 'result_card') {
       const rc = this.academicDocPolicy.resultCardConfig;
+      const customRcLogo = sanitizeBrandingLogoUrl(rc.logoDataUrl);
+      const rcBranding = customRcLogo ? { ...this.printBranding, logoDataUrl: customRcLogo } : this.printBranding;
       const html = buildStudentResultCardHtml(
         {
           serialNo,
@@ -27866,7 +27952,7 @@ INSTRUCTIONS:
             remarks: s.remarks
           }))
         },
-        this.printBranding
+        rcBranding
       );
       return {
         html,
@@ -27877,6 +27963,8 @@ INSTRUCTIONS:
     }
 
     const mc = this.academicDocPolicy.marksheetConfig;
+    const customMcLogo = sanitizeBrandingLogoUrl(mc.logoDataUrl);
+    const mcBranding = customMcLogo ? { ...this.printBranding, logoDataUrl: customMcLogo } : this.printBranding;
     const html = buildOfficialMarksheetHtml(
       {
         serialNo,
@@ -27919,7 +28007,7 @@ INSTRUCTIONS:
           status: s.status
         }))
       },
-      this.printBranding
+      mcBranding
     );
     return {
       html,

@@ -3962,6 +3962,47 @@ test('School Academic Documents: Owner-Only Result Card & Marksheet (DMC) Govern
   assert.equal(parentRows.length, 1);
   assert.equal(parentRows[0].id, rcRec.id);
   assert.equal(parentRows[0].studentName, 'Fatima Zahra');
+
+  // 8. Owner can upload, sanitize, and clear separate logos for Result Card and Marksheet (DMC)
+  const samplePngLogo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const logoSave = await fetch(`${baseUrl}/api/school/academic-docs/policy`, {
+    method: 'PUT',
+    headers: mkHeaders('owner'),
+    body: JSON.stringify({
+      marksheetConfig: { logoDataUrl: samplePngLogo },
+      resultCardConfig: { logoDataUrl: samplePngLogo }
+    })
+  });
+  assert.equal(logoSave.status, 200);
+  const logoSaveJson = await logoSave.json();
+  assert.equal(logoSaveJson.policy.marksheetConfig.logoDataUrl, samplePngLogo);
+  assert.equal(logoSaveJson.policy.resultCardConfig.logoDataUrl, samplePngLogo);
+
+  const logoBad = await fetch(`${baseUrl}/api/school/academic-docs/policy`, {
+    method: 'PUT',
+    headers: mkHeaders('owner'),
+    body: JSON.stringify({
+      marksheetConfig: { logoDataUrl: 'javascript:alert(1)' },
+      resultCardConfig: { logoDataUrl: 'data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==' }
+    })
+  });
+  assert.equal(logoBad.status, 200);
+  const logoBadJson = await logoBad.json();
+  assert.equal(logoBadJson.policy.marksheetConfig.logoDataUrl, samplePngLogo, 'Invalid URI must be rejected');
+  assert.equal(logoBadJson.policy.resultCardConfig.logoDataUrl, samplePngLogo, 'Non-raster data URI must be rejected');
+
+  const logoClear = await fetch(`${baseUrl}/api/school/academic-docs/policy`, {
+    method: 'PUT',
+    headers: mkHeaders('owner'),
+    body: JSON.stringify({
+      marksheetConfig: { logoDataUrl: '' },
+      resultCardConfig: { logoDataUrl: '' }
+    })
+  });
+  assert.equal(logoClear.status, 200);
+  const logoClearJson = await logoClear.json();
+  assert.equal(logoClearJson.policy.marksheetConfig.logoDataUrl, '');
+  assert.equal(logoClearJson.policy.resultCardConfig.logoDataUrl, '');
 });
 
 

@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectorRef, ViewChild, ViewContainerRef, HostListener, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, ViewChild, ViewContainerRef, HostListener, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LocalizationService, CountryInfo, LanguageInfo } from '../services/localization.service';
@@ -1235,9 +1235,21 @@ export class DashboardComponent implements OnInit, OnDestroy {
   // that client. Does NOT touch the auth session/cookie at all —
   // it only swaps the in-memory sidebar + role flag temporarily,
   // using superadmin-scoped read data. Exiting restores everything.
-  previewMode = false;
+  private readonly _previewModeSignal = signal<boolean>(false);
+  get previewMode(): boolean {
+    return this._previewModeSignal();
+  }
+  set previewMode(value: boolean) {
+    this._previewModeSignal.set(Boolean(value));
+  }
   previewClient: SuperadminClient | null = null;
-  activeSimulatedBusiness: EnterpriseBusinessItem | null = null;
+  private readonly _activeSimulatedBusinessSignal = signal<EnterpriseBusinessItem | null>(null);
+  get activeSimulatedBusiness(): EnterpriseBusinessItem | null {
+    return this._activeSimulatedBusinessSignal();
+  }
+  set activeSimulatedBusiness(value: EnterpriseBusinessItem | null) {
+    this._activeSimulatedBusinessSignal.set(value);
+  }
   activeSimulatedRole: RbacRoleKey = 'owner';
   selectedBusinessSector: BusinessSectorId = 'ALL';
   businessCatalogSearch = '';
@@ -1917,7 +1929,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   userName = 'Loading...';
   userEmail = '';
-  userRole: UiRole = 'CLIENT';
+  private readonly _userRoleSignal = signal<UiRole>('CLIENT');
+  get userRole(): UiRole {
+    return this._userRoleSignal();
+  }
+  set userRole(value: UiRole) {
+    this._userRoleSignal.set(value);
+  }
   companyName: string = 'SoftCode Solution';
   backendRole: BackendRole | null = null;
   tenantId = '';
@@ -2486,7 +2504,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
   readonly regionProfile = inject(RegionProfileService);
 
   isSidebarOpen = typeof window !== 'undefined' ? window.innerWidth >= 768 : false;
-  activeView: string = 'home';
+  private readonly _activeViewSignal = signal<string>('home');
+  get activeView(): string {
+    return this._activeViewSignal();
+  }
+  set activeView(value: string) {
+    this._activeViewSignal.set(value);
+  }
   openDropdowns: { [key: string]: boolean } = {};
   isThemeMenuOpen = false;
   isProfileMenuOpen = false;
@@ -3985,7 +4009,32 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private cdr: ChangeDetectorRef,
     private dashboardApi: DashboardApiService,
     private backendService: BackendService,
-  ) {}
+  ) {
+    this.hydrateInitialUserRole();
+  }
+
+  private hydrateInitialUserRole(): void {
+    try {
+      const rawUser = typeof localStorage !== 'undefined' ? localStorage.getItem('user_data') : null;
+      if (rawUser) {
+        const u = JSON.parse(rawUser);
+        if (u && u.email) {
+          this.userEmail = u.email;
+          this.tenantId = u.tenant_id || '';
+          this.backendRole = u.role;
+          this.userRole = (u.role === 'super_admin' || u.role === 'SUPER_ADMIN') ? 'SUPER_ADMIN' : 'CLIENT';
+          this.userName = this.nameFromEmail(u.email);
+          this.companyName = u.company_name || (this.userRole === 'SUPER_ADMIN' ? 'SoftCode Solution' : 'Al-Huda Academy');
+          return;
+        }
+      }
+      if (this.router?.url?.startsWith('/superadmin')) {
+        this.userRole = 'SUPER_ADMIN';
+        this.backendRole = 'super_admin';
+        this.companyName = 'SoftCode Solution';
+      }
+    } catch {}
+  }
 
   loadDashboardData(): void {
     this.dashboardViewModel.api.loading = true;
@@ -4234,7 +4283,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
       await this.router.navigateByUrl('/login');
     } finally {
       this.isAuthLoading = false;
-      this.cdr.detectChanges(); // 🚀 FIX: Ensure UI removes loader
+      this.cdr.markForCheck();
+      try { this.cdr.detectChanges(); } catch {}
     }
   }
 
