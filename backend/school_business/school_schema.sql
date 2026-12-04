@@ -993,3 +993,42 @@ CREATE INDEX IF NOT EXISTS idx_school_live_part_room ON local_school_live_partic
 CREATE INDEX IF NOT EXISTS idx_school_live_rec_tenant ON local_school_live_recordings (tenant_id, approval_status, created_at);
 CREATE INDEX IF NOT EXISTS idx_school_live_chat_room ON local_school_live_chat_logs (tenant_id, room_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_school_live_wb_tenant_exp ON local_school_live_whiteboards (tenant_id, expires_at);
+
+CREATE TABLE IF NOT EXISTS local_school_academic_doc_policy (
+  tenant_id TEXT PRIMARY KEY,
+  policy_json TEXT NOT NULL,
+  updated_by TEXT DEFAULT 'School Owner',
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_academic_doc_issuances (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+  branch_id TEXT DEFAULT 'BR-MAIN',
+  wing_id TEXT DEFAULT 'WNG-MAIN',
+  student_id TEXT NOT NULL,
+  roll_no TEXT DEFAULT '',
+  student_name TEXT NOT NULL,
+  grade TEXT DEFAULT '',
+  doc_type TEXT NOT NULL CHECK(doc_type IN ('result_card', 'marksheet')),
+  serial_no TEXT NOT NULL,
+  exam_title TEXT DEFAULT '',
+  session_label TEXT DEFAULT '',
+  total_marks REAL DEFAULT 0,
+  obtained_marks REAL DEFAULT 0,
+  percentage REAL DEFAULT 0,
+  overall_grade TEXT DEFAULT '',
+  gpa TEXT DEFAULT '',
+  result_status TEXT DEFAULT 'PASS',
+  promotion_status TEXT DEFAULT '',
+  attendance_percent TEXT DEFAULT '',
+  class_rank TEXT DEFAULT '',
+  issued_by_role TEXT DEFAULT 'owner',
+  issued_by_name TEXT DEFAULT 'School Owner',
+  released_to_family INTEGER DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_school_acad_doc_tenant_type ON local_school_academic_doc_issuances (tenant_id, doc_type, created_at);
+CREATE INDEX IF NOT EXISTS idx_school_acad_doc_tenant_student ON local_school_academic_doc_issuances (tenant_id, student_id, doc_type);
+

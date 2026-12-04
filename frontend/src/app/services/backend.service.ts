@@ -90,12 +90,19 @@ export class BackendService {
     return true;
   }
 
-  async loginUser(email: string, password: string, clientMeta?: any, botDefense?: any): Promise<any> {
+  async loginUser(email: string, password: string, clientMeta?: any, botDefense?: any, websiteHp?: string): Promise<any> {
     try {
+      const payload: any = { email, password, clientMeta };
+      if (botDefense && typeof botDefense === 'object') {
+        payload.botDefense = botDefense;
+      }
+      if (websiteHp) {
+        payload.website_hp = websiteHp;
+      }
       const response = await fetch('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, clientMeta, botDefense })
+        body: JSON.stringify(payload)
       });
       const data = await response.json().catch(() => null);
       if (data && data.ok) {
@@ -1042,6 +1049,69 @@ export class BackendService {
         signal: this.createTimeoutSignal(3500)
       });
       return await res.json();
+    } catch { return { ok: false }; }
+  }
+
+  async getSchoolAcademicDocPolicy() {
+    try {
+      const res = await fetch('/api/school/academic-docs/policy', {
+        headers: this.getSchoolHeaders(false),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false, policy: null }));
+    } catch { return { ok: false, policy: null }; }
+  }
+
+  async saveSchoolAcademicDocPolicy(payload: any) {
+    try {
+      const res = await fetch('/api/school/academic-docs/policy', {
+        method: 'PUT',
+        headers: this.getSchoolHeaders(),
+        body: JSON.stringify(payload),
+        credentials: 'include',
+        signal: this.createTimeoutSignal(5000)
+      });
+      return await res.json().catch(() => ({ ok: false }));
+    } catch { return { ok: false }; }
+  }
+
+  async getSchoolAcademicDocIssuances(params?: { docType?: string; studentId?: string }) {
+    try {
+      const qs = new URLSearchParams();
+      if (params?.docType) qs.set('docType', params.docType);
+      if (params?.studentId) qs.set('studentId', params.studentId);
+      const q = qs.toString() ? `?${qs.toString()}` : '';
+      const res = await fetch(`/api/school/academic-docs/issuances${q}`, {
+        headers: this.getSchoolHeaders(false),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false, issuances: [] }));
+    } catch { return { ok: false, issuances: [] }; }
+  }
+
+  async issueSchoolAcademicDoc(payload: any) {
+    try {
+      const res = await fetch('/api/school/academic-docs/issue', {
+        method: 'POST',
+        headers: this.getSchoolHeaders(),
+        body: JSON.stringify(payload),
+        credentials: 'include',
+        signal: this.createTimeoutSignal(5000)
+      });
+      return await res.json().catch(() => ({ ok: false }));
+    } catch { return { ok: false }; }
+  }
+
+  async toggleSchoolAcademicDocRelease(id: string, releasedToFamily: boolean) {
+    try {
+      const res = await fetch(`/api/school/academic-docs/issuances/${encodeURIComponent(id)}/release`, {
+        method: 'PATCH',
+        headers: this.getSchoolHeaders(),
+        body: JSON.stringify({ releasedToFamily }),
+        credentials: 'include',
+        signal: this.createTimeoutSignal(5000)
+      });
+      return await res.json().catch(() => ({ ok: false }));
     } catch { return { ok: false }; }
   }
 

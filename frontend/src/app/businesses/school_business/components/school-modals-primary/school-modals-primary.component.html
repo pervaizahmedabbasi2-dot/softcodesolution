@@ -6243,63 +6243,116 @@
   }
 
   <!-- ========================================================================= -->
-  <!-- MODAL: PRINTABLE DETAILED MARKS CERTIFICATE (DMC) / REPORT CARD           -->
+  <!-- MODAL: OFFICIAL MARKSHEET (DMC) & STUDENT RESULT CARD (PROGRESS REPORT)   -->
+  <!-- Strictly separated layouts governed by School Owner RBAC delegation.      -->
   <!-- ========================================================================= -->
-  @if (vm.isDMCModalOpen && vm.selectedDMCResult && (vm.isOwnerPortal || vm.currentPortalRole === 'principal' || vm.currentPortalRole === 'teacher' || vm.currentPortalRole === 'student' || vm.currentPortalRole === 'parent')) {
+  @if (vm.isDMCModalOpen && vm.selectedDMCResult && (vm.activeAcademicDocMode === 'marksheet' ? vm.canIssueMarksheetForCurrentRole : vm.canIssueResultCardForCurrentRole)) {
     @let metrics = vm.getDmcSummaryMetrics(vm.selectedDMCResult);
     @let dmcSubjects = vm.getStudentDMCSubjectBreakdown(vm.selectedDMCResult);
-    @let dmcNo = 'DMC-2026-' + (vm.selectedDMCResult.student.rollNo || vm.selectedDMCResult.student.id);
+    @let isMarksheet = vm.activeAcademicDocMode === 'marksheet';
+    @let mc = vm.academicDocPolicy.marksheetConfig;
+    @let rc = vm.academicDocPolicy.resultCardConfig;
+    @let activeAccent = isMarksheet ? (mc.accentColor || '#0f2e63') : (rc.accentColor || '#4338ca');
+    @let dmcNo = vm.getCurrentAcademicDocSerialNo(vm.selectedDMCResult, vm.activeAcademicDocMode);
+    @let overallGpa = vm.getOverallGpaFromPct(metrics.percentageLabel);
     <div class="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-slate-950/75 backdrop-blur-md animate-fade-in">
       <div class="apple-card rounded-3xl max-w-4xl w-full p-4 sm:p-7 space-y-4 bg-white border border-slate-200/90 shadow-2xl max-h-[95vh] overflow-y-auto custom-scrollbar printable-voucher">
 
         <!-- Modal Top Actions Bar (Hidden on print) -->
         <div class="flex items-center justify-between pb-3.5 border-b border-slate-200 print:hidden gap-3 flex-wrap">
           <div class="flex items-center gap-2.5">
-            <div class="w-10 h-10 rounded-2xl bg-[#0f2e63] text-amber-300 flex items-center justify-center font-black shadow-sm shrink-0">
-              <mat-icon class="!text-[20px] !w-5 !h-5">emoji_events</mat-icon>
+            <div
+              class="w-10 h-10 rounded-2xl text-white flex items-center justify-center font-black shadow-sm shrink-0"
+              [style.backgroundColor]="activeAccent">
+              <mat-icon class="!text-[20px] !w-5 !h-5">{{ isMarksheet ? 'verified' : 'assignment_ind' }}</mat-icon>
             </div>
             <div>
-              <h3 class="font-black text-slate-900 text-sm sm:text-base">Official Result Card (DMC)</h3>
-              <p class="text-[11px] text-slate-500 font-medium">Verified Detailed Marks Certificate &bull; {{ dmcNo }}</p>
+              <h3 class="font-black text-slate-900 text-sm sm:text-base">
+                {{ isMarksheet ? (mc.docTitle || 'Official Marksheet (DMC)') : (rc.docTitle || 'Student Result Card') }}
+              </h3>
+              <p class="text-[11px] text-slate-500 font-medium">
+                {{ isMarksheet ? 'Formal Detail Marks Certificate' : 'Progress & Performance Report Card' }} &bull; <span class="font-mono font-bold">{{ dmcNo }}</span>
+              </p>
             </div>
           </div>
+
           <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            <!-- Segmented Switcher between Result Card & Marksheet (DMC) -->
+            <div class="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200">
+              @if (vm.canIssueResultCardForCurrentRole) {
+                <button
+                  type="button"
+                  (click)="vm.switchActiveAcademicDocMode('result_card')"
+                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-black cursor-pointer transition-all"
+                  [class]="!isMarksheet ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'">
+                  Result Card
+                </button>
+              }
+              @if (vm.canIssueMarksheetForCurrentRole) {
+                <button
+                  type="button"
+                  (click)="vm.switchActiveAcademicDocMode('marksheet')"
+                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-black cursor-pointer transition-all"
+                  [class]="isMarksheet ? 'bg-[#0f2e63] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'">
+                  Marksheet (DMC)
+                </button>
+              }
+            </div>
+
+            @if (vm.canDelegateAcademicDocsForCurrentRole || vm.canCustomizeAcademicDocsForCurrentRole) {
+              <button
+                type="button"
+                (click)="vm.openAcademicDocPolicyModal(isMarksheet ? 'marksheet' : 'result_card')"
+                title="Customize template & manage role access"
+                class="px-2.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-extrabold text-xs cursor-pointer flex items-center gap-1 transition-all active:scale-95">
+                <mat-icon class="!text-[15px] !w-4 !h-4 text-amber-700">tune</mat-icon>
+                <span class="hidden sm:inline">Customize</span>
+              </button>
+            }
+
+            @if (vm.currentPortalRole !== 'student' && vm.currentPortalRole !== 'parent') {
+              <button
+                type="button"
+                [disabled]="vm.academicDocIssuing"
+                (click)="vm.recordAcademicDocIssuance(vm.activeAcademicDocMode, vm.selectedDMCResult, dmcNo, false)"
+                class="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1 transition-all active:scale-95">
+                <mat-icon class="!text-[15px] !w-4 !h-4">bookmark_added</mat-icon>
+                <span class="hidden md:inline">{{ vm.academicDocIssuing ? 'Saving...' : 'Issue & Save' }}</span>
+              </button>
+            }
+
             <button
               type="button"
               (click)="vm.downloadStudentDMCPdf()"
               class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-xs transition-all active:scale-95">
               <mat-icon class="!text-[15px] !w-4 !h-4">picture_as_pdf</mat-icon>
-              <span>Download PDF</span>
+              <span>PDF</span>
             </button>
-            <button
-              type="button"
-              (click)="vm.downloadStudentDMCHtmlFallback()"
-              class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-xs cursor-pointer flex items-center gap-1.5 transition-all active:scale-95">
-              <mat-icon class="!text-[15px] !w-4 !h-4 text-slate-700">download</mat-icon>
-              <span class="hidden sm:inline">Save Print File</span>
-              <span class="sm:hidden">Save</span>
-            </button>
+
             @if (vm.currentPortalRole !== 'student') {
               <button
                 type="button"
-                (click)="vm.shareDMCWhatsApp(vm.selectedDMCResult)"
-                class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-extrabold text-xs cursor-pointer flex items-center gap-1.5 transition-all active:scale-95">
+                (click)="vm.shareDMCWhatsApp(vm.selectedDMCResult, vm.activeAcademicDocMode)"
+                class="px-2.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-extrabold text-xs cursor-pointer flex items-center gap-1 transition-all active:scale-95">
                 <lucide-icon [name]="'send'" class="w-3.5 h-3.5 text-emerald-600"></lucide-icon>
-                <span class="hidden md:inline">WhatsApp</span>
+                <span class="hidden lg:inline">WhatsApp</span>
               </button>
             }
+
             <button
               type="button"
               [disabled]="vm.isDmcPrinting"
               (click)="vm.printStudentDMC()"
-              class="px-3.5 py-2 rounded-xl bg-[#0f2e63] hover:bg-[#163f85] disabled:opacity-60 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-md transition-all active:scale-95">
+              class="px-3.5 py-2 rounded-xl disabled:opacity-60 text-white font-extrabold text-xs cursor-pointer flex items-center gap-1.5 shadow-md transition-all active:scale-95"
+              [style.backgroundColor]="activeAccent">
               <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
-              <span>{{ vm.isDmcPrinting ? 'Preparing...' : 'Print Result Card' }}</span>
+              <span>{{ vm.isDmcPrinting ? 'Preparing...' : (isMarksheet ? 'Print Marksheet' : 'Print Result Card') }}</span>
             </button>
+
             <button
               type="button"
               (click)="vm.closeStudentDMC()"
-              aria-label="Close Result Card"
+              aria-label="Close Document Preview"
               class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer transition-all">
               <lucide-icon [name]="'x'" class="w-5 h-5"></lucide-icon>
             </button>
@@ -6336,15 +6389,15 @@
                   (click)="vm.downloadStudentDMCPdf()"
                   class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer">
                   <mat-icon class="!text-[13px] !w-3.5 !h-3.5">picture_as_pdf</mat-icon>
-                  <span>Result Card PDF</span>
+                  <span>Download PDF</span>
                 </button>
               </div>
             }
           </div>
         }
 
-        <!-- Optional Admin Customizer Strip (Owner & Principal Only, Hidden on Print) -->
-        @if (vm.isOwnerPortal || vm.currentPortalRole === 'principal') {
+        <!-- Quick Inline Controls (Hidden on Print) -->
+        @if (isMarksheet && vm.canCustomizeAcademicDocsForCurrentRole) {
           <div class="print:hidden grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs">
             <label class="block">
               <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Examination Title</span>
@@ -6352,7 +6405,7 @@
                 type="text"
                 [value]="vm.dmcExamTitle"
                 (input)="vm.dmcExamTitle = $any($event.target).value"
-                class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0f2e63]/30">
+                class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none">
             </label>
             <label class="block">
               <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Academic Session</span>
@@ -6360,205 +6413,485 @@
                 type="text"
                 [value]="vm.dmcAcademicYear"
                 (input)="vm.dmcAcademicYear = $any($event.target).value"
-                class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0f2e63]/30">
+                class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none">
             </label>
             <label class="block">
-              <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Authorized Signatory Title</span>
+              <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Controller Title</span>
               <input
                 type="text"
                 [value]="vm.dmcControllerTitle"
                 (input)="vm.dmcControllerTitle = $any($event.target).value"
-                class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0f2e63]/30">
+                class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none">
             </label>
           </div>
         }
 
-        <!-- PRINTABLE EXECUTIVE OFFICIAL RESULT CARD SHEET -->
-        <div class="border-4 border-[#0f2e63] rounded-2xl p-4 sm:p-6 bg-white space-y-4 relative shadow-inner">
-          <!-- Inner Formal Frame -->
-          <div class="absolute inset-1.5 border border-[#0f2e63]/25 rounded-xl pointer-events-none"></div>
+        @if (!isMarksheet && vm.currentPortalRole !== 'student' && vm.currentPortalRole !== 'parent') {
+          <div class="print:hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-3 rounded-2xl bg-indigo-50/60 border border-indigo-200/70 text-xs">
+            <label class="block sm:col-span-2">
+              <span class="text-[10px] font-black uppercase tracking-wider text-indigo-700">Teacher Remark (This Student)</span>
+              <input
+                type="text"
+                [value]="vm.rcTeacherRemark"
+                (input)="vm.rcTeacherRemark = $any($event.target).value"
+                class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-white border border-indigo-200 text-xs font-semibold text-slate-900 focus:outline-none">
+            </label>
+            <label class="block sm:col-span-2">
+              <span class="text-[10px] font-black uppercase tracking-wider text-indigo-700">Principal Remark</span>
+              <input
+                type="text"
+                [value]="vm.rcPrincipalRemark"
+                (input)="vm.rcPrincipalRemark = $any($event.target).value"
+                class="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-white border border-indigo-200 text-xs font-semibold text-slate-900 focus:outline-none">
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Discipline</span>
+              <select [value]="vm.rcConductDiscipline" (change)="vm.rcConductDiscipline = $any($event.target).value" class="mt-1 w-full px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold">
+                <option value="Excellent">Excellent</option>
+                <option value="Very Good">Very Good</option>
+                <option value="Good">Good</option>
+                <option value="Satisfactory">Satisfactory</option>
+                <option value="Needs Improvement">Needs Improvement</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Punctuality</span>
+              <select [value]="vm.rcConductPunctuality" (change)="vm.rcConductPunctuality = $any($event.target).value" class="mt-1 w-full px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold">
+                <option value="Excellent">Excellent</option>
+                <option value="Very Good">Very Good</option>
+                <option value="Good">Good</option>
+                <option value="Satisfactory">Satisfactory</option>
+                <option value="Needs Improvement">Needs Improvement</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Homework</span>
+              <select [value]="vm.rcConductHomework" (change)="vm.rcConductHomework = $any($event.target).value" class="mt-1 w-full px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold">
+                <option value="Excellent">Excellent</option>
+                <option value="Very Good">Very Good</option>
+                <option value="Good">Good</option>
+                <option value="Satisfactory">Satisfactory</option>
+                <option value="Needs Improvement">Needs Improvement</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Promotion Status</span>
+              <input
+                type="text"
+                [value]="vm.rcPromotionStatus"
+                (input)="vm.rcPromotionStatus = $any($event.target).value"
+                class="mt-1 w-full px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-900">
+            </label>
+          </div>
+        }
 
-          <!-- 1. Official Crest + School Title + Navy Result Card Pill -->
-          <div class="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-4 pb-4 border-b-2 border-[#0f2e63]">
-            <div class="flex items-center gap-3.5 text-center sm:text-left flex-col sm:flex-row">
-              @if (vm.printSafeLogoUrl) {
-                <div class="w-16 h-16 rounded-2xl border-2 border-[#0f2e63]/20 bg-white p-1.5 flex items-center justify-center shrink-0 shadow-xs">
-                  <img [src]="vm.printSafeLogoUrl" [alt]="vm.schoolName" referrerpolicy="no-referrer" class="w-full h-full object-contain">
+        <!-- =============================================================== -->
+        <!-- PREVIEW A: OFFICIAL MARKSHEET (DMC — DETAIL MARKS CERTIFICATE)  -->
+        <!-- Pure formal exam marks record (NO conduct/teacher fluff)        -->
+        <!-- =============================================================== -->
+        @if (isMarksheet) {
+          <div
+            class="border-4 rounded-2xl p-4 sm:p-6 bg-white space-y-4 relative shadow-inner overflow-hidden"
+            [style.borderColor]="activeAccent">
+            <div class="absolute inset-1.5 border rounded-xl pointer-events-none opacity-30" [style.borderColor]="activeAccent"></div>
+
+            @if (mc.showWatermark) {
+              <div class="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.045] -rotate-12">
+                <span class="text-5xl sm:text-7xl font-black uppercase tracking-[0.2em] text-slate-900">OFFICIAL DMC</span>
+              </div>
+            }
+
+            <!-- Header -->
+            <div class="relative z-10 flex flex-col sm:flex-row items-center justify-between gap-4 pb-4 border-b-2" [style.borderColor]="activeAccent">
+              <div class="flex items-center gap-3.5 text-center sm:text-left flex-col sm:flex-row">
+                @if (vm.printSafeLogoUrl) {
+                  <div class="w-16 h-16 rounded-2xl border-2 border-slate-200 bg-white p-1.5 flex items-center justify-center shrink-0">
+                    <img [src]="vm.printSafeLogoUrl" [alt]="vm.schoolName" referrerpolicy="no-referrer" class="w-full h-full object-contain">
+                  </div>
+                } @else {
+                  <div class="w-16 h-16 rounded-2xl text-white flex items-center justify-center shrink-0 shadow-md" [style.backgroundColor]="activeAccent">
+                    <mat-icon class="!text-[32px] !w-8 !h-8 text-amber-200">account_balance</mat-icon>
+                  </div>
+                }
+                <div>
+                  <h1 class="text-lg sm:text-2xl font-black tracking-tight uppercase leading-tight" [style.color]="activeAccent">{{ vm.schoolName }}</h1>
+                  <p class="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-wide mt-0.5">{{ mc.docTitle || 'OFFICIAL MARKSHEET (DMC)' }}</p>
+                  <p class="text-[11px] font-semibold text-slate-500">{{ mc.subtitle }}</p>
+                  <p class="text-[10px] font-mono font-bold text-slate-600 uppercase mt-0.5">
+                    {{ vm.dmcExamTitle || mc.examTitle }} &bull; Session: {{ vm.dmcAcademicYear || mc.sessionLabel }}
+                  </p>
                 </div>
-              } @else {
-                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#0f2e63] to-[#1e4b99] text-white flex items-center justify-center shrink-0 shadow-md border-2 border-amber-300/60">
-                  <mat-icon class="!text-[32px] !w-8 !h-8 text-amber-200">school</mat-icon>
+              </div>
+              <div class="flex flex-col items-center sm:items-end gap-1 shrink-0">
+                <span class="inline-block px-4 py-1.5 rounded-lg text-white font-black text-xs uppercase tracking-widest shadow-sm" [style.backgroundColor]="activeAccent">
+                  SERIAL # {{ dmcNo }}
+                </span>
+                <span class="text-[10px] font-mono font-bold text-slate-500">Passing Criteria: {{ mc.passingPercent }}%</span>
+              </div>
+            </div>
+
+            <!-- Candidate Particulars -->
+            <div class="relative z-10 flex flex-col-reverse sm:flex-row items-stretch justify-between gap-4 bg-slate-50 p-3.5 sm:p-4 rounded-xl border border-slate-300/80">
+              <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">
+                <div class="flex items-baseline gap-2 border-b border-slate-200 pb-1">
+                  <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Candidate Name:</span>
+                  <span class="font-black text-slate-900 text-sm uppercase">{{ vm.selectedDMCResult.student.name }}</span>
+                </div>
+                <div class="flex items-baseline gap-2 border-b border-slate-200 pb-1">
+                  <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Father's Name:</span>
+                  <span class="font-bold text-slate-800">{{ vm.selectedDMCResult.student.guardian || 'Guardian' }}</span>
+                </div>
+                <div class="flex items-baseline gap-2 border-b border-slate-200 pb-1">
+                  <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Roll Number:</span>
+                  <span class="font-mono font-black text-sm" [style.color]="activeAccent">{{ vm.selectedDMCResult.student.rollNo }}</span>
+                </div>
+                <div class="flex items-baseline gap-2 border-b border-slate-200 pb-1">
+                  <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Registration ID:</span>
+                  <span class="font-mono font-bold text-slate-800">{{ vm.selectedDMCResult.student.id || vm.selectedDMCResult.student.rollNo }}</span>
+                </div>
+                <div class="flex items-baseline gap-2 border-b border-slate-200 pb-1">
+                  <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Class / Group:</span>
+                  <span class="font-bold text-slate-800">{{ vm.selectedDMCResult.student.grade }} ({{ vm.selectedDMCResult.student.section || 'A' }})</span>
+                </div>
+                <div class="flex items-baseline gap-2 border-b border-slate-200 pb-1">
+                  <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Campus / Branch:</span>
+                  <span class="font-bold text-slate-800">{{ vm.selectedDMCResult.student.branchName || vm.activeScopeSummaryLabel || 'Main Campus' }}</span>
+                </div>
+              </div>
+              @if (mc.showStudentPhoto) {
+                <div class="shrink-0 flex flex-col items-center justify-center">
+                  <div class="w-24 h-28 rounded-lg border-2 border-slate-300 bg-white p-1 overflow-hidden">
+                    <img
+                      [src]="vm.safeAvatar(vm.selectedDMCResult.student.image, vm.selectedDMCResult.student.name)"
+                      [alt]="vm.selectedDMCResult.student.name"
+                      referrerpolicy="no-referrer"
+                      class="w-full h-full object-cover rounded">
+                  </div>
                 </div>
               }
-              <div>
-                <h1 class="text-lg sm:text-2xl font-black text-[#0f2e63] tracking-tight uppercase leading-tight">{{ vm.schoolName }}</h1>
-                <p class="text-xs sm:text-sm font-bold text-slate-700 mt-0.5">{{ vm.printBranding.dmcExamTitle || vm.dmcExamTitle }}</p>
-                <p class="text-[10px] font-mono font-bold text-slate-500 tracking-wider uppercase mt-0.5">
-                  Session: {{ vm.printBranding.dmcSessionLabel || vm.dmcAcademicYear }} &bull; {{ vm.selectedDMCResult.student.branchName || vm.activeScopeSummaryLabel || 'Main Executive Campus' }}
-                </p>
-              </div>
-            </div>
-            <div class="flex flex-col items-center sm:items-end gap-1 shrink-0">
-              <span class="inline-block px-5 py-1.5 rounded-xl bg-[#0f2e63] text-white font-black text-sm tracking-wide shadow-sm">
-                Result Card
-              </span>
-              <span class="text-[10px] font-mono font-bold text-slate-500">Ref: {{ dmcNo }}</span>
-            </div>
-          </div>
-
-          <!-- 2. Student Particulars Left + Framed Photo Right -->
-          <div class="relative z-10 flex flex-col-reverse sm:flex-row items-stretch justify-between gap-4 bg-slate-50/70 p-3.5 sm:p-4 rounded-xl border border-slate-200/90">
-            <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">
-              <div class="flex items-baseline gap-2 border-b border-slate-200/70 pb-1">
-                <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Name:</span>
-                <span class="font-black text-slate-900 text-sm">{{ vm.selectedDMCResult.student.name }}</span>
-              </div>
-              <div class="flex items-baseline gap-2 border-b border-slate-200/70 pb-1">
-                <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Father's Name:</span>
-                <span class="font-bold text-slate-800">{{ vm.selectedDMCResult.student.guardian || 'Guardian' }}</span>
-              </div>
-              <div class="flex items-baseline gap-2 border-b border-slate-200/70 pb-1">
-                <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Roll No:</span>
-                <span class="font-mono font-black text-[#0f2e63] text-sm">{{ vm.selectedDMCResult.student.rollNo }}</span>
-              </div>
-              <div class="flex items-baseline gap-2 border-b border-slate-200/70 pb-1">
-                <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Class / Section:</span>
-                <span class="font-bold text-slate-800">{{ vm.selectedDMCResult.student.grade }} ({{ vm.selectedDMCResult.student.section || 'A' }})</span>
-              </div>
-              <div class="flex items-baseline gap-2 border-b border-slate-200/70 pb-1">
-                <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Session:</span>
-                <span class="font-bold text-slate-800">{{ vm.printBranding.dmcSessionLabel || vm.dmcAcademicYear }}</span>
-              </div>
-              <div class="flex items-baseline gap-2 border-b border-slate-200/70 pb-1">
-                <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Attendance:</span>
-                <span class="font-mono font-bold text-emerald-700">{{ vm.selectedDMCResult.student.attendance || '96%' }}</span>
-              </div>
             </div>
 
-            <div class="shrink-0 flex flex-col items-center justify-center">
-              <div class="w-24 h-28 rounded-xl border-2 border-[#0f2e63]/40 bg-white p-1 shadow-xs overflow-hidden">
-                <img
-                  [src]="vm.safeAvatar(vm.selectedDMCResult.student.image, vm.selectedDMCResult.student.name)"
-                  [alt]="vm.selectedDMCResult.student.name"
-                  referrerpolicy="no-referrer"
-                  class="w-full h-full object-cover rounded-lg">
-              </div>
-              <span class="text-[9px] font-mono font-bold text-slate-500 mt-1">ID #{{ vm.selectedDMCResult.student.rollNo }}</span>
-            </div>
-          </div>
-
-          <!-- 3. Navy Result & Trophy Position Ribbon -->
-          <div class="relative z-10 rounded-xl bg-gradient-to-r from-[#0b234d] via-[#133b7a] to-[#0b234d] text-white px-4 sm:px-7 py-2.5 flex items-center justify-between gap-2 shadow-sm border border-[#0f2e63]">
-            <div class="flex items-center gap-2 text-xs sm:text-base font-black">
-              <span class="text-slate-200 font-bold">Result:</span>
-              <span
-                class="px-2.5 py-0.5 rounded-lg text-xs sm:text-sm font-black"
-                [class]="metrics.resultWord === 'Pass' ? 'bg-emerald-400/20 text-emerald-200 border border-emerald-300/30' : 'bg-rose-500/30 text-rose-100 border border-rose-300/40'">
-                {{ metrics.resultWord }}
-              </span>
-            </div>
-
-            <div class="flex items-center justify-center shrink-0 w-9 h-9 rounded-full bg-amber-400/20 border border-amber-300/40 shadow-inner">
-              <mat-icon class="!text-[22px] !w-[22px] !h-[22px] text-amber-300">emoji_events</mat-icon>
-            </div>
-
-            <div class="flex items-center gap-2 text-xs sm:text-base font-black">
-              <span class="text-slate-200 font-bold">Position:</span>
-              <span class="text-amber-300 text-sm sm:text-lg font-black">{{ metrics.positionLabel }}</span>
-            </div>
-          </div>
-
-          <!-- 4. Subject Marks Breakdown Table (Theory, Practical, Total, Remarks) -->
-          <div class="relative z-10 overflow-x-auto rounded-xl border-2 border-[#0f2e63]/60 bg-white">
-            <table class="w-full text-left border-collapse text-xs tabular-nums">
-              <thead class="bg-[#e6eefb] text-[#0f2e63] font-black uppercase text-[10px] tracking-wider border-b-2 border-[#0f2e63]/40 select-none">
-                <tr>
-                  <th class="px-3 py-2.5 border-r border-[#0f2e63]/15">Subject</th>
-                  <th class="px-3 py-2.5 text-center border-r border-[#0f2e63]/15">Theory Marks</th>
-                  <th class="px-3 py-2.5 text-center border-r border-[#0f2e63]/15">Practical Marks</th>
-                  <th class="px-3 py-2.5 text-center border-r border-[#0f2e63]/15">Total Marks</th>
-                  <th class="px-3 py-2.5 text-center">Remarks</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-200 font-semibold">
-                @for (sub of dmcSubjects; track sub.code) {
-                  <tr class="hover:bg-slate-50/80 transition-colors">
-                    <td class="px-3 py-2 font-black text-slate-900 border-r border-slate-200/80">
-                      <span>{{ sub.name }}</span>
-                      <span class="text-[10px] font-mono font-bold text-slate-400 ml-1.5 hidden sm:inline">({{ sub.code }})</span>
-                    </td>
-                    <td class="px-3 py-2 text-center font-mono font-bold text-slate-800 border-r border-slate-200/80">
-                      {{ sub.obtainedTheory }} <span class="text-[10px] text-slate-400">/ {{ sub.maxTheory }}</span>
-                    </td>
-                    <td class="px-3 py-2 text-center font-mono font-bold text-slate-700 border-r border-slate-200/80">
-                      @if (sub.maxPractical > 0) {
-                        <span>{{ sub.obtainedPractical }} <span class="text-[10px] text-slate-400">/ {{ sub.maxPractical }}</span></span>
-                      } @else {
-                        <span class="text-slate-400">--</span>
-                      }
-                    </td>
-                    <td class="px-3 py-2 text-center font-mono font-black text-[#0f2e63] bg-slate-50/60 border-r border-slate-200/80">
-                      {{ sub.obtainedTotal }} <span class="text-[10px] font-semibold text-slate-400">/ {{ sub.maxTotal }}</span>
-                    </td>
-                    <td class="px-3 py-2 text-center">
-                      <span
-                        class="px-2 py-0.5 rounded text-[10px] font-black font-mono inline-block"
-                        [class]="sub.grade === 'A+' ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : (sub.grade === 'A' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (sub.grade === 'B' || sub.grade === 'B+' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-amber-50 text-amber-800 border border-amber-200'))">
-                        {{ sub.grade }}
-                      </span>
-                      <span class="text-[10px] text-slate-500 ml-1 hidden md:inline">{{ sub.remarks }}</span>
-                    </td>
+            <!-- Formal Board-Style Subject Marks Table -->
+            <div class="relative z-10 overflow-x-auto rounded-xl border-2 border-slate-800/30 bg-white">
+              <table class="w-full text-left border-collapse text-xs tabular-nums">
+                <thead class="bg-slate-100 text-slate-900 font-black uppercase text-[10px] tracking-wider border-b-2 border-slate-300 select-none">
+                  <tr>
+                    @if (mc.showSubjectCode) {
+                      <th class="px-2.5 py-2.5 border-r border-slate-200">Code</th>
+                    }
+                    <th class="px-3 py-2.5 border-r border-slate-200">Subject</th>
+                    <th class="px-2.5 py-2.5 text-center border-r border-slate-200">Max</th>
+                    @if (mc.showPassingMarks) {
+                      <th class="px-2.5 py-2.5 text-center border-r border-slate-200">Pass</th>
+                    }
+                    @if (mc.showTheoryPractical) {
+                      <th class="px-2.5 py-2.5 text-center border-r border-slate-200">Theory</th>
+                      <th class="px-2.5 py-2.5 text-center border-r border-slate-200">Practical</th>
+                    }
+                    <th class="px-2.5 py-2.5 text-center border-r border-slate-200">Obtained</th>
+                    <th class="px-2.5 py-2.5 text-center border-r border-slate-200">Grade</th>
+                    @if (mc.showGpa) {
+                      <th class="px-2.5 py-2.5 text-center border-r border-slate-200">GPA</th>
+                    }
+                    <th class="px-2.5 py-2.5 text-center">Status</th>
                   </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 font-semibold">
+                  @for (sub of dmcSubjects; track sub.code) {
+                    <tr class="hover:bg-slate-50/70">
+                      @if (mc.showSubjectCode) {
+                        <td class="px-2.5 py-2 font-mono text-[11px] font-bold text-slate-500 border-r border-slate-200">{{ sub.code }}</td>
+                      }
+                      <td class="px-3 py-2 font-black text-slate-900 border-r border-slate-200">{{ sub.name }}</td>
+                      <td class="px-2.5 py-2 text-center font-mono text-slate-700 border-r border-slate-200">{{ sub.maxTotal }}</td>
+                      @if (mc.showPassingMarks) {
+                        <td class="px-2.5 py-2 text-center font-mono text-slate-500 border-r border-slate-200">{{ vm.getSubjectPassMarks(sub.maxTotal) }}</td>
+                      }
+                      @if (mc.showTheoryPractical) {
+                        <td class="px-2.5 py-2 text-center font-mono text-slate-800 border-r border-slate-200">{{ sub.obtainedTheory }}<span class="text-[10px] text-slate-400">/{{ sub.maxTheory }}</span></td>
+                        <td class="px-2.5 py-2 text-center font-mono text-slate-700 border-r border-slate-200">
+                          @if (sub.maxPractical > 0) {
+                            <span>{{ sub.obtainedPractical }}<span class="text-[10px] text-slate-400">/{{ sub.maxPractical }}</span></span>
+                          } @else {
+                            <span class="text-slate-400">—</span>
+                          }
+                        </td>
+                      }
+                      <td class="px-2.5 py-2 text-center font-mono font-black bg-slate-50 border-r border-slate-200" [style.color]="activeAccent">{{ sub.obtainedTotal }}</td>
+                      <td class="px-2.5 py-2 text-center font-mono font-black border-r border-slate-200">{{ sub.grade }}</td>
+                      @if (mc.showGpa) {
+                        <td class="px-2.5 py-2 text-center font-mono text-slate-700 border-r border-slate-200">{{ vm.getSubjectGpa(sub.obtainedTotal, sub.maxTotal) }}</td>
+                      }
+                      <td class="px-2.5 py-2 text-center">
+                        <span
+                          class="px-2 py-0.5 rounded text-[10px] font-black uppercase"
+                          [class]="sub.obtainedTotal >= vm.getSubjectPassMarks(sub.maxTotal) ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'">
+                          {{ sub.obtainedTotal >= vm.getSubjectPassMarks(sub.maxTotal) ? 'PASS' : 'FAIL' }}
+                        </span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Formal KPI Summary Row -->
+            <div class="relative z-10 grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-[10px] font-bold uppercase text-slate-500">Total Marks</p>
+                <p class="text-sm font-mono font-black text-slate-900 mt-0.5">{{ metrics.totalObtained }} / {{ metrics.totalMax }}</p>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-[10px] font-bold uppercase text-slate-500">Percentage</p>
+                <p class="text-sm font-mono font-black mt-0.5" [style.color]="activeAccent">{{ metrics.percentageLabel }}%</p>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <p class="text-[10px] font-bold uppercase text-slate-500">Overall Grade</p>
+                <p class="text-sm font-mono font-black text-slate-900 mt-0.5">{{ metrics.overallGrade }}</p>
+              </div>
+              @if (mc.showGpa) {
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <p class="text-[10px] font-bold uppercase text-slate-500">CGPA / GPA</p>
+                  <p class="text-sm font-mono font-black text-slate-900 mt-0.5">{{ overallGpa }} / 4.00</p>
+                </div>
+              }
+              <div class="p-2.5 rounded-xl border" [class]="metrics.resultWord === 'Pass' ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'">
+                <p class="text-[10px] font-bold uppercase text-slate-600">Final Result</p>
+                <p class="text-sm font-black uppercase mt-0.5" [class]="metrics.resultWord === 'Pass' ? 'text-emerald-800' : 'text-rose-800'">{{ metrics.resultWord === 'Pass' ? 'PASS' : 'FAIL' }}</p>
+              </div>
+            </div>
+
+            <!-- Signatures + QR/Barcode -->
+            <div class="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-4 items-end pt-3 border-t border-slate-200">
+              <div class="md:col-span-4 text-center">
+                <div class="h-10 border-b-2 border-slate-700/70 flex items-end justify-center pb-1 font-serif italic text-xs font-black" [style.color]="activeAccent">
+                  {{ mc.controllerName }}
+                </div>
+                <p class="text-[10px] font-black uppercase tracking-wider text-slate-800 mt-1">{{ vm.dmcControllerTitle || mc.controllerTitle }}</p>
+              </div>
+              <div class="md:col-span-4 flex items-center justify-center gap-2">
+                @if (mc.showQrBarcode) {
+                  <app-school-qr-code [value]="'DMC:' + dmcNo + '|ROLL:' + vm.selectedDMCResult.student.rollNo + '|PCT:' + metrics.percentageLabel" [size]="52" />
+                  <div class="hidden sm:block">
+                    <app-school-barcode [value]="dmcNo" [label]="dmcNo" [height]="24" [barWidth]="0.9" />
+                  </div>
                 }
-              </tbody>
-              <tfoot class="bg-[#e6eefb] font-black text-[#0f2e63] border-t-2 border-[#0f2e63]/50">
-                <tr>
-                  <td colspan="2" class="px-3 py-2.5 text-center sm:text-left uppercase tracking-wider text-xs border-r border-[#0f2e63]/15">
-                    Grand Total
-                  </td>
-                  <td class="px-3 py-2.5 text-center font-mono text-sm border-r border-[#0f2e63]/15">
-                    {{ metrics.totalObtained }} / {{ metrics.totalMax }}
-                  </td>
-                  <td colspan="2" class="px-3 py-2.5 text-center font-mono text-xs sm:text-sm">
-                    Percentage: {{ metrics.percentageLabel }}% &bull; Grade {{ metrics.overallGrade }}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-
-          <!-- 5. Congratulation Note + QR & Signatures Block -->
-          <div class="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-4 items-end pt-2">
-            <div class="md:col-span-6 p-3 rounded-xl bg-[#f4f8ff] border border-[#0f2e63]/20 text-xs">
-              <p class="font-black text-[#0f2e63] underline decoration-[#0f2e63]/40 underline-offset-2 mb-1">Note:</p>
-              <p class="italic font-semibold text-slate-700 leading-relaxed">{{ metrics.noteText }}</p>
-            </div>
-
-            <div class="md:col-span-3 flex items-center justify-center gap-2">
-              <app-school-qr-code [value]="'DMC:' + dmcNo + '|ROLL:' + vm.selectedDMCResult.student.rollNo" [size]="52" />
-              <div class="hidden sm:block">
-                <app-school-barcode [value]="dmcNo" [label]="dmcNo" [height]="24" [barWidth]="0.9" />
+              </div>
+              <div class="md:col-span-4 text-center">
+                <div class="h-10 border-b-2 border-slate-700/70"></div>
+                <p class="text-[10px] font-black uppercase tracking-wider text-slate-800 mt-1">{{ mc.secondarySignatoryTitle }}</p>
               </div>
             </div>
 
-            <div class="md:col-span-3 text-center">
-              <div class="h-10 border-b-2 border-[#0f2e63]/70 flex items-end justify-center pb-1 font-serif italic text-xs font-black text-[#0f2e63]">
-                Dr. Tahir Malik
-              </div>
-              <p class="text-[10px] font-black uppercase tracking-wider text-[#0f2e63] mt-1">{{ vm.dmcControllerTitle || 'Controller of Examinations' }}</p>
-              <p class="text-[9px] font-bold text-slate-500">{{ vm.schoolName }}</p>
-            </div>
+            <p class="text-[9px] text-slate-500 font-medium text-center pt-1 relative z-10">{{ mc.footerNote }}</p>
           </div>
+        } @else {
+          <!-- =============================================================== -->
+          <!-- PREVIEW B: STUDENT RESULT CARD (PROGRESS & PERFORMANCE REPORT)  -->
+          <!-- Includes Attendance, Class Rank, Conduct, Remarks & Promotion   -->
+          <!-- =============================================================== -->
+          <div
+            class="border-2 rounded-2xl p-4 sm:p-6 bg-white space-y-4 relative shadow-inner"
+            [style.borderColor]="activeAccent">
+            <!-- Header -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pb-4 border-b-2" [style.borderColor]="activeAccent">
+              <div class="flex items-center gap-3.5 text-center sm:text-left flex-col sm:flex-row">
+                @if (vm.printSafeLogoUrl) {
+                  <div class="w-16 h-16 rounded-2xl border border-slate-200 bg-white p-1.5 flex items-center justify-center shrink-0">
+                    <img [src]="vm.printSafeLogoUrl" [alt]="vm.schoolName" referrerpolicy="no-referrer" class="w-full h-full object-contain">
+                  </div>
+                } @else {
+                  <div class="w-16 h-16 rounded-2xl text-white flex items-center justify-center shrink-0 shadow-md" [style.backgroundColor]="activeAccent">
+                    <mat-icon class="!text-[32px] !w-8 !h-8 text-white">school</mat-icon>
+                  </div>
+                }
+                <div>
+                  <h1 class="text-lg sm:text-2xl font-black tracking-tight leading-tight" [style.color]="activeAccent">{{ vm.schoolName }}</h1>
+                  <p class="text-xs sm:text-sm font-black text-slate-800 mt-0.5">{{ rc.docTitle || 'Student Result Card' }}</p>
+                  <p class="text-[11px] font-medium text-slate-500">{{ rc.subtitle }} &bull; {{ rc.termTitle }} ({{ rc.sessionLabel }})</p>
+                </div>
+              </div>
+              <div class="flex flex-col items-center sm:items-end gap-1 shrink-0">
+                <span class="inline-block px-4 py-1.5 rounded-xl text-white font-black text-xs shadow-sm" [style.backgroundColor]="activeAccent">
+                  Progress Report
+                </span>
+                <span class="text-[10px] font-mono font-bold text-slate-500">Ref: {{ dmcNo }}</span>
+              </div>
+            </div>
 
-          <p class="text-[9px] text-slate-400 font-medium text-center pt-1 relative z-10">
-            This Official Result Card is digitally verified by {{ vm.schoolName }}. QR/Barcode confirms authenticity.
-          </p>
-        </div>
+            <!-- Student Info + Photo -->
+            <div class="flex flex-col-reverse sm:flex-row items-stretch justify-between gap-4 bg-slate-50/80 p-3.5 sm:p-4 rounded-xl border border-slate-200">
+              <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs">
+                <div class="flex items-baseline gap-2 border-b border-slate-200/70 pb-1">
+                  <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Student Name:</span>
+                  <span class="font-black text-slate-900 text-sm">{{ vm.selectedDMCResult.student.name }}</span>
+                </div>
+                <div class="flex items-baseline gap-2 border-b border-slate-200/70 pb-1">
+                  <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Father / Guardian:</span>
+                  <span class="font-bold text-slate-800">{{ vm.selectedDMCResult.student.guardian || 'Guardian' }}</span>
+                </div>
+                <div class="flex items-baseline gap-2 border-b border-slate-200/70 pb-1">
+                  <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Roll No:</span>
+                  <span class="font-mono font-black text-sm" [style.color]="activeAccent">{{ vm.selectedDMCResult.student.rollNo }}</span>
+                </div>
+                <div class="flex items-baseline gap-2 border-b border-slate-200/70 pb-1">
+                  <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Class / Section:</span>
+                  <span class="font-bold text-slate-800">{{ vm.selectedDMCResult.student.grade }} ({{ vm.selectedDMCResult.student.section || 'A' }})</span>
+                </div>
+                @if (rc.showAttendance) {
+                  <div class="flex items-baseline gap-2 border-b border-slate-200/70 pb-1">
+                    <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Attendance:</span>
+                    <span class="font-mono font-black text-emerald-700">{{ vm.selectedDMCResult.student.attendance || '96%' }}</span>
+                  </div>
+                }
+                <div class="flex items-baseline gap-2 border-b border-slate-200/70 pb-1">
+                  <span class="text-[11px] font-bold text-slate-500 w-28 shrink-0">Session:</span>
+                  <span class="font-bold text-slate-800">{{ rc.sessionLabel }}</span>
+                </div>
+              </div>
+              @if (rc.showStudentPhoto) {
+                <div class="shrink-0 flex flex-col items-center justify-center">
+                  <div class="w-24 h-28 rounded-xl border-2 border-slate-200 bg-white p-1 overflow-hidden">
+                    <img
+                      [src]="vm.safeAvatar(vm.selectedDMCResult.student.image, vm.selectedDMCResult.student.name)"
+                      [alt]="vm.selectedDMCResult.student.name"
+                      referrerpolicy="no-referrer"
+                      class="w-full h-full object-cover rounded-lg">
+                  </div>
+                </div>
+              }
+            </div>
+
+            <!-- Performance Ribbon -->
+            <div class="rounded-xl text-white px-4 py-2.5 flex items-center justify-between flex-wrap gap-2 shadow-sm" [style.backgroundColor]="activeAccent">
+              <div class="text-xs sm:text-sm font-black">
+                Result: <span class="px-2 py-0.5 rounded bg-white/20 ml-1">{{ metrics.resultWord }}</span>
+              </div>
+              <div class="text-xs sm:text-sm font-mono font-black">
+                {{ metrics.totalObtained }} / {{ metrics.totalMax }} ({{ metrics.percentageLabel }}% &bull; Grade {{ metrics.overallGrade }})
+              </div>
+              @if (rc.showGpa) {
+                <div class="text-xs sm:text-sm font-mono font-black">GPA: {{ overallGpa }}</div>
+              }
+              @if (rc.showClassPosition) {
+                <div class="text-xs sm:text-sm font-black text-amber-200">
+                  Position: {{ metrics.positionLabel }}
+                </div>
+              }
+            </div>
+
+            <!-- Subject Progress Table -->
+            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+              <table class="w-full text-left border-collapse text-xs tabular-nums">
+                <thead class="bg-slate-50 text-slate-700 font-black uppercase text-[10px] tracking-wider border-b border-slate-200">
+                  <tr>
+                    <th class="px-3 py-2.5">Subject</th>
+                    <th class="px-3 py-2.5 text-center">Max Marks</th>
+                    <th class="px-3 py-2.5 text-center">Obtained</th>
+                    <th class="px-3 py-2.5 text-center">Grade</th>
+                    <th class="px-3 py-2.5">Teacher Comment</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-semibold">
+                  @for (sub of dmcSubjects; track sub.code) {
+                    <tr>
+                      <td class="px-3 py-2 font-black text-slate-900">{{ sub.name }}</td>
+                      <td class="px-3 py-2 text-center font-mono text-slate-600">{{ sub.maxTotal }}</td>
+                      <td class="px-3 py-2 text-center font-mono font-black" [style.color]="activeAccent">{{ sub.obtainedTotal }}</td>
+                      <td class="px-3 py-2 text-center">
+                        <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 font-mono font-black text-[10px]">{{ sub.grade }}</span>
+                      </td>
+                      <td class="px-3 py-2 text-slate-600 text-[11px]">{{ sub.remarks }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Conduct & Behaviour Ratings -->
+            @if (rc.showConductRatings) {
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <p class="text-[10px] font-bold uppercase text-slate-500">Discipline</p>
+                  <p class="text-xs font-black text-slate-900 mt-0.5">{{ vm.rcConductDiscipline }}</p>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <p class="text-[10px] font-bold uppercase text-slate-500">Punctuality</p>
+                  <p class="text-xs font-black text-slate-900 mt-0.5">{{ vm.rcConductPunctuality }}</p>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <p class="text-[10px] font-bold uppercase text-slate-500">Homework</p>
+                  <p class="text-xs font-black text-slate-900 mt-0.5">{{ vm.rcConductHomework }}</p>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <p class="text-[10px] font-bold uppercase text-slate-500">Participation</p>
+                  <p class="text-xs font-black text-slate-900 mt-0.5">{{ vm.rcConductParticipation }}</p>
+                </div>
+              </div>
+            }
+
+            <!-- Teacher & Principal Remarks -->
+            @if (rc.showTeacherRemarks || rc.showPrincipalRemarks) {
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                @if (rc.showTeacherRemarks) {
+                  <div class="p-3 rounded-xl bg-indigo-50/50 border border-indigo-200/70">
+                    <p class="text-[10px] font-black uppercase tracking-wider text-indigo-800 mb-1">Class Teacher's Remarks</p>
+                    <p class="italic text-slate-700 font-medium leading-relaxed">{{ vm.rcTeacherRemark || rc.defaultTeacherRemark }}</p>
+                  </div>
+                }
+                @if (rc.showPrincipalRemarks) {
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <p class="text-[10px] font-black uppercase tracking-wider text-slate-700 mb-1">Principal's Remarks</p>
+                    <p class="italic text-slate-700 font-medium leading-relaxed">{{ vm.rcPrincipalRemark || rc.defaultPrincipalRemark }}</p>
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- Promotion Status Banner -->
+            @if (rc.showPromotionStatus) {
+              <div class="p-3 rounded-xl border flex items-center justify-between gap-2 text-xs"
+                [class]="metrics.resultWord === 'Pass' ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-200 text-amber-900'">
+                <span class="font-black uppercase tracking-wider text-[10px]">Promotion Decision:</span>
+                <span class="font-black">{{ vm.rcPromotionStatus }}</span>
+              </div>
+            }
+
+            <!-- Signatures + QR -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end pt-3 border-t border-slate-200">
+              <div class="text-center">
+                <div class="h-9 border-b border-slate-400"></div>
+                <p class="text-[10px] font-black uppercase tracking-wider text-slate-700 mt-1">{{ rc.classTeacherTitle }}</p>
+              </div>
+              <div class="text-center">
+                <div class="h-9 border-b border-slate-400"></div>
+                <p class="text-[10px] font-black uppercase tracking-wider text-slate-700 mt-1">{{ rc.principalTitle }}</p>
+              </div>
+              @if (rc.showParentSignature) {
+                <div class="text-center">
+                  <div class="h-9 border-b border-slate-400"></div>
+                  <p class="text-[10px] font-black uppercase tracking-wider text-slate-700 mt-1">{{ rc.parentTitle }}</p>
+                </div>
+              }
+            </div>
+
+            @if (rc.showQrBarcode) {
+              <div class="flex items-center justify-center gap-3 pt-1">
+                <app-school-qr-code [value]="'RC:' + dmcNo + '|ROLL:' + vm.selectedDMCResult.student.rollNo" [size]="44" />
+                <app-school-barcode [value]="dmcNo" [label]="dmcNo" [height]="20" [barWidth]="0.85" />
+              </div>
+            }
+
+            <p class="text-[9px] text-slate-500 font-medium text-center">{{ rc.footerNote }}</p>
+          </div>
+        }
 
         <!-- Modal Bottom Actions (Hidden on print) -->
         <div class="flex items-center justify-between pt-2 border-t border-slate-100 print:hidden flex-wrap gap-2">
           <span class="text-xs text-slate-500 font-medium">
-            Class: <strong class="text-slate-900">{{ vm.selectedDMCResult.student.grade }}</strong> &bull; Roll #<strong class="text-[#0f2e63] font-mono">{{ vm.selectedDMCResult.student.rollNo }}</strong>
+            {{ isMarksheet ? 'Official Marksheet (DMC)' : 'Student Result Card' }} &bull;
+            Class: <strong class="text-slate-900">{{ vm.selectedDMCResult.student.grade }}</strong> &bull;
+            Roll #<strong class="font-mono text-slate-900">{{ vm.selectedDMCResult.student.rollNo }}</strong>
           </span>
           <div class="flex items-center gap-2 flex-wrap">
             <button
@@ -6579,13 +6912,379 @@
               type="button"
               [disabled]="vm.isDmcPrinting"
               (click)="vm.printStudentDMC()"
-              class="px-5 py-2 rounded-xl bg-[#0f2e63] hover:bg-[#163f85] disabled:opacity-60 text-white font-extrabold text-xs cursor-pointer shadow-md flex items-center gap-1.5 transition-all active:scale-95">
+              class="px-5 py-2 rounded-xl disabled:opacity-60 text-white font-extrabold text-xs cursor-pointer shadow-md flex items-center gap-1.5 transition-all active:scale-95"
+              [style.backgroundColor]="activeAccent">
               <lucide-icon [name]="'printer'" class="w-4 h-4"></lucide-icon>
-              <span>{{ vm.isDmcPrinting ? 'Preparing...' : 'Print Result Card' }}</span>
+              <span>{{ vm.isDmcPrinting ? 'Preparing...' : (isMarksheet ? 'Print Marksheet (DMC)' : 'Print Result Card') }}</span>
             </button>
           </div>
         </div>
 
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: OWNER RESULT CARD & MARKSHEET CUSTOMIZER + ROLE ACCESS DELEGATION  -->
+  <!-- ========================================================================= -->
+  @if (vm.isAcademicDocPolicyModalOpen && (vm.canDelegateAcademicDocsForCurrentRole || vm.canCustomizeAcademicDocsForCurrentRole)) {
+    @let draftMc = vm.academicDocPolicyDraft.marksheetConfig;
+    @let draftRc = vm.academicDocPolicyDraft.resultCardConfig;
+    <div class="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-5 bg-slate-950/75 backdrop-blur-md animate-fade-in">
+      <div class="rounded-3xl max-w-4xl w-full bg-white border border-slate-200 shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+        <!-- Header -->
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50/70">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-slate-900 text-amber-300 flex items-center justify-center shrink-0">
+              <mat-icon class="!text-[20px] !w-5 !h-5">admin_panel_settings</mat-icon>
+            </div>
+            <div>
+              <h3 class="font-black text-slate-900 text-sm sm:text-base">Result Card & Marksheet (DMC) Governance</h3>
+              <p class="text-[11px] text-slate-500 font-medium">Owner controls role access delegation, separate template layouts & issued register.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="vm.closeAcademicDocPolicyModal()"
+            aria-label="Close settings modal"
+            class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 cursor-pointer">
+            <lucide-icon [name]="'x'" class="w-5 h-5"></lucide-icon>
+          </button>
+        </div>
+
+        <!-- Tabs -->
+        <div class="px-5 pt-3 pb-2 border-b border-slate-200 flex items-center gap-1.5 flex-wrap bg-white">
+          @if (vm.canDelegateAcademicDocsForCurrentRole) {
+            <button
+              type="button"
+              (click)="vm.academicDocPolicyTab = 'access'"
+              class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
+              [class]="vm.academicDocPolicyTab === 'access' ? 'bg-slate-900 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'">
+              <mat-icon class="!text-[15px] !w-4 !h-4">vpn_key</mat-icon>
+              <span>Role Access (Owner Only)</span>
+            </button>
+          }
+          <button
+            type="button"
+            (click)="vm.academicDocPolicyTab = 'result_card'"
+            class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
+            [class]="vm.academicDocPolicyTab === 'result_card' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'">
+            <mat-icon class="!text-[15px] !w-4 !h-4">assignment_ind</mat-icon>
+            <span>Customize Result Card</span>
+          </button>
+          <button
+            type="button"
+            (click)="vm.academicDocPolicyTab = 'marksheet'"
+            class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
+            [class]="vm.academicDocPolicyTab === 'marksheet' ? 'bg-[#0f2e63] text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'">
+            <mat-icon class="!text-[15px] !w-4 !h-4">verified</mat-icon>
+            <span>Customize Marksheet (DMC)</span>
+          </button>
+          <button
+            type="button"
+            (click)="vm.academicDocPolicyTab = 'register'; vm.loadAcademicDocIssuances()"
+            class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
+            [class]="vm.academicDocPolicyTab === 'register' ? 'bg-emerald-700 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'">
+            <mat-icon class="!text-[15px] !w-4 !h-4">history_edu</mat-icon>
+            <span>Issued Register ({{ vm.academicDocIssuances.length }})</span>
+          </button>
+        </div>
+
+        <!-- Body -->
+        <div class="p-5 overflow-y-auto custom-scrollbar flex-1 space-y-4">
+          <!-- TAB 1: ROLE ACCESS DELEGATION -->
+          @if (vm.academicDocPolicyTab === 'access' && vm.canDelegateAcademicDocsForCurrentRole) {
+            <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-start gap-2.5">
+              <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-amber-700 shrink-0 mt-0.5">shield</mat-icon>
+              <div>
+                <p class="font-black">Default Policy: School Owner Only</p>
+                <p class="text-[11px] text-amber-900 mt-0.5">By default all other roles are locked. Toggle permissions below whenever you want to delegate Result Card, Official Marksheet (DMC), or template customization to a specific role.</p>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto rounded-2xl border border-slate-200">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-50 text-slate-700 font-black uppercase text-[10px] tracking-wider border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-3">Role</th>
+                    <th class="px-4 py-3 text-center">Result Card</th>
+                    <th class="px-4 py-3 text-center">Official Marksheet (DMC)</th>
+                    <th class="px-4 py-3 text-center">Customize Layout</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  <tr class="bg-emerald-50/40">
+                    <td class="px-4 py-3">
+                      <p class="font-black text-slate-900">School Owner (Malik)</p>
+                      <p class="text-[10px] text-emerald-700 font-bold">Permanent full authority &bull; Always enabled</p>
+                    </td>
+                    <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black">ALWAYS ON</span></td>
+                    <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black">ALWAYS ON</span></td>
+                    <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black">ALWAYS ON</span></td>
+                  </tr>
+                  @for (r of vm.academicDocDelegableRoleList; track r.key) {
+                    @let perm = vm.academicDocPolicyDraft.roleAccess[r.key];
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-4 py-3">
+                        <p class="font-black text-slate-900">{{ r.label }}</p>
+                        <p class="text-[10px] text-slate-500">{{ r.hint }}</p>
+                      </td>
+                      <td class="px-4 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          [checked]="perm.canIssueResultCard"
+                          (change)="vm.toggleAcademicDocRolePerm(r.key, 'canIssueResultCard', $any($event.target).checked)"
+                          class="w-4 h-4 accent-indigo-600 cursor-pointer">
+                      </td>
+                      <td class="px-4 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          [checked]="perm.canIssueMarksheet"
+                          (change)="vm.toggleAcademicDocRolePerm(r.key, 'canIssueMarksheet', $any($event.target).checked)"
+                          class="w-4 h-4 accent-[#0f2e63] cursor-pointer">
+                      </td>
+                      <td class="px-4 py-3 text-center">
+                        @if (r.allowCustomize) {
+                          <input
+                            type="checkbox"
+                            [checked]="perm.canCustomize"
+                            (change)="vm.toggleAcademicDocRolePerm(r.key, 'canCustomize', $any($event.target).checked)"
+                            class="w-4 h-4 accent-slate-900 cursor-pointer">
+                        } @else {
+                          <span class="text-[10px] font-bold text-slate-400">Not Allowed</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          <!-- TAB 2: CUSTOMIZE RESULT CARD -->
+          @if (vm.academicDocPolicyTab === 'result_card') {
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-xs font-bold text-slate-600">Student Result Card (Progress Report with Attendance, Conduct & Remarks)</p>
+              <button type="button" (click)="vm.resetAcademicDocPolicyDefaults('result_card')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">Reset Defaults</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Document Title</span>
+                <input type="text" [value]="draftRc.docTitle" (input)="draftRc.docTitle = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <label class="block sm:col-span-2">
+                <span class="text-[10px] font-black uppercase text-slate-500">Subtitle</span>
+                <input type="text" [value]="draftRc.subtitle" (input)="draftRc.subtitle = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold">
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Term / Assessment Label</span>
+                <input type="text" [value]="draftRc.termTitle" (input)="draftRc.termTitle = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Session Label</span>
+                <input type="text" [value]="draftRc.sessionLabel" (input)="draftRc.sessionLabel = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="block">
+                  <span class="text-[10px] font-black uppercase text-slate-500">Serial Prefix</span>
+                  <input type="text" [value]="draftRc.serialPrefix" (input)="draftRc.serialPrefix = $any($event.target).value" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-200 font-mono font-bold">
+                </label>
+                <label class="block">
+                  <span class="text-[10px] font-black uppercase text-slate-500">Accent Color</span>
+                  <input type="color" [value]="draftRc.accentColor" (input)="draftRc.accentColor = $any($event.target).value" class="mt-1 w-full h-9 rounded-xl border border-slate-200 cursor-pointer p-0.5">
+                </label>
+              </div>
+              <label class="block sm:col-span-3">
+                <span class="text-[10px] font-black uppercase text-slate-500">Default Teacher Remark</span>
+                <input type="text" [value]="draftRc.defaultTeacherRemark" (input)="draftRc.defaultTeacherRemark = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200">
+              </label>
+              <label class="block sm:col-span-3">
+                <span class="text-[10px] font-black uppercase text-slate-500">Default Principal Remark</span>
+                <input type="text" [value]="draftRc.defaultPrincipalRemark" (input)="draftRc.defaultPrincipalRemark = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200">
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Class Teacher Sign Title</span>
+                <input type="text" [value]="draftRc.classTeacherTitle" (input)="draftRc.classTeacherTitle = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Principal Sign Title</span>
+                <input type="text" [value]="draftRc.principalTitle" (input)="draftRc.principalTitle = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Parent Sign Title</span>
+                <input type="text" [value]="draftRc.parentTitle" (input)="draftRc.parentTitle = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <label class="block sm:col-span-3">
+                <span class="text-[10px] font-black uppercase text-slate-500">Footer Note</span>
+                <input type="text" [value]="draftRc.footerNote" (input)="draftRc.footerNote = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200">
+              </label>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-2 text-xs">
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftRc.showAttendance" (change)="draftRc.showAttendance = $any($event.target).checked" class="accent-indigo-600"><span class="font-bold">Attendance</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftRc.showClassPosition" (change)="draftRc.showClassPosition = $any($event.target).checked" class="accent-indigo-600"><span class="font-bold">Class Position</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftRc.showGpa" (change)="draftRc.showGpa = $any($event.target).checked" class="accent-indigo-600"><span class="font-bold">GPA</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftRc.showConductRatings" (change)="draftRc.showConductRatings = $any($event.target).checked" class="accent-indigo-600"><span class="font-bold">Conduct Grid</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftRc.showTeacherRemarks" (change)="draftRc.showTeacherRemarks = $any($event.target).checked" class="accent-indigo-600"><span class="font-bold">Teacher Note</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftRc.showPrincipalRemarks" (change)="draftRc.showPrincipalRemarks = $any($event.target).checked" class="accent-indigo-600"><span class="font-bold">Principal Note</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftRc.showPromotionStatus" (change)="draftRc.showPromotionStatus = $any($event.target).checked" class="accent-indigo-600"><span class="font-bold">Promotion</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftRc.showParentSignature" (change)="draftRc.showParentSignature = $any($event.target).checked" class="accent-indigo-600"><span class="font-bold">Parent Sign</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftRc.showStudentPhoto" (change)="draftRc.showStudentPhoto = $any($event.target).checked" class="accent-indigo-600"><span class="font-bold">Photo</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftRc.showQrBarcode" (change)="draftRc.showQrBarcode = $any($event.target).checked" class="accent-indigo-600"><span class="font-bold">QR / Barcode</span></label>
+            </div>
+          }
+
+          <!-- TAB 3: CUSTOMIZE OFFICIAL MARKSHEET (DMC) -->
+          @if (vm.academicDocPolicyTab === 'marksheet') {
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-xs font-bold text-slate-600">Official Marksheet (DMC — Formal Detail Marks Certificate)</p>
+              <button type="button" (click)="vm.resetAcademicDocPolicyDefaults('marksheet')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">Reset Defaults</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Certificate Title</span>
+                <input type="text" [value]="draftMc.docTitle" (input)="draftMc.docTitle = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <label class="block sm:col-span-2">
+                <span class="text-[10px] font-black uppercase text-slate-500">Subtitle</span>
+                <input type="text" [value]="draftMc.subtitle" (input)="draftMc.subtitle = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold">
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Exam Title</span>
+                <input type="text" [value]="draftMc.examTitle" (input)="draftMc.examTitle = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Session Label</span>
+                <input type="text" [value]="draftMc.sessionLabel" (input)="draftMc.sessionLabel = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <div class="grid grid-cols-3 gap-2">
+                <label class="block">
+                  <span class="text-[10px] font-black uppercase text-slate-500">Prefix</span>
+                  <input type="text" [value]="draftMc.serialPrefix" (input)="draftMc.serialPrefix = $any($event.target).value" class="mt-1 w-full px-2 py-2 rounded-xl border border-slate-200 font-mono font-bold">
+                </label>
+                <label class="block">
+                  <span class="text-[10px] font-black uppercase text-slate-500">Pass %</span>
+                  <input type="number" min="10" max="90" [value]="draftMc.passingPercent" (input)="draftMc.passingPercent = +$any($event.target).value" class="mt-1 w-full px-2 py-2 rounded-xl border border-slate-200 font-mono font-bold">
+                </label>
+                <label class="block">
+                  <span class="text-[10px] font-black uppercase text-slate-500">Accent</span>
+                  <input type="color" [value]="draftMc.accentColor" (input)="draftMc.accentColor = $any($event.target).value" class="mt-1 w-full h-9 rounded-xl border border-slate-200 cursor-pointer p-0.5">
+                </label>
+              </div>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Controller Name</span>
+                <input type="text" [value]="draftMc.controllerName" (input)="draftMc.controllerName = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Controller Title</span>
+                <input type="text" [value]="draftMc.controllerTitle" (input)="draftMc.controllerTitle = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Secondary Signatory</span>
+                <input type="text" [value]="draftMc.secondarySignatoryTitle" (input)="draftMc.secondarySignatoryTitle = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <label class="block sm:col-span-3">
+                <span class="text-[10px] font-black uppercase text-slate-500">Footer Legal Note</span>
+                <input type="text" [value]="draftMc.footerNote" (input)="draftMc.footerNote = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200">
+              </label>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 text-xs">
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftMc.showSubjectCode" (change)="draftMc.showSubjectCode = $any($event.target).checked" class="accent-[#0f2e63]"><span class="font-bold">Subject Code</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftMc.showTheoryPractical" (change)="draftMc.showTheoryPractical = $any($event.target).checked" class="accent-[#0f2e63]"><span class="font-bold">Theory / Practical</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftMc.showPassingMarks" (change)="draftMc.showPassingMarks = $any($event.target).checked" class="accent-[#0f2e63]"><span class="font-bold">Passing Marks</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftMc.showGpa" (change)="draftMc.showGpa = $any($event.target).checked" class="accent-[#0f2e63]"><span class="font-bold">GPA Column</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftMc.showStudentPhoto" (change)="draftMc.showStudentPhoto = $any($event.target).checked" class="accent-[#0f2e63]"><span class="font-bold">Student Photo</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftMc.showQrBarcode" (change)="draftMc.showQrBarcode = $any($event.target).checked" class="accent-[#0f2e63]"><span class="font-bold">QR / Barcode</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftMc.showWatermark" (change)="draftMc.showWatermark = $any($event.target).checked" class="accent-[#0f2e63]"><span class="font-bold">DMC Watermark</span></label>
+            </div>
+          }
+
+          <!-- TAB 4: ISSUED DOCUMENTS REGISTER -->
+          @if (vm.academicDocPolicyTab === 'register') {
+            <div class="overflow-x-auto rounded-2xl border border-slate-200">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-50 text-slate-700 font-black uppercase text-[10px] tracking-wider border-b border-slate-200">
+                  <tr>
+                    <th class="px-3 py-2.5">Serial #</th>
+                    <th class="px-3 py-2.5">Type</th>
+                    <th class="px-3 py-2.5">Student</th>
+                    <th class="px-3 py-2.5">Class</th>
+                    <th class="px-3 py-2.5 text-center">% / Grade</th>
+                    <th class="px-3 py-2.5">Issued By</th>
+                    <th class="px-3 py-2.5 text-center">Family Portal</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  @for (item of vm.academicDocIssuances; track item.id) {
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-3 py-2.5 font-mono font-bold text-slate-800">{{ item.serialNo }}</td>
+                      <td class="px-3 py-2.5">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase"
+                          [class]="item.docType === 'marksheet' ? 'bg-[#0f2e63]/10 text-[#0f2e63]' : 'bg-indigo-100 text-indigo-800'">
+                          {{ item.docType === 'marksheet' ? 'Marksheet (DMC)' : 'Result Card' }}
+                        </span>
+                      </td>
+                      <td class="px-3 py-2.5 font-black text-slate-900">{{ item.studentName }} <span class="text-[10px] font-mono text-slate-400">#{{ item.rollNo }}</span></td>
+                      <td class="px-3 py-2.5 text-slate-600 font-semibold">{{ item.grade }}</td>
+                      <td class="px-3 py-2.5 text-center font-mono font-bold">{{ item.percentage }}% ({{ item.overallGrade }})</td>
+                      <td class="px-3 py-2.5 text-slate-600 text-[11px] capitalize">{{ item.issuedByRole }}</td>
+                      <td class="px-3 py-2.5 text-center">
+                        @if (vm.canDelegateAcademicDocsForCurrentRole) {
+                          <button
+                            type="button"
+                            (click)="vm.toggleIssuanceFamilyRelease(item)"
+                            class="px-2.5 py-1 rounded-lg text-[10px] font-black cursor-pointer transition-all"
+                            [class]="item.releasedToFamily ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'">
+                            {{ item.releasedToFamily ? 'Released' : 'Hidden' }}
+                          </button>
+                        } @else {
+                          <span class="text-[10px] font-bold text-slate-500">{{ item.releasedToFamily ? 'Released' : 'Owner Hold' }}</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                  @if (vm.academicDocIssuances.length === 0) {
+                    <tr>
+                      <td colspan="7" class="px-4 py-8 text-center text-slate-400 font-bold">
+                        No Result Cards or Official Marksheets issued yet. Print, download PDF, or click "Issue & Save" on any student document to record it here.
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+
+        <!-- Footer -->
+        <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-[11px] text-slate-500 font-medium">
+            @if (vm.canDelegateAcademicDocsForCurrentRole) {
+              Changes sync immediately to school database & audit log.
+            } @else {
+              Role access delegation can only be modified by School Owner.
+            }
+          </span>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="vm.closeAcademicDocPolicyModal()"
+              class="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-extrabold text-xs cursor-pointer">
+              Close
+            </button>
+            @if (vm.academicDocPolicyTab !== 'register') {
+              <button
+                type="button"
+                [disabled]="vm.academicDocPolicySaving"
+                (click)="vm.saveAcademicDocPolicy()"
+                class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-extrabold text-xs cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                <mat-icon class="!text-[15px] !w-4 !h-4">save</mat-icon>
+                <span>{{ vm.academicDocPolicySaving ? 'Saving...' : 'Save Changes' }}</span>
+              </button>
+            }
+          </div>
+        </div>
       </div>
     </div>
   }

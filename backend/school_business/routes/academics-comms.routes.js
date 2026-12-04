@@ -1171,4 +1171,476 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     }
     res.status(201).json({ ok: true, substitution: item });
   });
+
+  // =========================================================================
+  // OFFICIAL MARKSHEET (DMC) & RESULT CARD GOVERNANCE, CUSTOMIZATION & DELEGATION
+  // =========================================================================
+  const ACADEMIC_DOC_DELEGABLE_ROLES = ['principal', 'teacher', 'staff', 'accountant', 'student', 'parent'];
+
+  const getDefaultAcademicDocPolicy = () => ({
+    roleAccess: {
+      principal: { canIssueResultCard: false, canIssueMarksheet: false, canCustomize: false },
+      teacher: { canIssueResultCard: false, canIssueMarksheet: false, canCustomize: false },
+      staff: { canIssueResultCard: false, canIssueMarksheet: false, canCustomize: false },
+      accountant: { canIssueResultCard: false, canIssueMarksheet: false, canCustomize: false },
+      student: { canIssueResultCard: false, canIssueMarksheet: false, canCustomize: false },
+      parent: { canIssueResultCard: false, canIssueMarksheet: false, canCustomize: false }
+    },
+    marksheetConfig: {
+      docTitle: 'Official Marksheet (DMC)',
+      subtitle: 'Detail Marks Certificate — Official Academic Record',
+      examTitle: 'Annual Examination 2026',
+      sessionLabel: '2025 - 2026',
+      serialPrefix: 'DMC-2026',
+      accentColor: '#0f2e63',
+      showSubjectCode: true,
+      showTheoryPractical: true,
+      showPassingMarks: true,
+      passingPercent: 40,
+      showGpa: true,
+      showStudentPhoto: true,
+      showQrBarcode: true,
+      showWatermark: true,
+      controllerName: 'Controller of Examinations',
+      controllerTitle: 'Controller of Examinations',
+      secondarySignatoryTitle: 'Principal / Head of Institution',
+      footerNote: 'This Official Detail Marks Certificate (DMC) is a computer-generated academic record verified by QR/Barcode. Any alteration invalidates this document.'
+    },
+    resultCardConfig: {
+      docTitle: 'Student Result Card',
+      subtitle: 'Terminal Progress & Overall Performance Report',
+      termTitle: 'Annual Term Assessment 2026',
+      sessionLabel: '2025 - 2026',
+      serialPrefix: 'RC-2026',
+      accentColor: '#4338ca',
+      showAttendance: true,
+      showClassPosition: true,
+      showGpa: true,
+      showConductRatings: true,
+      showTeacherRemarks: true,
+      showPrincipalRemarks: true,
+      showPromotionStatus: true,
+      showParentSignature: true,
+      showStudentPhoto: true,
+      showQrBarcode: true,
+      defaultTeacherRemark: 'Shows consistent academic dedication, punctual attendance, and positive classroom participation.',
+      defaultPrincipalRemark: 'Commendable overall performance. Keep striving for excellence in the next term.',
+      classTeacherTitle: 'Class Teacher',
+      principalTitle: 'Principal',
+      parentTitle: 'Parent / Guardian',
+      footerNote: 'Progress Result Card issued for parents & student review. For official board/transfer marks verification, obtain an Official Marksheet (DMC).'
+    }
+  });
+
+  const safeColorHex = (val, fallback) => {
+    const s = String(val || '').trim();
+    return /^#[0-9a-fA-F]{6}$/.test(s) ? s : fallback;
+  };
+
+  const clampStr = (val, fallback, maxLen = 280) => {
+    if (val === undefined || val === null) return fallback;
+    const cleaned = String(val).replace(/[\u0000-\u001F\u007F]/g, '').trim();
+    return cleaned ? cleaned.slice(0, maxLen) : fallback;
+  };
+
+  const mergeAcademicDocPolicy = (base, incoming) => {
+    const def = getDefaultAcademicDocPolicy();
+    const cur = base && typeof base === 'object' ? base : def;
+    const inc = incoming && typeof incoming === 'object' ? incoming : {};
+    const mergedRoleAccess = {};
+    for (const r of ACADEMIC_DOC_DELEGABLE_ROLES) {
+      const curR = cur.roleAccess?.[r] || def.roleAccess[r];
+      const incR = inc.roleAccess?.[r] || {};
+      mergedRoleAccess[r] = {
+        canIssueResultCard: incR.canIssueResultCard !== undefined ? Boolean(incR.canIssueResultCard) : Boolean(curR.canIssueResultCard),
+        canIssueMarksheet: incR.canIssueMarksheet !== undefined ? Boolean(incR.canIssueMarksheet) : Boolean(curR.canIssueMarksheet),
+        canCustomize: (r === 'student' || r === 'parent')
+          ? false
+          : (incR.canCustomize !== undefined ? Boolean(incR.canCustomize) : Boolean(curR.canCustomize))
+      };
+    }
+    const curM = { ...def.marksheetConfig, ...(cur.marksheetConfig || {}) };
+    const incM = inc.marksheetConfig && typeof inc.marksheetConfig === 'object' ? inc.marksheetConfig : {};
+    const curR = { ...def.resultCardConfig, ...(cur.resultCardConfig || {}) };
+    const incRc = inc.resultCardConfig && typeof inc.resultCardConfig === 'object' ? inc.resultCardConfig : {};
+    const passPctNum = Number(incM.passingPercent ?? curM.passingPercent ?? 40);
+    return {
+      roleAccess: mergedRoleAccess,
+      marksheetConfig: {
+        docTitle: clampStr(incM.docTitle, curM.docTitle, 100),
+        subtitle: clampStr(incM.subtitle, curM.subtitle, 160),
+        examTitle: clampStr(incM.examTitle, curM.examTitle, 120),
+        sessionLabel: clampStr(incM.sessionLabel, curM.sessionLabel, 60),
+        serialPrefix: clampStr(incM.serialPrefix, curM.serialPrefix, 32).replace(/[^A-Za-z0-9_-]/g, '') || 'DMC-2026',
+        accentColor: safeColorHex(incM.accentColor, curM.accentColor),
+        showSubjectCode: incM.showSubjectCode !== undefined ? Boolean(incM.showSubjectCode) : Boolean(curM.showSubjectCode),
+        showTheoryPractical: incM.showTheoryPractical !== undefined ? Boolean(incM.showTheoryPractical) : Boolean(curM.showTheoryPractical),
+        showPassingMarks: incM.showPassingMarks !== undefined ? Boolean(incM.showPassingMarks) : Boolean(curM.showPassingMarks),
+        passingPercent: Number.isFinite(passPctNum) ? Math.max(10, Math.min(90, Math.round(passPctNum))) : 40,
+        showGpa: incM.showGpa !== undefined ? Boolean(incM.showGpa) : Boolean(curM.showGpa),
+        showStudentPhoto: incM.showStudentPhoto !== undefined ? Boolean(incM.showStudentPhoto) : Boolean(curM.showStudentPhoto),
+        showQrBarcode: incM.showQrBarcode !== undefined ? Boolean(incM.showQrBarcode) : Boolean(curM.showQrBarcode),
+        showWatermark: incM.showWatermark !== undefined ? Boolean(incM.showWatermark) : Boolean(curM.showWatermark),
+        controllerName: clampStr(incM.controllerName, curM.controllerName, 100),
+        controllerTitle: clampStr(incM.controllerTitle, curM.controllerTitle, 100),
+        secondarySignatoryTitle: clampStr(incM.secondarySignatoryTitle, curM.secondarySignatoryTitle, 100),
+        footerNote: clampStr(incM.footerNote, curM.footerNote, 320)
+      },
+      resultCardConfig: {
+        docTitle: clampStr(incRc.docTitle, curR.docTitle, 100),
+        subtitle: clampStr(incRc.subtitle, curR.subtitle, 160),
+        termTitle: clampStr(incRc.termTitle, curR.termTitle, 120),
+        sessionLabel: clampStr(incRc.sessionLabel, curR.sessionLabel, 60),
+        serialPrefix: clampStr(incRc.serialPrefix, curR.serialPrefix, 32).replace(/[^A-Za-z0-9_-]/g, '') || 'RC-2026',
+        accentColor: safeColorHex(incRc.accentColor, curR.accentColor),
+        showAttendance: incRc.showAttendance !== undefined ? Boolean(incRc.showAttendance) : Boolean(curR.showAttendance),
+        showClassPosition: incRc.showClassPosition !== undefined ? Boolean(incRc.showClassPosition) : Boolean(curR.showClassPosition),
+        showGpa: incRc.showGpa !== undefined ? Boolean(incRc.showGpa) : Boolean(curR.showGpa),
+        showConductRatings: incRc.showConductRatings !== undefined ? Boolean(incRc.showConductRatings) : Boolean(curR.showConductRatings),
+        showTeacherRemarks: incRc.showTeacherRemarks !== undefined ? Boolean(incRc.showTeacherRemarks) : Boolean(curR.showTeacherRemarks),
+        showPrincipalRemarks: incRc.showPrincipalRemarks !== undefined ? Boolean(incRc.showPrincipalRemarks) : Boolean(curR.showPrincipalRemarks),
+        showPromotionStatus: incRc.showPromotionStatus !== undefined ? Boolean(incRc.showPromotionStatus) : Boolean(curR.showPromotionStatus),
+        showParentSignature: incRc.showParentSignature !== undefined ? Boolean(incRc.showParentSignature) : Boolean(curR.showParentSignature),
+        showStudentPhoto: incRc.showStudentPhoto !== undefined ? Boolean(incRc.showStudentPhoto) : Boolean(curR.showStudentPhoto),
+        showQrBarcode: incRc.showQrBarcode !== undefined ? Boolean(incRc.showQrBarcode) : Boolean(curR.showQrBarcode),
+        defaultTeacherRemark: clampStr(incRc.defaultTeacherRemark, curR.defaultTeacherRemark, 320),
+        defaultPrincipalRemark: clampStr(incRc.defaultPrincipalRemark, curR.defaultPrincipalRemark, 320),
+        classTeacherTitle: clampStr(incRc.classTeacherTitle, curR.classTeacherTitle, 80),
+        principalTitle: clampStr(incRc.principalTitle, curR.principalTitle, 80),
+        parentTitle: clampStr(incRc.parentTitle, curR.parentTitle, 80),
+        footerNote: clampStr(incRc.footerNote, curR.footerNote, 320)
+      }
+    };
+  };
+
+  const ensureAcademicDocTables = () => {
+    if (!sqliteDb) return;
+    try {
+      sqliteDb.exec(`
+        CREATE TABLE IF NOT EXISTS local_school_academic_doc_policy (
+          tenant_id TEXT PRIMARY KEY,
+          policy_json TEXT NOT NULL,
+          updated_by TEXT DEFAULT 'School Owner',
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS local_school_academic_doc_issuances (
+          id TEXT PRIMARY KEY,
+          tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+          branch_id TEXT DEFAULT 'BR-MAIN',
+          wing_id TEXT DEFAULT 'WNG-MAIN',
+          student_id TEXT NOT NULL,
+          roll_no TEXT DEFAULT '',
+          student_name TEXT NOT NULL,
+          grade TEXT DEFAULT '',
+          doc_type TEXT NOT NULL CHECK(doc_type IN ('result_card', 'marksheet')),
+          serial_no TEXT NOT NULL,
+          exam_title TEXT DEFAULT '',
+          session_label TEXT DEFAULT '',
+          total_marks REAL DEFAULT 0,
+          obtained_marks REAL DEFAULT 0,
+          percentage REAL DEFAULT 0,
+          overall_grade TEXT DEFAULT '',
+          gpa TEXT DEFAULT '',
+          result_status TEXT DEFAULT 'PASS',
+          promotion_status TEXT DEFAULT '',
+          attendance_percent TEXT DEFAULT '',
+          class_rank TEXT DEFAULT '',
+          issued_by_role TEXT DEFAULT 'owner',
+          issued_by_name TEXT DEFAULT 'School Owner',
+          released_to_family INTEGER DEFAULT 0,
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
+    } catch {}
+  };
+
+  const loadAcademicDocPolicy = (tid) => {
+    const def = getDefaultAcademicDocPolicy();
+    if (!sqliteDb) return def;
+    ensureAcademicDocTables();
+    try {
+      const row = sqliteDb.prepare('SELECT policy_json FROM local_school_academic_doc_policy WHERE tenant_id = ?').get(tid);
+      if (row?.policy_json) {
+        return mergeAcademicDocPolicy(def, JSON.parse(row.policy_json));
+      }
+    } catch {}
+    return def;
+  };
+
+  const effectiveDocPermissionsForRole = (policy, rawRole) => {
+    const role = String(rawRole || '').trim().toLowerCase();
+    const isOwner = !role || OWNER_ROLES.has(role);
+    if (isOwner) {
+      return {
+        isOwner: true,
+        canIssueResultCard: true,
+        canIssueMarksheet: true,
+        canCustomize: true,
+        canDelegateAccess: true
+      };
+    }
+    const rp = policy.roleAccess?.[role] || { canIssueResultCard: false, canIssueMarksheet: false, canCustomize: false };
+    return {
+      isOwner: false,
+      canIssueResultCard: Boolean(rp.canIssueResultCard),
+      canIssueMarksheet: Boolean(rp.canIssueMarksheet),
+      canCustomize: Boolean(rp.canCustomize),
+      canDelegateAccess: false
+    };
+  };
+
+  router.get('/academic-docs/policy', (req, res) => {
+    const tid = resolveTenantId(req);
+    const role = resolveUserRole(req);
+    const policy = loadAcademicDocPolicy(tid);
+    const effective = effectiveDocPermissionsForRole(policy, role);
+    res.json({ ok: true, tenantId: tid, policy, effective });
+  });
+
+  router.put('/academic-docs/policy', (req, res) => {
+    const tid = resolveTenantId(req);
+    const role = resolveUserRole(req);
+    const isOwner = !role || OWNER_ROLES.has(role);
+    const current = loadAcademicDocPolicy(tid);
+    const effective = effectiveDocPermissionsForRole(current, role);
+    const body = req.body || {};
+
+    // Role access delegation changes are strictly Owner-only
+    if (body.roleAccess !== undefined && !isOwner) {
+      return res.status(403).json({
+        ok: false,
+        error: 'ROLE_FORBIDDEN',
+        message: 'Only School Owner can grant or revoke Result Card / Marksheet access for other roles.'
+      });
+    }
+    if (!isOwner && !effective.canCustomize) {
+      return res.status(403).json({
+        ok: false,
+        error: 'ROLE_FORBIDDEN',
+        message: 'Only School Owner (or an authorized delegated role) can customize Result Card & Marksheet templates.'
+      });
+    }
+
+    const patch = isOwner
+      ? body
+      : { marksheetConfig: body.marksheetConfig, resultCardConfig: body.resultCardConfig };
+    const merged = mergeAcademicDocPolicy(current, patch);
+    const actorName = clampStr(req.headers['x-user-name'], isOwner ? 'School Owner' : role, 80);
+
+    if (sqliteDb) {
+      ensureAcademicDocTables();
+      sqliteDb.prepare(`
+        INSERT OR REPLACE INTO local_school_academic_doc_policy (tenant_id, policy_json, updated_by, updated_at)
+        VALUES (?, ?, ?, ?)
+      `).run(tid, JSON.stringify(merged), actorName, new Date().toISOString());
+
+      recordAudit(tid, {
+        operatorName: actorName,
+        operatorRole: isOwner ? 'School Owner' : role,
+        actionType: body.roleAccess !== undefined ? 'Academic Document Access Delegation Updated' : 'Result Card / Marksheet Template Customized',
+        category: 'Academics & Governance',
+        entityId: tid,
+        entityDescription: `Marksheet: ${merged.marksheetConfig.docTitle} | Result Card: ${merged.resultCardConfig.docTitle}`,
+        details: `Principal RC/DMC: ${merged.roleAccess.principal.canIssueResultCard}/${merged.roleAccess.principal.canIssueMarksheet}, Teacher RC/DMC: ${merged.roleAccess.teacher.canIssueResultCard}/${merged.roleAccess.teacher.canIssueMarksheet}`,
+        severity: isOwner ? 'Authorized Override' : 'Standard',
+        verifiedBy: isOwner ? 'School Owner Directorate' : 'Delegated Operator'
+      });
+    }
+
+    res.json({
+      ok: true,
+      tenantId: tid,
+      policy: merged,
+      effective: effectiveDocPermissionsForRole(merged, role)
+    });
+  });
+
+  router.get('/academic-docs/issuances', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    const role = resolveUserRole(req);
+    const policy = loadAcademicDocPolicy(tid);
+    const eff = effectiveDocPermissionsForRole(policy, role);
+
+    if (!eff.isOwner && !eff.canIssueResultCard && !eff.canIssueMarksheet) {
+      return res.status(403).json({
+        ok: false,
+        error: 'ROLE_FORBIDDEN',
+        message: 'School Owner has not granted Result Card / Marksheet access to this portal role.'
+      });
+    }
+
+    const docTypeFilter = String(req.query?.docType || '').trim().toLowerCase();
+    const studentIdFilter = String(req.query?.studentId || '').trim();
+    let list = [];
+    if (sqliteDb) {
+      ensureAcademicDocTables();
+      const scopeSql = buildScopeSql(scope);
+      const clauses = ['tenant_id = ?'];
+      const params = [tid];
+      if (docTypeFilter === 'result_card' || docTypeFilter === 'marksheet') {
+        clauses.push('doc_type = ?');
+        params.push(docTypeFilter);
+      }
+      if (studentIdFilter) {
+        clauses.push('(student_id = ? OR roll_no = ?)');
+        params.push(studentIdFilter, studentIdFilter);
+      }
+      if (role === 'student' || role === 'parent') {
+        clauses.push('released_to_family = 1');
+        if (eff.canIssueResultCard && !eff.canIssueMarksheet) clauses.push("doc_type = 'result_card'");
+        else if (!eff.canIssueResultCard && eff.canIssueMarksheet) clauses.push("doc_type = 'marksheet'");
+      }
+      const sql = `SELECT * FROM local_school_academic_doc_issuances WHERE ${clauses.join(' AND ')}${scopeSql.sql} ORDER BY created_at DESC LIMIT 500`;
+      const rows = sqliteDb.prepare(sql).all(...params, ...scopeSql.params);
+      list = rows.map((r) => ({
+        id: r.id,
+        tenantId: r.tenant_id,
+        branchId: r.branch_id || DEFAULT_BRANCH_ID,
+        wingId: r.wing_id || DEFAULT_WING_ID,
+        studentId: r.student_id,
+        rollNo: r.roll_no,
+        studentName: dec(tid, r.student_name),
+        grade: r.grade,
+        docType: r.doc_type,
+        serialNo: r.serial_no,
+        examTitle: r.exam_title,
+        sessionLabel: r.session_label,
+        totalMarks: Number(r.total_marks || 0),
+        obtainedMarks: Number(r.obtained_marks || 0),
+        percentage: Number(r.percentage || 0),
+        overallGrade: r.overall_grade,
+        gpa: r.gpa,
+        resultStatus: r.result_status,
+        promotionStatus: r.promotion_status,
+        attendancePercent: r.attendance_percent,
+        classRank: r.class_rank,
+        issuedByRole: r.issued_by_role,
+        issuedByName: r.issued_by_name,
+        releasedToFamily: r.released_to_family === 1,
+        createdAt: r.created_at
+      }));
+    }
+    res.json({ ok: true, tenantId: tid, issuances: list });
+  });
+
+  router.post('/academic-docs/issue', (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    const role = resolveUserRole(req);
+    const policy = loadAcademicDocPolicy(tid);
+    const eff = effectiveDocPermissionsForRole(policy, role);
+    const b = req.body || {};
+
+    const docType = String(b.docType || '').trim().toLowerCase();
+    if (docType !== 'result_card' && docType !== 'marksheet') {
+      return res.status(400).json({ ok: false, message: 'docType must be either "result_card" or "marksheet".' });
+    }
+    if (role === 'student' || role === 'parent') {
+      return res.status(403).json({
+        ok: false,
+        error: 'ROLE_FORBIDDEN',
+        message: 'Students and Parents cannot issue official Result Cards or Marksheets.'
+      });
+    }
+    if (docType === 'result_card' && !eff.canIssueResultCard) {
+      return res.status(403).json({
+        ok: false,
+        error: 'ROLE_FORBIDDEN',
+        message: 'Only School Owner (or an Owner-delegated role) can issue Student Result Cards.'
+      });
+    }
+    if (docType === 'marksheet' && !eff.canIssueMarksheet) {
+      return res.status(403).json({
+        ok: false,
+        error: 'ROLE_FORBIDDEN',
+        message: 'Only School Owner (or an Owner-delegated role) can issue Official Marksheets (DMC).'
+      });
+    }
+
+    const studentId = clampStr(b.studentId, '', 80);
+    const studentName = clampStr(b.studentName, '', 140);
+    if (!studentId || !studentName) {
+      return res.status(400).json({ ok: false, message: 'studentId and studentName are required.' });
+    }
+
+    const rollNo = clampStr(b.rollNo, studentId, 60);
+    const prefix = docType === 'marksheet' ? policy.marksheetConfig.serialPrefix : policy.resultCardConfig.serialPrefix;
+    const serialNo = clampStr(b.serialNo, `${prefix}-${rollNo}-${String(Date.now()).slice(-4)}`, 80);
+    const id = `${docType === 'marksheet' ? 'DMC' : 'RC'}-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+    const issuedByName = clampStr(req.headers['x-user-name'], eff.isOwner ? 'School Owner' : role, 80);
+    const issuedByRole = eff.isOwner ? 'owner' : role;
+    const record = {
+      id,
+      tenantId: tid,
+      branchId: scope.writeBranchId,
+      wingId: scope.writeWingId,
+      studentId,
+      rollNo,
+      studentName,
+      grade: clampStr(b.grade, 'Class', 60),
+      docType,
+      serialNo,
+      examTitle: clampStr(b.examTitle, docType === 'marksheet' ? policy.marksheetConfig.examTitle : policy.resultCardConfig.termTitle, 140),
+      sessionLabel: clampStr(b.sessionLabel, docType === 'marksheet' ? policy.marksheetConfig.sessionLabel : policy.resultCardConfig.sessionLabel, 60),
+      totalMarks: Number(b.totalMarks || 0),
+      obtainedMarks: Number(b.obtainedMarks || 0),
+      percentage: Number(b.percentage || 0),
+      overallGrade: clampStr(b.overallGrade, 'A', 12),
+      gpa: clampStr(b.gpa, '0.00', 12),
+      resultStatus: clampStr(b.resultStatus, 'PASS', 40),
+      promotionStatus: clampStr(b.promotionStatus, '', 80),
+      attendancePercent: clampStr(b.attendancePercent, '', 24),
+      classRank: clampStr(b.classRank, '', 24),
+      issuedByRole,
+      issuedByName,
+      releasedToFamily: eff.isOwner && b.releasedToFamily === true ? true : false,
+      createdAt: new Date().toISOString()
+    };
+
+    if (sqliteDb) {
+      ensureAcademicDocTables();
+      sqliteDb.prepare(`
+        INSERT INTO local_school_academic_doc_issuances (
+          id, tenant_id, branch_id, wing_id, student_id, roll_no, student_name, grade, doc_type, serial_no,
+          exam_title, session_label, total_marks, obtained_marks, percentage, overall_grade, gpa,
+          result_status, promotion_status, attendance_percent, class_rank, issued_by_role, issued_by_name, released_to_family, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        record.id, tid, record.branchId, record.wingId, record.studentId, record.rollNo, enc(tid, record.studentName),
+        record.grade, record.docType, record.serialNo, record.examTitle, record.sessionLabel,
+        record.totalMarks, record.obtainedMarks, record.percentage, record.overallGrade, record.gpa,
+        record.resultStatus, record.promotionStatus, record.attendancePercent, record.classRank,
+        record.issuedByRole, record.issuedByName, record.releasedToFamily ? 1 : 0, record.createdAt
+      );
+
+      recordAudit(tid, {
+        operatorName: issuedByName,
+        operatorRole: eff.isOwner ? 'School Owner' : role,
+        actionType: docType === 'marksheet' ? 'Official Marksheet (DMC) Issued' : 'Student Result Card Issued',
+        category: 'Academics & Governance',
+        entityId: record.serialNo,
+        entityDescription: `${record.studentName} (Roll #${record.rollNo}) — ${record.grade}`,
+        details: `${record.obtainedMarks}/${record.totalMarks} (${record.percentage}%, Grade ${record.overallGrade}, ${record.resultStatus})`,
+        severity: 'Standard',
+        verifiedBy: eff.isOwner ? 'School Owner Directorate' : `Delegated (${role})`
+      });
+    }
+
+    res.status(201).json({ ok: true, issuance: record });
+  });
+
+  router.patch('/academic-docs/issuances/:id/release', requireOwnerRole, (req, res) => {
+    const tid = resolveTenantId(req);
+    if (!sqliteDb) return res.status(503).json({ ok: false });
+    ensureAcademicDocTables();
+    const existing = sqliteDb.prepare('SELECT id FROM local_school_academic_doc_issuances WHERE id = ? AND tenant_id = ?').get(req.params.id, tid);
+    if (!existing) return res.status(404).json({ ok: false, message: 'Issued document not found.' });
+    const released = req.body?.releasedToFamily ? 1 : 0;
+    sqliteDb.prepare('UPDATE local_school_academic_doc_issuances SET released_to_family = ? WHERE id = ? AND tenant_id = ?').run(released, req.params.id, tid);
+    res.json({ ok: true, id: req.params.id, releasedToFamily: released === 1 });
+  });
 }
+

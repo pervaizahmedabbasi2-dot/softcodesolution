@@ -1,0 +1,38 @@
+{
+  "description": "SoftCodeSolution Cloudflare Edge WAF, Rate-Limiting & Origin-Lock Ruleset",
+  "custom_waf_rules": [
+    {
+      "name": "Block Known Security Scanners",
+      "expression": "(http.user_agent contains \"sqlmap\" or http.user_agent contains \"nikto\" or http.user_agent contains \"hydra\" or http.user_agent contains \"masscan\" or http.user_agent contains \"zgrab\" or http.user_agent contains \"acunetix\" or http.user_agent contains \"nessus\")",
+      "action": "block"
+    },
+    {
+      "name": "Managed Challenge Suspicious Auth Traffic",
+      "expression": "(http.request.uri.path in {\"/api/auth/login\" \"/api/login\" \"/api/auth/register\"} and cf.threat_score gt 15)",
+      "action": "managed_challenge"
+    }
+  ],
+  "rate_limiting_rules": [
+    {
+      "name": "Auth Login & Register Edge Throttle",
+      "expression": "(http.request.uri.path in {\"/api/auth/login\" \"/api/login\" \"/api/auth/register\"} and http.request.method eq \"POST\")",
+      "requests_per_period": 120,
+      "period_seconds": 60,
+      "mitigation_timeout_seconds": 60,
+      "action": "managed_challenge"
+    },
+    {
+      "name": "Anti-Bot Challenge Endpoint Flood Guard",
+      "expression": "(http.request.uri.path eq \"/api/auth/challenge\" and http.request.method eq \"GET\")",
+      "requests_per_period": 240,
+      "period_seconds": 60,
+      "mitigation_timeout_seconds": 60,
+      "action": "block"
+    }
+  ],
+  "transform_request_header_origin_lock": {
+    "description": "Inject this header at Cloudflare Edge and set the exact same value in SCS_EDGE_ORIGIN_SECRET on your server so attackers cannot bypass Cloudflare.",
+    "header_name": "X-SCS-Origin-Secret",
+    "header_value": "<SET_IN_CLOUDFLARE_DASHBOARD_MATCHING_SCS_EDGE_ORIGIN_SECRET>"
+  }
+}

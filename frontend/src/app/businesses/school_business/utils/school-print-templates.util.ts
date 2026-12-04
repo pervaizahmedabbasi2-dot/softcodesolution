@@ -2002,4 +2002,461 @@ export function buildSlcCertificatePrintHtml(
 </html>`;
 }
 
+export interface OfficialMarksheetPrintData {
+  serialNo: string;
+  docTitle?: string;
+  subtitle?: string;
+  examTitle: string;
+  session: string;
+  issueDate?: string;
+  studentName: string;
+  guardianName: string;
+  rollNo: string;
+  regNo?: string;
+  grade: string;
+  branchName?: string;
+  photoDataUrl?: string;
+  accentColor?: string;
+  passingPercent?: number;
+  showSubjectCode?: boolean;
+  showTheoryPractical?: boolean;
+  showPassingMarks?: boolean;
+  showGpa?: boolean;
+  showStudentPhoto?: boolean;
+  showQrBarcode?: boolean;
+  showWatermark?: boolean;
+  controllerName?: string;
+  controllerTitle?: string;
+  secondarySignatoryTitle?: string;
+  footerNote?: string;
+  qrPayload?: string;
+  subjects: Array<{
+    code?: string;
+    name: string;
+    maxTheory?: number;
+    maxPractical?: number;
+    maxTotal: number;
+    obtainedTheory?: number;
+    obtainedPractical?: number;
+    obtainedTotal: number;
+    grade: string;
+    gpa?: string;
+    status: 'Pass' | 'Fail';
+  }>;
+}
+
+export function buildOfficialMarksheetHtml(
+  data: OfficialMarksheetPrintData,
+  rawBranding: SchoolPrintBrandingConfig
+): string {
+  const branding = normalizeSchoolPrintBranding(rawBranding);
+  const accent = safeAccent(data.accentColor || branding.headerAccentColor || '#0f2e63');
+  const passPct = Math.max(10, Math.min(90, Number(data.passingPercent ?? 40)));
+  const totalMax = data.subjects.reduce((a, s) => a + Number(s.maxTotal || 0), 0);
+  const totalObt = data.subjects.reduce((a, s) => a + Number(s.obtainedTotal || 0), 0);
+  const pctNum = totalMax > 0 ? (totalObt / totalMax) * 100 : 0;
+  const pctLabel = (Math.round(pctNum * 100) / 100).toFixed(2).replace(/\.00$/, '');
+  const overallGrade = pctNum >= 90 ? 'A+' : (pctNum >= 80 ? 'A' : (pctNum >= 70 ? 'B' : (pctNum >= 60 ? 'C' : (pctNum >= 50 ? 'D' : (pctNum >= passPct ? 'E' : 'F')))));
+  const overallGpa = pctNum >= 90 ? '4.00' : (pctNum >= 85 ? '3.85' : (pctNum >= 80 ? '3.65' : (pctNum >= 75 ? '3.35' : (pctNum >= 70 ? '3.00' : (pctNum >= 65 ? '2.65' : (pctNum >= 60 ? '2.30' : (pctNum >= 50 ? '2.00' : (pctNum >= passPct ? '1.50' : '0.00'))))))));
+  const failedCount = data.subjects.filter((s) => s.status === 'Fail' || (Number(s.maxTotal) > 0 && (Number(s.obtainedTotal) / Number(s.maxTotal)) * 100 < passPct)).length;
+  const finalStatus = pctNum < passPct || failedCount >= 2 ? 'FAIL' : (failedCount === 1 ? 'COMPARTMENT' : 'PASS');
+  const safePhoto = data.showStudentPhoto !== false ? sanitizeCardPhotoUrl(data.photoDataUrl) : '';
+  const logoHtml = renderLogoOrCrestHtml(branding, accent, Math.max(54, branding.logoSizePx), 16, 10);
+  const showCode = data.showSubjectCode !== false;
+  const showTP = data.showTheoryPractical !== false;
+  const showPass = data.showPassingMarks !== false;
+  const showGpa = data.showGpa !== false;
+  const showQr = data.showQrBarcode !== false;
+  const issueDate = data.issueDate || new Date().toISOString().split('T')[0];
+
+  const qrSvg = showQr
+    ? buildQrCodeSvgMarkup(data.qrPayload || `DMC:${data.serialNo}|ROLL:${data.rollNo}|MARKS:${totalObt}/${totalMax}|PCT:${pctLabel}%|RES:${finalStatus}`, 64, accent, 2, 'M')
+    : '';
+  const barcodeSvg = showQr ? buildCode128SvgMarkup(data.serialNo, 24, '#0f172a') : '';
+
+  const rowsHtml = data.subjects.map((s, idx) => {
+    const subMax = Number(s.maxTotal || 0);
+    const subObt = Number(s.obtainedTotal || 0);
+    const subPass = Math.ceil((passPct / 100) * subMax);
+    const subPct = subMax > 0 ? Math.round((subObt / subMax) * 100) : 0;
+    const subGpa = s.gpa || (subPct >= 90 ? '4.0' : (subPct >= 80 ? '3.7' : (subPct >= 70 ? '3.0' : (subPct >= 60 ? '2.3' : (subPct >= 50 ? '2.0' : (subPct >= passPct ? '1.5' : '0.0'))))));
+    const hasPrac = Number(s.maxPractical || 0) > 0;
+    return `<tr>
+      <td class="c mono">${idx + 1}</td>
+      <td class="bold">${escapeHtml(s.name)}${showCode && s.code ? ` <span class="muted mono">(${escapeHtml(s.code)})</span>` : ''}</td>
+      <td class="c mono">${subMax}</td>
+      ${showPass ? `<td class="c mono muted">${subPass}</td>` : ''}
+      ${showTP ? `<td class="c mono">${Number(s.obtainedTheory ?? subObt)}<span class="muted">/${Number(s.maxTheory ?? subMax)}</span></td><td class="c mono">${hasPrac ? `${Number(s.obtainedPractical ?? 0)}<span class="muted">/${Number(s.maxPractical)}</span>` : '—'}</td>` : ''}
+      <td class="c mono bold" style="color:${accent};background:#f8fafc;">${subObt}</td>
+      <td class="c mono">${subPct}%</td>
+      <td class="c bold">${escapeHtml(s.grade)}</td>
+      ${showGpa ? `<td class="c mono">${escapeHtml(subGpa)}</td>` : ''}
+      <td class="c bold" style="color:${s.status === 'Pass' ? '#047857' : '#be123c'};">${escapeHtml(s.status.toUpperCase())}</td>
+    </tr>`;
+  }).join('');
+
+  const totalCols = 6 + (showPass ? 1 : 0) + (showTP ? 2 : 0) + (showGpa ? 1 : 0);
+
+  return `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(data.docTitle || 'Official Marksheet (DMC)')} - ${escapeHtml(data.rollNo)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; background: #fff; }
+    .sheet { border: 3px solid ${accent}; border-radius: 10px; padding: 18px 20px; position: relative; min-height: 270mm; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+    .inner { position: absolute; inset: 5px; border: 1px solid ${accent}44; border-radius: 7px; pointer-events: none; }
+    .wm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 56px; font-weight: 900; letter-spacing: 8px; color: ${accent}0a; transform: rotate(-32deg); pointer-events: none; user-select: none; text-transform: uppercase; white-space: nowrap; }
+    .hdr { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 2px solid ${accent}; padding-bottom: 12px; position: relative; z-index: 2; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .school { font-size: 20px; font-weight: 900; color: ${accent}; text-transform: uppercase; margin: 0; letter-spacing: 0.4px; }
+    .sub { font-size: 11px; color: #475569; font-weight: 700; margin-top: 2px; }
+    .badge { background: ${accent}; color: #fff; padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.6px; display: inline-block; }
+    .serial { font-family: monospace; font-size: 10px; color: #334155; font-weight: 700; margin-top: 4px; text-align: right; }
+    .meta { display: flex; justify-content: space-between; gap: 14px; margin-top: 14px; padding: 11px 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; position: relative; z-index: 2; }
+    .meta-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 18px; font-size: 11px; }
+    .meta-row { border-bottom: 1px dotted #cbd5e1; padding-bottom: 3px; display: flex; gap: 6px; }
+    .lbl { color: #64748b; font-weight: 700; min-width: 96px; }
+    .photo { width: 76px; height: 92px; border: 1.5px solid ${accent}; border-radius: 6px; overflow: hidden; flex-shrink: 0; background: #fff; }
+    .photo img { width: 100%; height: 100%; object-fit: cover; }
+    table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 10.5px; position: relative; z-index: 2; }
+    th { background: ${accent}; color: #fff; padding: 7px 5px; text-transform: uppercase; font-size: 9px; letter-spacing: 0.4px; border: 1px solid ${accent}; }
+    td { padding: 6.5px 5px; border: 1px solid #cbd5e1; }
+    .c { text-align: center; }
+    .bold { font-weight: 800; }
+    .mono { font-family: 'Consolas', monospace; }
+    .muted { color: #64748b; font-size: 9.5px; }
+    tfoot td { background: #e2e8f0; font-weight: 900; color: ${accent}; border: 1px solid ${accent}88; font-size: 11px; }
+    .summary { display: grid; grid-template-columns: repeat(${showGpa ? 5 : 4}, 1fr); gap: 8px; margin-top: 12px; position: relative; z-index: 2; }
+    .kpi { border: 1px solid #cbd5e1; border-radius: 7px; padding: 8px; text-align: center; background: #f8fafc; }
+    .kpi span { display: block; font-size: 8.5px; font-weight: 800; color: #64748b; text-transform: uppercase; }
+    .kpi strong { display: block; font-size: 13px; font-weight: 900; color: ${accent}; margin-top: 2px; font-family: monospace; }
+    .bottom { position: relative; z-index: 2; margin-top: 20px; }
+    .signs { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; padding-top: 26px; }
+    .sig { width: 195px; text-align: center; font-size: 10px; }
+    .sig-line { border-top: 1.5px solid #0f172a; margin-bottom: 4px; padding-top: 4px; font-weight: 900; color: #0f172a; }
+    .ver { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 14px; padding-top: 10px; border-top: 1px solid #cbd5e1; }
+    .foot-note { font-size: 8.5px; color: #475569; line-height: 1.4; max-width: 72%; }
+    @media print { .sheet { min-height: 274mm; } }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="inner"></div>
+    ${data.showWatermark !== false ? `<div class="wm">OFFICIAL MARKSHEET · DMC</div>` : ''}
+    <div>
+      <div class="hdr">
+        <div class="brand">
+          ${logoHtml}
+          <div>
+            <h1 class="school">${escapeHtml(branding.schoolName)}</h1>
+            <div class="sub">${escapeHtml(data.subtitle || 'Detail Marks Certificate — Official Academic Record')}</div>
+            <div class="sub" style="color:${accent};">${escapeHtml(data.examTitle)} &bull; Session ${escapeHtml(data.session)}</div>
+          </div>
+        </div>
+        <div>
+          <span class="badge">${escapeHtml(data.docTitle || 'Official Marksheet (DMC)')}</span>
+          <div class="serial">Serial #: ${escapeHtml(data.serialNo)}</div>
+          <div class="serial">Issue Date: ${escapeHtml(issueDate)}</div>
+        </div>
+      </div>
+
+      <div class="meta">
+        <div class="meta-grid">
+          <div class="meta-row"><span class="lbl">Candidate Name:</span><strong>${escapeHtml(data.studentName)}</strong></div>
+          <div class="meta-row"><span class="lbl">Father / Guardian:</span><strong>${escapeHtml(data.guardianName)}</strong></div>
+          <div class="meta-row"><span class="lbl">Roll Number:</span><strong class="mono" style="color:${accent};">${escapeHtml(data.rollNo)}</strong></div>
+          <div class="meta-row"><span class="lbl">Registration #:</span><strong class="mono">${escapeHtml(data.regNo || data.rollNo)}</strong></div>
+          <div class="meta-row"><span class="lbl">Class / Grade:</span><strong>${escapeHtml(data.grade)}</strong></div>
+          <div class="meta-row"><span class="lbl">Campus:</span><strong>${escapeHtml(data.branchName || 'Main Campus')}</strong></div>
+        </div>
+        ${safePhoto ? `<div class="photo"><img src="${safePhoto}" alt="Candidate Photo" referrerpolicy="no-referrer" /></div>` : ''}
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th class="c" style="width:28px;">#</th>
+            <th style="text-align:left;">Subject Title</th>
+            <th class="c">Max</th>
+            ${showPass ? `<th class="c">Pass (${passPct}%)</th>` : ''}
+            ${showTP ? `<th class="c">Theory</th><th class="c">Practical</th>` : ''}
+            <th class="c">Obtained</th>
+            <th class="c">%</th>
+            <th class="c">Grade</th>
+            ${showGpa ? `<th class="c">GPA</th>` : ''}
+            <th class="c">Status</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+        <tfoot>
+          <tr>
+            <td colspan="${totalCols - (showGpa ? 4 : 3)}" style="text-align:right;padding-right:10px;text-transform:uppercase;">Grand Total</td>
+            <td class="c mono">${totalObt} / ${totalMax}</td>
+            <td class="c mono">${pctLabel}%</td>
+            <td class="c">${escapeHtml(overallGrade)}</td>
+            ${showGpa ? `<td class="c mono">${overallGpa}</td>` : ''}
+            <td class="c" style="color:${finalStatus === 'PASS' ? '#047857' : '#be123c'};">${finalStatus}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <div class="summary">
+        <div class="kpi"><span>Total Obtained</span><strong>${totalObt} / ${totalMax}</strong></div>
+        <div class="kpi"><span>Overall Percentage</span><strong>${pctLabel}%</strong></div>
+        <div class="kpi"><span>Overall Grade</span><strong>${escapeHtml(overallGrade)}</strong></div>
+        ${showGpa ? `<div class="kpi"><span>Cumulative GPA</span><strong>${overallGpa} / 4.00</strong></div>` : ''}
+        <div class="kpi"><span>Final Status</span><strong style="color:${finalStatus === 'PASS' ? '#047857' : '#be123c'};">${finalStatus}</strong></div>
+      </div>
+    </div>
+
+    <div class="bottom">
+      <div class="signs">
+        <div class="sig">
+          <div style="font-family:Georgia,serif;font-style:italic;font-weight:700;color:${accent};margin-bottom:4px;font-size:12px;">${escapeHtml(data.controllerName || 'Verified Record')}</div>
+          <div class="sig-line">${escapeHtml(data.controllerTitle || 'Controller of Examinations')}</div>
+        </div>
+        ${showQr ? `<div style="text-align:center;">${qrSvg}<div class="mono" style="font-size:8px;color:#64748b;margin-top:2px;">SCAN TO VERIFY</div></div>` : ''}
+        <div class="sig">
+          <div style="height:18px;"></div>
+          <div class="sig-line">${escapeHtml(data.secondarySignatoryTitle || 'Principal / Head of Institution')}</div>
+        </div>
+      </div>
+      <div class="ver">
+        <div class="foot-note">${escapeHtml(data.footerNote || 'This Official Detail Marks Certificate (DMC) is a digitally verified academic record. Any erasure or overwriting invalidates this certificate.')}</div>
+        ${barcodeSvg ? `<div style="text-align:right;">${barcodeSvg}<div class="mono" style="font-size:8px;color:#475569;">${escapeHtml(data.serialNo)}</div></div>` : ''}
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+export interface StudentResultCardPrintData {
+  serialNo: string;
+  docTitle?: string;
+  subtitle?: string;
+  termTitle: string;
+  session: string;
+  issueDate?: string;
+  studentName: string;
+  guardianName: string;
+  rollNo: string;
+  grade: string;
+  branchName?: string;
+  attendancePercent?: string;
+  classPosition?: string;
+  photoDataUrl?: string;
+  accentColor?: string;
+  showAttendance?: boolean;
+  showClassPosition?: boolean;
+  showGpa?: boolean;
+  showConductRatings?: boolean;
+  showTeacherRemarks?: boolean;
+  showPrincipalRemarks?: boolean;
+  showPromotionStatus?: boolean;
+  showParentSignature?: boolean;
+  showStudentPhoto?: boolean;
+  showQrBarcode?: boolean;
+  conductRatings?: {
+    discipline: string;
+    punctuality: string;
+    homework: string;
+    participation: string;
+  };
+  teacherRemark?: string;
+  principalRemark?: string;
+  promotionStatus?: string;
+  classTeacherTitle?: string;
+  principalTitle?: string;
+  parentTitle?: string;
+  footerNote?: string;
+  qrPayload?: string;
+  subjects: Array<{
+    name: string;
+    maxTotal: number;
+    obtainedTotal: number;
+    grade: string;
+    remarks?: string;
+  }>;
+}
+
+export function buildStudentResultCardHtml(
+  data: StudentResultCardPrintData,
+  rawBranding: SchoolPrintBrandingConfig
+): string {
+  const branding = normalizeSchoolPrintBranding(rawBranding);
+  const accent = safeAccent(data.accentColor || '#4338ca');
+  const totalMax = data.subjects.reduce((a, s) => a + Number(s.maxTotal || 0), 0);
+  const totalObt = data.subjects.reduce((a, s) => a + Number(s.obtainedTotal || 0), 0);
+  const pctNum = totalMax > 0 ? (totalObt / totalMax) * 100 : 0;
+  const pctLabel = (Math.round(pctNum * 100) / 100).toFixed(2).replace(/\.00$/, '');
+  const overallGrade = pctNum >= 90 ? 'A+' : (pctNum >= 80 ? 'A' : (pctNum >= 70 ? 'B' : (pctNum >= 60 ? 'C' : (pctNum >= 50 ? 'D' : 'F'))));
+  const overallGpa = pctNum >= 90 ? '4.00' : (pctNum >= 85 ? '3.85' : (pctNum >= 80 ? '3.65' : (pctNum >= 75 ? '3.35' : (pctNum >= 70 ? '3.00' : (pctNum >= 65 ? '2.65' : (pctNum >= 60 ? '2.30' : (pctNum >= 50 ? '2.00' : '1.50')))))));
+  const isPass = pctNum >= 40;
+  const promoText = data.promotionStatus || (isPass ? 'Promoted to Next Class' : 'Detained — Remedial Support Required');
+  const conduct = data.conductRatings || {
+    discipline: pctNum >= 80 ? 'Excellent' : 'Very Good',
+    punctuality: 'Excellent',
+    homework: pctNum >= 75 ? 'Very Good' : 'Good',
+    participation: pctNum >= 85 ? 'Outstanding' : 'Good'
+  };
+  const safePhoto = data.showStudentPhoto !== false ? sanitizeCardPhotoUrl(data.photoDataUrl) : '';
+  const logoHtml = renderLogoOrCrestHtml(branding, accent, Math.max(52, branding.logoSizePx), 16, 10);
+  const showQr = data.showQrBarcode !== false;
+  const qrSvg = showQr ? buildQrCodeSvgMarkup(data.qrPayload || `RC:${data.serialNo}|ROLL:${data.rollNo}|PCT:${pctLabel}%`, 54, accent, 2, 'M') : '';
+  const barcodeSvg = showQr ? buildCode128SvgMarkup(data.serialNo, 20, '#0f172a') : '';
+  const issueDate = data.issueDate || new Date().toISOString().split('T')[0];
+
+  const rowsHtml = data.subjects.map((s) => {
+    const subPct = Number(s.maxTotal) > 0 ? Math.round((Number(s.obtainedTotal) / Number(s.maxTotal)) * 100) : 0;
+    return `<tr>
+      <td class="bold">${escapeHtml(s.name)}</td>
+      <td class="c mono">${Number(s.maxTotal)}</td>
+      <td class="c mono bold" style="color:${accent};">${Number(s.obtainedTotal)}</td>
+      <td class="c mono">${subPct}%</td>
+      <td class="c bold">${escapeHtml(s.grade)}</td>
+      <td>${escapeHtml(s.remarks || (subPct >= 85 ? 'Distinction' : (subPct >= 70 ? 'Very Good' : 'Satisfactory')))}</td>
+    </tr>`;
+  }).join('');
+
+  return `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(data.docTitle || 'Student Result Card')} - ${escapeHtml(data.rollNo)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; background: #fff; }
+    .card { border: 2px solid ${accent}; border-radius: 14px; padding: 18px 20px; min-height: 270mm; display: flex; flex-direction: column; justify-content: space-between; }
+    .hdr { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 2px solid ${accent}33; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .school { font-size: 19px; font-weight: 900; color: ${accent}; margin: 0; text-transform: uppercase; }
+    .sub { font-size: 11px; color: #475569; font-weight: 700; margin-top: 2px; }
+    .pill { background: ${accent}; color: #fff; padding: 6px 14px; border-radius: 999px; font-size: 11px; font-weight: 900; letter-spacing: 0.4px; display: inline-block; }
+    .meta { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; }
+    .meta-grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 14px; font-size: 10.5px; }
+    .meta-grid span { display: block; font-size: 9px; font-weight: 800; color: #64748b; text-transform: uppercase; }
+    .meta-grid strong { font-weight: 900; color: #0f172a; }
+    .photo { width: 68px; height: 82px; border-radius: 8px; border: 2px solid ${accent}66; overflow: hidden; flex-shrink: 0; }
+    .photo img { width: 100%; height: 100%; object-fit: cover; }
+    .ribbon { margin-top: 12px; background: ${accent}; color: #fff; border-radius: 10px; padding: 9px 16px; display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 800; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 10.5px; }
+    th { background: #eef2ff; color: ${accent}; padding: 7px 8px; text-transform: uppercase; font-size: 9px; letter-spacing: 0.4px; border: 1px solid #c7d2fe; }
+    td { padding: 6.5px 8px; border: 1px solid #e2e8f0; }
+    tfoot td { background: #eef2ff; color: ${accent}; font-weight: 900; border: 1px solid #c7d2fe; }
+    .c { text-align: center; }
+    .bold { font-weight: 800; }
+    .mono { font-family: 'Consolas', monospace; }
+    .conduct { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+    .c-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; text-align: center; background: #f8fafc; }
+    .c-box span { display: block; font-size: 8.5px; font-weight: 800; color: #64748b; text-transform: uppercase; }
+    .c-box strong { display: block; font-size: 11px; font-weight: 900; color: #047857; margin-top: 2px; }
+    .remarks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .r-box { border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 12px; background: #f8fafc; font-size: 10px; line-height: 1.45; }
+    .r-box b { display: block; font-size: 9px; text-transform: uppercase; color: ${accent}; margin-bottom: 3px; }
+    .promo { margin-top: 10px; padding: 8px 14px; border-radius: 8px; font-size: 11px; font-weight: 900; text-align: center; border: 1.5px solid ${isPass ? '#10b981' : '#f43f5e'}; background: ${isPass ? '#ecfdf5' : '#fff1f2'}; color: ${isPass ? '#065f46' : '#9f1239'}; }
+    .signs { display: grid; grid-template-columns: repeat(${data.showParentSignature !== false ? 3 : 2}, 1fr); gap: 20px; padding-top: 28px; text-align: center; font-size: 10px; }
+    .s-line { border-top: 1.5px solid #334155; padding-top: 4px; font-weight: 900; }
+    .ver { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 8.5px; color: #64748b; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div>
+      <div class="hdr">
+        <div class="brand">
+          ${logoHtml}
+          <div>
+            <h1 class="school">${escapeHtml(branding.schoolName)}</h1>
+            <div class="sub">${escapeHtml(data.subtitle || 'Terminal Progress & Overall Performance Report')}</div>
+            <div class="sub" style="color:${accent};">${escapeHtml(data.termTitle)} &bull; Session ${escapeHtml(data.session)}</div>
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <span class="pill">${escapeHtml(data.docTitle || 'Student Result Card')}</span>
+          <div class="mono" style="font-size:9.5px;color:#475569;margin-top:4px;">Ref: ${escapeHtml(data.serialNo)} &bull; ${escapeHtml(issueDate)}</div>
+        </div>
+      </div>
+
+      <div class="meta">
+        <div class="meta-grid">
+          <div><span>Student Name</span><strong>${escapeHtml(data.studentName)}</strong></div>
+          <div><span>Father / Guardian</span><strong>${escapeHtml(data.guardianName)}</strong></div>
+          <div><span>Roll No.</span><strong class="mono">${escapeHtml(data.rollNo)}</strong></div>
+          <div><span>Class / Section</span><strong>${escapeHtml(data.grade)}</strong></div>
+          <div><span>Campus</span><strong>${escapeHtml(data.branchName || 'Main Campus')}</strong></div>
+          ${data.showAttendance !== false ? `<div><span>Attendance</span><strong style="color:#047857;">${escapeHtml(data.attendancePercent || '96%')}</strong></div>` : `<div><span>Session</span><strong>${escapeHtml(data.session)}</strong></div>`}
+        </div>
+        ${safePhoto ? `<div class="photo"><img src="${safePhoto}" alt="Student Photo" referrerpolicy="no-referrer" /></div>` : ''}
+      </div>
+
+      <div class="ribbon">
+        <div>Result: <strong>${isPass ? 'PASS' : 'NEEDS IMPROVEMENT'}</strong></div>
+        <div>Percentage: <strong class="mono">${pctLabel}% (${escapeHtml(overallGrade)})</strong></div>
+        ${data.showGpa !== false ? `<div>GPA: <strong class="mono">${overallGpa} / 4.00</strong></div>` : ''}
+        ${data.showClassPosition !== false ? `<div>Class Position: <strong>${escapeHtml(data.classPosition || '1st')}</strong></div>` : ''}
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="text-align:left;">Subject</th>
+            <th class="c">Max Marks</th>
+            <th class="c">Obtained</th>
+            <th class="c">Percentage</th>
+            <th class="c">Grade</th>
+            <th style="text-align:left;">Teacher Assessment</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+        <tfoot>
+          <tr>
+            <td>Grand Total</td>
+            <td class="c mono">${totalMax}</td>
+            <td class="c mono">${totalObt}</td>
+            <td class="c mono">${pctLabel}%</td>
+            <td class="c">${escapeHtml(overallGrade)}</td>
+            <td>${isPass ? 'Satisfactory Overall Progress' : 'Requires Remedial Attention'}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      ${data.showConductRatings !== false ? `
+      <div class="conduct">
+        <div class="c-box"><span>Discipline</span><strong>${escapeHtml(conduct.discipline)}</strong></div>
+        <div class="c-box"><span>Punctuality</span><strong>${escapeHtml(conduct.punctuality)}</strong></div>
+        <div class="c-box"><span>Homework</span><strong>${escapeHtml(conduct.homework)}</strong></div>
+        <div class="c-box"><span>Participation</span><strong>${escapeHtml(conduct.participation)}</strong></div>
+      </div>` : ''}
+
+      ${(data.showTeacherRemarks !== false || data.showPrincipalRemarks !== false) ? `
+      <div class="remarks">
+        ${data.showTeacherRemarks !== false ? `<div class="r-box"><b>Class Teacher Remarks</b>${escapeHtml(data.teacherRemark || 'Shows consistent academic dedication and positive classroom behavior.')}</div>` : ''}
+        ${data.showPrincipalRemarks !== false ? `<div class="r-box"><b>Principal Remarks</b>${escapeHtml(data.principalRemark || 'Commendable overall performance. Keep working hard!')}</div>` : ''}
+      </div>` : ''}
+
+      ${data.showPromotionStatus !== false ? `<div class="promo">Promotion Status: ${escapeHtml(promoText)}</div>` : ''}
+    </div>
+
+    <div>
+      <div class="signs">
+        <div><div class="s-line">${escapeHtml(data.classTeacherTitle || 'Class Teacher')}</div></div>
+        <div><div class="s-line">${escapeHtml(data.principalTitle || 'Principal')}</div></div>
+        ${data.showParentSignature !== false ? `<div><div class="s-line">${escapeHtml(data.parentTitle || 'Parent / Guardian')}</div></div>` : ''}
+      </div>
+      <div class="ver">
+        <div style="max-width:70%;">${escapeHtml(data.footerNote || 'Progress Result Card issued for parents & student review. For official board/transfer marks verification, obtain an Official Marksheet (DMC).')}</div>
+        ${showQr ? `<div style="display:flex;align-items:center;gap:8px;">${barcodeSvg}${qrSvg}</div>` : ''}
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+
 

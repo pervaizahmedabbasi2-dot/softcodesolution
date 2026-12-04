@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import { collection, addDoc, getDocs, query, where, doc, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { getCryptoVault } from './crypto_vault.js';
 import { AuthSurgeShield, BoundedMap, SurgeBusyError, sharedArgon2Guard } from './surge_shield.js';
+import { DistributedSecurityStore } from './distributed_store.js';
 
 export function createAuthRouter(sqliteDb, db) {
   const router = express.Router();
@@ -21,14 +22,36 @@ export function createAuthRouter(sqliteDb, db) {
     .update('scs-session-v1')
     .digest();
   const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-  const POW_DIFFICULTY = 3; // Requires SHA-256 hash starting with '000'
+  const POW_DIFFICULTY = 3; // Baseline difficulty for registration slider puzzle ('000')
+  const NORMAL_LOGIN_POW_DIFFICULTY = 2; // Fast mobile-friendly PoW ('00', < 5ms) under normal traffic
   const CHALLENGE_TTL_MS = 5 * 60 * 1000;
-  const USED_CHALLENGE_NONCES = new BoundedMap(50000);
-  const AUTH_IP_RATE = new BoundedMap(50000);
-  const PASSKEY_CHALLENGES = new BoundedMap(50000);
+  const securityStore = new DistributedSecurityStore({ maxLocalNonces: 100000, maxLocalRates: 50000 });
+  const PASSKEY_CHALLENGES = new BoundedMap(20000);
   const authSurgeShield = new AuthSurgeShield();
   const GENERIC_LOGIN_ERROR = 'Invalid credentials. Please verify your details.';
   const BLOCKED_BOT_UA_RE = /(sqlmap|nikto|hydra|burpsuite|gobuster|dirbuster|masscan|nmap|acunetix|nessus|zgrab)/i;
+
+  function getClientIp(req) {
+    const cfIp = typeof req.headers?.['cf-connecting-ip'] === 'string' ? req.headers['cf-connecting-ip'].trim() : '';
+    if (cfIp) return cfIp;
+    const xff = req.headers?.['x-forwarded-for'];
+    if (typeof xff === 'string' && xff.trim()) {
+      return xff.split(',')[0].trim();
+    }
+    return String(req.ip || '127.0.0.1').trim();
+  }
+
+  function getAdaptiveChallengeState() {
+    const windowHits = authSurgeShield.getWindowCount();
+    const threshold = authSurgeShield.surgeThreshold;
+    if (process.env.SCS_FORCE_EXTREME_POW === 'true' || windowHits >= threshold * 3) {
+      return { difficulty: 4, adaptiveMode: 'extreme', windowHits };
+    }
+    if (authSurgeShield.isSurgeActive() || windowHits >= threshold) {
+      return { difficulty: 3, adaptiveMode: 'surge', windowHits };
+    }
+    return { difficulty: NORMAL_LOGIN_POW_DIFFICULTY, adaptiveMode: 'normal', windowHits };
+  }
 
   // Ensure auth_passkeys table & columns exist cleanly on pre-existing SQLite databases
   if (sqliteDb) {
@@ -214,19 +237,11 @@ export function createAuthRouter(sqliteDb, db) {
 
   const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  // Periodically prune expired challenge nonces & IP rate windows
+  // Periodically prune expired passkey challenges (nonce & IP rate maps are pruned inside securityStore)
   setInterval(() => {
     const now = Date.now();
-    for (const [nonce, exp] of USED_CHALLENGE_NONCES.entries()) {
-      if (exp < now) USED_CHALLENGE_NONCES.delete(nonce);
-    }
     for (const [pkNonce, meta] of PASSKEY_CHALLENGES.entries()) {
       if (!meta || meta.expiresAt < now) PASSKEY_CHALLENGES.delete(pkNonce);
-    }
-    for (const [key, hits] of AUTH_IP_RATE.entries()) {
-      const recent = hits.filter((ts) => ts > now - 60000);
-      if (recent.length === 0) AUTH_IP_RATE.delete(key);
-      else AUTH_IP_RATE.set(key, recent);
     }
   }, 60000).unref();
 
@@ -237,14 +252,17 @@ export function createAuthRouter(sqliteDb, db) {
   function issueBotChallenge(mode) {
     const nonce = crypto.randomBytes(16).toString('hex');
     const ts = Date.now();
+    const adaptive = getAdaptiveChallengeState();
     if (mode === 'register_puzzle') {
+      const puzzleDifficulty = Math.max(POW_DIFFICULTY, adaptive.difficulty);
       const targetPos = crypto.randomInt(18, 83);
-      const payload = `${nonce}.${ts}.${POW_DIFFICULTY}.rp.${targetPos}`;
+      const payload = `${nonce}.${ts}.${puzzleDifficulty}.rp.${targetPos}`;
       const sig = signChallenge(payload);
       return {
         challengeToken: `${payload}.${sig}`,
         challengeSeed: payload,
-        difficulty: POW_DIFFICULTY,
+        difficulty: puzzleDifficulty,
+        adaptiveMode: adaptive.adaptiveMode,
         puzzle: {
           type: 'slider_align',
           targetPos,
@@ -253,30 +271,23 @@ export function createAuthRouter(sqliteDb, db) {
         expiresInMs: CHALLENGE_TTL_MS
       };
     }
-    const payload = `${nonce}.${ts}.${POW_DIFFICULTY}`;
+    const payload = `${nonce}.${ts}.${adaptive.difficulty}`;
     const sig = signChallenge(payload);
     return {
       challengeToken: `${payload}.${sig}`,
       challengeSeed: payload,
-      difficulty: POW_DIFFICULTY,
+      difficulty: adaptive.difficulty,
+      adaptiveMode: adaptive.adaptiveMode,
       expiresInMs: CHALLENGE_TTL_MS
     };
   }
 
-  function verifyAuthRateLimit(ip, bucket, maxPerMin) {
-    const key = `${bucket}:${ip}`;
-    const now = Date.now();
-    const recent = (AUTH_IP_RATE.get(key) || []).filter((ts) => ts > now - 60000);
-    if (recent.length >= maxPerMin) {
-      return { allowed: false, count: recent.length };
-    }
-    recent.push(now);
-    AUTH_IP_RATE.set(key, recent);
-    return { allowed: true, count: recent.length };
+  async function verifyAuthRateLimit(ip, bucket, maxPerMin) {
+    return securityStore.checkRateLimit(bucket, ip, maxPerMin, 60);
   }
 
-  function verifyBotDefense(req, body, action) {
-    const ip = req.ip || req.headers['x-forwarded-for'] || '127.0.0.1';
+  async function verifyBotDefense(req, body, action) {
+    const ip = getClientIp(req);
     const ua = String(req.headers['user-agent'] || '');
 
     // 1. Known hacker scanner / exploit tool User-Agent block
@@ -290,11 +301,15 @@ export function createAuthRouter(sqliteDb, db) {
       return { ok: false, status: 403, code: 'BOT_DETECTED', message: 'Automated bot submission blocked by SoftCode Security Shield.' };
     }
 
-    // 3. Sliding-Window IP Rate Limiter
-    const maxPerMin = action === 'register' ? 8 : 15;
-    const rate = verifyAuthRateLimit(ip, action, maxPerMin);
+    // 3. Sliding-Window IP Rate Limiter (shared across replicas via Redis when configured)
+    const adaptive = getAdaptiveChallengeState();
+    const isExtreme = adaptive.adaptiveMode === 'extreme';
+    const maxPerMin = action === 'register'
+      ? (isExtreme ? 6 : 12)
+      : (isExtreme ? 25 : 60);
+    const rate = await verifyAuthRateLimit(ip, action, maxPerMin);
     if (!rate.allowed) {
-      return { ok: false, status: 429, code: 'RATE_LIMIT', message: 'Too many attempts detected. Please wait 60 seconds and try again.' };
+      return { ok: false, status: 429, code: 'RATE_LIMIT', retryAfterSec: 15, message: 'Too many attempts detected. Please wait a moment and try again.' };
     }
 
     // 4. Adaptive Global Auth Surge Shield: require single-use PoW during traffic spikes (or strict prod mode)
@@ -342,11 +357,12 @@ export function createAuthRouter(sqliteDb, db) {
 
       const ts = Number(tsStr);
       const diff = Number(diffStr);
-      if (!Number.isFinite(ts) || Date.now() - ts > CHALLENGE_TTL_MS || Date.now() - ts < 0) {
+      const ageMs = Date.now() - ts;
+      if (!Number.isFinite(ts) || ageMs > CHALLENGE_TTL_MS || ageMs < -5000) {
         return { ok: false, status: 403, code: 'BOT_TOKEN_EXPIRED', message: 'Security verification expired. Please solve the puzzle again.' };
       }
 
-      if (USED_CHALLENGE_NONCES.has(nonce)) {
+      if (securityStore.hasLocalNonce(nonce)) {
         return { ok: false, status: 403, code: 'BOT_REPLAY_DETECTED', message: 'Replay attack blocked. Please verify human check again.' };
       }
 
@@ -364,7 +380,18 @@ export function createAuthRouter(sqliteDb, db) {
         return { ok: false, status: 403, code: 'BOT_POW_INVALID', message: 'Anti-bot proof-of-work verification failed.' };
       }
 
-      USED_CHALLENGE_NONCES.set(nonce, Date.now() + CHALLENGE_TTL_MS);
+      // Optional Cloudflare Turnstile edge check when TURNSTILE_SECRET_KEY is configured
+      if (process.env.TURNSTILE_SECRET_KEY) {
+        const tsCheck = await securityStore.verifyTurnstileToken(defense.turnstileToken, ip);
+        if (!tsCheck.ok) {
+          return { ok: false, status: 403, code: tsCheck.code || 'TURNSTILE_FAILED', message: tsCheck.message };
+        }
+      }
+
+      const claimed = await securityStore.consumeNonceOnce(nonce, CHALLENGE_TTL_MS);
+      if (!claimed) {
+        return { ok: false, status: 403, code: 'BOT_REPLAY_DETECTED', message: 'Replay attack blocked. Please verify human check again.' };
+      }
     } else if (rate.count > 4) {
       // Unverified scripted requests hitting >4 times/min are forced to solve PoW Human Shield
       return { ok: false, status: 403, code: 'BOT_CHALLENGE_REQUIRED', message: 'Bot protection triggered. Please complete human verification.' };
@@ -373,11 +400,16 @@ export function createAuthRouter(sqliteDb, db) {
     return { ok: true, ip, ua };
   }
 
-  router.get('/challenge', (req, res) => {
-    const ip = req.ip || req.headers['x-forwarded-for'] || '127.0.0.1';
-    const rate = verifyAuthRateLimit(ip, 'challenge', 40);
+  router.get('/challenge', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    const ip = getClientIp(req);
+    const adaptive = getAdaptiveChallengeState();
+    const maxChallengesPerMin = adaptive.adaptiveMode === 'extreme' ? 45 : 120;
+    const rate = await verifyAuthRateLimit(ip, 'challenge', maxChallengesPerMin);
     if (!rate.allowed) {
-      return res.status(429).json({ ok: false, code: 'RATE_LIMIT', message: 'Too many challenge requests.' });
+      res.setHeader('Retry-After', '10');
+      return res.status(429).json({ ok: false, code: 'RATE_LIMIT', message: 'Too many challenge requests. Please wait a moment.' });
     }
     const mode = typeof req.query?.mode === 'string' ? req.query.mode.trim() : '';
     res.json({ ok: true, ...issueBotChallenge(mode) });
@@ -386,10 +418,13 @@ export function createAuthRouter(sqliteDb, db) {
   const handleRegister = async (req, res) => {
     try {
       const data = req.body || {};
-      const botCheck = verifyBotDefense(req, data, 'register');
+      const botCheck = await verifyBotDefense(req, data, 'register');
       if (!botCheck.ok) {
         if (botCheck.code === 'BOT_DETECTED' || botCheck.code === 'BOT_REPLAY_DETECTED') {
           logIntruderEvent(sanitizeStr(data.email || 'bot-attacker'), botCheck.ip || '127.0.0.1', botCheck.ua || 'Bot', 5, {}, 'Bot Blocked', botCheck.code, '-', 'Security');
+        }
+        if (botCheck.retryAfterSec) {
+          res.setHeader('Retry-After', String(botCheck.retryAfterSec));
         }
         return res.status(botCheck.status).json({ ok: false, code: botCheck.code, message: botCheck.message });
       }
@@ -710,10 +745,13 @@ export function createAuthRouter(sqliteDb, db) {
 
     try {
       const body = req.body || {};
-      const botCheck = verifyBotDefense(req, body, 'login');
+      const botCheck = await verifyBotDefense(req, body, 'login');
       if (!botCheck.ok) {
         if (botCheck.code === 'BOT_DETECTED' || botCheck.code === 'BOT_REPLAY_DETECTED') {
           logIntruderEvent(sanitizeStr(body.email || 'bot-attacker'), botCheck.ip || '127.0.0.1', botCheck.ua || 'Bot', 5, body.clientMeta, 'Bot Blocked', botCheck.code, '-', 'Security');
+        }
+        if (botCheck.retryAfterSec) {
+          res.setHeader('Retry-After', String(botCheck.retryAfterSec));
         }
         return res.status(botCheck.status).json({ ok: false, code: botCheck.code, message: botCheck.message });
       }

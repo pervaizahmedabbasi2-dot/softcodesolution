@@ -3758,5 +3758,212 @@ test('School Unlimited Role Portal Defaults, Single-Phone Optical Fingerprints &
   assert.ok(allAtt.length >= totalInserts, `Expected >= ${totalInserts} rows without 300-row limit, got ${allAtt.length}`);
 });
 
+test('School Academic Documents: Owner-Only Result Card & Marksheet (DMC) Governance, Customization, Delegation & Issuance RBAC', async () => {
+  const tenantId = `tenant-acaddocs-${Date.now()}`;
+  const otherTenantId = `tenant-acaddocs-other-${Date.now()}`;
+  const mkHeaders = (role, tid = tenantId) => ({
+    'Content-Type': 'application/json',
+    'x-tenant-id': tid,
+    'x-user-role': role,
+    'x-user-name': `${role.toUpperCase()} User`
+  });
+
+  // 1. Default policy locks ALL non-owner roles (canIssueResultCard/Marksheet/Customize === false)
+  const defRes = await fetch(`${baseUrl}/api/school/academic-docs/policy`, { headers: mkHeaders('owner') });
+  assert.equal(defRes.status, 200);
+  const defJson = await defRes.json();
+  assert.equal(defJson.ok, true);
+  assert.equal(defJson.effective.isOwner, true);
+  assert.equal(defJson.effective.canIssueResultCard, true);
+  assert.equal(defJson.effective.canIssueMarksheet, true);
+  assert.equal(defJson.effective.canCustomize, true);
+  assert.equal(defJson.effective.canDelegateAccess, true);
+
+  for (const r of ['principal', 'teacher', 'staff', 'accountant', 'student', 'parent']) {
+    const rp = defJson.policy.roleAccess[r];
+    assert.equal(rp.canIssueResultCard, false, `${r}.canIssueResultCard should default false`);
+    assert.equal(rp.canIssueMarksheet, false, `${r}.canIssueMarksheet should default false`);
+    assert.equal(rp.canCustomize, false, `${r}.canCustomize should default false`);
+  }
+
+  // 2. Non-owner roles receive 403 on issue, customize, and issuances list by default
+  for (const r of ['principal', 'teacher', 'staff', 'accountant', 'student', 'parent']) {
+    const issueAttempt = await fetch(`${baseUrl}/api/school/academic-docs/issue`, {
+      method: 'POST',
+      headers: mkHeaders(r),
+      body: JSON.stringify({ docType: 'result_card', studentId: 'ST-1', studentName: 'Amina Noor' })
+    });
+    assert.equal(issueAttempt.status, 403, `${r} must be blocked from issuing result_card by default`);
+
+    const putAttempt = await fetch(`${baseUrl}/api/school/academic-docs/policy`, {
+      method: 'PUT',
+      headers: mkHeaders(r),
+      body: JSON.stringify({ marksheetConfig: { docTitle: 'Hacked Title' } })
+    });
+    assert.equal(putAttempt.status, 403, `${r} must be blocked from customizing policy by default`);
+  }
+
+  // 3. Owner customizes both Result Card & Marksheet (DMC) configs independently
+  const ownerSave = await fetch(`${baseUrl}/api/school/academic-docs/policy`, {
+    method: 'PUT',
+    headers: mkHeaders('owner'),
+    body: JSON.stringify({
+      marksheetConfig: {
+        docTitle: 'Board Style Detail Marks Certificate',
+        passingPercent: 45,
+        accentColor: '#1e3a8a',
+        serialPrefix: 'BDMC-2026',
+        showWatermark: true
+      },
+      resultCardConfig: {
+        docTitle: 'Terminal Student Progress Card',
+        accentColor: '#4f46e5',
+        serialPrefix: 'TRC-2026',
+        showConductRatings: true,
+        showPromotionStatus: true
+      }
+    })
+  });
+  assert.equal(ownerSave.status, 200);
+  const ownerSaveJson = await ownerSave.json();
+  assert.equal(ownerSaveJson.policy.marksheetConfig.passingPercent, 45);
+  assert.equal(ownerSaveJson.policy.marksheetConfig.serialPrefix, 'BDMC-2026');
+  assert.equal(ownerSaveJson.policy.resultCardConfig.serialPrefix, 'TRC-2026');
+
+  // 4. Owner issues both a Result Card and an Official Marksheet (DMC)
+  const issueRc = await fetch(`${baseUrl}/api/school/academic-docs/issue`, {
+    method: 'POST',
+    headers: mkHeaders('owner'),
+    body: JSON.stringify({
+      docType: 'result_card',
+      studentId: 'ST-501',
+      rollNo: '501',
+      studentName: 'Fatima Zahra',
+      grade: 'Grade 10 (A)',
+      totalMarks: 550,
+      obtainedMarks: 495,
+      percentage: 90,
+      overallGrade: 'A+',
+      gpa: '4.00',
+      resultStatus: 'PASS',
+      promotionStatus: 'Promoted to Grade 11',
+      attendancePercent: '98%',
+      classRank: '1st'
+    })
+  });
+  assert.equal(issueRc.status, 201);
+  const rcRec = (await issueRc.json()).issuance;
+  assert.equal(rcRec.docType, 'result_card');
+  assert.equal(rcRec.studentName, 'Fatima Zahra');
+  assert.equal(rcRec.releasedToFamily, false);
+
+  const issueDmc = await fetch(`${baseUrl}/api/school/academic-docs/issue`, {
+    method: 'POST',
+    headers: mkHeaders('owner'),
+    body: JSON.stringify({
+      docType: 'marksheet',
+      studentId: 'ST-501',
+      rollNo: '501',
+      studentName: 'Fatima Zahra',
+      grade: 'Grade 10 (A)',
+      totalMarks: 550,
+      obtainedMarks: 495,
+      percentage: 90,
+      overallGrade: 'A+',
+      gpa: '4.00',
+      resultStatus: 'PASS'
+    })
+  });
+  assert.equal(issueDmc.status, 201);
+  const dmcRec = (await issueDmc.json()).issuance;
+  assert.equal(dmcRec.docType, 'marksheet');
+
+  // Verify tenant isolation
+  const otherList = await fetch(`${baseUrl}/api/school/academic-docs/issuances`, {
+    headers: mkHeaders('owner', otherTenantId)
+  });
+  assert.equal(otherList.status, 200);
+  assert.equal(((await otherList.json()).issuances || []).length, 0);
+
+  // 5. Owner delegates ONLY canIssueResultCard to principal (leaving marksheet & customize false)
+  const del1 = await fetch(`${baseUrl}/api/school/academic-docs/policy`, {
+    method: 'PUT',
+    headers: mkHeaders('owner'),
+    body: JSON.stringify({
+      roleAccess: {
+        principal: { canIssueResultCard: true, canIssueMarksheet: false, canCustomize: false },
+        parent: { canIssueResultCard: true, canIssueMarksheet: false, canCustomize: true }
+      }
+    })
+  });
+  assert.equal(del1.status, 200);
+  const del1Json = await del1.json();
+  // Parent canCustomize MUST always be forced false by server
+  assert.equal(del1Json.policy.roleAccess.parent.canCustomize, false);
+
+  const priRc = await fetch(`${baseUrl}/api/school/academic-docs/issue`, {
+    method: 'POST',
+    headers: mkHeaders('principal'),
+    body: JSON.stringify({ docType: 'result_card', studentId: 'ST-502', rollNo: '502', studentName: 'Hamza Ali' })
+  });
+  assert.equal(priRc.status, 201, 'Delegated principal should issue result_card');
+
+  const priDmc = await fetch(`${baseUrl}/api/school/academic-docs/issue`, {
+    method: 'POST',
+    headers: mkHeaders('principal'),
+    body: JSON.stringify({ docType: 'marksheet', studentId: 'ST-502', rollNo: '502', studentName: 'Hamza Ali' })
+  });
+  assert.equal(priDmc.status, 403, 'Principal without marksheet delegation must still be blocked');
+
+  // 6. Delegate canCustomize to principal -> can edit template, STILL 403 on roleAccess
+  const del2 = await fetch(`${baseUrl}/api/school/academic-docs/policy`, {
+    method: 'PUT',
+    headers: mkHeaders('owner'),
+    body: JSON.stringify({ roleAccess: { principal: { canCustomize: true } } })
+  });
+  assert.equal(del2.status, 200);
+
+  const priCustOk = await fetch(`${baseUrl}/api/school/academic-docs/policy`, {
+    method: 'PUT',
+    headers: mkHeaders('principal'),
+    body: JSON.stringify({ resultCardConfig: { termTitle: 'Final Term 2026' } })
+  });
+  assert.equal(priCustOk.status, 200);
+
+  const priRoleEsc = await fetch(`${baseUrl}/api/school/academic-docs/policy`, {
+    method: 'PUT',
+    headers: mkHeaders('principal'),
+    body: JSON.stringify({ roleAccess: { principal: { canIssueMarksheet: true } } })
+  });
+  assert.equal(priRoleEsc.status, 403, 'Non-owner must NEVER be able to change roleAccess');
+
+  // 7. Family release toggle is Owner-only & gates parent visibility
+  const parentBefore = await fetch(`${baseUrl}/api/school/academic-docs/issuances`, { headers: mkHeaders('parent') });
+  assert.equal(parentBefore.status, 200);
+  assert.equal(((await parentBefore.json()).issuances || []).length, 0, 'Unreleased docs must be hidden from parent');
+
+  const teacherRel = await fetch(`${baseUrl}/api/school/academic-docs/issuances/${encodeURIComponent(rcRec.id)}/release`, {
+    method: 'PATCH',
+    headers: mkHeaders('teacher'),
+    body: JSON.stringify({ releasedToFamily: true })
+  });
+  assert.equal(teacherRel.status, 403);
+
+  const ownerRel = await fetch(`${baseUrl}/api/school/academic-docs/issuances/${encodeURIComponent(rcRec.id)}/release`, {
+    method: 'PATCH',
+    headers: mkHeaders('owner'),
+    body: JSON.stringify({ releasedToFamily: true })
+  });
+  assert.equal(ownerRel.status, 200);
+
+  const parentAfter = await fetch(`${baseUrl}/api/school/academic-docs/issuances`, { headers: mkHeaders('parent') });
+  assert.equal(parentAfter.status, 200);
+  const parentRows = (await parentAfter.json()).issuances || [];
+  assert.equal(parentRows.length, 1);
+  assert.equal(parentRows[0].id, rcRec.id);
+  assert.equal(parentRows[0].studentName, 'Fatima Zahra');
+});
+
+
 
 

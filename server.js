@@ -2,6 +2,7 @@ import fs from 'fs';
 import http from 'http';
 import express from 'express';
 import cors from 'cors';
+import crypto from 'crypto';
 import dotenv from 'dotenv';
 import path from 'path';
 import { exec } from 'child_process';
@@ -518,8 +519,29 @@ if (!options.disableBackgroundSync) {
 // ===========================================================================
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+const TRUST_PROXY_HOPS = Math.max(1, Number(process.env.SCS_TRUST_PROXY_HOPS) || 1);
+app.set('trust proxy', TRUST_PROXY_HOPS);
 app.use(observability.requestMiddleware());
+
+// Optional Edge WAF Origin-Lock: when SCS_EDGE_ORIGIN_SECRET is configured,
+// only requests arriving through Cloudflare / Google Cloud Armor injecting X-SCS-Origin-Secret are allowed.
+const EDGE_ORIGIN_SECRET = String(process.env.SCS_EDGE_ORIGIN_SECRET || '').trim();
+if (EDGE_ORIGIN_SECRET) {
+  const expectedBuf = Buffer.from(EDGE_ORIGIN_SECRET, 'utf8');
+  app.use((req, res, next) => {
+    if (req.path === '/healthz' || req.path === '/readyz') return next();
+    const provided = String(req.headers['x-scs-origin-secret'] || '').trim();
+    const providedBuf = Buffer.from(provided, 'utf8');
+    if (providedBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(providedBuf, expectedBuf)) {
+      return res.status(403).json({
+        ok: false,
+        code: 'ORIGIN_DIRECT_ACCESS_BLOCKED',
+        message: 'Direct origin access denied. Route traffic through the configured edge WAF.'
+      });
+    }
+    return next();
+  });
+}
 
 // Enterprise Security Headers (Anti-XSS, Anti-MIME Sniffing; allow AI Studio iframe preview)
 app.use((req, res, next) => {

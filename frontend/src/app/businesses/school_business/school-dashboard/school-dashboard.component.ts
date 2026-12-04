@@ -131,13 +131,23 @@ import {
   buildBulkIdCardSheetHtml,
   buildCashieringReceiptA4Html,
   buildGatePassPrintHtml,
+  buildOfficialMarksheetHtml,
   buildResultDmcHtml,
   buildSalarySlipHtml,
   buildSlcCertificatePrintHtml,
   buildStudentIdCardPrintHtml,
+  buildStudentResultCardHtml,
   normalizeSchoolPrintBranding,
   sanitizeBrandingLogoUrl
 } from '../utils/school-print-templates.util';
+import {
+  AcademicDocDelegableRole,
+  AcademicDocIssuanceRecord,
+  AcademicDocPolicy,
+  AcademicDocType,
+  createDefaultAcademicDocPolicy,
+  percentageToGpa
+} from '../models/school-academic-docs.models';
 
 import { SchoolLiveRoomService } from '../services/school-live-room.service';
 import { UltraFastDownloadService } from '../services/ultra-fast-download.service';
@@ -10627,6 +10637,7 @@ INSTRUCTIONS:
     this.loadStateFromStorage();
     this.loadOfflineQueue();
     void this.loadStateFromBackend();
+    void this.loadAcademicDocPolicy();
     void this.refreshLiveWorkspace();
     this.loadStateFromCloud();
 
@@ -27323,17 +27334,382 @@ INSTRUCTIONS:
     };
   }
 
+  // =========================================================================
+  // OWNER-GOVERNED ACADEMIC DOCUMENTS: RESULT CARD vs OFFICIAL MARKSHEET (DMC)
+  // By default ONLY School Owner has access. Owner can delegate per-role access.
+  // =========================================================================
+  academicDocPolicy: AcademicDocPolicy = createDefaultAcademicDocPolicy();
+  academicDocPolicyDraft: AcademicDocPolicy = createDefaultAcademicDocPolicy();
+  academicDocIssuances: AcademicDocIssuanceRecord[] = [];
+  academicDocPolicyLoading = false;
+  academicDocPolicySaving = false;
+  academicDocIssuing = false;
+  isAcademicDocPolicyModalOpen = false;
+  academicDocPolicyTab: 'access' | 'result_card' | 'marksheet' | 'register' = 'access';
+  activeAcademicDocMode: AcademicDocType = 'marksheet';
+
+  // Per-student editable Result Card (Progress Report) qualitative fields
+  rcTeacherRemark = '';
+  rcPrincipalRemark = '';
+  rcPromotionStatus = 'Promoted to Next Class';
+  rcConductDiscipline = 'Excellent';
+  rcConductPunctuality = 'Very Good';
+  rcConductHomework = 'Excellent';
+  rcConductParticipation = 'Very Good';
+
+  readonly academicDocDelegableRoleList: Array<{
+    key: AcademicDocDelegableRole;
+    label: string;
+    hint: string;
+    allowCustomize: boolean;
+  }> = [
+    { key: 'principal', label: 'Principal', hint: 'Campus academic head', allowCustomize: true },
+    { key: 'teacher', label: 'Teacher', hint: 'Class / subject teacher', allowCustomize: true },
+    { key: 'staff', label: 'Campus Staff', hint: 'Admin / exam clerk', allowCustomize: true },
+    { key: 'accountant', label: 'Accountant', hint: 'Fee & clearance office', allowCustomize: true },
+    { key: 'student', label: 'Student (Self)', hint: 'View released own docs only', allowCustomize: false },
+    { key: 'parent', label: 'Parent (Child)', hint: 'View released child docs only', allowCustomize: false }
+  ];
+
+  private cloneAcademicDocPolicy(src?: Partial<AcademicDocPolicy> | null): AcademicDocPolicy {
+    const def = createDefaultAcademicDocPolicy();
+    const roleAccess = { ...def.roleAccess };
+    for (const r of ['principal', 'teacher', 'staff', 'accountant', 'student', 'parent'] as AcademicDocDelegableRole[]) {
+      const inc = src?.roleAccess?.[r];
+      roleAccess[r] = {
+        canIssueResultCard: Boolean(inc?.canIssueResultCard),
+        canIssueMarksheet: Boolean(inc?.canIssueMarksheet),
+        canCustomize: (r === 'student' || r === 'parent') ? false : Boolean(inc?.canCustomize)
+      };
+    }
+    return {
+      roleAccess,
+      marksheetConfig: { ...def.marksheetConfig, ...(src?.marksheetConfig || {}) },
+      resultCardConfig: { ...def.resultCardConfig, ...(src?.resultCardConfig || {}) }
+    };
+  }
+
+  get canDelegateAcademicDocsForCurrentRole(): boolean {
+    return this.isOwnerPortal;
+  }
+
+  get canIssueResultCardForCurrentRole(): boolean {
+    if (this.isOwnerPortal) return true;
+    const role = String(this.currentPortalRole || '').toLowerCase() as AcademicDocDelegableRole;
+    return Boolean(this.academicDocPolicy?.roleAccess?.[role]?.canIssueResultCard);
+  }
+
+  get canIssueMarksheetForCurrentRole(): boolean {
+    if (this.isOwnerPortal) return true;
+    const role = String(this.currentPortalRole || '').toLowerCase() as AcademicDocDelegableRole;
+    return Boolean(this.academicDocPolicy?.roleAccess?.[role]?.canIssueMarksheet);
+  }
+
+  get canCustomizeAcademicDocsForCurrentRole(): boolean {
+    if (this.isOwnerPortal) return true;
+    const role = String(this.currentPortalRole || '').toLowerCase() as AcademicDocDelegableRole;
+    if (role === 'student' || role === 'parent') return false;
+    return Boolean(this.academicDocPolicy?.roleAccess?.[role]?.canCustomize);
+  }
+
+  get hasAnyAcademicDocAccessForCurrentRole(): boolean {
+    return this.canIssueResultCardForCurrentRole || this.canIssueMarksheetForCurrentRole;
+  }
+
+  async loadAcademicDocPolicy(): Promise<void> {
+    this.academicDocPolicyLoading = true;
+    try {
+      const res = await this.backend.getSchoolAcademicDocPolicy();
+      if (res?.ok && res.policy) {
+        this.academicDocPolicy = this.cloneAcademicDocPolicy(res.policy);
+        this.academicDocPolicyDraft = this.cloneAcademicDocPolicy(res.policy);
+        this.dmcExamTitle = this.academicDocPolicy.marksheetConfig.examTitle || this.dmcExamTitle;
+        this.dmcAcademicYear = this.academicDocPolicy.marksheetConfig.sessionLabel || this.dmcAcademicYear;
+        this.dmcControllerTitle = this.academicDocPolicy.marksheetConfig.controllerTitle || this.dmcControllerTitle;
+      }
+    } finally {
+      this.academicDocPolicyLoading = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  async loadAcademicDocIssuances(docType?: AcademicDocType): Promise<void> {
+    if (!this.hasAnyAcademicDocAccessForCurrentRole) {
+      this.academicDocIssuances = [];
+      return;
+    }
+    const res = await this.backend.getSchoolAcademicDocIssuances(docType ? { docType } : undefined);
+    if (res?.ok && Array.isArray(res.issuances)) {
+      this.academicDocIssuances = res.issuances;
+      this.cdr.detectChanges();
+    }
+  }
+
+  openAcademicDocPolicyModal(initialTab: 'access' | 'result_card' | 'marksheet' | 'register' = 'access'): void {
+    if (!this.canDelegateAcademicDocsForCurrentRole && !this.canCustomizeAcademicDocsForCurrentRole) {
+      this.showToast('Only School Owner (or a delegated role) can customize Result Cards & Marksheets.', 'warning');
+      return;
+    }
+    this.academicDocPolicyDraft = this.cloneAcademicDocPolicy(this.academicDocPolicy);
+    if (initialTab === 'access' && !this.canDelegateAcademicDocsForCurrentRole) {
+      this.academicDocPolicyTab = 'result_card';
+    } else {
+      this.academicDocPolicyTab = initialTab;
+    }
+    this.isAcademicDocPolicyModalOpen = true;
+    void this.loadAcademicDocPolicy();
+    void this.loadAcademicDocIssuances();
+    this.cdr.detectChanges();
+  }
+
+  closeAcademicDocPolicyModal(): void {
+    this.isAcademicDocPolicyModalOpen = false;
+    this.cdr.detectChanges();
+  }
+
+  toggleAcademicDocRolePerm(
+    role: AcademicDocDelegableRole,
+    field: 'canIssueResultCard' | 'canIssueMarksheet' | 'canCustomize',
+    checked: boolean
+  ): void {
+    if (!this.canDelegateAcademicDocsForCurrentRole) return;
+    if (field === 'canCustomize' && (role === 'student' || role === 'parent')) return;
+    const cur = this.academicDocPolicyDraft.roleAccess[role] || {
+      canIssueResultCard: false,
+      canIssueMarksheet: false,
+      canCustomize: false
+    };
+    this.academicDocPolicyDraft.roleAccess[role] = { ...cur, [field]: Boolean(checked) };
+    this.cdr.detectChanges();
+  }
+
+  resetAcademicDocPolicyDefaults(target: 'result_card' | 'marksheet'): void {
+    const def = createDefaultAcademicDocPolicy();
+    if (target === 'marksheet') {
+      this.academicDocPolicyDraft.marksheetConfig = { ...def.marksheetConfig };
+    } else {
+      this.academicDocPolicyDraft.resultCardConfig = { ...def.resultCardConfig };
+    }
+    this.showToast(`Reset ${target === 'marksheet' ? 'Official Marksheet (DMC)' : 'Result Card'} fields to default. Click Save Changes to apply.`, 'info');
+    this.cdr.detectChanges();
+  }
+
+  async saveAcademicDocPolicy(): Promise<void> {
+    if (this.academicDocPolicySaving) return;
+    if (!this.canDelegateAcademicDocsForCurrentRole && !this.canCustomizeAcademicDocsForCurrentRole) {
+      this.showToast('Access Restricted: Owner permission required.', 'warning');
+      return;
+    }
+    this.academicDocPolicySaving = true;
+    this.cdr.detectChanges();
+    try {
+      const payload: Partial<AcademicDocPolicy> = {
+        marksheetConfig: this.academicDocPolicyDraft.marksheetConfig,
+        resultCardConfig: this.academicDocPolicyDraft.resultCardConfig
+      };
+      if (this.canDelegateAcademicDocsForCurrentRole) {
+        payload.roleAccess = this.academicDocPolicyDraft.roleAccess;
+      }
+      const res = await this.backend.saveSchoolAcademicDocPolicy(payload);
+      if (res?.ok && res.policy) {
+        this.academicDocPolicy = this.cloneAcademicDocPolicy(res.policy);
+        this.academicDocPolicyDraft = this.cloneAcademicDocPolicy(res.policy);
+        this.dmcExamTitle = this.academicDocPolicy.marksheetConfig.examTitle;
+        this.dmcAcademicYear = this.academicDocPolicy.marksheetConfig.sessionLabel;
+        this.dmcControllerTitle = this.academicDocPolicy.marksheetConfig.controllerTitle;
+        this.showToast('Result Card & Marksheet settings & role access saved successfully.', 'success');
+      } else {
+        this.showToast(res?.message || 'Could not save academic document settings.', 'warning');
+      }
+    } finally {
+      this.academicDocPolicySaving = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  async toggleIssuanceFamilyRelease(item: AcademicDocIssuanceRecord): Promise<void> {
+    if (!this.canDelegateAcademicDocsForCurrentRole || !item?.id) return;
+    const nextVal = !item.releasedToFamily;
+    const res = await this.backend.toggleSchoolAcademicDocRelease(item.id, nextVal);
+    if (res?.ok) {
+      item.releasedToFamily = nextVal;
+      this.showToast(
+        nextVal
+          ? `${item.serialNo} released to Student/Parent portal.`
+          : `${item.serialNo} hidden from Student/Parent portal.`,
+        'success'
+      );
+      this.cdr.detectChanges();
+    } else {
+      this.showToast(res?.message || 'Unable to update family release status.', 'warning');
+    }
+  }
+
+  async recordAcademicDocIssuance(
+    docType: AcademicDocType,
+    res: any,
+    serialNo: string,
+    silent = true
+  ): Promise<boolean> {
+    if (!res?.student) return false;
+    if (this.currentPortalRole === 'student' || this.currentPortalRole === 'parent') return false;
+    const allowed = docType === 'marksheet'
+      ? this.canIssueMarksheetForCurrentRole
+      : this.canIssueResultCardForCurrentRole;
+    if (!allowed) return false;
+
+    const stu = res.student;
+    const metrics = this.getDmcSummaryMetrics(res);
+    const pctNum = Number(metrics.percentageLabel || 0);
+    const mc = this.academicDocPolicy.marksheetConfig;
+    const rc = this.academicDocPolicy.resultCardConfig;
+
+    this.academicDocIssuing = true;
+    try {
+      const apiRes = await this.backend.issueSchoolAcademicDoc({
+        docType,
+        studentId: String(stu.id || stu.rollNo || 'ST-1001'),
+        rollNo: String(stu.rollNo || stu.id || '1001'),
+        studentName: String(stu.name || 'Student'),
+        grade: `${stu.grade || 'Class'}${stu.section ? ` (${stu.section})` : ''}`,
+        serialNo,
+        examTitle: docType === 'marksheet' ? (mc.examTitle || this.dmcExamTitle) : rc.termTitle,
+        sessionLabel: docType === 'marksheet' ? mc.sessionLabel : rc.sessionLabel,
+        totalMarks: metrics.totalMax,
+        obtainedMarks: metrics.totalObtained,
+        percentage: pctNum,
+        overallGrade: metrics.overallGrade,
+        gpa: percentageToGpa(pctNum),
+        resultStatus: metrics.resultWord === 'Pass' ? 'PASS' : 'FAIL',
+        promotionStatus: docType === 'result_card' ? this.rcPromotionStatus : '',
+        attendancePercent: String(stu.attendance || '96%'),
+        classRank: metrics.positionLabel,
+        releasedToFamily: false
+      });
+      if (apiRes?.ok) {
+        if (!silent) {
+          this.showDmcFeedback(
+            `${docType === 'marksheet' ? 'Official Marksheet (DMC)' : 'Student Result Card'} issued & saved in register (${serialNo}).`,
+            'success'
+          );
+          this.showToast(`Recorded ${serialNo} in Issued Register.`, 'success');
+        }
+        void this.loadAcademicDocIssuances();
+        return true;
+      }
+      if (!silent) {
+        this.showDmcFeedback(apiRes?.message || 'Could not record issuance.', 'warn');
+      }
+      return false;
+    } finally {
+      this.academicDocIssuing = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  getCurrentAcademicDocSerialNo(res: any, mode: AcademicDocType = this.activeAcademicDocMode): string {
+    const roll = res?.student?.rollNo || res?.student?.id || '1001';
+    const prefix = mode === 'marksheet'
+      ? (this.academicDocPolicy.marksheetConfig.serialPrefix || 'DMC-2026')
+      : (this.academicDocPolicy.resultCardConfig.serialPrefix || 'RC-2026');
+    return `${prefix}-${roll}`;
+  }
+
+  getSubjectGpa(obtained: number, max: number): string {
+    const pct = max > 0 ? (obtained / max) * 100 : 0;
+    return percentageToGpa(pct);
+  }
+
+  getOverallGpaFromPct(pctLabel: string | number): string {
+    return percentageToGpa(Number(pctLabel || 0));
+  }
+
+  getSubjectPassMarks(maxTotal: number): number {
+    const passPct = Math.max(10, Math.min(90, Number(this.academicDocPolicy.marksheetConfig.passingPercent ?? 40)));
+    return Math.ceil((passPct / 100) * Number(maxTotal || 0));
+  }
+
+  private normalizeToDmcResult(studentOrRes: any): any | null {
+    if (!studentOrRes) return null;
+    if (studentOrRes.student && typeof studentOrRes.student === 'object') return studentOrRes;
+    return this.buildDmcResultFromStudent(studentOrRes as StudentRecord);
+  }
+
+  private initResultCardEditableFields(res: any): void {
+    const rc = this.academicDocPolicy.resultCardConfig;
+    const metrics = this.getDmcSummaryMetrics(res);
+    this.rcTeacherRemark = rc.defaultTeacherRemark || 'Shows consistent academic dedication and positive classroom participation.';
+    this.rcPrincipalRemark = rc.defaultPrincipalRemark || 'Commendable overall performance. Keep striving for excellence.';
+    this.rcPromotionStatus = metrics.resultWord === 'Pass' ? 'Promoted to Next Class' : 'Detained / Requires Re-Assessment';
+    const pct = Number(metrics.percentageLabel || 0);
+    this.rcConductDiscipline = pct >= 80 ? 'Excellent' : (pct >= 65 ? 'Very Good' : 'Good');
+    this.rcConductPunctuality = pct >= 85 ? 'Excellent' : 'Very Good';
+    this.rcConductHomework = pct >= 75 ? 'Excellent' : (pct >= 60 ? 'Good' : 'Needs Improvement');
+    this.rcConductParticipation = pct >= 70 ? 'Very Good' : 'Good';
+  }
+
+  openOfficialMarksheetModal(studentOrRes?: any): void {
+    if (!this.canIssueMarksheetForCurrentRole) {
+      this.showToast('Owner Restricted: Official Marksheet (DMC) access is locked by School Owner.', 'warning');
+      return;
+    }
+    const normalized = this.normalizeToDmcResult(studentOrRes || this.activeStudentPersona);
+    if (!normalized) return;
+    this.openStudentDMC(normalized, 'marksheet');
+  }
+
+  openStudentResultCardModal(studentOrRes?: any): void {
+    if (!this.canIssueResultCardForCurrentRole) {
+      this.showToast('Owner Restricted: Student Result Card access is locked by School Owner.', 'warning');
+      return;
+    }
+    const normalized = this.normalizeToDmcResult(studentOrRes || this.activeStudentPersona);
+    if (!normalized) return;
+    this.openStudentDMC(normalized, 'result_card');
+  }
+
+  switchActiveAcademicDocMode(mode: AcademicDocType): void {
+    if (mode === 'marksheet' && !this.canIssueMarksheetForCurrentRole) {
+      this.showToast('Official Marksheet (DMC) access is locked by School Owner.', 'warning');
+      return;
+    }
+    if (mode === 'result_card' && !this.canIssueResultCardForCurrentRole) {
+      this.showToast('Student Result Card access is locked by School Owner.', 'warning');
+      return;
+    }
+    this.activeAcademicDocMode = mode;
+    this.lastBuiltDmcHtml = '';
+    this.dmcActionFeedback = null;
+    if (mode === 'result_card' && this.selectedDMCResult && !this.rcTeacherRemark) {
+      this.initResultCardEditableFields(this.selectedDMCResult);
+    }
+    if (this.selectedDMCResult) {
+      const serial = this.getCurrentAcademicDocSerialNo(this.selectedDMCResult, mode);
+      this.lastBuiltDmcFilename = mode === 'marksheet'
+        ? `${serial}_Official_Marksheet_DMC.html`
+        : `${serial}_Student_Result_Card.html`;
+    }
+    this.cdr.detectChanges();
+  }
+
   openStudentDMCForStudent(student?: StudentRecord | null): void {
     const stu = student || this.activeStudentPersona;
     if (!stu) return;
-    this.openStudentDMC(this.buildDmcResultFromStudent(stu));
+    if (this.canIssueMarksheetForCurrentRole) {
+      this.openOfficialMarksheetModal(stu);
+    } else if (this.canIssueResultCardForCurrentRole) {
+      this.openStudentResultCardModal(stu);
+    } else {
+      this.showToast('Owner Restricted: Result Card & Marksheet access is currently locked by School Owner.', 'warning');
+    }
   }
 
-  openStudentDMCForGradebookRow(row: any): void {
+  openStudentDMCForGradebookRow(row: any, mode: AcademicDocType = 'marksheet'): void {
     if (!row) return;
     const matched = (this.activeStudents || []).find(
       (s) => s.id === row.studentId || s.rollNo === row.rollNo || s.name === row.name
     );
+    let target: any;
     if (matched) {
       const base = this.buildDmcResultFromStudent(matched);
       if (row.rank) base.rank = Number(row.rank) || base.rank;
@@ -27343,25 +27719,43 @@ INSTRUCTIONS:
         base.grade = row.grade || this.calculateGrade(pct);
         base.status = pct >= 40 ? 'Pass' : 'Fail';
       }
-      this.openStudentDMC(base);
-      return;
+      target = base;
+    } else {
+      target = this.buildDmcResultFromStudent({
+        ...this.activeStudentPersona,
+        id: row.studentId || row.rollNo || 'ST-1001',
+        rollNo: row.rollNo || '1001',
+        name: row.name || 'Student',
+        image: row.image || this.activeStudentPersona.image
+      });
     }
-    this.openStudentDMCForStudent({
-      ...this.activeStudentPersona,
-      id: row.studentId || row.rollNo || 'ST-1001',
-      rollNo: row.rollNo || '1001',
-      name: row.name || 'Student',
-      image: row.image || this.activeStudentPersona.image
-    });
+    if (mode === 'result_card') {
+      this.openStudentResultCardModal(target);
+    } else {
+      this.openOfficialMarksheetModal(target);
+    }
   }
 
-  openStudentDMC(res: any): void {
-    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher', 'student', 'parent'], 'Viewing official Result Card (DMC)')) return;
+  openStudentDMC(res: any, mode: AcademicDocType = 'marksheet'): void {
+    if (mode === 'marksheet' && !this.canIssueMarksheetForCurrentRole) {
+      this.showToast('Owner Restricted: Official Marksheet (DMC) access is locked by School Owner.', 'warning');
+      return;
+    }
+    if (mode === 'result_card' && !this.canIssueResultCardForCurrentRole) {
+      this.showToast('Owner Restricted: Student Result Card access is locked by School Owner.', 'warning');
+      return;
+    }
+    this.activeAcademicDocMode = mode;
     this.selectedDMCResult = res;
     this.dmcActionFeedback = null;
     this.lastBuiltDmcHtml = '';
-    const roll = res?.student?.rollNo || res?.student?.id || '1001';
-    this.lastBuiltDmcFilename = `Result_Card_DMC-${roll}.html`;
+    if (mode === 'result_card') {
+      this.initResultCardEditableFields(res);
+    }
+    const serial = this.getCurrentAcademicDocSerialNo(res, mode);
+    this.lastBuiltDmcFilename = mode === 'marksheet'
+      ? `${serial}_Official_Marksheet_DMC.html`
+      : `${serial}_Student_Result_Card.html`;
     this.isDMCModalOpen = true;
     this.cdr.detectChanges();
   }
@@ -27392,9 +27786,12 @@ INSTRUCTIONS:
     const pctNum = totalMax > 0 ? (totalObtained / totalMax) * 100 : Number(res?.percentage || 0);
     const percentageLabel = (Math.round(pctNum * 100) / 100).toFixed(2).replace(/\.00$/, '');
     const overallGrade = this.calculateGrade(pctNum);
-    const resultWord: 'Pass' | 'Fail' = pctNum >= 40 ? 'Pass' : 'Fail';
+    const passPct = Math.max(10, Math.min(90, Number(this.academicDocPolicy?.marksheetConfig?.passingPercent ?? 40)));
+    const resultWord: 'Pass' | 'Fail' = pctNum >= passPct ? 'Pass' : 'Fail';
     const positionLabel = this.formatOrdinalRank(res?.rank);
-    const examTitle = this.printBranding.dmcExamTitle || this.dmcExamTitle || 'Annual Examination 2026';
+    const examTitle = this.activeAcademicDocMode === 'result_card'
+      ? (this.academicDocPolicy.resultCardConfig.termTitle || 'Annual Term Assessment 2026')
+      : (this.academicDocPolicy.marksheetConfig.examTitle || this.printBranding.dmcExamTitle || this.dmcExamTitle || 'Annual Examination 2026');
     const classLabel = `${res?.student?.grade || 'Class'}${res?.student?.section ? ` (${res.student.section})` : ''}`;
     const noteText =
       resultWord === 'Pass'
@@ -27412,47 +27809,122 @@ INSTRUCTIONS:
     const res = this.selectedDMCResult;
     if (!res || !res.student) return null;
     const stu = res.student;
-    const dmcNo = `DMC-2026-${stu.rollNo || stu.id}`;
+    const mode = this.activeAcademicDocMode;
+    const serialNo = this.getCurrentAcademicDocSerialNo(res, mode);
     const metrics = this.getDmcSummaryMetrics(res);
-    const subjects = this.getStudentDMCSubjectBreakdown(res).map((s) => ({
-      subject: s.name,
-      maxMarks: s.maxTotal,
-      obtainedMarks: s.obtainedTotal,
-      theoryMarks: s.obtainedTheory,
-      practicalMarks: s.obtainedPractical,
-      maxTheory: s.maxTheory,
-      maxPractical: s.maxPractical,
-      grade: s.grade,
-      remarks: s.remarks
-    }));
-    const html = buildResultDmcHtml(
+    const breakdown = this.getStudentDMCSubjectBreakdown(res);
+    const classLabel = `${stu.grade || 'Class'}${stu.section ? ` (${stu.section})` : ''}`;
+    const branchLabel = stu.branchName || this.activeScopeSummaryLabel || 'Main Campus';
+
+    if (mode === 'result_card') {
+      const rc = this.academicDocPolicy.resultCardConfig;
+      const html = buildStudentResultCardHtml(
+        {
+          serialNo,
+          docTitle: rc.docTitle,
+          subtitle: rc.subtitle,
+          termTitle: rc.termTitle,
+          session: rc.sessionLabel,
+          studentName: stu.name,
+          guardianName: stu.guardian || 'Guardian',
+          rollNo: stu.rollNo || '1001',
+          grade: classLabel,
+          branchName: branchLabel,
+          attendancePercent: stu.attendance || '96%',
+          classPosition: metrics.positionLabel,
+          photoDataUrl: stu.image,
+          accentColor: rc.accentColor,
+          showAttendance: rc.showAttendance,
+          showClassPosition: rc.showClassPosition,
+          showGpa: rc.showGpa,
+          showConductRatings: rc.showConductRatings,
+          showTeacherRemarks: rc.showTeacherRemarks,
+          showPrincipalRemarks: rc.showPrincipalRemarks,
+          showPromotionStatus: rc.showPromotionStatus,
+          showParentSignature: rc.showParentSignature,
+          showStudentPhoto: rc.showStudentPhoto,
+          showQrBarcode: rc.showQrBarcode,
+          conductRatings: {
+            discipline: this.rcConductDiscipline || 'Excellent',
+            punctuality: this.rcConductPunctuality || 'Very Good',
+            homework: this.rcConductHomework || 'Excellent',
+            participation: this.rcConductParticipation || 'Very Good'
+          },
+          teacherRemark: this.rcTeacherRemark || rc.defaultTeacherRemark,
+          principalRemark: this.rcPrincipalRemark || rc.defaultPrincipalRemark,
+          promotionStatus: this.rcPromotionStatus || (metrics.resultWord === 'Pass' ? 'Promoted to Next Class' : 'Requires Re-Assessment'),
+          classTeacherTitle: rc.classTeacherTitle,
+          principalTitle: rc.principalTitle,
+          parentTitle: rc.parentTitle,
+          footerNote: rc.footerNote,
+          qrPayload: signed?.qrToken || `RC:${serialNo}|ROLL:${stu.rollNo}|PCT:${metrics.percentageLabel}%`,
+          subjects: breakdown.map((s) => ({
+            name: s.name,
+            maxTotal: s.maxTotal,
+            obtainedTotal: s.obtainedTotal,
+            grade: s.grade,
+            remarks: s.remarks
+          }))
+        },
+        this.printBranding
+      );
+      return {
+        html,
+        filename: `${serialNo}_Student_Result_Card.html`,
+        dmcNo: serialNo,
+        studentName: stu.name
+      };
+    }
+
+    const mc = this.academicDocPolicy.marksheetConfig;
+    const html = buildOfficialMarksheetHtml(
       {
-        dmcNo,
-        examTitle: this.printBranding.dmcExamTitle || this.dmcExamTitle || 'Annual Examination 2026',
-        session: this.printBranding.dmcSessionLabel || this.dmcAcademicYear || '2025 - 2026',
+        serialNo,
+        docTitle: mc.docTitle,
+        subtitle: mc.subtitle,
+        examTitle: this.dmcExamTitle || mc.examTitle || 'Annual Examination 2026',
+        session: this.dmcAcademicYear || mc.sessionLabel || '2025 - 2026',
         studentName: stu.name,
         guardianName: stu.guardian || 'Guardian',
         rollNo: stu.rollNo || '1001',
-        grade: `${stu.grade || 'Class'}${stu.section ? ` (${stu.section})` : ''}`,
+        regNo: stu.id || stu.rollNo,
+        grade: classLabel,
+        branchName: branchLabel,
         photoDataUrl: stu.image,
-        initials: this.getStaffInitials(stu.name),
-        branchName: stu.branchName || this.activeScopeSummaryLabel || 'Main Campus',
-        subjects,
-        classRank: metrics.positionLabel,
-        positionLabel: metrics.positionLabel,
-        congratulationNote: metrics.noteText,
-        controllerTitle: this.dmcControllerTitle || this.printBranding.signatoryTitle || 'Controller of Examinations',
-        attendancePercent: stu.attendance || '96%',
-        qrPayload: signed?.qrToken || `DMC:${dmcNo}|ROLL:${stu.rollNo}|PCT:${metrics.percentageLabel}%`,
-        printId: signed?.printId,
-        generatedBy: this.activeQrActorName
+        accentColor: mc.accentColor,
+        passingPercent: mc.passingPercent,
+        showSubjectCode: mc.showSubjectCode,
+        showTheoryPractical: mc.showTheoryPractical,
+        showPassingMarks: mc.showPassingMarks,
+        showGpa: mc.showGpa,
+        showStudentPhoto: mc.showStudentPhoto,
+        showQrBarcode: mc.showQrBarcode,
+        showWatermark: mc.showWatermark,
+        controllerName: mc.controllerName,
+        controllerTitle: this.dmcControllerTitle || mc.controllerTitle,
+        secondarySignatoryTitle: mc.secondarySignatoryTitle,
+        footerNote: mc.footerNote,
+        qrPayload: signed?.qrToken || `DMC:${serialNo}|ROLL:${stu.rollNo}|PCT:${metrics.percentageLabel}%`,
+        subjects: breakdown.map((s) => ({
+          code: s.code,
+          name: s.name,
+          maxTheory: s.maxTheory,
+          maxPractical: s.maxPractical,
+          maxTotal: s.maxTotal,
+          obtainedTheory: s.obtainedTheory,
+          obtainedPractical: s.obtainedPractical,
+          obtainedTotal: s.obtainedTotal,
+          grade: s.grade,
+          gpa: this.getSubjectGpa(s.obtainedTotal, s.maxTotal),
+          status: s.status
+        }))
       },
       this.printBranding
     );
     return {
       html,
-      filename: `${dmcNo}_Official_Result_Card.html`,
-      dmcNo,
+      filename: `${serialNo}_Official_Marksheet_DMC.html`,
+      dmcNo: serialNo,
       studentName: stu.name
     };
   }
@@ -27464,10 +27936,11 @@ INSTRUCTIONS:
       this.lastBuiltDmcHtml = built.html;
       this.lastBuiltDmcFilename = built.filename;
     }
+    const label = this.activeAcademicDocMode === 'marksheet' ? 'Official Marksheet (DMC)' : 'Student Result Card';
     const ok = downloadPrintableHtmlFile(this.lastBuiltDmcHtml, this.lastBuiltDmcFilename);
     this.showDmcFeedback(
       ok
-        ? `Saved printable Result Card (${this.lastBuiltDmcFilename}). Open in any browser to print or share.`
+        ? `Saved printable ${label} (${this.lastBuiltDmcFilename}). Open in any browser to print or share.`
         : 'Unable to save printable file. Please tap Download PDF.',
       ok ? 'success' : 'warn'
     );
@@ -27476,43 +27949,65 @@ INSTRUCTIONS:
   downloadStudentDMCPdf(): void {
     const res = this.selectedDMCResult;
     if (!res || !res.student) return;
+    const mode = this.activeAcademicDocMode;
     const stu = res.student;
-    const dmcNo = `DMC-2026-${stu.rollNo || stu.id}`;
+    const serialNo = this.getCurrentAcademicDocSerialNo(res, mode);
+    const isMarksheet = mode === 'marksheet';
+    const docLabel = isMarksheet ? 'Official Marksheet (DMC)' : 'Student Result Card';
     try {
       const branding = this.tableSchemaService.getPdfBranding('academics_gradebook_results');
       const metrics = this.getDmcSummaryMetrics(res);
       const breakdown = this.getStudentDMCSubjectBreakdown(res);
       const subjectFields = breakdown.map((s) => ({
-        label: s.name,
-        value: s.maxPractical > 0
-          ? `Theory ${s.obtainedTheory} + Prac ${s.obtainedPractical} = ${s.obtainedTotal}/${s.maxTotal} (${s.grade})`
-          : `Theory ${s.obtainedTheory}/${s.maxTotal} (${s.grade}) · ${s.remarks}`
+        label: isMarksheet ? `${s.code} — ${s.name}` : s.name,
+        value: isMarksheet && s.maxPractical > 0
+          ? `Th ${s.obtainedTheory}/${s.maxTheory} + Pr ${s.obtainedPractical}/${s.maxPractical} = ${s.obtainedTotal}/${s.maxTotal} (${s.grade} · GPA ${this.getSubjectGpa(s.obtainedTotal, s.maxTotal)} · ${s.status})`
+          : isMarksheet
+            ? `${s.obtainedTotal}/${s.maxTotal} (Pass ${this.getSubjectPassMarks(s.maxTotal)} · ${s.grade} · ${s.status})`
+            : `${s.obtainedTotal}/${s.maxTotal} (${s.grade}) · ${s.remarks}`
       }));
+      const mc = this.academicDocPolicy.marksheetConfig;
+      const rc = this.academicDocPolicy.resultCardConfig;
+      const extraFields = isMarksheet
+        ? [
+            { label: 'Passing Criteria', value: `${mc.passingPercent}%` },
+            { label: 'Overall GPA', value: `${percentageToGpa(Number(metrics.percentageLabel))} / 4.00` },
+            { label: 'Controller of Exams', value: `${mc.controllerName} (${mc.controllerTitle})` }
+          ]
+        : [
+            { label: 'Attendance', value: stu.attendance || '96%' },
+            { label: 'Class Position', value: metrics.positionLabel },
+            { label: 'Conduct', value: `Disc: ${this.rcConductDiscipline} · Punct: ${this.rcConductPunctuality} · HW: ${this.rcConductHomework}` },
+            { label: 'Teacher Remarks', value: this.rcTeacherRemark || rc.defaultTeacherRemark },
+            { label: 'Principal Remarks', value: this.rcPrincipalRemark || rc.defaultPrincipalRemark },
+            { label: 'Promotion Status', value: this.rcPromotionStatus }
+          ];
       downloadTableCardsPdf({
-        title: `Official Result Card — ${this.printBranding.dmcExamTitle || this.dmcExamTitle || 'Annual Examination 2026'}`,
+        title: `${docLabel} — ${isMarksheet ? (this.dmcExamTitle || mc.examTitle) : rc.termTitle}`,
         subtitle: `${stu.name} · Roll #${stu.rollNo || '1001'} · ${stu.grade || 'Class'}${stu.section ? ` (${stu.section})` : ''}`,
         cards: [{
-          title: `${stu.name} — Result: ${metrics.resultWord} · Position: ${metrics.positionLabel}`,
-          subtitle: `Father's Name: ${stu.guardian || 'Guardian'} · Session: ${this.printBranding.dmcSessionLabel || this.dmcAcademicYear}`,
+          title: isMarksheet
+            ? `${stu.name} — Final Status: ${metrics.resultWord.toUpperCase()}`
+            : `${stu.name} — Result: ${metrics.resultWord} · Position: ${metrics.positionLabel}`,
+          subtitle: `Father's Name: ${stu.guardian || 'Guardian'} · Session: ${isMarksheet ? (this.dmcAcademicYear || mc.sessionLabel) : rc.sessionLabel}`,
           badgeText: `${metrics.percentageLabel}% (${metrics.overallGrade})`,
           fields: [
-            { label: 'DMC Reference #', value: dmcNo },
+            { label: isMarksheet ? 'DMC Serial #' : 'Result Card #', value: serialNo },
             { label: 'Grand Total', value: `${metrics.totalObtained} / ${metrics.totalMax}` },
             { label: 'Overall Percentage', value: `${metrics.percentageLabel}%` },
-            { label: 'Result & Position', value: `${metrics.resultWord} · Position ${metrics.positionLabel}` },
             ...subjectFields,
-            { label: 'Official Note', value: metrics.noteText },
-            { label: 'Signed By', value: this.dmcControllerTitle || 'Controller of Examinations' }
+            ...extraFields
           ]
         }],
-        filename: `${dmcNo}_Official_Result_Card.pdf`,
-        footerLabel: `${branding.schoolName || this.schoolName || 'SoftCode School ERP'} | ${dmcNo} | Official Result Card PDF`,
-        emptyMessage: 'No result details available.',
+        filename: isMarksheet ? `${serialNo}_Official_Marksheet_DMC.pdf` : `${serialNo}_Student_Result_Card.pdf`,
+        footerLabel: `${branding.schoolName || this.schoolName || 'SoftCode School ERP'} | ${serialNo} | ${docLabel}`,
+        emptyMessage: 'No details available.',
         branding
       });
-      this.showDmcFeedback(`Official Result Card PDF downloaded (${dmcNo}).`, 'success');
+      void this.recordAcademicDocIssuance(mode, res, serialNo, true);
+      this.showDmcFeedback(`${docLabel} PDF downloaded (${serialNo}).`, 'success');
     } catch {
-      this.showDmcFeedback('Could not generate Result Card PDF. Please tap Save Print File.', 'warn', true);
+      this.showDmcFeedback(`Could not generate ${docLabel} PDF. Please tap Save Print File.`, 'warn', true);
     }
   }
 
@@ -27520,44 +28015,47 @@ INSTRUCTIONS:
     if (this.isDmcPrinting) return;
     const res = this.selectedDMCResult;
     if (!res || !res.student) return;
+    const mode = this.activeAcademicDocMode;
+    const docLabel = mode === 'marksheet' ? 'Official Marksheet (DMC)' : 'Student Result Card';
     this.isDmcPrinting = true;
     this.cdr.detectChanges();
     try {
       const stu = res.student;
-      const dmcNo = `DMC-2026-${stu.rollNo || stu.id}`;
+      const serialNo = this.getCurrentAcademicDocSerialNo(res, mode);
       const signed = await this.registerSignedPrintForDoc({
         docType: 'result_dmc',
-        docLabel: `Official Result Card (${dmcNo})`,
+        docLabel: `${docLabel} (${serialNo})`,
         tableId: 'academics_gradebook_results',
         tableTitle: 'Academics & Class Result Sheet',
         portalTab: 'exams',
         rowKey: stu.rollNo || stu.id,
         rowLabel: stu.name,
         subjectName: stu.name,
-        rollOrCode: dmcNo,
+        rollOrCode: serialNo,
         statusSnapshot: 'EVALUATED'
       });
       const built = this.buildCurrentDmcPrintPayload(signed);
       if (!built) return;
       this.lastBuiltDmcHtml = built.html;
       this.lastBuiltDmcFilename = built.filename;
+      void this.recordAcademicDocIssuance(mode, res, serialNo, true);
       const restricted = this.isEmbeddedPrintRestricted();
       const ok = await printHtmlInHiddenFrame(built.html);
       if (!ok || restricted) {
         downloadPrintableHtmlFile(built.html, built.filename);
         this.showDmcFeedback(
-          `Mobile print preview blocked — saved printable Result Card (${built.filename}) or tap PDF.`,
+          `Mobile print preview blocked — saved printable ${docLabel} (${built.filename}) or tap PDF.`,
           'info',
           true
         );
-        this.showToast(`Saved Official Result Card file (${built.filename}).`, 'success');
+        this.showToast(`Saved ${docLabel} file (${built.filename}).`, 'success');
       } else {
         this.showDmcFeedback(
-          `Print dialog opened for Result Card (${dmcNo}). Tap Download PDF or Save File anytime.`,
+          `Print dialog opened for ${docLabel} (${serialNo}). Recorded in Issued Register.`,
           'success',
           true
         );
-        this.showToast(`Prepared Official Result Card for ${stu.name} (Roll #${stu.rollNo}).`, 'success');
+        this.showToast(`Prepared ${docLabel} for ${stu.name} (Roll #${stu.rollNo}).`, 'success');
       }
     } finally {
       this.isDmcPrinting = false;
@@ -27565,13 +28063,20 @@ INSTRUCTIONS:
     }
   }
 
-  shareDMCWhatsApp(res: any): void {
+  shareDMCWhatsApp(res: any, mode: AcademicDocType = this.activeAcademicDocMode): void {
     if (!res || !res.student) return;
     const metrics = this.getDmcSummaryMetrics(res);
     const phone = (res.student.guardianPhone || '').replace(/[^0-9]/g, '');
-    const text = encodeURIComponent(
-      `Assalam-o-Alaikum Respected Guardian of ${res.student.name} (Roll #${res.student.rollNo}),\n\nOfficial Result Card (DMC) for ${this.printBranding.dmcExamTitle || this.dmcExamTitle} has been issued.\n\n📊 Grand Total: ${metrics.totalObtained} / ${metrics.totalMax}\n🎯 Percentage: ${metrics.percentageLabel}% (Grade ${metrics.overallGrade})\n🏆 Result: ${metrics.resultWord} · Position: ${metrics.positionLabel}\n\n${this.dmcControllerTitle || 'Controller of Examinations'},\n${this.schoolName || 'The Premier Grammar School & College'}.`
-    );
+    const serialNo = this.getCurrentAcademicDocSerialNo(res, mode);
+    const isMarksheet = mode === 'marksheet';
+    const docTitle = isMarksheet ? 'Official Marksheet (DMC)' : 'Student Result Card';
+    const examLabel = isMarksheet
+      ? (this.academicDocPolicy.marksheetConfig.examTitle || this.dmcExamTitle)
+      : this.academicDocPolicy.resultCardConfig.termTitle;
+    const bodyText = isMarksheet
+      ? `Assalam-o-Alaikum Respected Guardian of ${res.student.name} (Roll #${res.student.rollNo}),\n\n${docTitle} (${serialNo}) for ${examLabel} has been issued.\n\nMarks Obtained: ${metrics.totalObtained} / ${metrics.totalMax}\nPercentage: ${metrics.percentageLabel}% | Grade: ${metrics.overallGrade} | GPA: ${percentageToGpa(Number(metrics.percentageLabel))}\nFinal Status: ${metrics.resultWord.toUpperCase()}\n\n${this.academicDocPolicy.marksheetConfig.controllerTitle},\n${this.schoolName || 'School Administration'}.`
+      : `Assalam-o-Alaikum Respected Guardian of ${res.student.name} (Roll #${res.student.rollNo}),\n\n${docTitle} (${serialNo}) for ${examLabel} is ready.\n\nTotal Marks: ${metrics.totalObtained} / ${metrics.totalMax} (${metrics.percentageLabel}% - Grade ${metrics.overallGrade})\nClass Position: ${metrics.positionLabel} | Attendance: ${res.student.attendance || '96%'}\nStatus: ${this.rcPromotionStatus}\n\n${this.academicDocPolicy.resultCardConfig.principalTitle},\n${this.schoolName || 'School Administration'}.`;
+    const text = encodeURIComponent(bodyText);
     const url = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
     if (typeof window !== 'undefined') {
       window.open(url, '_blank');
@@ -27697,9 +28202,7 @@ INSTRUCTIONS:
   selectedReportStudent: StudentRecord | null = null;
 
   openReportCardModal(student?: StudentRecord) {
-    this.selectedReportStudent = student || this.activeStudents[0];
-    this.isReportCardModalOpen = true;
-    this.cdr.detectChanges();
+    this.openStudentResultCardModal(student || this.activeStudents[0]);
   }
 
   closeReportCardModal() {

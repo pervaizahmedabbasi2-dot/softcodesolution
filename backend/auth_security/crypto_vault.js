@@ -790,7 +790,8 @@ export class SoftCodeCryptoVault {
       const originalJson = res.json.bind(res);
       res.json = (body) => {
         try {
-          const isLiveClassesRoute = String(req?.path || '').startsWith('/live-classes');
+          const reqPath = String(req?.path || '');
+          const isLiveClassesRoute = reqPath.startsWith('/live-classes') || reqPath.startsWith('/academic-docs');
           if (body && typeof body === 'object' && body.ok === true) {
             const method = String(req.method || 'GET').toUpperCase();
             const locked = vault.isTenantLocked(tid);

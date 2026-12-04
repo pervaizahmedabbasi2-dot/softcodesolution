@@ -1,0 +1,60 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: softcodesolution-erp
+  annotations:
+    run.googleapis.com/ingress: internal-and-cloud-load-balancing
+    run.googleapis.com/launch-stage: GA
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "2"
+        autoscaling.knative.dev/maxScale: "200"
+        run.googleapis.com/cpu-throttling: "false"
+        run.googleapis.com/startup-cpu-boost: "true"
+        run.googleapis.com/execution-environment: gen2
+    spec:
+      containerConcurrency: 80
+      timeoutSeconds: 60
+      containers:
+        - image: REGION-docker.pkg.dev/PROJECT_ID/softcodesolution/app:latest
+          ports:
+            - containerPort: 3000
+          resources:
+            limits:
+              cpu: "2"
+              memory: "2Gi"
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 3000
+            periodSeconds: 15
+            timeoutSeconds: 3
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: SCS_TRUST_PROXY_HOPS
+              value: "2"
+            - name: SCS_AUTH_SURGE_THRESHOLD
+              value: "120"
+            - name: ARGON2_MEMORY_KB
+              value: "131072"
+            - name: ARGON2_MAX_CONCURRENT
+              value: "6"
+            # Inject via Google Secret Manager before deploying:
+            # - SCS_SESSION_SECRET
+            # - SCS_BOT_SECRET
+            # - SCS_VAULT_MASTER_KEY
+            # - SCS_BLIND_INDEX_KEY
+            # - SCS_EDGE_ORIGIN_SECRET
+            # - UPSTASH_REDIS_REST_URL
+            # - UPSTASH_REDIS_REST_TOKEN
+            # - TURNSTILE_SECRET_KEY

@@ -288,7 +288,7 @@
           <input id="login_hp_website" type="text" formControlName="hpWebsite" tabindex="-1" autocomplete="off">
         </div>
 
-        <!-- Anti-Bot Verification Row (Matching Biometric / Passkey Panel Design) -->
+        <!-- Anti-Bot Verification Row (Always visible; instant via background pre-solve) -->
         <div (click)="verifyHumanShield()" role="button" tabindex="0" (keydown.enter)="verifyHumanShield()" (keydown.space)="verifyHumanShield()"
           class="flex items-center justify-between p-3.5 bg-white rounded-xl border transition-colors text-left cursor-pointer select-none"
           [class.border-indigo-300]="humanVerified"
@@ -315,11 +315,13 @@
               }
             </div>
             <div>
-              <h3 class="text-xs font-semibold text-slate-800">
+              <h3 class="text-xs font-semibold text-slate-800" [class.text-red-700]="humanShieldError && !humanVerified">
                 @if (humanVerified) {
                   Human Verified
                 } @else if (humanVerifying) {
                   Verifying...
+                } @else if (humanShieldError) {
+                  {{ humanShieldErrorMsg || 'Verification failed — Tap to retry' }}
                 } @else {
                   Defense Against Bots
                 }
