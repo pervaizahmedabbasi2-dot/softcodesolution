@@ -3,6 +3,8 @@ import path from 'path';
 import crypto from 'crypto';
 import argon2 from 'argon2';
 import { ml_kem1024 } from '@noble/post-quantum/ml-kem.js';
+import { ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
+import { slh_dsa_sha2_128f } from '@noble/post-quantum/slh-dsa.js';
 import { doc, setDoc } from 'firebase/firestore';
 import { sharedArgon2Guard } from './surge_shield.js';
 
@@ -74,19 +76,56 @@ export class SoftCodeCryptoVault {
   constructor(sqliteDb) {
     this.sqliteDb = sqliteDb;
     this.dekCache = new Map(); // tenantId -> { dek: Buffer, aesKey: Buffer, chachaKey: Buffer, mode: string, expiresAt: number }
-    const { masterKek, pqKek, blindKey, mlkemPublicKey, mlkemSecretKey } = this._loadOrCreateMasterKeys();
+    const {
+      masterKek,
+      pqKek,
+      blindKey,
+      mlkemPublicKey,
+      mlkemSecretKey,
+      x25519PublicKey,
+      x25519PrivateKey,
+      x25519PublicKeyB64,
+      mldsaPublicKey,
+      mldsaSecretKey,
+      slhdsaPublicKey,
+      slhdsaSecretKey,
+      ed25519PublicKey,
+      ed25519PrivateKey,
+      ed25519PublicKeyB64
+    } = this._loadOrCreateMasterKeys();
     this.masterKek = masterKek;
     this.pqKek = pqKek;
     this.blindKey = blindKey;
     this.mlkemPublicKey = mlkemPublicKey;
     this.mlkemSecretKey = mlkemSecretKey;
     this.mlkemFingerprint = crypto.createHash('blake2b512').update(this.mlkemPublicKey).digest('hex').slice(0, 32);
+    this.x25519PublicKey = x25519PublicKey;
+    this.x25519PrivateKey = x25519PrivateKey;
+    this.x25519PublicKeyB64 = x25519PublicKeyB64;
+    this.x25519Fingerprint = crypto.createHash('blake2b512').update(Buffer.from(x25519PublicKeyB64, 'base64url')).digest('hex').slice(0, 32);
+    this.mldsaPublicKey = mldsaPublicKey;
+    this.mldsaSecretKey = mldsaSecretKey;
+    this.mldsaFingerprint = crypto.createHash('blake2b512').update(this.mldsaPublicKey).digest('hex').slice(0, 32);
+    this.slhdsaPublicKey = slhdsaPublicKey;
+    this.slhdsaSecretKey = slhdsaSecretKey;
+    this.slhdsaFingerprint = crypto.createHash('blake2b512').update(this.slhdsaPublicKey).digest('hex').slice(0, 32);
+    this.ed25519PublicKey = ed25519PublicKey;
+    this.ed25519PrivateKey = ed25519PrivateKey;
+    this.ed25519PublicKeyB64 = ed25519PublicKeyB64;
+    this.ed25519Fingerprint = crypto.createHash('blake2b512').update(Buffer.from(ed25519PublicKeyB64, 'base64url')).digest('hex').slice(0, 32);
     this._ensureSchema();
   }
 
   _loadOrCreateMasterKeys() {
     let rawMaster = process.env.SCS_VAULT_MASTER_KEY;
     let rawBlind = process.env.SCS_BLIND_INDEX_KEY;
+    const strictSecrets = process.env.SCS_REQUIRE_STRICT_SECRETS === 'true';
+    if (strictSecrets && (!rawMaster || !rawBlind)) {
+      throw new Error('SCS_REQUIRE_STRICT_SECRETS=true requires SCS_VAULT_MASTER_KEY and SCS_BLIND_INDEX_KEY environment secrets.');
+    }
+    this.masterKeySource = rawMaster
+      ? 'Environment Secret (KMS)'
+      : 'Isolated External Keyfile (Outside SQLite DB)';
 
     if (!rawMaster || !rawBlind) {
       try {
@@ -107,6 +146,7 @@ export class SoftCodeCryptoVault {
         }
       } catch (err) {
         console.warn('[CryptoVault] Using ephemeral master key fallback:', err.message);
+        if (!rawMaster) this.masterKeySource = 'Ephemeral Runtime Key';
         rawMaster = rawMaster || crypto.randomBytes(32).toString('hex');
         rawBlind = rawBlind || crypto.randomBytes(32).toString('hex');
       }
@@ -122,6 +162,33 @@ export class SoftCodeCryptoVault {
       crypto.hkdfSync('sha3-512', Buffer.from(rawMaster, 'utf8'), Buffer.from('softcode-mlkem1024-seed-v1'), Buffer.from('ml-kem-1024'), 64)
     );
     const mlkemKeys = ml_kem1024.keygen(pqSeed);
+
+    const x25519Seed = Buffer.from(
+      crypto.hkdfSync('sha3-512', Buffer.from(rawMaster, 'utf8'), Buffer.from('softcode-x25519-seed-v1'), Buffer.from('x25519-kem'), 32)
+    );
+    const x25519Pkcs8 = Buffer.concat([Buffer.from('302e020100300506032b656e04220420', 'hex'), x25519Seed]);
+    const x25519PrivateKey = crypto.createPrivateKey({ key: x25519Pkcs8, format: 'der', type: 'pkcs8' });
+    const x25519PublicKey = crypto.createPublicKey(x25519PrivateKey);
+    const x25519PublicKeyB64 = x25519PublicKey.export({ format: 'der', type: 'spki' }).toString('base64url');
+
+    const mlDsaSeed = Buffer.from(
+      crypto.hkdfSync('sha3-512', Buffer.from(rawMaster, 'utf8'), Buffer.from('softcode-mldsa87-seed-v1'), Buffer.from('ml-dsa-87'), 32)
+    );
+    const mldsaKeys = ml_dsa87.keygen(mlDsaSeed);
+
+    const slhDsaSeed = Buffer.from(
+      crypto.hkdfSync('sha3-512', Buffer.from(rawMaster, 'utf8'), Buffer.from('softcode-slhdsa-seed-v1'), Buffer.from('slh-dsa-sha2-128f'), slh_dsa_sha2_128f.lengths.seed)
+    );
+    const slhdsaKeys = slh_dsa_sha2_128f.keygen(slhDsaSeed);
+
+    const ed25519Seed = Buffer.from(
+      crypto.hkdfSync('sha3-512', Buffer.from(rawMaster, 'utf8'), Buffer.from('softcode-ed25519-seed-v1'), Buffer.from('ed25519-sig'), 32)
+    );
+    const ed25519Pkcs8 = Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), ed25519Seed]);
+    const ed25519PrivateKey = crypto.createPrivateKey({ key: ed25519Pkcs8, format: 'der', type: 'pkcs8' });
+    const ed25519PublicKey = crypto.createPublicKey(ed25519PrivateKey);
+    const ed25519PublicKeyB64 = ed25519PublicKey.export({ format: 'der', type: 'spki' }).toString('base64url');
+
     const blindKey = Buffer.from(
       crypto.hkdfSync('sha256', Buffer.from(rawBlind, 'utf8'), Buffer.from('softcode-blind-index-v1'), Buffer.from('hmac-sha256'), 32)
     );
@@ -130,7 +197,17 @@ export class SoftCodeCryptoVault {
       pqKek,
       blindKey,
       mlkemPublicKey: mlkemKeys.publicKey,
-      mlkemSecretKey: mlkemKeys.secretKey
+      mlkemSecretKey: mlkemKeys.secretKey,
+      x25519PublicKey,
+      x25519PrivateKey,
+      x25519PublicKeyB64,
+      mldsaPublicKey: mldsaKeys.publicKey,
+      mldsaSecretKey: mldsaKeys.secretKey,
+      slhdsaPublicKey: slhdsaKeys.publicKey,
+      slhdsaSecretKey: slhdsaKeys.secretKey,
+      ed25519PublicKey,
+      ed25519PrivateKey,
+      ed25519PublicKeyB64
     };
   }
 
@@ -175,6 +252,7 @@ export class SoftCodeCryptoVault {
       };
 
       safeAddCol('tenant_crypto_keys', 'pq_kem_ciphertext TEXT');
+      safeAddCol('tenant_crypto_keys', 'x25519_ephemeral_pub TEXT');
       safeAddCol('tenant_crypto_keys', "crypto_suite TEXT DEFAULT 'PQ_L5_HYBRID'");
       safeAddCol('encrypted_domain_records', 'payload_blake2b TEXT');
       safeAddCol('local_tenants', 'email_blind_idx TEXT');
@@ -206,11 +284,44 @@ export class SoftCodeCryptoVault {
     return { aesKey, chachaKey };
   }
 
-  _derivePqHybridKek(pqSharedSecret, tid) {
-    const combined = Buffer.concat([this.masterKek, Buffer.from(pqSharedSecret)]);
+  _derivePqHybridKek(pqSharedSecret, tid, x25519SharedSecret = null) {
+    const parts = [this.masterKek, Buffer.from(pqSharedSecret)];
+    if (x25519SharedSecret) {
+      parts.push(Buffer.from(x25519SharedSecret));
+    }
+    const combined = Buffer.concat(parts);
+    const label = x25519SharedSecret ? 'softcode-pq-hybrid-kek-v3' : 'softcode-pq-hybrid-kek-v2';
     return Buffer.from(
-      crypto.hkdfSync('sha3-512', combined, Buffer.from('softcode-pq-hybrid-kek-v2'), Buffer.from(String(tid || 'tenant-root-platform'), 'utf8'), 32)
+      crypto.hkdfSync('sha3-512', combined, Buffer.from(label), Buffer.from(String(tid || 'tenant-root-platform'), 'utf8'), 32)
     );
+  }
+
+  _encapsulateHybridKem(context = 'tenant-root-platform') {
+    const { cipherText, sharedSecret } = ml_kem1024.encapsulate(this.mlkemPublicKey);
+    const eph = crypto.generateKeyPairSync('x25519');
+    const xShared = crypto.diffieHellman({ privateKey: eph.privateKey, publicKey: this.x25519PublicKey });
+    const x25519EphemeralPub = eph.publicKey.export({ format: 'der', type: 'spki' }).toString('base64url');
+    const hybridKek = this._derivePqHybridKek(sharedSecret, context, xShared);
+    return {
+      kemCiphertext: Buffer.from(cipherText).toString('base64url'),
+      x25519EphemeralPub,
+      hybridKek
+    };
+  }
+
+  _decapsulateHybridKem(kemCiphertextB64, x25519EphemeralPubB64, context = 'tenant-root-platform') {
+    const ct = Uint8Array.from(Buffer.from(String(kemCiphertextB64), 'base64url'));
+    const pqSs = ml_kem1024.decapsulate(ct, this.mlkemSecretKey);
+    let xShared = null;
+    if (x25519EphemeralPubB64) {
+      const ephPub = crypto.createPublicKey({
+        key: Buffer.from(String(x25519EphemeralPubB64), 'base64url'),
+        format: 'der',
+        type: 'spki'
+      });
+      xShared = crypto.diffieHellman({ privateKey: this.x25519PrivateKey, publicKey: ephPub });
+    }
+    return this._derivePqHybridKek(pqSs, context, xShared);
   }
 
   _cacheTenantDek(tid, dek, mode = 'SERVER_MANAGED_ENVELOPE') {
@@ -330,24 +441,174 @@ export class SoftCodeCryptoVault {
     return crypto.createHmac('sha3-512', keyBuffer).update(data).digest('hex');
   }
 
-  encapsulateBackupKey(secretBuffer, context = 'backup-envelope') {
-    const { cipherText, sharedSecret } = ml_kem1024.encapsulate(this.mlkemPublicKey);
-    const hybridKek = this._derivePqHybridKek(sharedSecret, context);
-    const wrappedKey = this._wrapWithKey(hybridKek, Buffer.from(secretBuffer), context);
+  _toCanonicalMessageBytes(payload) {
+    if (Buffer.isBuffer(payload) || payload instanceof Uint8Array) {
+      return Uint8Array.from(payload);
+    }
+    const text = typeof payload === 'string' ? payload : JSON.stringify(payload ?? '');
+    return Uint8Array.from(Buffer.from(text, 'utf8'));
+  }
+
+  signPq(payload, context = 'softcode-mldsa87', opts = {}) {
+    const includeHashBased = opts?.includeHashBased !== false;
+    const msgBytes = this._toCanonicalMessageBytes(payload);
+    const ctxStr = String(context || 'softcode-mldsa87');
+    const ctxBytes = Uint8Array.from(Buffer.from(ctxStr, 'utf8'));
+
+    // Layer 1 (PQ Lattice): NIST FIPS 204 ML-DSA-87
+    const mlDsaSig = ml_dsa87.sign(msgBytes, this.mldsaSecretKey, { context: ctxBytes });
+
+    // Layer 2 (Classical Curve): Ed25519 with explicit domain-separated context
+    const edMsg = Buffer.concat([Buffer.from(`${ctxStr}|`, 'utf8'), Buffer.from(msgBytes)]);
+    const ed25519Sig = crypto.sign(null, edMsg, this.ed25519PrivateKey);
+
+    // Layer 3 (PQ Hash-Based Backup): NIST FIPS 205 SLH-DSA-SHA2-128f (SPHINCS+)
+    let slhDsaSig = null;
+    if (includeHashBased) {
+      slhDsaSig = slh_dsa_sha2_128f.sign(msgBytes, this.slhdsaSecretKey, { context: ctxBytes });
+    }
+
     return {
-      algorithm: 'ML-KEM-1024+HKDF-SHA3-512+AES-256-GCM+ChaCha20-Poly1305',
-      kemCiphertext: Buffer.from(cipherText).toString('base64url'),
+      algorithm: 'ML-DSA-87',
+      hybridAlgorithms: includeHashBased
+        ? ['ML-DSA-87', 'SLH-DSA-SHA2-128f', 'Ed25519']
+        : ['ML-DSA-87', 'Ed25519'],
+      publicKeyFingerprint: this.mldsaFingerprint,
+      slhDsaFingerprint: this.slhdsaFingerprint,
+      ed25519Fingerprint: this.ed25519Fingerprint,
+      signature: Buffer.from(mlDsaSig).toString('base64url'),
+      ed25519Signature: Buffer.from(ed25519Sig).toString('base64url'),
+      slhDsaSignature: slhDsaSig ? Buffer.from(slhDsaSig).toString('base64url') : null,
+      signedAt: new Date().toISOString()
+    };
+  }
+
+  verifyPq(payload, signatureOrBundle, context = 'softcode-mldsa87', publicKeyOverride = null) {
+    if (!signatureOrBundle) return false;
+    try {
+      const msgBytes = this._toCanonicalMessageBytes(payload);
+      const ctxStr = String(context || 'softcode-mldsa87');
+      const ctxBytes = Uint8Array.from(Buffer.from(ctxStr, 'utf8'));
+
+      const bundle = typeof signatureOrBundle === 'string'
+        ? { signature: signatureOrBundle }
+        : signatureOrBundle;
+
+      let checkedAny = false;
+
+      if (bundle.signature && typeof bundle.signature === 'string') {
+        const sigBytes = Uint8Array.from(Buffer.from(bundle.signature.trim(), 'base64url'));
+        if (sigBytes.length !== ml_dsa87.lengths.signature) return false;
+        const pubKey = publicKeyOverride
+          ? (typeof publicKeyOverride === 'string'
+              ? Uint8Array.from(Buffer.from(publicKeyOverride, 'base64url'))
+              : Uint8Array.from(publicKeyOverride))
+          : this.mldsaPublicKey;
+        if (!ml_dsa87.verify(sigBytes, msgBytes, pubKey, { context: ctxBytes })) return false;
+        checkedAny = true;
+      }
+
+      if (bundle.ed25519Signature && typeof bundle.ed25519Signature === 'string') {
+        const edMsg = Buffer.concat([Buffer.from(`${ctxStr}|`, 'utf8'), Buffer.from(msgBytes)]);
+        const edSigBytes = Buffer.from(bundle.ed25519Signature.trim(), 'base64url');
+        if (!crypto.verify(null, edMsg, this.ed25519PublicKey, edSigBytes)) return false;
+        checkedAny = true;
+      }
+
+      if (bundle.slhDsaSignature && typeof bundle.slhDsaSignature === 'string') {
+        const slhSigBytes = Uint8Array.from(Buffer.from(bundle.slhDsaSignature.trim(), 'base64url'));
+        if (slhSigBytes.length !== slh_dsa_sha2_128f.lengths.signature) return false;
+        if (!slh_dsa_sha2_128f.verify(slhSigBytes, msgBytes, this.slhdsaPublicKey, { context: ctxBytes })) return false;
+        checkedAny = true;
+      }
+
+      return checkedAny;
+    } catch {
+      return false;
+    }
+  }
+
+  getPqPublicKeys() {
+    return {
+      ok: true,
+      suite: 'NIST_PQ_LEVEL_5_HYBRID_MULTI_FAMILY',
+      kem: {
+        algorithm: 'ML-KEM-1024',
+        standard: 'NIST FIPS 203 (CRYSTALS-Kyber)',
+        fingerprint: this.mlkemFingerprint,
+        publicKey: Buffer.from(this.mlkemPublicKey).toString('base64url'),
+        fallbackKem: {
+          algorithm: 'X25519',
+          standard: 'RFC 7748 Classical ECDH',
+          fingerprint: this.x25519Fingerprint,
+          publicKey: this.x25519PublicKeyB64
+        }
+      },
+      dsa: {
+        algorithm: 'ML-DSA-87',
+        standard: 'NIST FIPS 204 (CRYSTALS-Dilithium)',
+        fingerprint: this.mldsaFingerprint,
+        publicKey: Buffer.from(this.mldsaPublicKey).toString('base64url'),
+        fallbackHashBased: {
+          algorithm: 'SLH-DSA-SHA2-128f',
+          standard: 'NIST FIPS 205 (SPHINCS+ Hash-Based)',
+          fingerprint: this.slhdsaFingerprint,
+          publicKey: Buffer.from(this.slhdsaPublicKey).toString('base64url')
+        },
+        fallbackClassical: {
+          algorithm: 'Ed25519',
+          standard: 'RFC 8032 Classical EdDSA',
+          fingerprint: this.ed25519Fingerprint,
+          publicKey: this.ed25519PublicKeyB64
+        }
+      }
+    };
+  }
+
+  encapsulateBackupKey(secretBuffer, context = 'backup-envelope') {
+    const { kemCiphertext, x25519EphemeralPub, hybridKek } = this._encapsulateHybridKem(context);
+    const wrappedKey = this._wrapWithKey(hybridKek, Buffer.from(secretBuffer), context);
+    const signedSeal = this.signPq(`${context}|${kemCiphertext}|${x25519EphemeralPub}|${wrappedKey}`, 'softcode-backup-seal-v1');
+    return {
+      algorithm: 'ML-KEM-1024+X25519+ML-DSA-87+SLH-DSA-SHA2-128f+Ed25519+HKDF-SHA3-512+AES-256-GCM+ChaCha20-Poly1305',
+      kemCiphertext,
+      x25519EphemeralPub,
       wrappedKey,
+      signatureAlgorithm: signedSeal.algorithm,
+      hybridSignatureAlgorithms: signedSeal.hybridAlgorithms,
+      pqSignature: signedSeal.signature,
+      ed25519Signature: signedSeal.ed25519Signature,
+      slhDsaSignature: signedSeal.slhDsaSignature,
+      mldsaFingerprint: signedSeal.publicKeyFingerprint,
+      slhDsaFingerprint: signedSeal.slhDsaFingerprint,
+      ed25519Fingerprint: signedSeal.ed25519Fingerprint,
       blake2bFingerprint: this.digestBlake2b(wrappedKey).slice(0, 32),
       sha3Fingerprint: this.digestSha3(wrappedKey).slice(0, 32)
     };
   }
 
-  decapsulateBackupKey(envelope, context = 'backup-envelope') {
+  decapsulateBackupKey(envelope, context = 'backup-envelope', opts = {}) {
     if (!envelope || !envelope.kemCiphertext || !envelope.wrappedKey) return null;
-    const ct = Uint8Array.from(Buffer.from(String(envelope.kemCiphertext), 'base64url'));
-    const sharedSecret = ml_kem1024.decapsulate(ct, this.mlkemSecretKey);
-    const hybridKek = this._derivePqHybridKek(sharedSecret, context);
+    const hasAnySignature = Boolean(envelope.pqSignature || envelope.ed25519Signature || envelope.slhDsaSignature);
+    if (!hasAnySignature && !opts?.allowUnsignedLegacy) {
+      return null;
+    }
+    if (hasAnySignature) {
+      const signedInput = envelope.x25519EphemeralPub
+        ? `${context}|${envelope.kemCiphertext}|${envelope.x25519EphemeralPub}|${envelope.wrappedKey}`
+        : `${context}|${envelope.kemCiphertext}|${envelope.wrappedKey}`;
+      const sigValid = this.verifyPq(
+        signedInput,
+        {
+          signature: envelope.pqSignature,
+          ed25519Signature: envelope.ed25519Signature,
+          slhDsaSignature: envelope.slhDsaSignature
+        },
+        'softcode-backup-seal-v1'
+      );
+      if (!sigValid) return null;
+    }
+    const hybridKek = this._decapsulateHybridKem(envelope.kemCiphertext, envelope.x25519EphemeralPub, context);
     return this._unwrapWithKey(hybridKek, envelope.wrappedKey, context);
   }
 
@@ -420,25 +681,21 @@ export class SoftCodeCryptoVault {
             let dek = null;
             if (row.pq_kem_ciphertext && String(row.wrapped_dek).startsWith(CIPHER_PREFIX_V2)) {
               try {
-                const ct = Uint8Array.from(Buffer.from(String(row.pq_kem_ciphertext), 'base64url'));
-                const pqSs = ml_kem1024.decapsulate(ct, this.mlkemSecretKey);
-                const hybridKek = this._derivePqHybridKek(pqSs, tid);
+                const hybridKek = this._decapsulateHybridKem(row.pq_kem_ciphertext, row.x25519_ephemeral_pub, tid);
                 dek = this._unwrapWithKey(hybridKek, row.wrapped_dek, tid);
               } catch {}
             } else {
               dek = this._unwrapWithKey(this.masterKek, row.wrapped_dek, tid);
-              // Transparently upgrade legacy enc:v1 wrapped DEK to ML-KEM-1024 + enc:v2 without changing DEK bytes
+              // Transparently upgrade legacy enc:v1 wrapped DEK to ML-KEM-1024 + X25519 + enc:v2 without changing DEK bytes
               if (dek && String(row.wrapped_dek).startsWith(CIPHER_PREFIX_V1)) {
                 try {
-                  const { cipherText, sharedSecret } = ml_kem1024.encapsulate(this.mlkemPublicKey);
-                  const hybridKek = this._derivePqHybridKek(sharedSecret, tid);
+                  const { kemCiphertext, x25519EphemeralPub, hybridKek } = this._encapsulateHybridKem(tid);
                   const upgradedWrapped = this._wrapWithKey(hybridKek, dek, tid);
-                  const pqCtB64 = Buffer.from(cipherText).toString('base64url');
                   this.sqliteDb.prepare(`
                     UPDATE tenant_crypto_keys
-                    SET wrapped_dek = ?, pq_kem_ciphertext = ?, crypto_suite = 'PQ_L5_HYBRID', updated_at = CURRENT_TIMESTAMP
+                    SET wrapped_dek = ?, pq_kem_ciphertext = ?, x25519_ephemeral_pub = ?, crypto_suite = 'PQ_L5_HYBRID', updated_at = CURRENT_TIMESTAMP
                     WHERE tenant_id = ?
-                  `).run(upgradedWrapped, pqCtB64, tid);
+                  `).run(upgradedWrapped, kemCiphertext, x25519EphemeralPub, tid);
                 } catch {}
               }
             }
@@ -452,19 +709,17 @@ export class SoftCodeCryptoVault {
       }
     }
 
-    // Provision fresh 256-bit DEK protected by ML-KEM-1024 + Cascading AES-256-GCM & ChaCha20-Poly1305
+    // Provision fresh 256-bit DEK protected by ML-KEM-1024 + X25519 + Cascading AES-256-GCM & ChaCha20-Poly1305
     const freshDek = crypto.randomBytes(32);
-    const { cipherText, sharedSecret } = ml_kem1024.encapsulate(this.mlkemPublicKey);
-    const hybridKek = this._derivePqHybridKek(sharedSecret, tid);
+    const { kemCiphertext, x25519EphemeralPub, hybridKek } = this._encapsulateHybridKem(tid);
     const wrappedDek = this._wrapWithKey(hybridKek, freshDek, tid);
-    const pqCtB64 = Buffer.from(cipherText).toString('base64url');
 
     if (this.sqliteDb) {
       try {
         this.sqliteDb.prepare(`
-          INSERT OR IGNORE INTO tenant_crypto_keys (tenant_id, wrapped_dek, pq_kem_ciphertext, crypto_suite, encryption_mode, key_version)
-          VALUES (?, ?, ?, 'PQ_L5_HYBRID', 'SERVER_MANAGED_ENVELOPE', 2)
-        `).run(tid, wrappedDek, pqCtB64);
+          INSERT OR IGNORE INTO tenant_crypto_keys (tenant_id, wrapped_dek, pq_kem_ciphertext, x25519_ephemeral_pub, crypto_suite, encryption_mode, key_version)
+          VALUES (?, ?, ?, ?, 'PQ_L5_HYBRID', 'SERVER_MANAGED_ENVELOPE', 3)
+        `).run(tid, wrappedDek, kemCiphertext, x25519EphemeralPub);
       } catch (err) {
         console.warn('[CryptoVault] Key insert warning:', err.message);
       }
@@ -478,6 +733,27 @@ export class SoftCodeCryptoVault {
     return entry ? entry.dek : null;
   }
 
+  async _deriveVipHybridKek(vipPassphrase, salt, { memoryCost, timeCost, parallelism, scryptN = 16384 }) {
+    const argon2Kek = await sharedArgon2Guard.run(() => argon2.hash(vipPassphrase, {
+      type: argon2.argon2id,
+      raw: true,
+      salt,
+      memoryCost,
+      timeCost,
+      parallelism,
+      hashLength: 32
+    }));
+    const scryptKek = crypto.scryptSync(vipPassphrase, salt, 32, {
+      N: scryptN,
+      r: 8,
+      p: 1,
+      maxmem: 64 * 1024 * 1024
+    });
+    return Buffer.from(
+      crypto.hkdfSync('sha3-512', Buffer.concat([argon2Kek, scryptKek]), salt, Buffer.from('softcode-vip-kdf-hybrid-v2'), 32)
+    );
+  }
+
   async enableVipZeroKnowledge(tenantId, vipPassphrase) {
     const tid = String(tenantId || '').trim();
     if (!tid || !vipPassphrase || vipPassphrase.length < 8) {
@@ -489,27 +765,33 @@ export class SoftCodeCryptoVault {
     const vipMemCost = Number(process.env.ARGON2_VIP_MEMORY_KB || process.env.ARGON2_MEMORY_KB) || 262144; // 256 MB
     const vipTimeCost = 3;
     const vipParallelism = 2;
-    const vipKek = await sharedArgon2Guard.run(() => argon2.hash(vipPassphrase, {
-      type: argon2.argon2id,
-      raw: true,
-      salt,
+    const scryptN = 16384;
+    const vipKek = await this._deriveVipHybridKek(vipPassphrase, salt, {
       memoryCost: vipMemCost,
       timeCost: vipTimeCost,
       parallelism: vipParallelism,
-      hashLength: 32
-    }));
+      scryptN
+    });
 
     const wrappedVip = this._wrapWithKey(vipKek, dek, `vip:${tid}`);
-    const paramsMeta = JSON.stringify({ algorithm: 'argon2id', memoryCost: vipMemCost, timeCost: vipTimeCost, parallelism: vipParallelism });
+    const paramsMeta = JSON.stringify({
+      algorithm: 'argon2id',
+      kdfSuite: 'ARGON2ID+SCRYPT_HYBRID',
+      memoryCost: vipMemCost,
+      timeCost: vipTimeCost,
+      parallelism: vipParallelism,
+      scryptN
+    });
 
     if (this.sqliteDb) {
       this.sqliteDb.prepare(`
-        INSERT INTO tenant_crypto_keys (tenant_id, wrapped_dek, wrapped_dek_vip, pq_kem_ciphertext, crypto_suite, vip_salt, argon2_params, encryption_mode, key_version, updated_at)
-        VALUES (?, NULL, ?, NULL, 'PQ_L5_HYBRID', ?, ?, 'VIP_ZERO_KNOWLEDGE', 2, CURRENT_TIMESTAMP)
+        INSERT INTO tenant_crypto_keys (tenant_id, wrapped_dek, wrapped_dek_vip, pq_kem_ciphertext, x25519_ephemeral_pub, crypto_suite, vip_salt, argon2_params, encryption_mode, key_version, updated_at)
+        VALUES (?, NULL, ?, NULL, NULL, 'PQ_L5_HYBRID', ?, ?, 'VIP_ZERO_KNOWLEDGE', 3, CURRENT_TIMESTAMP)
         ON CONFLICT(tenant_id) DO UPDATE SET
           wrapped_dek = NULL,
           wrapped_dek_vip = excluded.wrapped_dek_vip,
           pq_kem_ciphertext = NULL,
+          x25519_ephemeral_pub = NULL,
           crypto_suite = 'PQ_L5_HYBRID',
           vip_salt = excluded.vip_salt,
           argon2_params = excluded.argon2_params,
@@ -525,7 +807,7 @@ export class SoftCodeCryptoVault {
       ok: true,
       tenantId: tid,
       mode: 'VIP_ZERO_KNOWLEDGE',
-      kdf: `Argon2id (${Math.round(vipMemCost / 1024)}MB) -> Cascading AES-256-GCM + ChaCha20-Poly1305`
+      kdf: `Argon2id (${Math.round(vipMemCost / 1024)}MB) + scrypt (N=${scryptN}) -> Cascading AES-256-GCM + ChaCha20-Poly1305`
     };
   }
 
@@ -542,24 +824,36 @@ export class SoftCodeCryptoVault {
     } catch {}
 
     const usedMemCost = Number(savedParams.memoryCost) || 65536;
+    const usedTimeCost = Number(savedParams.timeCost) || 3;
+    const usedParallelism = Number(savedParams.parallelism) || 2;
     const salt = Buffer.from(row.vip_salt, 'base64url');
-    const vipKek = await sharedArgon2Guard.run(() => argon2.hash(vipPassphrase, {
-      type: argon2.argon2id,
-      raw: true,
-      salt,
-      memoryCost: usedMemCost,
-      timeCost: Number(savedParams.timeCost) || 3,
-      parallelism: Number(savedParams.parallelism) || 2,
-      hashLength: 32
-    }));
+    const isHybridKdf = savedParams.kdfSuite === 'ARGON2ID+SCRYPT_HYBRID';
+
+    const vipKek = isHybridKdf
+      ? await this._deriveVipHybridKek(vipPassphrase, salt, {
+          memoryCost: usedMemCost,
+          timeCost: usedTimeCost,
+          parallelism: usedParallelism,
+          scryptN: Number(savedParams.scryptN) || 16384
+        })
+      : await sharedArgon2Guard.run(() => argon2.hash(vipPassphrase, {
+          type: argon2.argon2id,
+          raw: true,
+          salt,
+          memoryCost: usedMemCost,
+          timeCost: usedTimeCost,
+          parallelism: usedParallelism,
+          hashLength: 32
+        }));
 
     try {
       const dek = this._unwrapWithKey(vipKek, row.wrapped_dek_vip, `vip:${tid}`);
       if (!dek) return false;
 
-      // Auto-upgrade legacy <256MB VIP vaults or enc:v1 wrappings to 256MB + enc:v2 on unlock
+      // Auto-upgrade legacy <256MB, single-KDF, or enc:v1 VIP vaults to Argon2id+scrypt + enc:v2 on unlock
       const targetMemCost = Number(process.env.ARGON2_VIP_MEMORY_KB || process.env.ARGON2_MEMORY_KB) || 262144;
       const needsUpgrade =
+        !isHybridKdf ||
         usedMemCost < targetMemCost ||
         !String(row.wrapped_dek_vip).startsWith(CIPHER_PREFIX_V2) ||
         row.crypto_suite !== 'PQ_L5_HYBRID';
@@ -568,21 +862,21 @@ export class SoftCodeCryptoVault {
         const newSalt = crypto.randomBytes(16);
         const newTimeCost = 3;
         const newParallelism = 2;
-        const upgradedKek = await sharedArgon2Guard.run(() => argon2.hash(vipPassphrase, {
-          type: argon2.argon2id,
-          raw: true,
-          salt: newSalt,
+        const newScryptN = 16384;
+        const upgradedKek = await this._deriveVipHybridKek(vipPassphrase, newSalt, {
           memoryCost: targetMemCost,
           timeCost: newTimeCost,
           parallelism: newParallelism,
-          hashLength: 32
-        }));
+          scryptN: newScryptN
+        });
         const upgradedWrapped = this._wrapWithKey(upgradedKek, dek, `vip:${tid}`);
         const upgradedParams = JSON.stringify({
           algorithm: 'argon2id',
+          kdfSuite: 'ARGON2ID+SCRYPT_HYBRID',
           memoryCost: targetMemCost,
           timeCost: newTimeCost,
-          parallelism: newParallelism
+          parallelism: newParallelism,
+          scryptN: newScryptN
         });
         this.sqliteDb.prepare(`
           UPDATE tenant_crypto_keys
@@ -876,12 +1170,13 @@ export class SoftCodeCryptoVault {
                 domain: domainKey,
                 tenantId: tid,
                 suite: 'NIST_PQ_LEVEL_5_HYBRID',
-                keyProtection: 'ML-KEM-1024',
+                keyProtection: 'ML-KEM-1024 + X25519',
+                digitalSignature: 'ML-DSA-87 + SLH-DSA-SHA2-128f + Ed25519',
                 algorithm: 'AES-256-GCM + ChaCha20-Poly1305',
                 integrity: 'SHA3-512 + BLAKE2b-512',
                 mode: vault.getTenantMode(tid),
                 blindIndex: 'HMAC-SHA256 / HMAC-SHA3-512',
-                passwordKdf: 'Argon2id'
+                passwordKdf: 'Argon2id + scrypt'
               };
             }
           }
@@ -928,18 +1223,37 @@ export class SoftCodeCryptoVault {
     return {
       ok: true,
       suite: 'NIST_PQ_LEVEL_5_HYBRID',
-      architecture: 'Post-Quantum ML-KEM-1024 + Cascading AES-256-GCM & ChaCha20-Poly1305 + Argon2id + SHA3-512 / BLAKE2b-512',
+      architecture: 'Multi-Family Hybrid: ML-KEM-1024 + X25519 | ML-DSA-87 + SLH-DSA-SHA2-128f + Ed25519 | AES-256-GCM + ChaCha20-Poly1305 | Argon2id + scrypt | SHA3-512 + BLAKE2b-512',
       algorithms: {
-        passwordsAndKdf: `Argon2id v=19 (${Math.round((Number(process.env.ARGON2_MEMORY_KB) || 262144) / 1024)}MB auth / ${Math.round((Number(process.env.ARGON2_VIP_MEMORY_KB || process.env.ARGON2_MEMORY_KB) || 262144) / 1024)}MB VIP KDF)`,
-        keyProtection: 'ML-KEM-1024 (NIST FIPS 203 Level-5) + HKDF-SHA3-512',
+        passwordsAndKdf: `Argon2id v=19 (${Math.round((Number(process.env.ARGON2_MEMORY_KB) || 262144) / 1024)}MB auth / ${Math.round((Number(process.env.ARGON2_VIP_MEMORY_KB || process.env.ARGON2_MEMORY_KB) || 262144) / 1024)}MB VIP) + scrypt Hybrid Fallback`,
+        keyProtection: 'ML-KEM-1024 (NIST FIPS 203 Kyber) + X25519 (Classical ECDH) + HKDF-SHA3-512',
+        digitalSignatures: 'ML-DSA-87 (FIPS 204 Lattice) + SLH-DSA-SHA2-128f (FIPS 205 Hash) + Ed25519',
         fieldEncryption: 'Cascading AES-256-GCM + ChaCha20-Poly1305 (enc:v2 + Per-Tenant AAD)',
-        keyDerivation: 'HKDF-SHA3-512 Independent Key Separation (Backward-compatible enc:v1)',
-        integrityAndBackups: 'SHA3-512 + BLAKE2b-512 Dual Digest',
-        sessionSigning: 'HMAC-SHA3-512 (scs_v2)',
+        keyDerivation: 'HKDF-SHA3-512 + HKDF-SHA256 Independent Key Separation',
+        integrityAndBackups: 'ML-DSA-87 + SLH-DSA + Ed25519 Signed | SHA3-512 + BLAKE2b-512 Dual Digest',
+        sessionSigning: 'HMAC-SHA3-512 + Keyed BLAKE2b-512 (scs_v3)',
         searchableLookup: 'HMAC-SHA256 / HMAC-SHA3-512 Deterministic Blind Index'
       },
+      resilienceMatrix: {
+        symmetricCipher: { primary: 'AES-256-GCM (SPN)', backupLayer: 'ChaCha20-Poly1305 (ARX Stream)', mode: 'CASCADING_BOTH_REQUIRED' },
+        keyEncapsulation: { primary: 'ML-KEM-1024 (Lattice PQ)', backupLayer: 'X25519 (ECC) + HKDF-SHA3-512 Root', mode: 'HYBRID_COMBINED_KEK' },
+        digitalSignatures: { primary: 'ML-DSA-87 (Lattice PQ)', backupLayer: 'SLH-DSA-SHA2-128f (Hash PQ) + Ed25519 (Curve)', mode: 'TRIPLE_FAMILY_ALL_VERIFIED' },
+        kdfAndPasswords: { primary: 'Argon2id (256MB)', backupLayer: 'scrypt (ROMix Salsa20/8) + bcrypt legacy', mode: 'HYBRID_VIP_KDF_WITH_FALLBACK' },
+        hashesAndTokens: { primary: 'SHA3-512 (Keccak)', backupLayer: 'BLAKE2b-512 + SHA-256', mode: 'DUAL_DIGEST_AND_DUAL_MAC' }
+      },
       mlkemFingerprint: this.mlkemFingerprint,
-      masterKeyLocation: fs.existsSync(VAULT_KEY_FILE) ? 'Isolated External Keyfile (Outside SQLite DB)' : 'Environment KMS',
+      x25519Fingerprint: this.x25519Fingerprint,
+      mldsaFingerprint: this.mldsaFingerprint,
+      slhdsaFingerprint: this.slhdsaFingerprint,
+      ed25519Fingerprint: this.ed25519Fingerprint,
+      masterKeyLocation: this.masterKeySource || (process.env.SCS_VAULT_MASTER_KEY ? 'Environment Secret (KMS)' : (fs.existsSync(VAULT_KEY_FILE) ? 'Isolated External Keyfile (Outside SQLite DB)' : 'Environment KMS')),
+      productionHardening: {
+        masterKeyIsolatedFromDb: true,
+        strictSecretsRequired: process.env.SCS_REQUIRE_STRICT_SECRETS === 'true',
+        httpsEnforcementEnabled: process.env.SCS_FORCE_HTTPS === 'true',
+        hstsHeaderEnabled: true,
+        noStoreAuthHeaders: true
+      },
       coverage: {
         superAdminCore: true,
         clientsRegistry: true,

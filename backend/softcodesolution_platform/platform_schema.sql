@@ -146,6 +146,11 @@ CREATE TABLE IF NOT EXISTS platform_licenses (
   issue_date TEXT,
   expiry_date TEXT,
   hardware_fingerprint TEXT,
+  pq_signature TEXT,
+  pq_algorithm TEXT DEFAULT 'ML-DSA-87',
+  pq_fingerprint TEXT,
+  ed25519_signature TEXT,
+  slh_dsa_signature TEXT,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 

@@ -221,3 +221,130 @@ test('Platform catalog exposes 221-module catalog and scrubs prototype pollution
   assert.equal(checkoutJson.order.customerName, 'SafeName', 'Null bytes must be scrubbed');
   assert.equal(({}).polluted, undefined, 'Object.prototype must never be polluted');
 });
+
+test('Post-Quantum ML-DSA-87 + SLH-DSA + Ed25519 multi-family layer signs and verifies enterprise licenses and exposes fallback public keys', async () => {
+  const pubRes = await fetch(`${baseUrl}/api/auth/vault/public-keys`);
+  assert.equal(pubRes.status, 200);
+  const pubJson = await pubRes.json();
+  assert.equal(pubJson.ok, true);
+  assert.equal(pubJson.kem.algorithm, 'ML-KEM-1024');
+  assert.equal(pubJson.kem.fallbackKem.algorithm, 'X25519');
+  assert.equal(pubJson.dsa.algorithm, 'ML-DSA-87');
+  assert.equal(pubJson.dsa.fallbackHashBased.algorithm, 'SLH-DSA-SHA2-128f');
+  assert.equal(pubJson.dsa.fallbackClassical.algorithm, 'Ed25519');
+
+  const licPubRes = await fetch(`${baseUrl}/api/license/public-key`);
+  assert.equal(licPubRes.status, 200);
+  const licPubJson = await licPubRes.json();
+  assert.equal(licPubJson.algorithm, 'ML-DSA-87');
+  assert.equal(licPubJson.fallbackHashBased.algorithm, 'SLH-DSA-SHA2-128f');
+  assert.equal(licPubJson.fallbackClassical.algorithm, 'Ed25519');
+  assert.ok(licPubJson.publicKey.length > 1000);
+
+  const genRes = await fetch(`${baseUrl}/api/license/generate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      clientName: 'Lahore Quantum Corp',
+      companyName: 'Lahore Quantum Corp',
+      tier: 'ENTERPRISE_UNLIMITED',
+      maxDevices: 50,
+      durationDays: 365
+    })
+  });
+  assert.equal(genRes.status, 200);
+  const genJson = await genRes.json();
+  assert.equal(genJson.ok, true);
+  assert.equal(genJson.license.pqAlgorithm, 'ML-DSA-87');
+  assert.deepEqual(genJson.license.hybridAlgorithms, ['ML-DSA-87', 'SLH-DSA-SHA2-128f', 'Ed25519']);
+  assert.ok(genJson.license.pqSignature.length > 1000);
+  assert.ok(genJson.license.ed25519Signature.length > 50);
+  assert.ok(genJson.license.slhDsaSignature.length > 10000);
+
+  const verifyValidRes = await fetch(`${baseUrl}/api/license/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ license: genJson.license })
+  });
+  assert.equal(verifyValidRes.status, 200);
+  const verifyValid = await verifyValidRes.json();
+  assert.equal(verifyValid.valid, true);
+  assert.equal(verifyValid.signatureValid, true);
+  assert.equal(verifyValid.verifiedLayers.mlDsa87, true);
+  assert.equal(verifyValid.verifiedLayers.slhDsaSha2, true);
+  assert.equal(verifyValid.verifiedLayers.ed25519, true);
+  assert.equal(verifyValid.algorithm, 'ML-DSA-87');
+
+  const tamperedLicense = { ...genJson.license, maxDevices: 99999 };
+  const verifyTamperedRes = await fetch(`${baseUrl}/api/license/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ license: tamperedLicense })
+  });
+  assert.equal(verifyTamperedRes.status, 200);
+  const verifyTampered = await verifyTamperedRes.json();
+  assert.equal(verifyTampered.valid, false);
+  assert.equal(verifyTampered.signatureValid, false);
+
+  // Tampering a single fallback layer (Ed25519) must fail composite verification
+  const tamperedFallbackRes = await fetch(`${baseUrl}/api/license/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ license: { ...genJson.license, ed25519Signature: 'AAAA' } })
+  });
+  assert.equal(tamperedFallbackRes.status, 200);
+  const tamperedFallback = await tamperedFallbackRes.json();
+  assert.equal(tamperedFallback.valid, false);
+  assert.equal(tamperedFallback.verifiedLayers.mlDsa87, true);
+  assert.equal(tamperedFallback.verifiedLayers.ed25519, false);
+});
+
+test('Production transport hardening sets HSTS + no-store auth headers and enforces HTTPS when enabled', async () => {
+  const httpsRes = await fetch(`${baseUrl}/api/auth/challenge?mode=login`, {
+    headers: { 'x-forwarded-proto': 'https' }
+  });
+  assert.equal(httpsRes.status, 200);
+  assert.ok(httpsRes.headers.get('strict-transport-security')?.includes('max-age=31536000'));
+  assert.ok(httpsRes.headers.get('cache-control')?.includes('no-store'));
+  assert.equal(httpsRes.headers.get('x-permitted-cross-domain-policies'), 'none');
+
+  const strictDbPath = path.join(tempDir, 'test_strict_https.db');
+  const strictRuntime = createApp({
+    sqliteDbPath: strictDbPath,
+    disableFirebase: true,
+    disableBackgroundSync: true,
+    disableFrontendBuild: true,
+    forceHttps: true,
+    quiet: true
+  });
+  let strictServer;
+  try {
+    const strictUrl = await new Promise((resolve) => {
+      strictServer = strictRuntime.app.listen(0, '127.0.0.1', () => {
+        const addr = strictServer.address();
+        resolve(`http://127.0.0.1:${addr.port}`);
+      });
+    });
+
+    const plainRes = await fetch(`${strictUrl}/api/auth/challenge`, {
+      headers: {
+        'x-forwarded-host': 'portal.softcodesolution.pk',
+        'x-forwarded-proto': 'http'
+      }
+    });
+    assert.equal(plainRes.status, 403);
+    const plainJson = await plainRes.json();
+    assert.equal(plainJson.code, 'HTTPS_REQUIRED');
+
+    const secureRes = await fetch(`${strictUrl}/api/auth/challenge`, {
+      headers: {
+        'x-forwarded-host': 'portal.softcodesolution.pk',
+        'x-forwarded-proto': 'https'
+      }
+    });
+    assert.equal(secureRes.status, 200);
+  } finally {
+    if (strictServer) await new Promise((resolve) => strictServer.close(resolve));
+    if (strictRuntime?.close) strictRuntime.close();
+  }
+});

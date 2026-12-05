@@ -11,12 +11,18 @@ export function createAuthRouter(sqliteDb, db) {
   const router = express.Router();
   const vault = getCryptoVault(sqliteDb);
 
+  if (process.env.SCS_REQUIRE_STRICT_SECRETS === 'true' && !String(process.env.SCS_SESSION_SECRET || '').trim()) {
+    throw new Error('SCS_REQUIRE_STRICT_SECRETS=true requires SCS_SESSION_SECRET.');
+  }
   const ARGON2_MEM_COST = Number(process.env.ARGON2_MEMORY_KB) || 262144; // 256 MB per password hash
   const BOT_HMAC_SECRET = process.env.SCS_BOT_SECRET || crypto.randomBytes(32).toString('hex');
   const SESSION_HMAC_KEY = crypto
     .createHmac('sha3-512', String(process.env.SCS_SESSION_SECRET || vault.blindKey || BOT_HMAC_SECRET))
     .update('scs-session-v2')
     .digest();
+  const SESSION_BLAKE2B_KEY = Buffer.from(
+    crypto.hkdfSync('sha3-512', SESSION_HMAC_KEY, Buffer.from('softcode-session-v3'), Buffer.from('hmac-blake2b512'), 64)
+  );
   const LEGACY_SESSION_HMAC_KEY = crypto
     .createHmac('sha256', String(process.env.SCS_SESSION_SECRET || vault.blindKey || BOT_HMAC_SECRET))
     .update('scs-session-v1')
@@ -95,27 +101,43 @@ export function createAuthRouter(sqliteDb, db) {
       exp: Date.now() + SESSION_TTL_MS
     };
     const payloadB64u = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-    const sigB64u = crypto.createHmac('sha3-512', SESSION_HMAC_KEY).update(payloadB64u).digest('base64url');
-    return `scs_v2.${payloadB64u}.${sigB64u}`;
+    const sha3MacB64u = crypto.createHmac('sha3-512', SESSION_HMAC_KEY).update(payloadB64u).digest('base64url');
+    const blake2bMacB64u = crypto.createHmac('blake2b512', SESSION_BLAKE2B_KEY).update(payloadB64u).digest('base64url');
+    return `scs_v3.${payloadB64u}.${sha3MacB64u}.${blake2bMacB64u}`;
   };
 
   const verifySessionRequest = (req) => {
     const authHeader = String(req.headers.authorization || '');
     const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
     const token = bearer || String(req.headers['x-scs-session'] || '').trim();
-    if (!token || (!token.startsWith('scs_v2.') && !token.startsWith('scs_v1.'))) return null;
+    if (!token) return null;
+
     const parts = token.split('.');
-    if (parts.length !== 3) return null;
-    const [prefix, payloadB64u, sigB64u] = parts;
-    const expectedSig = prefix === 'scs_v2'
-      ? crypto.createHmac('sha3-512', SESSION_HMAC_KEY).update(payloadB64u).digest('base64url')
-      : crypto.createHmac('sha256', LEGACY_SESSION_HMAC_KEY).update(payloadB64u).digest('base64url');
-    if (sigB64u.length !== expectedSig.length) return null;
     try {
-      if (!crypto.timingSafeEqual(Buffer.from(sigB64u), Buffer.from(expectedSig))) return null;
-      const decoded = JSON.parse(Buffer.from(payloadB64u, 'base64url').toString('utf8'));
-      if (!decoded || !decoded.email || !decoded.exp || decoded.exp < Date.now()) return null;
-      return decoded;
+      if (token.startsWith('scs_v3.') && parts.length === 4) {
+        const [, payloadB64u, sha3MacB64u, blake2bMacB64u] = parts;
+        const expectedSha3 = crypto.createHmac('sha3-512', SESSION_HMAC_KEY).update(payloadB64u).digest('base64url');
+        const expectedBlake2b = crypto.createHmac('blake2b512', SESSION_BLAKE2B_KEY).update(payloadB64u).digest('base64url');
+        if (sha3MacB64u.length !== expectedSha3.length || blake2bMacB64u.length !== expectedBlake2b.length) return null;
+        if (!crypto.timingSafeEqual(Buffer.from(sha3MacB64u), Buffer.from(expectedSha3))) return null;
+        if (!crypto.timingSafeEqual(Buffer.from(blake2bMacB64u), Buffer.from(expectedBlake2b))) return null;
+        const decoded = JSON.parse(Buffer.from(payloadB64u, 'base64url').toString('utf8'));
+        if (!decoded || !decoded.email || !decoded.exp || decoded.exp < Date.now()) return null;
+        return decoded;
+      }
+
+      if ((token.startsWith('scs_v2.') || token.startsWith('scs_v1.')) && parts.length === 3) {
+        const [prefix, payloadB64u, sigB64u] = parts;
+        const expectedSig = prefix === 'scs_v2'
+          ? crypto.createHmac('sha3-512', SESSION_HMAC_KEY).update(payloadB64u).digest('base64url')
+          : crypto.createHmac('sha256', LEGACY_SESSION_HMAC_KEY).update(payloadB64u).digest('base64url');
+        if (sigB64u.length !== expectedSig.length) return null;
+        if (!crypto.timingSafeEqual(Buffer.from(sigB64u), Buffer.from(expectedSig))) return null;
+        const decoded = JSON.parse(Buffer.from(payloadB64u, 'base64url').toString('utf8'));
+        if (!decoded || !decoded.email || !decoded.exp || decoded.exp < Date.now()) return null;
+        return decoded;
+      }
+      return null;
     } catch {
       return null;
     }
@@ -132,6 +154,15 @@ export function createAuthRouter(sqliteDb, db) {
     return errInfo;
   };
 
+  const makeScryptHash = (password) => {
+    const N = 16384;
+    const r = 8;
+    const p = 1;
+    const salt = crypto.randomBytes(16);
+    const derived = crypto.scryptSync(password, salt, 32, { N, r, p, maxmem: 64 * 1024 * 1024 });
+    return `$scrypt$N=${N}$r=${r}$p=${p}$${salt.toString('base64url')}$${derived.toString('base64url')}`;
+  };
+
   const makeArgon2idHash = async (password) => {
     if (!password) return '';
     try {
@@ -144,8 +175,12 @@ export function createAuthRouter(sqliteDb, db) {
       }));
     } catch (err) {
       if (err instanceof SurgeBusyError || err?.name === 'SurgeBusyError') throw err;
-      console.warn('[Argon2id Engine] Hashing warning, using Bcrypt fallback:', err.message);
-      return await bcrypt.hash(password, 10);
+      console.warn('[Argon2id Engine] Hashing warning, using scrypt fallback:', err.message);
+      try {
+        return makeScryptHash(password);
+      } catch {
+        return await bcrypt.hash(password, 10);
+      }
     }
   };
 
@@ -163,6 +198,20 @@ export function createAuthRouter(sqliteDb, db) {
     try {
       if (storedHash.startsWith('$argon2id$') || storedHash.startsWith('$argon2i$')) {
         return await sharedArgon2Guard.run(() => argon2.verify(storedHash, password));
+      }
+      if (storedHash.startsWith('$scrypt$')) {
+        const parts = storedHash.split('$');
+        // ['', 'scrypt', 'N=16384', 'r=8', 'p=1', '<saltB64u>', '<hashB64u>']
+        if (parts.length === 7) {
+          const N = Number(parts[2].replace('N=', '')) || 16384;
+          const r = Number(parts[3].replace('r=', '')) || 8;
+          const p = Number(parts[4].replace('p=', '')) || 1;
+          const salt = Buffer.from(parts[5], 'base64url');
+          const expected = Buffer.from(parts[6], 'base64url');
+          const derived = crypto.scryptSync(password, salt, expected.length, { N, r, p, maxmem: 64 * 1024 * 1024 });
+          return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+        }
+        return false;
       }
       if (storedHash.startsWith('$2a$') || storedHash.startsWith('$2b$') || storedHash.startsWith('$2y$')) {
         return await bcrypt.compare(password, storedHash);
@@ -1158,6 +1207,10 @@ export function createAuthRouter(sqliteDb, db) {
   // VIP Zero-Knowledge & Per-Tenant Crypto Vault Controls
   router.get('/vault/status', (req, res) => {
     res.json(vault.getVaultSummary());
+  });
+
+  router.get('/vault/public-keys', (req, res) => {
+    res.json(vault.getPqPublicKeys());
   });
 
   router.post('/vault/vip-enable', async (req, res) => {

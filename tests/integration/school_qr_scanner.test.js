@@ -126,10 +126,15 @@ test('School QR Scanner: Signed registration, deep lookup, creator attribution, 
   assert.equal(regJson.ok, true);
   assert.ok(regJson.printId.startsWith('PRT-'));
   assert.ok(regJson.qrToken.startsWith(`SCS1|${regJson.printId}|`));
+  assert.equal(regJson.pqAlgorithm, 'ML-DSA-87');
+  assert.deepEqual(regJson.hybridAlgorithms, ['ML-DSA-87', 'SLH-DSA-SHA2-128f', 'Ed25519']);
+  assert.ok(regJson.pqSignature.length > 1000);
+  assert.ok(regJson.ed25519Signature.length > 50);
+  assert.ok(regJson.slhDsaSignature.length > 10000);
   assert.equal(regJson.item.generatedBy, 'Muhammad Rizwan (Accountant)');
   assert.equal(regJson.item.generatedByRole, 'accountant');
 
-  // 2. Owner verifies authentic SCS1 QR -> AUTHENTIC + deep table/row + generator attribution
+  // 2. Owner verifies authentic SCS1 QR -> AUTHENTIC + deep table/row + generator attribution + multi-layer verification
   const verifyAuthRes = await fetch(`${baseUrl}/api/school/qr-verify`, {
     method: 'POST',
     headers: {
@@ -151,6 +156,11 @@ test('School QR Scanner: Signed registration, deep lookup, creator attribution, 
   assert.equal(verifyAuth.verdict, 'AUTHENTIC');
   assert.equal(verifyAuth.isReal, true);
   assert.equal(verifyAuth.sigValid, true);
+  assert.equal(verifyAuth.pqSigValid, true);
+  assert.equal(verifyAuth.ed25519SigValid, true);
+  assert.equal(verifyAuth.slhDsaSigValid, true);
+  assert.equal(verifyAuth.pqAlgorithm, 'ML-DSA-87');
+  assert.deepEqual(verifyAuth.hybridAlgorithms, ['ML-DSA-87', 'SLH-DSA-SHA2-128f', 'Ed25519']);
   assert.equal(verifyAuth.duplicateWarning, false);
   assert.equal(verifyAuth.generator.generatedBy, 'Muhammad Rizwan (Accountant)');
   assert.equal(verifyAuth.generator.generatedByRole, 'accountant');

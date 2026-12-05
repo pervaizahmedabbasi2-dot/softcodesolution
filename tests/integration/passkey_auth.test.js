@@ -162,8 +162,19 @@ test('WebAuthn Passkey enroll extracts SPKI from CBOR attestationObject, support
   assert.equal(loginRes.status, 200);
   const loginJson = await loginRes.json();
   assert.equal(loginJson.ok, true);
-  assert.ok(loginJson.token?.startsWith('scs_v2.') || loginJson.token?.startsWith('scs_v1.'));
+  assert.ok(loginJson.token?.startsWith('scs_v3.'), 'Issued session token must use dual-MAC scs_v3 format');
   const adminToken = loginJson.token;
+
+  // Tampering only the 4th segment (HMAC-BLAKE2b-512) must reject the scs_v3 session token
+  const tokenParts = adminToken.split('.');
+  assert.equal(tokenParts.length, 4);
+  const tamperedBlakeToken = `${tokenParts[0]}.${tokenParts[1]}.${tokenParts[2]}.${'A'.repeat(tokenParts[3].length)}`;
+  const rejectedRes = await fetch(`${baseUrl}/api/auth/passkey/list?email=pervaizahmedabbasi786@gmail.com&tenantId=tenant-root-platform`, {
+    headers: {
+      Authorization: `Bearer ${tamperedBlakeToken}`
+    }
+  });
+  assert.equal(rejectedRes.status, 401);
 
   // 2. Request register-options
   const regOptsRes = await fetch(`${baseUrl}/api/auth/passkey/register-options`, {
@@ -364,7 +375,11 @@ test('WebAuthn Passkey enroll extracts SPKI from CBOR attestationObject, support
   assert.equal(verifyJson.ok, true);
   assert.equal(verifyJson.redirect, '/superadmin');
   assert.equal(verifyJson.user.role, 'super_admin');
-  assert.ok(verifyJson.token?.startsWith('scs_v2.') || verifyJson.token?.startsWith('scs_v1.'));
+  assert.ok(
+    verifyJson.token?.startsWith('scs_v3.') ||
+    verifyJson.token?.startsWith('scs_v2.') ||
+    verifyJson.token?.startsWith('scs_v1.')
+  );
 });
 
 test('Passkey cross-tenant credential hijack is blocked and registration with Passkey saves valid SPKI', async () => {
@@ -407,7 +422,11 @@ test('Passkey cross-tenant credential hijack is blocked and registration with Pa
   assert.equal(regRes.status, 200);
   const regJson = await regRes.json();
   assert.equal(regJson.ok, true);
-  assert.ok(regJson.token?.startsWith('scs_v2.') || regJson.token?.startsWith('scs_v1.'));
+  assert.ok(
+    regJson.token?.startsWith('scs_v3.') ||
+    regJson.token?.startsWith('scs_v2.') ||
+    regJson.token?.startsWith('scs_v1.')
+  );
 
   // Register a second tenant and try to enroll the first tenant's credentialId -> must return 409 PASSKEY_CREDENTIAL_IN_USE
   const reg2Res = await fetch(`${baseUrl}/api/auth/register`, {

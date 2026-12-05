@@ -543,12 +543,40 @@ if (EDGE_ORIGIN_SECRET) {
   });
 }
 
-// Enterprise Security Headers (Anti-XSS, Anti-MIME Sniffing; allow AI Studio iframe preview)
+// Enterprise Security Headers (Anti-XSS, Anti-MIME Sniffing, HSTS, No-Cache Auth; allow AI Studio iframe preview)
+const FORCE_HTTPS_IN_PROD = Boolean(options.forceHttps ?? (process.env.SCS_FORCE_HTTPS === 'true'));
 app.use((req, res, next) => {
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  const isHttps = Boolean(req.secure || forwardedProto === 'https');
+  const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase();
+  const isLocalHost = hostHeader.startsWith('localhost') || hostHeader.startsWith('127.0.0.1') || hostHeader.startsWith('[::1]');
+
+  if (FORCE_HTTPS_IN_PROD && !isLocalHost && forwardedProto === 'http' && !['/healthz', '/_healthz', '/readyz', '/_readyz', '/health', '/_health'].includes(req.path)) {
+    if (req.path.startsWith('/api')) {
+      return res.status(403).json({
+        ok: false,
+        code: 'HTTPS_REQUIRED',
+        message: 'Encrypted HTTPS transport is required in production.'
+      });
+    }
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      return res.redirect(301, `https://${hostHeader}${req.originalUrl}`);
+    }
+    return res.status(403).json({ ok: false, code: 'HTTPS_REQUIRED', message: 'HTTPS required.' });
+  }
+
+  if (isHttps) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=*, microphone=*, publickey-credentials-get=*, publickey-credentials-create=*, geolocation=(), payment=()');
+  if (req.path.startsWith('/api/auth') || req.path.startsWith('/api/license')) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+  }
   next();
 });
 

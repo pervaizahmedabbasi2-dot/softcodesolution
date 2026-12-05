@@ -127,30 +127,77 @@ test('SoftCodeCryptoVault: supports ML-KEM-1024 backup sealing, legacy enc:v1 de
     assert.ok(legacyV1.startsWith('enc:v1:'));
     assert.equal(vault.decryptField(tenantId, legacyV1), 'Legacy V1 Payload');
 
-    // Verify ML-KEM-1024 + Cascading AES-256-GCM + ChaCha20-Poly1305 backup key sealing
+    // Verify ML-KEM-1024 + X25519 + ML-DSA-87 + SLH-DSA + Ed25519 + Cascading AES-256-GCM + ChaCha20-Poly1305 backup key sealing
     const backupSecret = Buffer.from('0123456789abcdef0123456789abcdef', 'utf8');
     const sealed = vault.encapsulateBackupKey(backupSecret, 'pg-sqlite-backup');
     assert.ok(sealed.kemCiphertext.length > 100);
+    assert.ok(sealed.x25519EphemeralPub.length > 20);
     assert.ok(sealed.wrappedKey.startsWith('enc:v2:'));
+    assert.equal(sealed.signatureAlgorithm, 'ML-DSA-87');
+    assert.deepEqual(sealed.hybridSignatureAlgorithms, ['ML-DSA-87', 'SLH-DSA-SHA2-128f', 'Ed25519']);
+    assert.ok(sealed.pqSignature.length > 1000);
+    assert.ok(sealed.ed25519Signature.length > 50);
+    assert.ok(sealed.slhDsaSignature.length > 10000);
 
     const unsealed = vault.decapsulateBackupKey(sealed, 'pg-sqlite-backup');
     assert.ok(unsealed);
     assert.equal(Buffer.from(unsealed).toString('utf8'), backupSecret.toString('utf8'));
 
-    // Verify SHA3-512 & BLAKE2b-512 512-bit (128 hex char) digests & summary
+    // Tampered or signature-stripped backup envelope must fail verification
+    const tamperedSealed = { ...sealed, wrappedKey: `${sealed.wrappedKey}x` };
+    assert.equal(vault.decapsulateBackupKey(tamperedSealed, 'pg-sqlite-backup'), null);
+    const strippedSealed = { ...sealed, pqSignature: '', ed25519Signature: '', slhDsaSignature: '' };
+    assert.equal(vault.decapsulateBackupKey(strippedSealed, 'pg-sqlite-backup'), null);
+
+    // Verify triple-family signPq / verifyPq & getPqPublicKeys (ML-DSA-87 + SLH-DSA-SHA2-128f + Ed25519)
+    const pqSig = vault.signPq({ doc: 'license-001', tier: 'ENTERPRISE' }, 'softcode-test-ctx');
+    assert.equal(pqSig.algorithm, 'ML-DSA-87');
+    assert.deepEqual(pqSig.hybridAlgorithms, ['ML-DSA-87', 'SLH-DSA-SHA2-128f', 'Ed25519']);
+    assert.equal(vault.verifyPq({ doc: 'license-001', tier: 'ENTERPRISE' }, pqSig.signature, 'softcode-test-ctx'), true);
+    assert.equal(vault.verifyPq({ doc: 'license-001', tier: 'ENTERPRISE' }, pqSig, 'softcode-test-ctx'), true);
+    assert.equal(vault.verifyPq({ doc: 'license-001', tier: 'TAMPERED' }, pqSig, 'softcode-test-ctx'), false);
+    assert.equal(vault.verifyPq({ doc: 'license-001', tier: 'ENTERPRISE' }, pqSig, 'wrong-ctx'), false);
+    assert.equal(vault.verifyPq({ doc: 'license-001', tier: 'ENTERPRISE' }, { ...pqSig, ed25519Signature: 'AAAA' }, 'softcode-test-ctx'), false);
+    assert.equal(vault.verifyPq({ doc: 'license-001', tier: 'ENTERPRISE' }, { ...pqSig, slhDsaSignature: 'AAAA' }, 'softcode-test-ctx'), false);
+
+    const pubKeys = vault.getPqPublicKeys();
+    assert.equal(pubKeys.kem.algorithm, 'ML-KEM-1024');
+    assert.equal(pubKeys.kem.fallbackKem.algorithm, 'X25519');
+    assert.equal(pubKeys.dsa.algorithm, 'ML-DSA-87');
+    assert.equal(pubKeys.dsa.fallbackHashBased.algorithm, 'SLH-DSA-SHA2-128f');
+    assert.equal(pubKeys.dsa.fallbackClassical.algorithm, 'Ed25519');
+    assert.ok(pubKeys.dsa.publicKey.length > 1000);
+
+    // Verify SHA3-512 & BLAKE2b-512 512-bit (128 hex char) digests, resilienceMatrix & summary
     assert.equal(vault.digestSha3('softcodesolution').length, 128);
     assert.equal(vault.digestBlake2b('softcodesolution').length, 128);
     const summary = vault.getVaultSummary();
     assert.equal(summary.suite, 'NIST_PQ_LEVEL_5_HYBRID');
     assert.ok(summary.algorithms.keyProtection.includes('ML-KEM-1024'));
+    assert.ok(summary.algorithms.keyProtection.includes('X25519'));
+    assert.ok(summary.algorithms.digitalSignatures.includes('ML-DSA-87'));
+    assert.ok(summary.algorithms.digitalSignatures.includes('SLH-DSA-SHA2-128f'));
+    assert.ok(summary.algorithms.digitalSignatures.includes('Ed25519'));
     assert.ok(summary.algorithms.fieldEncryption.includes('ChaCha20-Poly1305'));
+    assert.ok(summary.resilienceMatrix?.symmetricCipher?.backupLayer);
+    assert.ok(summary.resilienceMatrix?.keyEncapsulation?.backupLayer);
+    assert.ok(summary.resilienceMatrix?.digitalSignatures?.backupLayer);
+    assert.ok(summary.resilienceMatrix?.kdfAndPasswords?.backupLayer);
+    assert.ok(summary.resilienceMatrix?.hashesAndTokens?.backupLayer);
+    assert.equal(summary.productionHardening?.masterKeyIsolatedFromDb, true);
+    assert.equal(summary.productionHardening?.hstsHeaderEnabled, true);
+    assert.equal(summary.productionHardening?.noStoreAuthHeaders, true);
+    assert.ok(summary.mldsaFingerprint);
+    assert.ok(summary.slhdsaFingerprint);
+    assert.ok(summary.ed25519Fingerprint);
+    assert.ok(summary.x25519Fingerprint);
     assert.ok(summary.metrics.pqProtectedTenantKeys >= 1);
   } finally {
     db.close();
   }
 });
 
-test('SoftCodeCryptoVault: auto-upgrades legacy 64MB enc:v1 VIP vault to 256MB enc:v2 on unlock', async () => {
+test('SoftCodeCryptoVault: auto-upgrades legacy 64MB enc:v1 VIP vault to 256MB enc:v2 Argon2id+scrypt on unlock', async () => {
   const { db, vault } = createMemoryVault();
   try {
     const argon2 = (await import('argon2')).default;
@@ -191,7 +238,7 @@ test('SoftCodeCryptoVault: auto-upgrades legacy 64MB enc:v1 VIP vault to 256MB e
     );
     vault.lockVipSession(tenantId);
 
-    // First unlock decrypts legacy 64MB enc:v1 and automatically upgrades to 256MB enc:v2
+    // First unlock decrypts legacy 64MB enc:v1 and automatically upgrades to 256MB enc:v2 Argon2id+scrypt
     const unlocked = await vault.unlockVipTenantKey(tenantId, passphrase);
     assert.equal(unlocked, true);
     assert.equal(vault.decryptField(tenantId, cipherText), 'VIP Legacy Record');
@@ -201,8 +248,9 @@ test('SoftCodeCryptoVault: auto-upgrades legacy 64MB enc:v1 VIP vault to 256MB e
     assert.equal(upgradedRow.crypto_suite, 'PQ_L5_HYBRID');
     assert.ok(upgradedRow.wrapped_dek_vip.startsWith('enc:v2:'));
     assert.equal(upgradedParams.memoryCost, 262144);
+    assert.equal(upgradedParams.kdfSuite, 'ARGON2ID+SCRYPT_HYBRID');
 
-    // Lock again and confirm upgraded 256MB enc:v2 VIP vault unlocks cleanly
+    // Lock again and confirm upgraded 256MB enc:v2 Argon2id+scrypt VIP vault unlocks cleanly
     vault.lockVipSession(tenantId);
     assert.equal(await vault.unlockVipTenantKey(tenantId, passphrase), true);
     assert.equal(vault.decryptField(tenantId, cipherText), 'VIP Legacy Record');

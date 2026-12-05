@@ -99,10 +99,14 @@
       </button>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
       <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80">
         <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">PQ Key Encapsulation</p>
         <p class="font-bold text-slate-900 mt-1">{{ vaultStatus.algorithms?.keyProtection }}</p>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80">
+        <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">PQ Digital Signatures</p>
+        <p class="font-bold text-slate-900 mt-1">{{ vaultStatus.algorithms?.digitalSignatures }}</p>
       </div>
       <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80">
         <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Cascading Data Ciphers</p>
@@ -123,6 +127,35 @@
       <span>PQ-Wrapped Keys: <strong class="text-emerald-700">{{ vaultStatus.metrics?.pqProtectedTenantKeys ?? 0 }}</strong></span>
       <span>Encrypted Domain Records: <strong class="text-slate-900">{{ vaultStatus.metrics?.encryptedDomainRecords ?? 0 }}</strong></span>
       <span>Protected Domains: <strong class="text-slate-900">{{ vaultStatus.coverage?.allBusinessDomainsProtected ?? 35 }}</strong></span>
+      <span *ngIf="vaultStatus.mldsaFingerprint">ML-DSA-87 Key ID: <strong class="font-mono text-emerald-700">{{ vaultStatus.mldsaFingerprint.slice(0, 12) }}</strong></span>
+      <span *ngIf="vaultStatus.slhdsaFingerprint">SLH-DSA Key ID: <strong class="font-mono text-emerald-700">{{ vaultStatus.slhdsaFingerprint.slice(0, 12) }}</strong></span>
+      <span *ngIf="vaultStatus.ed25519Fingerprint">Ed25519 Key ID: <strong class="font-mono text-slate-700">{{ vaultStatus.ed25519Fingerprint.slice(0, 12) }}</strong></span>
+      <span *ngIf="vaultStatus.x25519Fingerprint">X25519 Key ID: <strong class="font-mono text-slate-700">{{ vaultStatus.x25519Fingerprint.slice(0, 12) }}</strong></span>
+      <span *ngIf="vaultStatus.masterKeyLocation">Key Isolation: <strong class="text-emerald-700">{{ vaultStatus.masterKeyLocation }}</strong></span>
+      <span *ngIf="vaultStatus.productionHardening">Transport Security: <strong class="text-slate-900">HSTS + No-Store Auth{{ vaultStatus.productionHardening.httpsEnforcementEnabled ? ' (Strict HTTPS)' : '' }}</strong></span>
+    </div>
+
+    <div *ngIf="vaultStatus.resilienceMatrix" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-2 border-t border-slate-100 text-[11px]">
+      <div class="px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
+        <p class="font-black text-emerald-900 uppercase text-[9px] tracking-wider">Symmetric Fallback</p>
+        <p class="text-emerald-800 font-semibold mt-0.5">{{ vaultStatus.resilienceMatrix.symmetricCipher?.primary }} ⇄ {{ vaultStatus.resilienceMatrix.symmetricCipher?.backupLayer }}</p>
+      </div>
+      <div class="px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
+        <p class="font-black text-emerald-900 uppercase text-[9px] tracking-wider">KEM Fallback</p>
+        <p class="text-emerald-800 font-semibold mt-0.5">{{ vaultStatus.resilienceMatrix.keyEncapsulation?.primary }} ⇄ {{ vaultStatus.resilienceMatrix.keyEncapsulation?.backupLayer }}</p>
+      </div>
+      <div class="px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
+        <p class="font-black text-emerald-900 uppercase text-[9px] tracking-wider">Signature Fallback</p>
+        <p class="text-emerald-800 font-semibold mt-0.5">{{ vaultStatus.resilienceMatrix.digitalSignatures?.primary }} ⇄ {{ vaultStatus.resilienceMatrix.digitalSignatures?.backupLayer }}</p>
+      </div>
+      <div class="px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
+        <p class="font-black text-emerald-900 uppercase text-[9px] tracking-wider">KDF Fallback</p>
+        <p class="text-emerald-800 font-semibold mt-0.5">{{ vaultStatus.resilienceMatrix.kdfAndPasswords?.primary }} ⇄ {{ vaultStatus.resilienceMatrix.kdfAndPasswords?.backupLayer }}</p>
+      </div>
+      <div class="px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
+        <p class="font-black text-emerald-900 uppercase text-[9px] tracking-wider">Hash &amp; Session Fallback</p>
+        <p class="text-emerald-800 font-semibold mt-0.5">{{ vaultStatus.resilienceMatrix.hashesAndTokens?.primary }} ⇄ {{ vaultStatus.resilienceMatrix.hashesAndTokens?.backupLayer }}</p>
+      </div>
     </div>
   </div>
 

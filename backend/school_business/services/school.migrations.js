@@ -598,6 +598,10 @@ export function ensureColumnMigrations(sqliteDb) {
         payload_json TEXT NOT NULL,
         payload_hash TEXT NOT NULL,
         hmac_sig TEXT NOT NULL,
+        pq_sig TEXT DEFAULT '',
+        pq_alg TEXT DEFAULT 'ML-DSA-87',
+        ed25519_sig TEXT DEFAULT '',
+        slh_dsa_sig TEXT DEFAULT '',
         qr_token TEXT NOT NULL,
         status TEXT DEFAULT 'ACTIVE',
         revoke_reason TEXT DEFAULT '',
@@ -656,6 +660,10 @@ export function ensureColumnMigrations(sqliteDb) {
       CREATE INDEX IF NOT EXISTS idx_school_live_wb_tenant_exp ON local_school_live_whiteboards (tenant_id, expires_at);
     `);
     safeAddCol('local_school_branches', 'established_year', 'TEXT');
+    safeAddCol('local_school_print_verifications', "pq_sig TEXT DEFAULT ''");
+    safeAddCol('local_school_print_verifications', "pq_alg TEXT DEFAULT 'ML-DSA-87'");
+    safeAddCol('local_school_print_verifications', "ed25519_sig TEXT DEFAULT ''");
+    safeAddCol('local_school_print_verifications', "slh_dsa_sig TEXT DEFAULT ''");
     const branchScopedTables = [
       'local_school_students',
       'local_school_fees',

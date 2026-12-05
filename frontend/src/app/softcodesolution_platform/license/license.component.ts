@@ -38,6 +38,11 @@ export class DashboardLicenseComponent implements OnInit {
   newType: 'saas' | 'on-premise' | 'trial' = 'saas';
   generatedKey = '';
   generatedNotice = '';
+  generatedSignature = '';
+  generatedEd25519Signature = '';
+  generatedSlhDsaSignature = '';
+  generatedAlgorithm = 'ML-DSA-87 + SLH-DSA-SHA2-128f + Ed25519';
+  generatedFingerprint = '';
 
   licenses: License[] = [
     { id: 'LIC-901', keyMasked: 'XXXX-XXXX-XXXX-1234', client: 'Islamabad Tech Corp', product: 'Enterprise Suite', type: 'saas', status: 'active', domains: ['islamabadtech.com'], issuedAt: '2026-01-01', expiresAt: '2027-01-01' },
@@ -74,6 +79,10 @@ export class DashboardLicenseComponent implements OnInit {
     this.newClientName = '';
     this.generatedKey = '';
     this.generatedNotice = '';
+    this.generatedSignature = '';
+    this.generatedEd25519Signature = '';
+    this.generatedSlhDsaSignature = '';
+    this.generatedFingerprint = '';
     this.cdr.markForCheck();
   }
 
@@ -82,32 +91,81 @@ export class DashboardLicenseComponent implements OnInit {
     this.cdr.markForCheck();
   }
 
-  createCryptographicKey(): void {
+  async createCryptographicKey(): Promise<void> {
     if (!this.newClientName.trim()) return;
-    const randHex = () => Math.random().toString(16).substring(2, 6).toUpperCase();
-    const key = `SCS-${randHex()}-${randHex()}-${randHex()}-${randHex()}`;
-    const nextId = `LIC-${900 + this.licenses.length + 1}`;
-    
-    const now = new Date();
-    const exp = new Date(now.getTime() + 365 * 24 * 3600 * 1000);
+    const client = this.newClientName.trim();
+    let key = '';
+    let nextId = `LIC-${900 + this.licenses.length + 1}`;
+    let issuedAt = new Date().toISOString().slice(0, 10);
+    let expiresAt = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+    let pqSignature = '';
+    let ed25519Signature = '';
+    let slhDsaSignature = '';
+    let pqAlgorithm = 'ML-DSA-87';
+    let hybridAlgorithms: string[] = [];
+    let pqFingerprint = '';
+
+    try {
+      const res = await fetch('/api/license/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientName: client,
+          companyName: client,
+          tier: this.newProduct,
+          maxDevices: this.newType === 'on-premise' ? 50 : 25,
+          durationDays: this.newType === 'trial' ? 30 : 365
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.ok && data?.license) {
+          key = data.license.key;
+          nextId = data.license.id || nextId;
+          issuedAt = data.license.issueDate || issuedAt;
+          expiresAt = data.license.expiryDate || expiresAt;
+          pqSignature = data.license.pqSignature || '';
+          ed25519Signature = data.license.ed25519Signature || '';
+          slhDsaSignature = data.license.slhDsaSignature || '';
+          pqAlgorithm = data.license.pqAlgorithm || pqAlgorithm;
+          hybridAlgorithms = Array.isArray(data.license.hybridAlgorithms) ? data.license.hybridAlgorithms : [];
+          pqFingerprint = data.license.pqFingerprint || '';
+        }
+      }
+    } catch {
+      // Fallback to local generation when backend is unreachable
+    }
+
+    if (!key) {
+      const randHex = () => Math.random().toString(16).substring(2, 6).toUpperCase();
+      key = `SCS-${randHex()}-${randHex()}-${randHex()}-${randHex()}`;
+    }
 
     const newLic: License = {
       id: nextId,
       keyMasked: `XXXX-XXXX-XXXX-${key.slice(-4)}`,
-      client: this.newClientName.trim(),
+      client,
       product: this.newProduct,
       type: this.newType,
       status: 'active',
-      domains: [`${this.newClientName.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`],
-      issuedAt: now.toISOString().slice(0, 10),
-      expiresAt: exp.toISOString().slice(0, 10)
+      domains: [`${client.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`],
+      issuedAt,
+      expiresAt
     };
 
     this.licenses.unshift(newLic);
     this.licensesPage = 1;
     this.updateFilteredLicenses();
     this.generatedKey = key;
-    this.generatedNotice = `License ${nextId} provisioned for ${newLic.client}.`;
+    this.generatedSignature = pqSignature;
+    this.generatedEd25519Signature = ed25519Signature;
+    this.generatedSlhDsaSignature = slhDsaSignature;
+    const algList = hybridAlgorithms.length ? hybridAlgorithms.join(' + ') : pqAlgorithm;
+    this.generatedAlgorithm = pqSignature ? `${algList} (Multi-Family Hybrid Signatures)` : 'Ed25519 Hardware Signature';
+    this.generatedFingerprint = pqFingerprint;
+    this.generatedNotice = pqSignature
+      ? `License ${nextId} provisioned & signed with ${algList} for ${newLic.client}.`
+      : `License ${nextId} provisioned for ${newLic.client}.`;
     this.cdr.markForCheck();
   }
 
@@ -115,11 +173,15 @@ export class DashboardLicenseComponent implements OnInit {
     if (!this.generatedKey) return;
     const content = `SOFT CODE SOLUTION ENTERPRISE LICENSE
 =======================================
-License ID: LIC-${900 + this.licenses.length}
+License ID: ${this.licenses[0]?.id || `LIC-${900 + this.licenses.length}`}
 Client: ${this.newClientName || 'Client Tenant'}
 Product: ${this.newProduct}
 Key: ${this.generatedKey}
-Algorithm: Ed25519 Hardware Signature
+Algorithms: ${this.generatedAlgorithm}
+Public Key Fingerprint: ${this.generatedFingerprint || 'N/A'}
+ML-DSA-87 Signature: ${this.generatedSignature || 'N/A'}
+SLH-DSA-SHA2-128f Signature: ${this.generatedSlhDsaSignature || 'N/A'}
+Ed25519 Signature: ${this.generatedEd25519Signature || 'N/A'}
 Status: ACTIVE
 =======================================
 Do not distribute this private license key file.`;

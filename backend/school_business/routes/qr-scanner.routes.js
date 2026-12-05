@@ -182,6 +182,15 @@ export function registerQrScannerRoutes(router, ctx) {
       generatedByRole: r.generated_by_role || 'owner',
       payload: parsedPayload,
       payloadHash: r.payload_hash,
+      pqSignature: r.pq_sig || '',
+      ed25519Signature: r.ed25519_sig || '',
+      slhDsaSignature: r.slh_dsa_sig || '',
+      pqAlgorithm: r.pq_alg || (r.pq_sig ? 'ML-DSA-87' : ''),
+      hybridAlgorithms: [
+        r.pq_sig ? 'ML-DSA-87' : null,
+        r.slh_dsa_sig ? 'SLH-DSA-SHA2-128f' : null,
+        r.ed25519_sig ? 'Ed25519' : null
+      ].filter(Boolean),
       qrToken: r.qr_token,
       status: r.status || 'ACTIVE',
       revokeReason: r.revoke_reason || '',
@@ -646,6 +655,12 @@ export function registerQrScannerRoutes(router, ctx) {
 
     const payloadHash = computeCanonicalPayloadHash(canonicalPayload);
     const { fullHmac, shortSig12 } = signQrPrintToken(printId, payloadHash);
+    const pqSeal = vault?.signPq ? vault.signPq(`${printId}|${payloadHash}`, 'softcode-school-print-v1') : null;
+    const pqSig = pqSeal?.signature || '';
+    const edSig = pqSeal?.ed25519Signature || '';
+    const slhSig = pqSeal?.slhDsaSignature || '';
+    const pqAlg = pqSeal?.algorithm || '';
+    const hybridAlgorithms = pqSeal?.hybridAlgorithms || [];
     const qrToken = `SCS1|${printId}|${shortSig12}`;
 
     sqliteDb.prepare(`
@@ -653,14 +668,14 @@ export function registerQrScannerRoutes(router, ctx) {
         id, print_id, tenant_id, branch_id, wing_id, doc_type, doc_label,
         table_id, table_title, portal_tab, sub_tab, row_key, row_label,
         subject_name, roll_or_code, amount_pkr, status_snapshot,
-        generated_by, generated_by_role, payload_json, payload_hash, hmac_sig, qr_token,
+        generated_by, generated_by_role, payload_json, payload_hash, hmac_sig, pq_sig, pq_alg, ed25519_sig, slh_dsa_sig, qr_token,
         status, scan_count, printed_at, is_synced
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', 0, ?, 0)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', 0, ?, 0)
     `).run(
       id, printId, tid, scope.writeBranchId, scope.writeWingId, docType, docLabel,
       tableId, tableTitle, portalTab, subTab, rowKey, rowLabel,
       enc(tid, subjectName), rollOrCode, amountPkr, statusSnapshot,
-      enc(tid, generatedBy), generatedByRole, JSON.stringify(canonicalPayload), payloadHash, fullHmac, qrToken,
+      enc(tid, generatedBy), generatedByRole, JSON.stringify(canonicalPayload), payloadHash, fullHmac, pqSig, pqAlg, edSig, slhSig, qrToken,
       printedAt
     );
 
@@ -681,6 +696,11 @@ export function registerQrScannerRoutes(router, ctx) {
         statusSnapshot,
         generatedByRole,
         payloadHash,
+        pqSignature: pqSig,
+        ed25519Signature: edSig,
+        slhDsaSignature: slhSig,
+        pqAlgorithm: pqAlg,
+        hybridAlgorithms,
         qrToken,
         status: 'ACTIVE',
         printedAt
@@ -691,6 +711,12 @@ export function registerQrScannerRoutes(router, ctx) {
       ok: true,
       printId,
       qrToken,
+      pqSignature: pqSig,
+      ed25519Signature: edSig,
+      slhDsaSignature: slhSig,
+      pqAlgorithm: pqAlg,
+      hybridAlgorithms,
+      pqFingerprint: pqSeal?.publicKeyFingerprint || '',
       item
     });
   });
@@ -912,6 +938,15 @@ export function registerQrScannerRoutes(router, ctx) {
     let verdict = 'FAKE';
     let isReal = false;
     let sigValid = false;
+    let pqSigValid = null;
+    let ed25519SigValid = null;
+    let slhDsaSigValid = null;
+    let pqAlgorithm = printRow?.pq_alg || (printRow?.pq_sig ? 'ML-DSA-87' : '');
+    const hybridAlgorithms = [
+      printRow?.pq_sig ? 'ML-DSA-87' : null,
+      printRow?.slh_dsa_sig ? 'SLH-DSA-SHA2-128f' : null,
+      printRow?.ed25519_sig ? 'Ed25519' : null
+    ].filter(Boolean);
     let reason = '';
     const mismatches = [];
     let duplicateWarning = false;
@@ -926,12 +961,33 @@ export function registerQrScannerRoutes(router, ctx) {
         const expected = signQrPrintToken(printRow.print_id, printRow.payload_hash);
         const matchesStoredHmac = timingSafeEqualHex(expected.fullHmac, printRow.hmac_sig);
         const matchesScannedSig = timingSafeEqualHex(expected.shortSig12, tokenSig);
-        sigValid = matchesStoredHmac && matchesScannedSig;
+        const signedMessage = `${printRow.print_id}|${printRow.payload_hash}`;
+        const hasAnyAsymSig = Boolean(
+          (printRow.pq_sig && String(printRow.pq_sig).trim()) ||
+          (printRow.ed25519_sig && String(printRow.ed25519_sig).trim()) ||
+          (printRow.slh_dsa_sig && String(printRow.slh_dsa_sig).trim())
+        );
+        if (hasAnyAsymSig && vault?.verifyPq) {
+          const bundle = {};
+          if (printRow.pq_sig) bundle.signature = printRow.pq_sig;
+          if (printRow.ed25519_sig) bundle.ed25519Signature = printRow.ed25519_sig;
+          if (printRow.slh_dsa_sig) bundle.slhDsaSignature = printRow.slh_dsa_sig;
+          pqSigValid = vault.verifyPq(signedMessage, bundle, 'softcode-school-print-v1');
+          if (printRow.ed25519_sig) {
+            ed25519SigValid = vault.verifyPq(signedMessage, { ed25519Signature: printRow.ed25519_sig }, 'softcode-school-print-v1');
+          }
+          if (printRow.slh_dsa_sig) {
+            slhDsaSigValid = vault.verifyPq(signedMessage, { slhDsaSignature: printRow.slh_dsa_sig }, 'softcode-school-print-v1');
+          }
+        }
+        sigValid = matchesStoredHmac && matchesScannedSig && (pqSigValid !== false);
 
         if (!sigValid) {
           verdict = 'FAKE';
           isReal = false;
-          reason = 'Cryptographic HMAC-SHA256 signature verification FAILED. This QR token was tampered with or forged externally.';
+          reason = pqSigValid === false
+            ? 'Multi-layer Post-Quantum/Classical signature verification (ML-DSA-87 + SLH-DSA + Ed25519) FAILED. Print ledger entry was tampered with.'
+            : 'Cryptographic HMAC-SHA256 signature verification FAILED. This QR token was tampered with or forged externally.';
         } else if (mappedPrint.status === 'REVOKED') {
           verdict = 'REVOKED';
           isReal = false;
@@ -1113,6 +1169,11 @@ export function registerQrScannerRoutes(router, ctx) {
       verdict,
       isReal,
       sigValid,
+      pqSigValid,
+      ed25519SigValid,
+      slhDsaSigValid,
+      pqAlgorithm,
+      hybridAlgorithms,
       duplicateWarning,
       reason,
       docType,
