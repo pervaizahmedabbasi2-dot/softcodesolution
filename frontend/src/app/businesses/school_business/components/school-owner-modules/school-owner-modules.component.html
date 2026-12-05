@@ -1,4 +1,531 @@
       <!-- ========================================================================= -->
+      <!-- TAB: ALL CERTIFICATES HUB (RESULT CARD, MARKSHEET DMC, SLC, CHARACTER, BONAFIDE) -->
+      <!-- ========================================================================= -->
+      @if (vm.currentTab === 'result_cards') {
+        <div class="space-y-6 min-w-0 w-full max-w-full">
+
+          <!-- Executive Hero Header -->
+          <div class="rounded-[28px] p-5 sm:p-6 scs-surface-3d relative overflow-hidden flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+            <div class="flex items-center gap-4 min-w-0 flex-1">
+              <div class="w-14 h-14 rounded-[20px] bg-gradient-to-br from-[#0f2e63] via-blue-700 to-indigo-700 text-white flex items-center justify-center font-black shadow-lg shadow-blue-900/25 border border-white/25 shrink-0">
+                <mat-icon class="!text-[28px] !w-7 !h-7 text-amber-300">workspace_premium</mat-icon>
+              </div>
+              <div class="min-w-0 space-y-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">All Certificates &amp; Academic Credentials Hub</h2>
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-50 text-[#0f2e63] border border-blue-200">
+                    5 Official Formats
+                  </span>
+                </div>
+                <p class="text-xs text-slate-600 font-medium">
+                  Issue, preview, customize, and print Student Result Cards, Official Marksheets (DMC), Leaving Certificates (SLC), Character Certificates &amp; Bonafide / Transfer Certificates.
+                </p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap shrink-0 w-full lg:w-auto">
+              @if (vm.canDelegateAcademicDocsForCurrentRole || vm.canCustomizeAcademicDocsForCurrentRole) {
+                <button
+                  type="button"
+                  (click)="vm.openAcademicDocPolicyModal(vm.canDelegateAcademicDocsForCurrentRole ? 'access' : vm.getAllCertPolicyModalTabForHub())"
+                  class="px-3.5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs shadow-sm cursor-pointer inline-flex items-center gap-1.5 transition-all active:scale-95">
+                  <mat-icon class="!text-[16px] !w-4 !h-4 text-amber-300">admin_panel_settings</mat-icon>
+                  <span>Layout, Logo &amp; Role Access</span>
+                </button>
+              }
+              @if (vm.canDelegateAcademicDocsForCurrentRole || vm.canCustomizeAcademicDocsForCurrentRole) {
+                <button
+                  type="button"
+                  (click)="vm.openAcademicDocPolicyModal('register')"
+                  class="px-3.5 py-2.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-extrabold text-xs shadow-xs cursor-pointer inline-flex items-center gap-1.5 transition-all">
+                  <mat-icon class="!text-[16px] !w-4 !h-4 text-indigo-600">history_edu</mat-icon>
+                  <span>Issued Register ({{ vm.academicDocIssuances.length }})</span>
+                </button>
+              }
+              <button
+                type="button"
+                (click)="vm.openCreateSLCModal()"
+                class="px-4 py-2.5 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs shadow-md shadow-purple-600/25 cursor-pointer inline-flex items-center gap-1.5 transition-all active:scale-95">
+                <mat-icon class="!text-[16px] !w-4 !h-4">add_circle</mat-icon>
+                <span>Issue New SLC</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 5 Certificate Category Selector Tabs -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <button
+              type="button"
+              (click)="vm.allCertHubTab = 'result_card'"
+              class="rounded-2xl p-3.5 text-left border transition-all cursor-pointer flex items-center justify-between gap-2"
+              [class]="vm.allCertHubTab === 'result_card' ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/25' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" [class]="vm.allCertHubTab === 'result_card' ? 'bg-white/20 text-white' : 'bg-indigo-50 text-indigo-600'">
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">assignment_ind</mat-icon>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-xs font-black truncate">Result Card</p>
+                  <p class="text-[10px] font-semibold truncate" [class]="vm.allCertHubTab === 'result_card' ? 'text-indigo-100' : 'text-slate-500'">Progress Report</p>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0" [class]="vm.allCertHubTab === 'result_card' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'">
+                {{ vm.filteredAllCertStudents.length }}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              (click)="vm.allCertHubTab = 'marksheet'"
+              class="rounded-2xl p-3.5 text-left border transition-all cursor-pointer flex items-center justify-between gap-2"
+              [class]="vm.allCertHubTab === 'marksheet' ? 'bg-[#0f2e63] text-white border-blue-900 shadow-md shadow-blue-900/25' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" [class]="vm.allCertHubTab === 'marksheet' ? 'bg-white/20 text-amber-300' : 'bg-blue-50 text-[#0f2e63]'">
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">verified</mat-icon>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-xs font-black truncate">Marksheet (DMC)</p>
+                  <p class="text-[10px] font-semibold truncate" [class]="vm.allCertHubTab === 'marksheet' ? 'text-blue-100' : 'text-slate-500'">Detail Marks</p>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0" [class]="vm.allCertHubTab === 'marksheet' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'">
+                {{ vm.filteredAllCertStudents.length }}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              (click)="vm.allCertHubTab = 'slc'"
+              class="rounded-2xl p-3.5 text-left border transition-all cursor-pointer flex items-center justify-between gap-2"
+              [class]="vm.allCertHubTab === 'slc' ? 'bg-purple-700 text-white border-purple-600 shadow-md shadow-purple-700/25' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" [class]="vm.allCertHubTab === 'slc' ? 'bg-white/20 text-white' : 'bg-purple-50 text-purple-700'">
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">card_membership</mat-icon>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-xs font-black truncate">Leaving (SLC)</p>
+                  <p class="text-[10px] font-semibold truncate" [class]="vm.allCertHubTab === 'slc' ? 'text-purple-100' : 'text-slate-500'">Transfer Seal</p>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0" [class]="vm.allCertHubTab === 'slc' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'">
+                {{ vm.getSlcCertificatesByKind('slc').length }}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              (click)="vm.allCertHubTab = 'character'"
+              class="rounded-2xl p-3.5 text-left border transition-all cursor-pointer flex items-center justify-between gap-2"
+              [class]="vm.allCertHubTab === 'character' ? 'bg-emerald-700 text-white border-emerald-600 shadow-md shadow-emerald-700/25' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" [class]="vm.allCertHubTab === 'character' ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-700'">
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">workspace_premium</mat-icon>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-xs font-black truncate">Character Cert</p>
+                  <p class="text-[10px] font-semibold truncate" [class]="vm.allCertHubTab === 'character' ? 'text-emerald-100' : 'text-slate-500'">Moral Conduct</p>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0" [class]="vm.allCertHubTab === 'character' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'">
+                {{ vm.getSlcCertificatesByKind('character').length }}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              (click)="vm.allCertHubTab = 'bonafide'"
+              class="rounded-2xl p-3.5 text-left border transition-all cursor-pointer flex items-center justify-between gap-2 col-span-2 sm:col-span-1"
+              [class]="vm.allCertHubTab === 'bonafide' ? 'bg-amber-700 text-white border-amber-600 shadow-md shadow-amber-700/25' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" [class]="vm.allCertHubTab === 'bonafide' ? 'bg-white/20 text-white' : 'bg-amber-50 text-amber-700'">
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">fact_check</mat-icon>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-xs font-black truncate">Bonafide / Transfer</p>
+                  <p class="text-[10px] font-semibold truncate" [class]="vm.allCertHubTab === 'bonafide' ? 'text-amber-100' : 'text-slate-500'">Enrollment Proof</p>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0" [class]="vm.allCertHubTab === 'bonafide' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'">
+                {{ vm.getSlcCertificatesByKind('bonafide').length }}
+              </span>
+            </button>
+          </div>
+
+          <!-- Search, Class Filter & Customize Active Template Toolbar -->
+          <div class="rounded-2xl p-3.5 bg-white border border-slate-200/90 shadow-2xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
+              <div class="relative flex-1 min-w-0">
+                <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></lucide-icon>
+                <input
+                  type="text"
+                  [value]="vm.allCertSearchQuery"
+                  (input)="vm.allCertSearchQuery = $any($event.target).value"
+                  placeholder="Search by student name, roll #, guardian, class or certificate #..."
+                  class="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                @if (vm.allCertSearchQuery) {
+                  <button
+                    type="button"
+                    (click)="vm.allCertSearchQuery = ''"
+                    aria-label="Clear search"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer">
+                    <mat-icon class="!text-[16px] !w-4 !h-4">close</mat-icon>
+                  </button>
+                }
+              </div>
+
+              <select
+                [value]="vm.allCertClassFilter"
+                (change)="vm.allCertClassFilter = $any($event.target).value"
+                class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                @for (cls of vm.gradeOptions; track cls) {
+                  <option [value]="cls">{{ cls === 'All' ? 'All Classes' : cls }}</option>
+                }
+              </select>
+            </div>
+
+            @if (vm.canDelegateAcademicDocsForCurrentRole || vm.canCustomizeAcademicDocsForCurrentRole) {
+              <button
+                type="button"
+                (click)="vm.openAcademicDocPolicyModal(vm.getAllCertPolicyModalTabForHub())"
+                class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-black text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors">
+                <mat-icon class="!text-[16px] !w-4 !h-4">tune</mat-icon>
+                <span>Customize This Template</span>
+              </button>
+            }
+          </div>
+
+          <!-- VIEW A: RESULT CARD & OFFICIAL MARKSHEET (DMC) STUDENT DIRECTORY -->
+          @if (vm.allCertHubTab === 'result_card' || vm.allCertHubTab === 'marksheet') {
+            @let isDmcMode = vm.allCertHubTab === 'marksheet';
+            @let issuedDocRows = vm.getFilteredAcademicDocIssuances(isDmcMode ? 'marksheet' : 'result_card');
+
+            <div class="rounded-2xl scs-surface-3d overflow-hidden">
+              <div class="px-5 py-3.5 border-b border-slate-200/80 bg-white flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h3 class="font-black text-slate-900 text-sm flex items-center gap-2">
+                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px]" [class]="isDmcMode ? 'text-[#0f2e63]' : 'text-indigo-600'">
+                      {{ isDmcMode ? 'verified' : 'assignment_ind' }}
+                    </mat-icon>
+                    <span>{{ isDmcMode ? 'Official Marksheet (DMC) — Student Directory' : 'Student Result Card (Progress Report) — Student Directory' }}</span>
+                  </h3>
+                  <p class="text-[11px] text-slate-500 font-medium mt-0.5">
+                    {{ isDmcMode
+                      ? 'Formal subject-wise Detail Marks Certificate with Theory/Practical split, GPA, QR verification & Controller signature.'
+                      : 'Term Progress Report with Attendance, Class Position, Conduct Grid, Teacher/Principal Remarks & Promotion status.' }}
+                  </p>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold text-[11px]">
+                  {{ vm.filteredAllCertStudents.length }} Students
+                </span>
+              </div>
+
+              <div class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-left border-collapse text-xs tabular-nums">
+                  <thead class="bg-slate-50 text-slate-700 font-black uppercase text-[10px] tracking-wider border-b border-slate-200">
+                    <tr>
+                      <th class="px-4 py-3">Roll #</th>
+                      <th class="px-4 py-3">Student &amp; Guardian</th>
+                      <th class="px-4 py-3">Class / Section</th>
+                      <th class="px-4 py-3 text-center">Attendance</th>
+                      <th class="px-4 py-3 text-center">Overall % / Grade</th>
+                      <th class="px-4 py-3 text-right">Issue / Print Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 bg-white">
+                    @for (stu of vm.filteredAllCertStudents; track stu.id) {
+                      @let stuDmc = vm.buildDmcResultFromStudent(stu);
+                      <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="px-4 py-3 font-mono font-black text-indigo-700 whitespace-nowrap">#{{ stu.rollNo }}</td>
+                        <td class="px-4 py-3 whitespace-nowrap">
+                          <div class="flex items-center gap-2.5">
+                            <img
+                              [src]="vm.safeAvatar(stu.image, stu.name)"
+                              [alt]="stu.name"
+                              referrerpolicy="no-referrer"
+                              class="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0">
+                            <div>
+                              <div class="font-black text-slate-900">{{ stu.name }}</div>
+                              <div class="text-[10px] text-slate-500 font-medium">S/O {{ stu.guardian || 'Guardian' }}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td class="px-4 py-3 font-bold text-slate-700 whitespace-nowrap">
+                          {{ stu.grade }}{{ stu.section ? ' (' + stu.section + ')' : '' }}
+                        </td>
+                        <td class="px-4 py-3 text-center font-mono font-bold text-emerald-700 whitespace-nowrap">{{ stu.attendance || '96%' }}</td>
+                        <td class="px-4 py-3 text-center whitespace-nowrap">
+                          <span class="font-mono font-black text-slate-900">{{ stuDmc.percentage }}%</span>
+                          <span class="ml-1.5 px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 font-mono font-black text-[10px]">{{ stuDmc.grade }}</span>
+                        </td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                          <div class="inline-flex items-center justify-end gap-1.5">
+                            @if (isDmcMode) {
+                              <button
+                                type="button"
+                                (click)="vm.openOfficialMarksheetModal(stu)"
+                                class="px-3 py-1.5 rounded-xl bg-[#0f2e63] hover:bg-[#163f85] text-white font-black text-[11px] cursor-pointer inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all">
+                                <mat-icon class="!text-[14px] !w-3.5 !h-3.5 text-amber-300">verified</mat-icon>
+                                <span>Open Marksheet (DMC)</span>
+                              </button>
+                              <button
+                                type="button"
+                                (click)="vm.openStudentResultCardModal(stu)"
+                                class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] cursor-pointer">
+                                Result Card
+                              </button>
+                            } @else {
+                              <button
+                                type="button"
+                                (click)="vm.openStudentResultCardModal(stu)"
+                                class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-[11px] cursor-pointer inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all">
+                                <mat-icon class="!text-[14px] !w-3.5 !h-3.5 text-amber-200">assignment_ind</mat-icon>
+                                <span>Open Result Card</span>
+                              </button>
+                              <button
+                                type="button"
+                                (click)="vm.openOfficialMarksheetModal(stu)"
+                                class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] cursor-pointer">
+                                DMC
+                              </button>
+                            }
+                            <button
+                              type="button"
+                              (click)="vm.shareDMCWhatsApp(stuDmc, isDmcMode ? 'marksheet' : 'result_card')"
+                              title="Share summary via WhatsApp"
+                              class="p-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer transition-colors">
+                              <lucide-icon [name]="'send'" class="w-3.5 h-3.5"></lucide-icon>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="6" class="px-4 py-10 text-center text-slate-400 font-bold">
+                          No students match your current search or class filter.
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Issued Register for Active Document Type -->
+            <div class="rounded-2xl scs-surface-3d overflow-hidden">
+              <div class="px-5 py-3 border-b border-slate-200/80 bg-white flex items-center justify-between gap-2 flex-wrap">
+                <h4 class="font-black text-slate-900 text-xs flex items-center gap-2">
+                  <mat-icon class="!text-[17px] !w-[17px] !h-[17px] text-slate-700">history_edu</mat-icon>
+                  <span>Issued {{ isDmcMode ? 'Official Marksheets (DMC)' : 'Result Cards' }} Register ({{ issuedDocRows.length }})</span>
+                </h4>
+                <span class="text-[11px] text-slate-500 font-medium">Toggle family visibility for Student/Parent portals</span>
+              </div>
+
+              <div class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-left border-collapse text-xs tabular-nums">
+                  <thead class="bg-slate-50 text-slate-600 font-black uppercase text-[10px] tracking-wider border-b border-slate-200">
+                    <tr>
+                      <th class="px-4 py-2.5">Serial #</th>
+                      <th class="px-4 py-2.5">Student</th>
+                      <th class="px-4 py-2.5">Class</th>
+                      <th class="px-4 py-2.5 text-center">Score / Grade</th>
+                      <th class="px-4 py-2.5">Issued By</th>
+                      <th class="px-4 py-2.5 text-center">Student / Parent Portal</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 bg-white">
+                    @for (item of issuedDocRows; track item.id) {
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="px-4 py-2.5 font-mono font-bold text-slate-800">{{ item.serialNo }}</td>
+                        <td class="px-4 py-2.5 font-black text-slate-900">{{ item.studentName }} <span class="text-[10px] font-mono text-slate-400">#{{ item.rollNo }}</span></td>
+                        <td class="px-4 py-2.5 font-semibold text-slate-600">{{ item.grade }}</td>
+                        <td class="px-4 py-2.5 text-center font-mono font-bold">{{ item.percentage }}% ({{ item.overallGrade }})</td>
+                        <td class="px-4 py-2.5 text-slate-600 capitalize">{{ item.issuedByRole }}</td>
+                        <td class="px-4 py-2.5 text-center">
+                          @if (vm.canDelegateAcademicDocsForCurrentRole) {
+                            <button
+                              type="button"
+                              (click)="vm.toggleIssuanceFamilyRelease(item)"
+                              class="px-2.5 py-1 rounded-lg text-[10px] font-black cursor-pointer transition-all"
+                              [class]="item.releasedToFamily ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'">
+                              {{ item.releasedToFamily ? 'Released to Family' : 'Hidden (Owner Hold)' }}
+                            </button>
+                          } @else {
+                            <span class="text-[10px] font-bold text-slate-500">{{ item.releasedToFamily ? 'Released' : 'Owner Hold' }}</span>
+                          }
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="6" class="px-4 py-7 text-center text-slate-400 font-bold">
+                          No {{ isDmcMode ? 'Official Marksheets (DMC)' : 'Result Cards' }} issued yet. Click Open above and print or click "Issue &amp; Save" to record one.
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          }
+
+          <!-- VIEW B: SLC / CHARACTER / BONAFIDE & TRANSFER CERTIFICATES -->
+          @if (vm.allCertHubTab === 'slc' || vm.allCertHubTab === 'character' || vm.allCertHubTab === 'bonafide') {
+            @let certKind = vm.allCertHubTab === 'character' ? 'character' : (vm.allCertHubTab === 'bonafide' ? 'bonafide' : 'slc');
+            @let issuedCerts = vm.getSlcCertificatesByKind(certKind);
+            @let certTitle = certKind === 'character' ? 'Character & Conduct Certificates' : (certKind === 'bonafide' ? 'Bonafide & Transfer Certificates' : 'School Leaving Certificates (SLC)');
+
+            <!-- Issued Certificates Register -->
+            <div class="rounded-2xl scs-surface-3d overflow-hidden">
+              <div class="px-5 py-3.5 border-b border-slate-200/80 bg-white flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h3 class="font-black text-slate-900 text-sm flex items-center gap-2">
+                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px]" [class]="certKind === 'character' ? 'text-emerald-700' : (certKind === 'bonafide' ? 'text-amber-700' : 'text-purple-700')">
+                      {{ certKind === 'character' ? 'workspace_premium' : (certKind === 'bonafide' ? 'fact_check' : 'card_membership') }}
+                    </mat-icon>
+                    <span>Issued {{ certTitle }} ({{ issuedCerts.length }})</span>
+                  </h3>
+                  <p class="text-[11px] text-slate-500 font-medium mt-0.5">
+                    Tamper-proof sealed certificates with 4-way clearance status, QR print verification &amp; custom crest/layout support.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  (click)="vm.openCreateSLCModal()"
+                  class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs cursor-pointer inline-flex items-center gap-1.5 shadow-xs">
+                  <mat-icon class="!text-[15px] !w-4 !h-4">add_circle</mat-icon>
+                  <span>New SLC Form</span>
+                </button>
+              </div>
+
+              <div class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-left border-collapse text-xs tabular-nums">
+                  <thead class="bg-slate-50 text-slate-700 font-black uppercase text-[10px] tracking-wider border-b border-slate-200">
+                    <tr>
+                      <th class="px-4 py-3">Certificate No.</th>
+                      <th class="px-4 py-3">Student &amp; Guardian</th>
+                      <th class="px-4 py-3">Class</th>
+                      <th class="px-4 py-3">Issue / Leaving Date</th>
+                      <th class="px-4 py-3">Conduct</th>
+                      <th class="px-4 py-3">Status</th>
+                      <th class="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 bg-white">
+                    @for (slc of issuedCerts; track slc.id) {
+                      <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="px-4 py-3 whitespace-nowrap">
+                          <div class="font-mono font-black text-slate-900">{{ slc.certificateNo }}</div>
+                          <div class="text-[9px] font-mono text-purple-600">{{ slc.securityHash }}</div>
+                        </td>
+                        <td class="px-4 py-3 whitespace-nowrap">
+                          <div class="font-black text-slate-900">{{ slc.studentName }}</div>
+                          <div class="text-[10px] text-slate-500">S/O {{ slc.fatherName }}</div>
+                        </td>
+                        <td class="px-4 py-3 font-mono font-bold text-slate-700 whitespace-nowrap">{{ slc.grade }}</td>
+                        <td class="px-4 py-3 font-mono text-slate-600 whitespace-nowrap">{{ slc.leavingDate }}</td>
+                        <td class="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">{{ slc.conductRating }}</td>
+                        <td class="px-4 py-3 whitespace-nowrap">
+                          <span class="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800">{{ slc.status }}</span>
+                        </td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                          <div class="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              (click)="vm.openSLCViewModal(slc, certKind)"
+                              class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-[11px] cursor-pointer inline-flex items-center gap-1 shadow-2xs">
+                              <mat-icon class="!text-[14px] !w-3.5 !h-3.5">visibility</mat-icon>
+                              <span>Preview &amp; Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              (click)="vm.printSLCCertificate(slc)"
+                              title="Print Certificate"
+                              class="p-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer">
+                              <mat-icon class="!text-[15px] !w-4 !h-4">print</mat-icon>
+                            </button>
+                            <button
+                              type="button"
+                              (click)="vm.downloadSLCPDF(slc)"
+                              title="Download Certificate"
+                              class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+                              <mat-icon class="!text-[15px] !w-4 !h-4">download</mat-icon>
+                            </button>
+                            <button
+                              type="button"
+                              (click)="vm.deleteOwnerRecord('slc', slc)"
+                              title="Delete Certificate"
+                              class="p-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer">
+                              <lucide-icon [name]="'trash-2'" class="w-3.5 h-3.5"></lucide-icon>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="7" class="px-4 py-8 text-center text-slate-400 font-bold">
+                          No {{ certTitle }} issued yet. Select any student below to generate one in 1 click.
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- 1-Click Issue From Student Directory -->
+            <div class="rounded-2xl scs-surface-3d overflow-hidden">
+              <div class="px-5 py-3 border-b border-slate-200/80 bg-white flex items-center justify-between gap-2 flex-wrap">
+                <h4 class="font-black text-slate-900 text-xs flex items-center gap-2">
+                  <mat-icon class="!text-[17px] !w-[17px] !h-[17px] text-indigo-600">bolt</mat-icon>
+                  <span>1-Click Generate {{ certTitle }} for Any Enrolled Student</span>
+                </h4>
+                <span class="text-[11px] text-slate-500 font-medium">{{ vm.filteredAllCertStudents.length }} matching students</span>
+              </div>
+
+              <div class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-left border-collapse text-xs tabular-nums">
+                  <thead class="bg-slate-50 text-slate-600 font-black uppercase text-[10px] tracking-wider border-b border-slate-200">
+                    <tr>
+                      <th class="px-4 py-2.5">Roll #</th>
+                      <th class="px-4 py-2.5">Student Name</th>
+                      <th class="px-4 py-2.5">Father / Guardian</th>
+                      <th class="px-4 py-2.5">Class</th>
+                      <th class="px-4 py-2.5 text-right">Generate / View</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 bg-white">
+                    @for (stu of vm.filteredAllCertStudents; track stu.id) {
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="px-4 py-2.5 font-mono font-bold text-indigo-700">#{{ stu.rollNo }}</td>
+                        <td class="px-4 py-2.5 font-black text-slate-900">{{ stu.name }}</td>
+                        <td class="px-4 py-2.5 text-slate-600 font-medium">{{ stu.guardian || 'Guardian' }}</td>
+                        <td class="px-4 py-2.5 font-bold text-slate-700">{{ stu.grade }}</td>
+                        <td class="px-4 py-2.5 text-right">
+                          <button
+                            type="button"
+                            (click)="vm.issueQuickCertPreview(stu, certKind)"
+                            class="px-3 py-1.5 rounded-xl text-white font-black text-[11px] cursor-pointer inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all"
+                            [class]="certKind === 'character' ? 'bg-emerald-700 hover:bg-emerald-600' : (certKind === 'bonafide' ? 'bg-amber-700 hover:bg-amber-600' : 'bg-purple-700 hover:bg-purple-600')">
+                            <mat-icon class="!text-[14px] !w-3.5 !h-3.5">workspace_premium</mat-icon>
+                            <span>Issue &amp; Preview</span>
+                          </button>
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="5" class="px-4 py-8 text-center text-slate-400 font-bold">
+                          No students match your current search or class filter.
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          }
+
+        </div>
+      }
+
+      <!-- ========================================================================= -->
       <!-- TAB: INVOICES & BILLING HUB (ENTERPRISE FINANCIAL OPERATIONS CENTER)       -->
       <!-- ========================================================================= -->
       @if (vm.currentTab === 'invoices') {

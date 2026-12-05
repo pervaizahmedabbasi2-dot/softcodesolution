@@ -16613,6 +16613,10 @@ INSTRUCTIONS:
     if (nextTab === 'live_classes') {
       void this.refreshLiveWorkspace();
     }
+    if (nextTab === 'result_cards') {
+      void this.loadAcademicDocPolicy();
+      void this.loadAcademicDocIssuances();
+    }
     this._lastEmittedTab = String(tab);
     this.tabChanged.emit(tab);
     this.cdr.detectChanges();
@@ -27458,16 +27462,36 @@ INSTRUCTIONS:
 
   get filteredAllCertStudents(): StudentRecord[] {
     const q = String(this.allCertSearchQuery || '').trim().toLowerCase();
-    const cls = this.allCertClassFilter || 'All';
+    const cls = String(this.allCertClassFilter || 'All').trim();
     return (this.scopedActiveStudents || []).filter((st) => {
-      const clsMatch = cls === 'All' || st.grade === cls || String(st.grade || '').startsWith(cls);
+      const g = String(st.grade || '').trim();
+      const clsMatch = cls === 'All' || g === cls || g.startsWith(cls + '-') || g.startsWith(cls + ' ');
       if (!clsMatch) return false;
       if (!q) return true;
       return (
         String(st.name || '').toLowerCase().includes(q) ||
         String(st.rollNo || '').toLowerCase().includes(q) ||
         String(st.guardian || '').toLowerCase().includes(q) ||
-        String(st.grade || '').toLowerCase().includes(q)
+        g.toLowerCase().includes(q)
+      );
+    });
+  }
+
+  getAllCertPolicyModalTabForHub(): 'result_card' | 'marksheet' | 'certificate' | 'character' | 'bonafide' {
+    if (this.allCertHubTab === 'slc') return 'certificate';
+    return this.allCertHubTab;
+  }
+
+  getFilteredAcademicDocIssuances(docType: AcademicDocType): AcademicDocIssuanceRecord[] {
+    const q = String(this.allCertSearchQuery || '').trim().toLowerCase();
+    return (this.academicDocIssuances || []).filter((item) => {
+      if (item.docType !== docType) return false;
+      if (!q) return true;
+      return (
+        String(item.studentName || '').toLowerCase().includes(q) ||
+        String(item.rollNo || '').toLowerCase().includes(q) ||
+        String(item.serialNo || '').toLowerCase().includes(q) ||
+        String(item.grade || '').toLowerCase().includes(q)
       );
     });
   }
