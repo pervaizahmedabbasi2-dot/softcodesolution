@@ -1881,6 +1881,9 @@ export class DomTranslatorService {
 
     this.observer = new MutationObserver((mutations) => {
       const currentLang = this.loc.currentLangCode();
+      if (currentLang === 'en' && this.trackedTextNodes.size === 0 && this.trackedElements.size === 0) {
+        return;
+      }
       let needsScan = false;
 
       for (const m of mutations) {

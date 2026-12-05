@@ -1,0 +1,2182 @@
+@let m = executiveMetrics;
+@let v = vm();
+
+<div class="space-y-5">
+  <!-- EXECUTIVE HEADER & SCOPE CONTROL BAR -->
+  <div class="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 space-y-4">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="space-y-1 min-w-0">
+        <div class="flex items-center gap-2 text-xs text-slate-500 font-medium flex-wrap">
+          <span>School Owner Analytics</span>
+          <span aria-hidden="true">·</span>
+          <span class="text-slate-700 font-semibold">{{ v.activeScopeSummaryLabel }}</span>
+          <span aria-hidden="true">·</span>
+          <span class="tabular-nums">{{ m.totalStudents }} Students · {{ m.totalStaff }} Staff</span>
+        </div>
+        <h2 class="text-xl sm:text-2xl font-bold text-slate-950 tracking-tight" style="text-wrap: balance;">
+          Campus Reports &amp; Visual Intelligence
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-500 max-w-2xl">
+          Unified executive analytics covering finance, daily cash closings, gateways, invoicing, admissions, faculty quality, academics, assets, and governance compliance.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2.5 flex-wrap shrink-0">
+        <select
+          aria-label="Filter reports by campus branch"
+          [value]="v.effectiveBranchScope"
+          (change)="onBranchChange($event)"
+          class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+          <option value="ALL">All Branches ({{ v.schoolBranchRecords.length }})</option>
+          @for (br of v.schoolBranchRecords; track br.id) {
+            <option [value]="br.id">{{ br.name }}</option>
+          }
+        </select>
+
+        @if (v.availableWingsForSelectedBranch.length > 0) {
+          <select
+            aria-label="Filter reports by academic wing"
+            [value]="v.effectiveWingScope"
+            (change)="onWingChange($event)"
+            class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+            <option value="ALL">All Wings ({{ v.availableWingsForSelectedBranch.length }})</option>
+            @for (wg of v.availableWingsForSelectedBranch; track wg.id) {
+              <option [value]="wg.id">{{ wg.name }}</option>
+            }
+          </select>
+        }
+
+        <button
+          type="button"
+          (click)="v.exportAllSchoolData()"
+          class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-semibold text-xs cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors">
+          <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-slate-600">download</mat-icon>
+          <span>Export CSV</span>
+        </button>
+
+        <button
+          type="button"
+          [disabled]="isPrintingReport()"
+          (click)="printExecutiveSummaryPdf()"
+          class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-semibold text-xs cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors">
+          <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">print</mat-icon>
+          <span>{{ isPrintingReport() ? 'Preparing PDF...' : 'Print Executive Summary' }}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- CLEAN SEGMENTED REPORT CATEGORY NAVIGATION (7 COMPLETE DOMAINS) -->
+    <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+      <div class="flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl overflow-x-auto max-w-full">
+        <button
+          type="button"
+          (click)="setReportTab('overview')"
+          class="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+          [class]="activeReportTab() === 'overview' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+          <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">insights</mat-icon>
+          <span>Overview</span>
+        </button>
+        <button
+          type="button"
+          (click)="setReportTab('finance')"
+          class="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+          [class]="activeReportTab() === 'finance' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+          <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">account_balance_wallet</mat-icon>
+          <span>Finance &amp; Closings</span>
+        </button>
+        <button
+          type="button"
+          (click)="setReportTab('students')"
+          class="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+          [class]="activeReportTab() === 'students' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+          <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">school</mat-icon>
+          <span>Students &amp; Waivers</span>
+        </button>
+        <button
+          type="button"
+          (click)="setReportTab('staff')"
+          class="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+          [class]="activeReportTab() === 'staff' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+          <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">groups</mat-icon>
+          <span>Staff &amp; Quality</span>
+        </button>
+        <button
+          type="button"
+          (click)="setReportTab('academics')"
+          class="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+          [class]="activeReportTab() === 'academics' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+          <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">analytics</mat-icon>
+          <span>Academics &amp; Assets</span>
+        </button>
+        <button
+          type="button"
+          (click)="setReportTab('governance')"
+          class="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+          [class]="activeReportTab() === 'governance' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+          <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">verified_user</mat-icon>
+          <span>Governance &amp; Safety</span>
+        </button>
+        <button
+          type="button"
+          (click)="setReportTab('exports')"
+          class="px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+          [class]="activeReportTab() === 'exports' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+          <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">folder_zip</mat-icon>
+          <span>Exports &amp; Certificates</span>
+        </button>
+      </div>
+
+      <div class="inline-flex items-center p-1 bg-slate-100/90 rounded-xl text-[11px] font-semibold shrink-0">
+        <button
+          type="button"
+          (click)="setFinanceRange('3M')"
+          class="px-2.5 py-1 rounded-lg cursor-pointer transition-colors whitespace-nowrap"
+          [class]="v.feeChartRange === '3M' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+          3 Months
+        </button>
+        <button
+          type="button"
+          (click)="setFinanceRange('6M')"
+          class="px-2.5 py-1 rounded-lg cursor-pointer transition-colors whitespace-nowrap"
+          [class]="v.feeChartRange === '6M' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+          6 Months
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- TAB 1: EXECUTIVE OVERVIEW (PRIORITY ALERTS + CHARTS ACROSS ALL MODULES)   -->
+  <!-- ========================================================================= -->
+  @if (activeReportTab() === 'overview') {
+    <!-- OWNER PRIORITY ACTION QUEUE -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 tabular-nums">
+      @for (al of actionAlerts; track al.key) {
+        <button
+          type="button"
+          (click)="setReportTab(al.targetTab)"
+          class="text-left border rounded-2xl p-4 transition-colors cursor-pointer flex items-start justify-between gap-3"
+          [class]="al.toneCls">
+          <div class="min-w-0 space-y-0.5">
+            <span class="text-xs font-semibold text-slate-700 block truncate">{{ al.label }}</span>
+            <span class="text-[11px] text-slate-500 block truncate">{{ al.detail }}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="text-lg font-extrabold" [class]="al.countCls">{{ al.count }}</span>
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-slate-400">{{ al.icon }}</mat-icon>
+          </div>
+        </button>
+      }
+    </div>
+
+    <!-- 4-COLUMN KPI SUMMARY STRIP -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 tabular-nums">
+      <button
+        type="button"
+        (click)="setReportTab('students')"
+        class="text-left bg-white border border-slate-200/80 hover:border-slate-300 rounded-2xl p-4 sm:p-5 transition-colors cursor-pointer">
+        <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+          <span>Enrolled Students</span>
+          <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-indigo-600">school</mat-icon>
+        </div>
+        <div class="text-2xl font-extrabold text-slate-950 mt-1.5">{{ m.totalStudents }}</div>
+        <div class="text-xs text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap">
+          <span class="text-emerald-700 font-semibold">{{ m.presentStudents }} Present</span>
+          <span aria-hidden="true">·</span>
+          <span>{{ m.feeClearancePct }}% Fee Clear</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        (click)="setReportTab('finance')"
+        class="text-left bg-white border border-slate-200/80 hover:border-slate-300 rounded-2xl p-4 sm:p-5 transition-colors cursor-pointer">
+        <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+          <span>Gross Fee &amp; Revenue</span>
+          <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-emerald-600">trending_up</mat-icon>
+        </div>
+        <div class="text-2xl font-extrabold text-emerald-700 mt-1.5">{{ v.activeCurrencyCode }} {{ v.formatCurrency(m.grossCollected) }}</div>
+        <div class="text-xs text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap">
+          <span class="font-semibold text-slate-700">{{ m.collectionRatePct }}% Recovery</span>
+          <span aria-hidden="true">·</span>
+          <span class="text-rose-700">{{ formatCompact(m.pendingArrears) }} Dues</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        (click)="setReportTab('finance')"
+        class="text-left bg-white border border-slate-200/80 hover:border-slate-300 rounded-2xl p-4 sm:p-5 transition-colors cursor-pointer">
+        <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+          <span>Total Outflow (Ops + Payroll)</span>
+          <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-rose-600">payments</mat-icon>
+        </div>
+        <div class="text-2xl font-extrabold text-slate-950 mt-1.5">{{ v.activeCurrencyCode }} {{ v.formatCurrency(m.totalOutflow) }}</div>
+        <div class="text-xs mt-1 flex items-center gap-1.5 flex-wrap">
+          <span [class]="m.netSurplus >= 0 ? 'text-emerald-700 font-semibold' : 'text-rose-700 font-semibold'">
+            Net: {{ m.netSurplus >= 0 ? '+' : '' }}{{ formatCompact(m.netSurplus) }}
+          </span>
+          <span class="text-slate-400" aria-hidden="true">·</span>
+          <span class="text-slate-500">{{ m.defaultersCount }} Defaulters</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        (click)="setReportTab('staff')"
+        class="text-left bg-white border border-slate-200/80 hover:border-slate-300 rounded-2xl p-4 sm:p-5 transition-colors cursor-pointer">
+        <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
+          <span>Campus Workforce &amp; Presence</span>
+          <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-sky-600">badge</mat-icon>
+        </div>
+        <div class="text-2xl font-extrabold text-slate-950 mt-1.5">{{ m.presentStaff }} / {{ m.totalStaff }}</div>
+        <div class="text-xs text-slate-500 mt-1 flex items-center gap-1.5 flex-wrap">
+          <span class="text-emerald-700 font-semibold">{{ m.overallPresencePct }}% Campus Active</span>
+          <span aria-hidden="true">·</span>
+          <span>{{ formatCompact(m.monthlyPayroll) }}/mo</span>
+        </div>
+      </button>
+    </div>
+
+    <!-- PRIMARY VISUAL SPLIT: MONTHLY FEE & EXPENSE TREND + CAMPUS POPULATION DONUT -->
+    @let feeExec = v.monthlyFeeExecutiveChart;
+    @let feeBars = feeExec.bars || [];
+    @let activeBarIdx = hoveredFeeBarIdx() !== null ? hoveredFeeBarIdx()! : (feeBars.length > 0 ? feeBars.length - 1 : 0);
+    @let spotlightBar = feeBars[activeBarIdx];
+    @let groupDonut = campusGroupDonut;
+
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+      <div class="xl:col-span-7 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4 min-w-0">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-950 tracking-tight">Monthly Fee Recovery &amp; Cash Flow</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Hover any month column to inspect collection, billed target, pending dues &amp; outflow</p>
+          </div>
+          <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 text-[11px] font-semibold shrink-0">
+            <button
+              type="button"
+              (click)="setFinanceMode('collection')"
+              class="px-2.5 py-1 rounded-md cursor-pointer whitespace-nowrap transition-colors"
+              [class]="financeChartMode() === 'collection' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+              Fee vs Target
+            </button>
+            <button
+              type="button"
+              (click)="setFinanceMode('cashflow')"
+              class="px-2.5 py-1 rounded-md cursor-pointer whitespace-nowrap transition-colors"
+              [class]="financeChartMode() === 'cashflow' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+              Income vs Expense
+            </button>
+          </div>
+        </div>
+
+        @if (spotlightBar) {
+          <div class="grid grid-cols-3 gap-3 py-3 border-y border-slate-100 tabular-nums">
+            <div class="min-w-0">
+              <span class="text-[11px] font-medium text-slate-500 block truncate">{{ spotlightBar.fullLabel }} Collected</span>
+              <span class="text-base sm:text-lg font-extrabold text-emerald-700 block mt-0.5">
+                {{ v.activeCurrencyCode }} {{ v.formatCurrency(spotlightBar.collected) }}
+              </span>
+            </div>
+            <div class="min-w-0">
+              <span class="text-[11px] font-medium text-slate-500 block truncate">
+                {{ financeChartMode() === 'collection' ? 'Billed Target' : 'Operating Expense' }}
+              </span>
+              <span class="text-base sm:text-lg font-extrabold block mt-0.5"
+                [class]="financeChartMode() === 'collection' ? 'text-slate-900' : 'text-rose-700'">
+                {{ v.activeCurrencyCode }} {{ v.formatCurrency(financeChartMode() === 'collection' ? spotlightBar.target : spotlightBar.expense) }}
+              </span>
+            </div>
+            <div class="min-w-0">
+              <span class="text-[11px] font-medium text-slate-500 block truncate">
+                {{ financeChartMode() === 'collection' ? 'Recovery Rate' : 'Net Monthly Flow' }}
+              </span>
+              <span class="text-base sm:text-lg font-extrabold block mt-0.5"
+                [class]="financeChartMode() === 'collection' ? 'text-indigo-700' : (spotlightBar.netFlow >= 0 ? 'text-emerald-700' : 'text-rose-700')">
+                @if (financeChartMode() === 'collection') {
+                  {{ spotlightBar.collectionRatePct }}%
+                } @else {
+                  {{ v.activeCurrencyCode }} {{ v.formatCurrency(spotlightBar.netFlow) }}
+                }
+              </span>
+            </div>
+          </div>
+        }
+
+        <div class="w-full overflow-x-auto custom-scrollbar">
+          <svg [attr.viewBox]="feeExec.viewBox" class="w-full h-56 min-w-[440px] select-none" role="img" aria-label="Monthly fee recovery and cash flow chart">
+            <defs>
+              <linearGradient id="repFeePaidGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#10b981"></stop>
+                <stop offset="100%" stop-color="#047857"></stop>
+              </linearGradient>
+              <linearGradient id="repFeeExpGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fb7185"></stop>
+                <stop offset="100%" stop-color="#e11d48"></stop>
+              </linearGradient>
+            </defs>
+
+            @for (tk of feeExec.yTicks; track tk.y) {
+              <line [attr.x1]="feeExec.padL" [attr.x2]="604" [attr.y1]="tk.y" [attr.y2]="tk.y" stroke="#e2e8f0" stroke-dasharray="3 3" stroke-width="1"></line>
+              <text [attr.x]="feeExec.padL - 8" [attr.y]="tk.y + 3.5" text-anchor="end" fill="#64748b" font-size="10" font-weight="600" style="font-variant-numeric: tabular-nums">{{ tk.label }}</text>
+            }
+
+            @for (b of feeBars; track b.key) {
+              @let isFocused = spotlightBar && spotlightBar.key === b.key;
+              @if (isFocused) {
+                <rect [attr.x]="b.slotX" [attr.y]="feeExec.padT" [attr.width]="b.slotW" [attr.height]="feeExec.plotH" rx="8" fill="#f8fafc"></rect>
+              }
+
+              @if (financeChartMode() === 'collection') {
+                @if (b.secH > 0) {
+                  <rect [attr.x]="b.secBarX" [attr.y]="b.secY" [attr.width]="b.secBarW" [attr.height]="b.secH" rx="4" [attr.fill]="isFocused ? '#f59e0b' : '#fde68a'"></rect>
+                }
+                @if (b.primaryH > 0) {
+                  <rect [attr.x]="b.barX" [attr.y]="b.primaryY" [attr.width]="b.barW" [attr.height]="b.primaryH" rx="5" fill="url(#repFeePaidGrad)" [attr.opacity]="isFocused ? 1 : 0.82"></rect>
+                }
+              } @else {
+                @if (b.primaryH > 0) {
+                  <rect [attr.x]="b.barX" [attr.y]="b.primaryY" [attr.width]="b.barW" [attr.height]="b.primaryH" rx="4" fill="url(#repFeePaidGrad)" [attr.opacity]="isFocused ? 1 : 0.85"></rect>
+                }
+                @if (b.secH > 0) {
+                  <rect [attr.x]="b.secBarX" [attr.y]="b.secY" [attr.width]="b.secBarW" [attr.height]="b.secH" rx="4" fill="url(#repFeeExpGrad)" [attr.opacity]="isFocused ? 1 : 0.82"></rect>
+                }
+              }
+
+              <text [attr.x]="b.cx" [attr.y]="b.valueLabelY" text-anchor="middle" [attr.fill]="isFocused ? '#0f172a' : '#475569'" font-size="10.5" [attr.font-weight]="isFocused ? '800' : '600'" style="font-variant-numeric: tabular-nums">{{ b.collectedCompact }}</text>
+              <text [attr.x]="b.cx" [attr.y]="feeExec.baselineY + 18" text-anchor="middle" [attr.fill]="isFocused ? '#0f172a' : '#64748b'" font-size="10.5" [attr.font-weight]="isFocused ? '800' : '600'" style="font-variant-numeric: tabular-nums">{{ b.label }}</text>
+            }
+
+            @if (feeExec.targetLinePath && financeChartMode() === 'collection') {
+              <path [attr.d]="feeExec.targetLinePath" fill="none" stroke="#4f46e5" stroke-width="2" stroke-dasharray="5 3" stroke-linecap="round"></path>
+              @for (b of feeBars; track b.key) {
+                <circle [attr.cx]="b.cx" [attr.cy]="b.targetY" [attr.r]="spotlightBar && spotlightBar.key === b.key ? 4.5 : 3" fill="#ffffff" stroke="#4f46e5" stroke-width="2"></circle>
+              }
+            } @else if (feeExec.collectedLinePath && financeChartMode() === 'cashflow') {
+              <path [attr.d]="feeExec.collectedLinePath" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round"></path>
+            }
+
+            @for (b of feeBars; track b.key) {
+              <rect [attr.x]="b.slotX" [attr.y]="feeExec.padT" [attr.width]="b.slotW" [attr.height]="feeExec.plotH + 24"
+                fill="transparent" class="cursor-pointer"
+                (mouseenter)="hoveredFeeBarIdx.set(b.idx)"
+                (click)="hoveredFeeBarIdx.set(b.idx)"></rect>
+            }
+          </svg>
+        </div>
+
+        <div class="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap text-xs text-slate-600">
+          <div class="flex items-center gap-4 flex-wrap">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block"></span>Collected</span>
+            @if (financeChartMode() === 'collection') {
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block"></span>Uncollected Gap</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-indigo-600 inline-block"></span>Target Curve</span>
+            } @else {
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block"></span>Operating Expense</span>
+            }
+          </div>
+          <button type="button" (click)="setReportTab('finance')" class="text-indigo-700 hover:text-indigo-800 font-semibold cursor-pointer whitespace-nowrap">
+            Detailed Finance &amp; Closings →
+          </button>
+        </div>
+      </div>
+
+      <div class="xl:col-span-5 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4 min-w-0">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-950 tracking-tight">Campus Population &amp; Attendance</h3>
+            <p class="text-xs text-slate-500 mt-0.5 tabular-nums">
+              {{ groupDonut.totalPresent }} of {{ groupDonut.grandTotal }} active today ({{ groupDonut.presencePct }}%)
+            </p>
+          </div>
+          <button type="button" (click)="setReportTab('staff')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer whitespace-nowrap">
+            Staff Audit →
+          </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center gap-5 py-3 border-y border-slate-100">
+          <div class="relative w-36 h-36 shrink-0">
+            <svg viewBox="0 0 144 144" class="w-full h-full -rotate-90" role="img" aria-label="Campus population and presence donut chart">
+              <circle cx="72" cy="72" r="52" fill="none" stroke="#f1f5f9" stroke-width="14"></circle>
+              @for (seg of groupDonut.segments; track seg.key) {
+                <circle cx="72" cy="72" r="52" fill="none"
+                  [attr.stroke]="seg.color"
+                  [attr.stroke-width]="hoveredCampusGroupIdx() === seg.idx ? 17 : 14"
+                  [attr.stroke-dasharray]="seg.strokeDasharray"
+                  [attr.stroke-dashoffset]="seg.strokeDashoffset"
+                  [attr.opacity]="hoveredCampusGroupIdx() === null || hoveredCampusGroupIdx() === seg.idx ? 1 : 0.45"
+                  class="transition-all duration-150 cursor-pointer"
+                  (mouseenter)="hoveredCampusGroupIdx.set(seg.idx)"
+                  (mouseleave)="hoveredCampusGroupIdx.set(null)"></circle>
+              }
+              <circle cx="72" cy="72" r="36" fill="none" stroke="#f1f5f9" stroke-width="6"></circle>
+              <circle cx="72" cy="72" r="36" fill="none" stroke="#059669" stroke-width="6" stroke-linecap="round"
+                [attr.stroke-dasharray]="groupDonut.innerDash"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-3 tabular-nums">
+              @if (hoveredCampusGroupIdx() !== null && groupDonut.segments[hoveredCampusGroupIdx()!]; as hSeg) {
+                <span class="text-lg font-extrabold text-slate-950 leading-none">{{ hSeg.total }}</span>
+                <span class="text-[10px] font-semibold text-slate-600 mt-1 truncate max-w-[74px]">{{ hSeg.label }}</span>
+                <span class="text-[10px] font-bold text-emerald-700">{{ hSeg.attPct }}% Active</span>
+              } @else {
+                <span class="text-xl font-extrabold text-slate-950 leading-none">{{ groupDonut.grandTotal }}</span>
+                <span class="text-[10px] font-semibold text-slate-500 mt-1">Total People</span>
+              }
+            </div>
+          </div>
+
+          <div class="flex-1 w-full space-y-2 text-xs tabular-nums">
+            @for (seg of groupDonut.segments; track seg.key) {
+              <div
+                class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg transition-colors cursor-pointer"
+                [class.bg-slate-50]="hoveredCampusGroupIdx() === seg.idx"
+                (mouseenter)="hoveredCampusGroupIdx.set(seg.idx)"
+                (mouseleave)="hoveredCampusGroupIdx.set(null)"
+                (click)="v.openRegistryDirectory($any(seg.key))">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-xs shrink-0" [class]="seg.dot"></span>
+                  <span class="font-semibold text-slate-800 truncate">{{ seg.label }}</span>
+                </div>
+                <div class="shrink-0 text-right">
+                  <span class="font-bold text-slate-950">{{ seg.total }}</span>
+                  <span class="text-emerald-700 font-medium ml-1.5">{{ seg.present }} on-duty</span>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="mt-auto flex items-center justify-between text-xs text-slate-500 tabular-nums">
+          <span>Click any group row above to open its complete registry table</span>
+          <span class="font-semibold text-emerald-700">{{ groupDonut.presencePct }}% Present</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECOND VISUAL ROW: 3 EQUAL CHART CARDS -->
+    @let clsAnalytics = v.studentsByClassAnalytics;
+    @let payMix = paymentMixDonut;
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 tabular-nums">
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-5 flex flex-col gap-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-slate-950">Enrollment by Class &amp; Dues</h4>
+            <p class="text-[11px] text-slate-500">{{ clsAnalytics.gradeCount }} active grades · {{ clsAnalytics.feeClearancePct }}% paid</p>
+          </div>
+          <button type="button" (click)="setReportTab('students')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer whitespace-nowrap">
+            All Classes →
+          </button>
+        </div>
+
+        <div class="space-y-2.5">
+          @for (c of clsAnalytics.classes.slice(0, 6); track c.grade) {
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold text-slate-800 truncate">{{ c.grade }}</span>
+                <span class="text-slate-600 shrink-0">
+                  <strong class="text-slate-950">{{ c.count }}</strong>
+                  <span class="text-slate-400 mx-1">·</span>
+                  <span class="text-emerald-700">{{ c.paidCount }} paid</span>
+                </span>
+              </div>
+              <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden flex">
+                <div class="h-full bg-emerald-600" [style.width.%]="c.paidWidthPct"></div>
+                <div class="h-full bg-amber-400" [style.width.%]="c.pendingWidthPct"></div>
+              </div>
+            </div>
+          } @empty {
+            <p class="text-xs text-slate-400 py-6 text-center">No enrolled class records in this scope.</p>
+          }
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-5 flex flex-col gap-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-slate-950">Collection Channel Split</h4>
+            <p class="text-[11px] text-slate-500">Cash counters vs bank challans vs digital</p>
+          </div>
+          <button type="button" (click)="setReportTab('finance')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer whitespace-nowrap">
+            Closings →
+          </button>
+        </div>
+
+        <div class="flex items-center gap-4 py-1">
+          <div class="relative w-28 h-28 shrink-0">
+            <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90" role="img" aria-label="Revenue channel split donut chart">
+              <circle cx="60" cy="60" r="48" fill="none" stroke="#f1f5f9" stroke-width="14"></circle>
+              @for (ch of payMix.segments; track ch.key) {
+                <circle cx="60" cy="60" r="48" fill="none"
+                  [attr.stroke]="ch.color"
+                  [attr.stroke-width]="hoveredPaymentSliceIdx() === ch.idx ? 17 : 14"
+                  [attr.stroke-dasharray]="ch.strokeDasharray"
+                  [attr.stroke-dashoffset]="ch.strokeDashoffset"
+                  class="transition-all duration-150 cursor-pointer"
+                  (mouseenter)="hoveredPaymentSliceIdx.set(ch.idx)"
+                  (mouseleave)="hoveredPaymentSliceIdx.set(null)"></circle>
+              }
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
+              @if (hoveredPaymentSliceIdx() !== null && payMix.segments[hoveredPaymentSliceIdx()!]; as hCh) {
+                <span class="text-xs font-extrabold text-slate-950">{{ hCh.pct }}%</span>
+                <span class="text-[9px] text-slate-500 truncate max-w-[64px]">{{ hCh.label }}</span>
+              } @else {
+                <span class="text-xs font-extrabold text-slate-950">{{ formatCompact(payMix.totalAmount) }}</span>
+                <span class="text-[9px] text-slate-500">Reconciled</span>
+              }
+            </div>
+          </div>
+
+          <div class="flex-1 space-y-2 text-xs">
+            @for (ch of payMix.segments; track ch.key) {
+              <div
+                class="flex items-center justify-between gap-2 py-0.5 rounded-md cursor-pointer"
+                [class.bg-slate-50]="hoveredPaymentSliceIdx() === ch.idx"
+                (mouseenter)="hoveredPaymentSliceIdx.set(ch.idx)"
+                (mouseleave)="hoveredPaymentSliceIdx.set(null)">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="w-2 h-2 rounded-xs shrink-0" [class]="ch.dot"></span>
+                  <span class="font-medium text-slate-700 truncate">{{ ch.label }}</span>
+                </div>
+                <span class="font-bold text-slate-900 shrink-0">{{ ch.pct }}%</span>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="mt-auto pt-2 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
+          <span>Verified Closings Pool</span>
+          <strong class="text-slate-900">{{ v.activeCurrencyCode }} {{ v.formatCurrency(payMix.totalAmount) }}</strong>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-5 flex flex-col gap-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-slate-950">Campus Health &amp; Operations</h4>
+            <p class="text-[11px] text-slate-500">Compliance, academics &amp; infrastructure readiness</p>
+          </div>
+          <button type="button" (click)="setReportTab('governance')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer whitespace-nowrap">
+            Governance →
+          </button>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <button type="button" (click)="setReportTab('governance')" class="w-full text-left space-y-1 cursor-pointer group">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-slate-800 group-hover:text-indigo-700">Regulatory Compliance Score</span>
+              <span class="font-bold text-emerald-700">{{ m.compliancePct }}%</span>
+            </div>
+            <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-emerald-600 rounded-full" [style.width.%]="m.compliancePct"></div>
+            </div>
+          </button>
+
+          <button type="button" (click)="setReportTab('students')" class="w-full text-left space-y-1 cursor-pointer group">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-slate-800 group-hover:text-indigo-700">Admissions Approval Rate</span>
+              <span class="font-bold text-slate-900">{{ m.approvedAdm }}/{{ m.admissionsTotal }} ({{ m.admissionRatePct }}%)</span>
+            </div>
+            <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-indigo-600 rounded-full" [style.width.%]="m.admissionRatePct"></div>
+            </div>
+          </button>
+
+          <button type="button" (click)="setReportTab('academics')" class="w-full text-left space-y-1 cursor-pointer group">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-slate-800 group-hover:text-indigo-700">Syllabus Completion Avg</span>
+              <span class="font-bold text-emerald-700">{{ m.syllabusAvgPct }}%</span>
+            </div>
+            <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-teal-600 rounded-full" [style.width.%]="m.syllabusAvgPct"></div>
+            </div>
+          </button>
+
+          <button type="button" (click)="setReportTab('academics')" class="w-full text-left space-y-1 cursor-pointer group">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-slate-800 group-hover:text-indigo-700">Transport Fleet Occupancy</span>
+              <span class="font-bold text-sky-700">{{ m.transportUsed }}/{{ m.transportCap }} ({{ m.transportOccPct }}%)</span>
+            </div>
+            <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-sky-600 rounded-full" [style.width.%]="m.transportOccPct"></div>
+            </div>
+          </button>
+
+          <button type="button" (click)="setReportTab('academics')" class="w-full text-left space-y-1 cursor-pointer group">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-slate-800 group-hover:text-indigo-700">Hostel Bed Capacity</span>
+              <span class="font-bold text-amber-700">{{ m.hostelUsed }}/{{ m.hostelCap }} ({{ m.hostelOccPct }}%)</span>
+            </div>
+            <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-amber-500 rounded-full" [style.width.%]="m.hostelOccPct"></div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- TAB 2: FINANCE, P&L, DAILY CLOSINGS, GATEWAYS, INVOICES & DEFAULTERS      -->
+  <!-- ========================================================================= -->
+  @if (activeReportTab() === 'finance') {
+    @let pl = profitLossSvgChart;
+    @let plActiveIdx = hoveredPlBarIdx() !== null ? hoveredPlBarIdx()! : (pl.bars.length > 0 ? pl.bars.length - 1 : 0);
+    @let plSpot = pl.bars[plActiveIdx];
+    @let expBreak = expenseBreakdownItems;
+    @let brChart = branchPerformanceChart;
+    @let clos = dailyClosingsAuditChart;
+    @let gwInv = gatewayAndInvoicingAnalytics;
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 tabular-nums">
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Period Gross Income</span>
+        <span class="text-2xl font-extrabold text-emerald-700 block mt-1">{{ v.activeCurrencyCode }} {{ v.formatCurrency(pl.totalIncome) }}</span>
+        <span class="text-xs text-slate-500 mt-1 block">Tuition, Transport &amp; Admissions</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Operating Expenses + Payroll</span>
+        <span class="text-2xl font-extrabold text-rose-700 block mt-1">{{ v.activeCurrencyCode }} {{ v.formatCurrency(pl.totalExpense) }}</span>
+        <span class="text-xs text-slate-500 mt-1 block">Salaries, Utilities &amp; Maintenance</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Net Operating Surplus</span>
+        <span class="text-2xl font-extrabold block mt-1" [class]="pl.totalNet >= 0 ? 'text-indigo-700' : 'text-rose-700'">
+          {{ v.activeCurrencyCode }} {{ v.formatCurrency(pl.totalNet) }}
+        </span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ pl.totalNet >= 0 ? 'Healthy Campus Surplus' : 'Deficit Alert' }}</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Uncollected Fee Arrears</span>
+        <span class="text-2xl font-extrabold text-amber-700 block mt-1">{{ v.activeCurrencyCode }} {{ v.formatCurrency(m.pendingArrears) }}</span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ m.defaultersCount }} students with pending bakaya</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+      <div class="xl:col-span-7 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4 min-w-0">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-950">Monthly Profit &amp; Loss Comparison</h3>
+            <p class="text-xs text-slate-500">Income vs total expenses with net surplus trend line</p>
+          </div>
+          <button type="button" (click)="v.setTab('finance'); v.financeSubTab = 'profit_loss'" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs cursor-pointer whitespace-nowrap">
+            Open Full P&amp;L Ledger
+          </button>
+        </div>
+
+        @if (plSpot) {
+          <div class="grid grid-cols-3 gap-3 py-2.5 border-y border-slate-100 tabular-nums text-xs">
+            <div>
+              <span class="text-slate-500 block">{{ plSpot.fullLabel }} Income</span>
+              <strong class="text-base font-extrabold text-emerald-700">{{ v.activeCurrencyCode }} {{ v.formatCurrency(plSpot.income) }}</strong>
+            </div>
+            <div>
+              <span class="text-slate-500 block">Total Expenses</span>
+              <strong class="text-base font-extrabold text-rose-700">{{ v.activeCurrencyCode }} {{ v.formatCurrency(plSpot.expense) }}</strong>
+            </div>
+            <div>
+              <span class="text-slate-500 block">Net Profit / Loss</span>
+              <strong class="text-base font-extrabold" [class]="plSpot.net >= 0 ? 'text-indigo-700' : 'text-rose-700'">
+                {{ v.activeCurrencyCode }} {{ v.formatCurrency(plSpot.net) }}
+              </strong>
+            </div>
+          </div>
+        }
+
+        <div class="w-full overflow-x-auto custom-scrollbar">
+          <svg [attr.viewBox]="pl.viewBox" class="w-full h-56 min-w-[440px] select-none" role="img" aria-label="Monthly profit and loss comparison chart">
+            @for (tk of pl.yTicks; track tk.y) {
+              <line [attr.x1]="pl.padL" [attr.x2]="604" [attr.y1]="tk.y" [attr.y2]="tk.y" stroke="#e2e8f0" stroke-dasharray="3 3" stroke-width="1"></line>
+              <text [attr.x]="pl.padL - 8" [attr.y]="tk.y + 3.5" text-anchor="end" fill="#64748b" font-size="10" font-weight="600" style="font-variant-numeric: tabular-nums">{{ tk.label }}</text>
+            }
+
+            @for (b of pl.bars; track b.key) {
+              @let isFoc = plSpot && plSpot.key === b.key;
+              @if (isFoc) {
+                <rect [attr.x]="b.slotX" [attr.y]="pl.padT" [attr.width]="b.slotW" [attr.height]="pl.plotH" rx="8" fill="#f8fafc"></rect>
+              }
+              <rect [attr.x]="b.incX" [attr.y]="b.incY" [attr.width]="b.barW" [attr.height]="b.incH" rx="4" fill="#059669" [attr.opacity]="isFoc ? 1 : 0.85"></rect>
+              <rect [attr.x]="b.expX" [attr.y]="b.expY" [attr.width]="b.barW" [attr.height]="b.expH" rx="4" fill="#e11d48" [attr.opacity]="isFoc ? 1 : 0.8"></rect>
+              <text [attr.x]="b.cx" [attr.y]="pl.baselineY + 18" text-anchor="middle" [attr.fill]="isFoc ? '#0f172a' : '#64748b'" font-size="10.5" [attr.font-weight]="isFoc ? '800' : '600'" style="font-variant-numeric: tabular-nums">{{ b.label }}</text>
+            }
+
+            @if (pl.netLinePath) {
+              <path [attr.d]="pl.netLinePath" fill="none" stroke="#4f46e5" stroke-width="2.25" stroke-linecap="round"></path>
+              @for (b of pl.bars; track b.key) {
+                <circle [attr.cx]="b.cx" [attr.cy]="b.netY" [attr.r]="plSpot && plSpot.key === b.key ? 4.5 : 3" fill="#ffffff" stroke="#4f46e5" stroke-width="2"></circle>
+              }
+            }
+
+            @for (b of pl.bars; track b.key) {
+              <rect [attr.x]="b.slotX" [attr.y]="pl.padT" [attr.width]="b.slotW" [attr.height]="pl.plotH + 24"
+                fill="transparent" class="cursor-pointer"
+                (mouseenter)="hoveredPlBarIdx.set(b.idx)"
+                (click)="hoveredPlBarIdx.set(b.idx)"></rect>
+            }
+          </svg>
+        </div>
+
+        <div class="mt-auto pt-2 border-t border-slate-100 flex items-center gap-4 text-xs text-slate-600">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block"></span>Gross Income</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-rose-600 inline-block"></span>Operating Expense</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-3 h-0.5 bg-indigo-600 inline-block"></span>Net Surplus Curve</span>
+        </div>
+      </div>
+
+      <div class="xl:col-span-5 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4 min-w-0 tabular-nums">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-950">Expense &amp; Cost Structure</h3>
+            <p class="text-xs text-slate-500">Total monthly expenditure: {{ v.activeCurrencyCode }} {{ v.formatCurrency(expBreak.total) }}</p>
+          </div>
+          <button type="button" (click)="v.downloadExpensesCSV()" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer whitespace-nowrap">
+            Export CSV →
+          </button>
+        </div>
+
+        <div class="space-y-3.5 py-2 border-y border-slate-100">
+          @for (item of expBreak.items; track item.key) {
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs gap-2">
+                <span class="font-semibold text-slate-800 truncate">{{ item.label }}</span>
+                <span class="font-bold text-slate-950 shrink-0">{{ v.activeCurrencyCode }} {{ formatCompact(item.amount) }} ({{ item.pct }}%)</span>
+              </div>
+              <div class="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full" [class]="item.barCls" [style.width.%]="item.pct"></div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="mt-auto flex items-center justify-between gap-2 text-xs">
+          <span class="text-slate-500">{{ v.scopedSchoolExpenses.length }} vendor &amp; utility bills logged</span>
+          <button type="button" (click)="v.setTab('expenses')" class="font-semibold text-slate-900 hover:text-indigo-700 cursor-pointer">
+            Manage Expenses →
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DAILY CASH CLOSINGS RECONCILIATION & GATEWAYS / MASTER INVOICES -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch tabular-nums">
+      <!-- Daily Cash Closings & Bank Reconciliation Variance -->
+      <div class="xl:col-span-7 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4 min-w-0">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-950">Daily Cash Closings &amp; Bank Reconciliation Audit</h3>
+            <p class="text-xs text-slate-500">Counter cash, Meezan/HBL challan deposits, digital wallets &amp; variance tracking</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" (click)="exportDailyClosingsCSV()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs cursor-pointer inline-flex items-center gap-1 whitespace-nowrap">
+              <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">download</mat-icon>
+              <span>Closings CSV</span>
+            </button>
+            <button type="button" (click)="v.setTab('finance'); v.financeSubTab = 'reconciliation'" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs cursor-pointer whitespace-nowrap">
+              Verify Closings
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 py-2.5 border-y border-slate-100 text-xs">
+          <div>
+            <span class="text-slate-500 block">System Billed</span>
+            <strong class="text-sm font-extrabold text-slate-950">{{ v.activeCurrencyCode }} {{ formatCompact(clos.totals.billedTotal) }}</strong>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Actual Collected</span>
+            <strong class="text-sm font-extrabold text-emerald-700">{{ v.activeCurrencyCode }} {{ formatCompact(clos.totals.collectedTotal) }}</strong>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Net Variance</span>
+            <strong class="text-sm font-extrabold" [class]="clos.totals.varianceTotal < 0 ? 'text-rose-700' : 'text-emerald-700'">
+              {{ v.activeCurrencyCode }} {{ v.formatCurrency(clos.totals.varianceTotal) }}
+            </strong>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Owner Queue</span>
+            <strong class="text-sm font-extrabold" [class]="clos.totals.pendingOwnerCount > 0 ? 'text-amber-700' : 'text-emerald-700'">
+              {{ clos.totals.pendingOwnerCount }} Pending / {{ clos.totals.closingsCount }} Sheets
+            </strong>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          @for (ch of clos.channels; track ch.key) {
+            <div class="space-y-1 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-slate-800 truncate">{{ ch.label }}</span>
+                <span class="font-bold text-slate-950 shrink-0">{{ v.activeCurrencyCode }} {{ v.formatCurrency(ch.amount) }}</span>
+              </div>
+              <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full" [class]="ch.barCls" [style.width.%]="ch.widthPct"></div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar border-t border-slate-100 pt-2">
+          <table appSchoolTable="owner_daily_closings_report" tableTitle="Daily Closing Reconciliation Audit" class="w-full text-left border-collapse text-xs tabular-nums">
+            <thead class="text-slate-500 font-bold text-[11px] border-b border-slate-200">
+              <tr>
+                <th class="py-2 pr-2">Date &amp; Branch</th>
+                <th class="py-2 px-2">Bursar</th>
+                <th class="py-2 px-2 text-right">Collected</th>
+                <th class="py-2 px-2 text-right">Variance</th>
+                <th class="py-2 pl-2 text-right">Sign-Off</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @for (rec of clos.records; track rec.id) {
+                <tr [attr.data-row-key]="rec.id" class="hover:bg-slate-50/70">
+                  <td class="py-2 pr-2">
+                    <div class="font-semibold text-slate-900">{{ rec.branchName || 'Main Campus' }}</div>
+                    <div class="text-[11px] text-slate-500">{{ rec.date }}</div>
+                  </td>
+                  <td class="py-2 px-2 text-slate-700">{{ rec.cashierName }}</td>
+                  <td class="py-2 px-2 text-right font-semibold text-emerald-700">{{ v.activeCurrencyCode }} {{ formatCompact(rec.actualCollected) }}</td>
+                  <td class="py-2 px-2 text-right font-bold" [class]="rec.varianceAmount < 0 ? 'text-rose-700' : 'text-emerald-700'">{{ rec.varianceAmount }}</td>
+                  <td class="py-2 pl-2 text-right font-semibold" [class]="rec.ownerApprovalStatus === 'Verified & Approved by Owner' ? 'text-emerald-700' : 'text-amber-700'">
+                    {{ rec.ownerApprovalStatus === 'Verified & Approved by Owner' ? 'Verified' : 'Owner Pending' }}
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="py-4 text-center text-slate-400">No daily closing sheets recorded in this scope.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Payment Gateways, Master Invoices & Fee Recovery Alerts -->
+      <div class="xl:col-span-5 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4 min-w-0">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-950">Digital Gateways, Invoices &amp; Recovery</h3>
+            <p class="text-xs text-slate-500">{{ gwInv.enabledGatewaysCount }}/{{ gwInv.totalGatewaysCount }} gateways active · {{ gwInv.invoicesCount }} master invoices</p>
+          </div>
+          <button type="button" (click)="v.setTab('invoices')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer whitespace-nowrap">
+            Invoices Hub →
+          </button>
+        </div>
+
+        <!-- Master Invoices Cleared vs Pending vs Overdue -->
+        <div class="space-y-2.5 py-2.5 border-y border-slate-100 text-xs">
+          <div class="flex items-center justify-between font-semibold text-slate-700">
+            <span>Master Invoices Portfolio</span>
+            <span class="font-extrabold text-slate-950">{{ v.activeCurrencyCode }} {{ v.formatCurrency(gwInv.invTotalBilled) }}</span>
+          </div>
+          @for (ib of gwInv.invoiceBars; track ib.key) {
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-700 font-medium">{{ ib.label }} ({{ ib.count }})</span>
+                <span class="font-bold text-slate-950">{{ v.activeCurrencyCode }} {{ formatCompact(ib.amount) }} · {{ ib.pct }}%</span>
+              </div>
+              <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full" [class]="ib.barCls" [style.width.%]="ib.pct"></div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Digital Gateways Transactions + Recovery Reminders -->
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50">
+            <span class="text-slate-500 block">Online Gateway Volume</span>
+            <strong class="text-sm font-extrabold text-indigo-700 block mt-0.5">{{ v.activeCurrencyCode }} {{ formatCompact(gwInv.txVolume) }}</strong>
+            <span class="text-[11px] text-slate-500">{{ gwInv.settledOrVerified }} Verified · {{ gwInv.pendingTx }} Pending</span>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50">
+            <span class="text-slate-500 block">Fee Recovery Dispatches</span>
+            <strong class="text-sm font-extrabold text-emerald-700 block mt-0.5">{{ gwInv.totalAlerts }} Alerts</strong>
+            <span class="text-[11px] text-slate-500">{{ gwInv.whatsappCount }} WhatsApp · {{ gwInv.smsCount }} SMS</span>
+          </div>
+        </div>
+
+        <div class="mt-auto pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+          <button type="button" (click)="exportInvoicesCSV()" class="font-semibold text-slate-800 hover:text-indigo-700 cursor-pointer">
+            Export Master Invoices CSV →
+          </button>
+          <button type="button" (click)="v.setTab('payment_gateway')" class="font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer">
+            Gateway Settings →
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- BRANCH PERFORMANCE CHART + TOP DEFAULTERS -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+      <div class="xl:col-span-7 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4 min-w-0">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-950">Branch-Wise Revenue vs Dues &amp; Expense</h3>
+            <p class="text-xs text-slate-500">Compare campus branches side-by-side and click Inspect to focus</p>
+          </div>
+          <button type="button" (click)="v.exportBranchMatrixCSV()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs cursor-pointer inline-flex items-center gap-1 whitespace-nowrap">
+            <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">download</mat-icon>
+            <span>Export Branch CSV</span>
+          </button>
+        </div>
+
+        <div class="w-full overflow-x-auto custom-scrollbar">
+          <svg [attr.viewBox]="brChart.viewBox" class="w-full h-48 min-w-[400px] select-none" role="img" aria-label="Branch comparison grouped bar chart">
+            @for (tk of brChart.yTicks; track tk.y) {
+              <line [attr.x1]="brChart.padL" [attr.x2]="566" [attr.y1]="tk.y" [attr.y2]="tk.y" stroke="#e2e8f0" stroke-dasharray="3 3" stroke-width="1"></line>
+              <text [attr.x]="brChart.padL - 8" [attr.y]="tk.y + 3.5" text-anchor="end" fill="#64748b" font-size="10" font-weight="600" style="font-variant-numeric: tabular-nums">{{ tk.label }}</text>
+            }
+
+            @for (b of brChart.bars; track b.id) {
+              @if (hoveredBranchBarIdx() === b.idx) {
+                <rect [attr.x]="b.slotX" [attr.y]="brChart.padT" [attr.width]="b.slotW" [attr.height]="brChart.plotH" rx="6" fill="#f8fafc"></rect>
+              }
+              <rect [attr.x]="b.revX" [attr.y]="b.revY" [attr.width]="b.barW" [attr.height]="b.revH" rx="3" fill="#059669"></rect>
+              <rect [attr.x]="b.dueX" [attr.y]="b.dueY" [attr.width]="b.barW" [attr.height]="b.dueH" rx="3" fill="#f59e0b"></rect>
+              <rect [attr.x]="b.expX" [attr.y]="b.expY" [attr.width]="b.barW" [attr.height]="b.expH" rx="3" fill="#e11d48"></rect>
+              <text [attr.x]="b.cx" [attr.y]="brChart.baselineY + 18" text-anchor="middle" fill="#475569" font-size="10" font-weight="700">{{ b.shortName }}</text>
+              <rect [attr.x]="b.slotX" [attr.y]="brChart.padT" [attr.width]="b.slotW" [attr.height]="brChart.plotH + 24"
+                fill="transparent" class="cursor-pointer"
+                (mouseenter)="hoveredBranchBarIdx.set(b.idx)"
+                (mouseleave)="hoveredBranchBarIdx.set(null)"
+                (click)="v.inspectBranch(b.id)"></rect>
+            }
+          </svg>
+        </div>
+
+        <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar border-t border-slate-100 pt-2">
+          <table appSchoolTable="owner_branch_financial_matrix" tableTitle="Branch-Wise Financial & Closing Report" class="w-full text-left border-collapse text-xs tabular-nums">
+            <thead class="text-slate-500 font-bold text-[11px] border-b border-slate-200">
+              <tr>
+                <th class="py-2 pr-3">Branch</th>
+                <th class="py-2 px-2 text-right">Students</th>
+                <th class="py-2 px-2 text-right">Revenue</th>
+                <th class="py-2 px-2 text-right">Pending Dues</th>
+                <th class="py-2 px-2 text-right">Closings</th>
+                <th class="py-2 pl-2 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @for (row of v.branchComparisonRows; track row.branch.id) {
+                <tr [attr.data-row-key]="row.branch.id" class="hover:bg-slate-50/70">
+                  <td class="py-2.5 pr-3 font-semibold text-slate-900">{{ row.branch.name }}</td>
+                  <td class="py-2.5 px-2 text-right">{{ row.studentsCount }}</td>
+                  <td class="py-2.5 px-2 text-right text-emerald-700 font-semibold">{{ v.activeCurrencyCode }} {{ v.formatCurrency(row.revenue) }}</td>
+                  <td class="py-2.5 px-2 text-right text-rose-700 font-semibold">{{ v.activeCurrencyCode }} {{ v.formatCurrency(row.pendingDues) }}</td>
+                  <td class="py-2.5 px-2 text-right font-semibold" [class]="row.pendingClosings > 0 ? 'text-amber-700' : 'text-emerald-700'">{{ row.pendingClosings }}</td>
+                  <td class="py-2.5 pl-2 text-right">
+                    <button type="button" (click)="v.inspectBranch(row.branch.id)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-[11px] cursor-pointer">
+                      {{ row.isSelected ? 'All' : 'Inspect' }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="xl:col-span-5 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4 min-w-0 tabular-nums">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-950">Top Fee Arrears &amp; Defaulters</h3>
+            <p class="text-xs text-slate-500">Highest pending student balances requiring collection</p>
+          </div>
+          <button type="button" (click)="v.exportFinanceDefaultersCSV()" class="text-xs font-semibold text-rose-700 hover:text-rose-800 cursor-pointer whitespace-nowrap">
+            Export Defaulters CSV →
+          </button>
+        </div>
+
+        <div class="space-y-3 flex-1">
+          @for (d of topFeeDefaultersList; track d.id) {
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs gap-2">
+                <div class="min-w-0">
+                  <span class="font-semibold text-slate-900 truncate block">{{ d.studentName }}</span>
+                  <span class="text-[11px] text-slate-500">{{ d.grade }} · {{ d.unpaidMonthsCount }} mo unpaid</span>
+                </div>
+                <span class="font-bold text-rose-700 shrink-0">{{ v.activeCurrencyCode }} {{ v.formatCurrency(d.totalRemainingBakaya) }}</span>
+              </div>
+              <div class="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-rose-500 rounded-full" [style.width.%]="d.barPct"></div>
+              </div>
+            </div>
+          } @empty {
+            <p class="text-xs text-emerald-700 font-semibold py-8 text-center">Zero pending fee arrears in this branch/wing scope.</p>
+          }
+        </div>
+
+        <div class="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+          <span class="text-slate-500">Need reminders or vouchers?</span>
+          <button type="button" (click)="v.setTab('finance'); v.financeSubTab = 'defaulters'" class="font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer">
+            Open Defaulters Desk →
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- TAB 3: STUDENTS, CLASSES, WINGS, ADMISSIONS & FEE WAIVERS AUDIT           -->
+  <!-- ========================================================================= -->
+  @if (activeReportTab() === 'students') {
+    @let gChart = gradeEnrollmentChart;
+    @let gActiveIdx = hoveredGradeBarIdx() !== null ? hoveredGradeBarIdx()! : 0;
+    @let gSpot = gChart.bars[gActiveIdx];
+    @let adm = admissionsAnalytics;
+    @let clsAll = v.studentsByClassAnalytics;
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 tabular-nums">
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Total Enrolled Students</span>
+        <span class="text-2xl font-extrabold text-slate-950 block mt-1">{{ clsAll.totalStudents }}</span>
+        <span class="text-xs text-slate-500 mt-1 block">Across {{ clsAll.gradeCount }} grades · {{ v.wingComparisonRows.length }} wings</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Fee Cleared vs Pending</span>
+        <span class="text-2xl font-extrabold text-emerald-700 block mt-1">{{ clsAll.paidTotal }} / {{ clsAll.totalStudents }}</span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ clsAll.feeClearancePct }}% paid · {{ clsAll.pendingTotal }} awaiting dues</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Admissions Pipeline</span>
+        <span class="text-2xl font-extrabold text-indigo-700 block mt-1">{{ adm.total }} Applicants</span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ adm.approved }} Approved · {{ adm.interview }} Interview</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Concessions &amp; Scholarships</span>
+        <span class="text-2xl font-extrabold text-slate-950 block mt-1">{{ v.activeCurrencyCode }} {{ v.formatCurrency(adm.totalConcession) }}</span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ adm.scholarshipCount }} discounts · {{ adm.pendingConcessions }} pending review</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+      <div class="xl:col-span-7 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4 min-w-0">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-950">Class-Wise Strength &amp; Fee Status</h3>
+            <p class="text-xs text-slate-500">Stacked student counts showing Paid (Green) vs Pending Dues (Amber) per grade</p>
+          </div>
+          <button type="button" (click)="v.openRegistryDirectory('students')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs cursor-pointer whitespace-nowrap">
+            Open Students Table
+          </button>
+        </div>
+
+        @if (gSpot) {
+          <div class="grid grid-cols-4 gap-3 py-2.5 border-y border-slate-100 tabular-nums text-xs">
+            <div>
+              <span class="text-slate-500 block">Selected Grade</span>
+              <strong class="text-sm font-bold text-slate-950">{{ gSpot.grade }}</strong>
+            </div>
+            <div>
+              <span class="text-slate-500 block">Students</span>
+              <strong class="text-sm font-bold text-slate-950">{{ gSpot.count }} ({{ gSpot.paidCount }} paid)</strong>
+            </div>
+            <div>
+              <span class="text-slate-500 block">Avg Attendance</span>
+              <strong class="text-sm font-bold text-emerald-700">{{ gSpot.avgAttendance }}%</strong>
+            </div>
+            <div>
+              <span class="text-slate-500 block">Pending Dues</span>
+              <strong class="text-sm font-bold text-rose-700">{{ v.activeCurrencyCode }} {{ formatCompact(gSpot.dueBakaya) }}</strong>
+            </div>
+          </div>
+        }
+
+        <div class="w-full overflow-x-auto custom-scrollbar">
+          <svg [attr.viewBox]="gChart.viewBox" class="w-full h-56 min-w-[440px] select-none" role="img" aria-label="Grade enrollment stacked bar chart">
+            @for (tk of gChart.yTicks; track tk.y) {
+              <line [attr.x1]="gChart.padL" [attr.x2]="606" [attr.y1]="tk.y" [attr.y2]="tk.y" stroke="#e2e8f0" stroke-dasharray="3 3" stroke-width="1"></line>
+              <text [attr.x]="gChart.padL - 8" [attr.y]="tk.y + 3.5" text-anchor="end" fill="#64748b" font-size="10" font-weight="600" style="font-variant-numeric: tabular-nums">{{ tk.label }}</text>
+            }
+
+            @for (b of gChart.bars; track b.grade) {
+              @let isFoc = gSpot && gSpot.grade === b.grade;
+              @if (isFoc) {
+                <rect [attr.x]="b.slotX" [attr.y]="gChart.padT" [attr.width]="b.slotW" [attr.height]="gChart.plotH" rx="6" fill="#f8fafc"></rect>
+              }
+              @if (b.paidH > 0) {
+                <rect [attr.x]="b.barX" [attr.y]="b.paidY" [attr.width]="b.barW" [attr.height]="b.paidH" rx="4" fill="#059669" [attr.opacity]="isFoc ? 1 : 0.85"></rect>
+              }
+              @if (b.pendH > 0) {
+                <rect [attr.x]="b.barX" [attr.y]="b.pendY" [attr.width]="b.barW" [attr.height]="b.pendH" rx="4" fill="#f59e0b"></rect>
+              }
+              <text [attr.x]="b.cx" [attr.y]="b.labelY" text-anchor="middle" fill="#0f172a" font-size="10" font-weight="700" style="font-variant-numeric: tabular-nums">{{ b.count }}</text>
+              <text [attr.x]="b.cx" [attr.y]="gChart.baselineY + 18" text-anchor="middle" [attr.fill]="isFoc ? '#0f172a' : '#64748b'" font-size="10" [attr.font-weight]="isFoc ? '800' : '600'">{{ b.shortGrade }}</text>
+              <rect [attr.x]="b.slotX" [attr.y]="gChart.padT" [attr.width]="b.slotW" [attr.height]="gChart.plotH + 24"
+                fill="transparent" class="cursor-pointer"
+                (mouseenter)="hoveredGradeBarIdx.set(b.idx)"
+                (click)="hoveredGradeBarIdx.set(b.idx)"></rect>
+            }
+          </svg>
+        </div>
+
+        <div class="mt-auto pt-2 border-t border-slate-100 flex items-center gap-4 text-xs text-slate-600">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block"></span>Fee Cleared</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-amber-500 inline-block"></span>Fee Pending / Overdue</span>
+        </div>
+      </div>
+
+      <div class="xl:col-span-5 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4 min-w-0 tabular-nums">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-950">Admissions Pipeline &amp; Demographics</h3>
+            <p class="text-xs text-slate-500">{{ adm.onlineCount }} Online Portal · {{ adm.officeCount }} Campus Office</p>
+          </div>
+          <button type="button" (click)="v.setTab('admissions')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer whitespace-nowrap">
+            Admissions →
+          </button>
+        </div>
+
+        <div class="space-y-3 py-2 border-y border-slate-100">
+          @for (st of adm.stages; track st.key) {
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold text-slate-800">{{ st.label }}</span>
+                <span class="font-bold text-slate-950">{{ st.count }} ({{ st.pct }}%)</span>
+              </div>
+              <div class="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full" [class]="st.barCls" [style.width.%]="st.widthPct"></div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="space-y-2 text-xs">
+          <div class="flex items-center justify-between font-semibold text-slate-700">
+            <span>Student Gender Composition</span>
+            <span>{{ adm.gender.male }} Boys · {{ adm.gender.female }} Girls</span>
+          </div>
+          <div class="h-3 w-full bg-slate-100 rounded-full overflow-hidden flex">
+            <div class="h-full bg-indigo-600" [style.width.%]="adm.gender.malePct"></div>
+            <div class="h-full bg-rose-500" [style.width.%]="adm.gender.femalePct"></div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-slate-500">
+            <span>Boys: {{ adm.gender.malePct }}%</span>
+            <span>Girls: {{ adm.gender.femalePct }}%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FEE WAIVERS, SCHOLARSHIPS & CONCESSION REQUESTS AUDIT -->
+    <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3 tabular-nums">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div>
+          <h3 class="text-base font-bold text-slate-950">Fee Waivers, Hardship Grants &amp; Concession Audit</h3>
+          <p class="text-xs text-slate-500">
+            {{ adm.waivers.length }} authorized scholarships/waivers · {{ adm.pendingConcessions }} pending concession requests
+          </p>
+        </div>
+        <button type="button" (click)="v.setTab('students')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer whitespace-nowrap">
+          Students Registry →
+        </button>
+      </div>
+
+      <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
+        <table appSchoolTable="owner_waivers_audit" tableTitle="Fee Waivers and Concessions Audit" class="w-full text-left border-collapse text-xs">
+          <thead class="text-slate-500 font-bold text-[11px] border-b border-slate-200">
+            <tr>
+              <th class="py-2 pr-3">Student &amp; Grade</th>
+              <th class="py-2 px-3">Waiver Category</th>
+              <th class="py-2 px-3">Authorized Allowance</th>
+              <th class="py-2 px-3">Authorizing Body</th>
+              <th class="py-2 pl-3 text-right">Approved Date</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (w of adm.waivers; track w.id) {
+              <tr [attr.data-row-key]="w.id" class="hover:bg-slate-50/70">
+                <td class="py-2.5 pr-3">
+                  <div class="font-semibold text-slate-900">{{ w.studentName }}</div>
+                  <div class="text-[11px] text-slate-500">{{ w.grade }}</div>
+                </td>
+                <td class="py-2.5 px-3 font-medium text-slate-800">{{ w.category }}</td>
+                <td class="py-2.5 px-3 font-semibold text-indigo-700">{{ w.concessionLabel }}</td>
+                <td class="py-2.5 px-3 text-slate-600">{{ w.authorizingBody }}</td>
+                <td class="py-2.5 pl-3 text-right text-slate-500">{{ w.approvalDate }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="py-4 text-center text-slate-400">No special fee waivers logged.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ACADEMIC WING COMPARISON TABLE -->
+    <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div>
+          <h3 class="text-base font-bold text-slate-950">Academic Wing Breakdown ({{ v.resolveBranchName(v.effectiveBranchScope) }})</h3>
+          <p class="text-xs text-slate-500">Montessori, Junior, Middle, Senior &amp; Girls wing headcount, revenue and dues</p>
+        </div>
+        <button type="button" (click)="v.exportWingReportCSV()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs cursor-pointer inline-flex items-center gap-1 whitespace-nowrap">
+          <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">download</mat-icon>
+          <span>Export Wing CSV</span>
+        </button>
+      </div>
+
+      <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
+        <table appSchoolTable="owner_wing_breakdown" tableTitle="Academic Wing Breakdown" class="w-full text-left border-collapse text-xs tabular-nums">
+          <thead class="text-slate-500 font-bold text-[11px] border-b border-slate-200">
+            <tr>
+              <th class="py-2.5 pr-3">Wing &amp; Campus</th>
+              <th class="py-2.5 px-3">Coordinator</th>
+              <th class="py-2.5 px-3 text-right">Students</th>
+              <th class="py-2.5 px-3 text-right">Faculty</th>
+              <th class="py-2.5 px-3 text-right">Pending Dues</th>
+              <th class="py-2.5 pl-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (wRow of v.wingComparisonRows; track wRow.wing.id) {
+              <tr [attr.data-row-key]="wRow.wing.id" class="hover:bg-slate-50/70">
+                <td class="py-2.5 pr-3">
+                  <div class="font-semibold text-slate-900">{{ wRow.wing.name }}</div>
+                  <div class="text-[11px] text-slate-500">{{ wRow.branchName }} · {{ wRow.wing.gradeRange }}</div>
+                </td>
+                <td class="py-2.5 px-3 text-slate-700">{{ wRow.wing.headName }}</td>
+                <td class="py-2.5 px-3 text-right font-bold text-slate-950">{{ wRow.studentsCount }}</td>
+                <td class="py-2.5 px-3 text-right">{{ wRow.facultyCount }}</td>
+                <td class="py-2.5 px-3 text-right text-rose-700 font-semibold">{{ v.activeCurrencyCode }} {{ v.formatCurrency(wRow.pendingDues) }}</td>
+                <td class="py-2.5 pl-3 text-right">
+                  <button type="button" (click)="v.inspectWing(wRow.wing.branchId, wRow.wing.id)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-[11px] cursor-pointer">
+                    Inspect Wing
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- TAB 4: STAFF, PAYROLL, BIOMETRIC, FACULTY APPRAISALS & SUBSTITUTIONS      -->
+  <!-- ========================================================================= -->
+  @if (activeReportTab() === 'staff') {
+    @let stData = staffAndAttendanceAnalytics;
+    @let fac = facultyAndCurriculumAnalytics;
+    @let dir = v.campusDirectorySummary;
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 tabular-nums">
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Total Campus Workforce</span>
+        <span class="text-2xl font-extrabold text-slate-950 block mt-1">{{ dir.allStaff.total }} Staff</span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ dir.teachers.total }} Teachers · {{ dir.supportStaff.total }} Support</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">On Duty Today</span>
+        <span class="text-2xl font-extrabold text-emerald-700 block mt-1">{{ dir.allStaff.present }} Active</span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ dir.allStaff.remaining }} on leave or absent</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Monthly Payroll Commitment</span>
+        <span class="text-2xl font-extrabold text-indigo-700 block mt-1">{{ v.activeCurrencyCode }} {{ v.formatCurrency(stData.payrollTotal) }}</span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ stData.paidSlips }} Paid · {{ stData.processingSlips }} Processing</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Faculty Rating &amp; Biometric</span>
+        <span class="text-2xl font-extrabold text-slate-950 block mt-1">{{ fac.avgAppraisalRating }} / 5.0</span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ stData.faceEnrolled + stData.fingerEnrolled }} Biometric · {{ stData.pendingLeaves }} Pending Leaves</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch tabular-nums">
+      <div class="xl:col-span-7 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h3 class="text-base font-bold text-slate-950">Attendance Rate Comparison by Group</h3>
+            <p class="text-xs text-slate-500">Live daily attendance ratio across every campus role</p>
+          </div>
+          <button type="button" (click)="v.setTab('attendance')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs cursor-pointer whitespace-nowrap">
+            Open Attendance Hub
+          </button>
+        </div>
+
+        <div class="space-y-4 py-2">
+          @for (role of stData.roles; track role.key) {
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs gap-2">
+                <span class="font-semibold text-slate-900">{{ role.label }}</span>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="text-emerald-700 font-semibold">{{ role.present }} Present</span>
+                  <span class="text-slate-300" aria-hidden="true">·</span>
+                  <span class="text-slate-500">{{ role.away }} Away</span>
+                  <span class="font-extrabold text-slate-950 ml-1">{{ role.ratePct }}%</span>
+                </div>
+              </div>
+              <div class="h-3 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full" [class]="role.barCls" [style.width.%]="role.ratePct"></div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="xl:col-span-5 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-950">Payroll Distribution by Department</h3>
+            <p class="text-xs text-slate-500">Monthly salary weight across campus teams</p>
+          </div>
+          <button type="button" (click)="v.openRegistryDirectory('all_staff')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer whitespace-nowrap">
+            Payroll →
+          </button>
+        </div>
+
+        <div class="space-y-3.5 py-2 border-y border-slate-100">
+          @for (pb of stData.payrollBuckets; track pb.key) {
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold text-slate-800">{{ pb.label }}</span>
+                <span class="font-bold text-slate-950">{{ v.activeCurrencyCode }} {{ v.formatCurrency(pb.amount) }} ({{ pb.pct }}%)</span>
+              </div>
+              <div class="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full" [class]="pb.barCls" [style.width.%]="pb.pct"></div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="mt-auto grid grid-cols-3 gap-2 text-center text-xs">
+          <div class="p-2.5 rounded-xl bg-slate-50">
+            <span class="text-[11px] text-slate-500 block">Paid Slips</span>
+            <strong class="text-sm font-bold text-emerald-700">{{ stData.paidSlips }}</strong>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-50">
+            <span class="text-[11px] text-slate-500 block">Processing</span>
+            <strong class="text-sm font-bold text-amber-700">{{ stData.processingSlips }}</strong>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-50">
+            <span class="text-[11px] text-slate-500 block">Teacher Arrears</span>
+            <strong class="text-sm font-bold text-rose-700">{{ formatCompact(stData.teacherArrearsTotal) }}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FACULTY APPRAISALS + LESSON PLAN COMPLIANCE & SUBSTITUTIONS -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch tabular-nums">
+      <div class="xl:col-span-7 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div>
+            <h3 class="text-base font-bold text-slate-950">Faculty Performance Appraisals &amp; Punctuality</h3>
+            <p class="text-xs text-slate-500">Observation ratings, student feedback scores &amp; lesson compliance</p>
+          </div>
+          <span class="text-xs font-bold text-indigo-700">{{ fac.appraisalsTotal }} Appraisals · {{ fac.avgAppraisalRating }} Avg</span>
+        </div>
+
+        <div class="space-y-3">
+          @for (ap of fac.appraisals; track ap.id) {
+            <div class="space-y-1 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <span class="font-semibold text-slate-900">{{ ap.teacherName }}</span>
+                  <span class="text-slate-500 ml-1.5">{{ ap.subject }} · Punctuality {{ ap.punctualityScore }}</span>
+                </div>
+                <span class="font-bold text-emerald-700 shrink-0">{{ ap.rating }} / 5.0 · {{ ap.studentFeedbackScore }}</span>
+              </div>
+              <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-indigo-600 rounded-full" [style.width.%]="ap.ratingPct"></div>
+              </div>
+            </div>
+          } @empty {
+            <p class="text-xs text-slate-400 py-6 text-center">No faculty performance appraisals logged yet.</p>
+          }
+        </div>
+      </div>
+
+      <div class="xl:col-span-5 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
+        <div>
+          <h3 class="text-base font-bold text-slate-950">Lesson Plans &amp; Substitute Coverage</h3>
+          <p class="text-xs text-slate-500">{{ fac.plansTotal }} lesson plans · {{ fac.subsTotal }} substitute arrangements</p>
+        </div>
+
+        <div class="space-y-2 text-xs py-2 border-y border-slate-100">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-800">Approved &amp; Completed Lesson Plans</span>
+            <span class="font-extrabold text-emerald-700">{{ fac.lessonApproved + fac.lessonCompleted }}/{{ fac.plansTotal }} ({{ fac.lessonCompliancePct }}%)</span>
+          </div>
+          <div class="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden">
+            <div class="h-full bg-emerald-600 rounded-full" [style.width.%]="fac.lessonCompliancePct"></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 pt-2 text-center">
+            <div class="p-2 rounded-lg bg-slate-50">
+              <span class="text-[11px] text-slate-500 block">Approved</span>
+              <strong class="text-sm font-bold text-emerald-700">{{ fac.lessonApproved }}</strong>
+            </div>
+            <div class="p-2 rounded-lg bg-slate-50">
+              <span class="text-[11px] text-slate-500 block">In Progress</span>
+              <strong class="text-sm font-bold text-indigo-700">{{ fac.lessonPlannedOrProgress }}</strong>
+            </div>
+            <div class="p-2 rounded-lg bg-slate-50">
+              <span class="text-[11px] text-slate-500 block">Revision</span>
+              <strong class="text-sm font-bold text-amber-700">{{ fac.lessonReviewNeeded }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-2 text-xs">
+          <div class="flex items-center justify-between font-semibold text-slate-700">
+            <span>Recent Substitute Coverage</span>
+            <span>{{ fac.subsAssigned }} Active · {{ fac.subsCompleted }} Done</span>
+          </div>
+          @for (sub of fac.recentSubs; track sub.id) {
+            <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-50">
+              <div class="min-w-0">
+                <span class="font-semibold text-slate-900 truncate block">{{ sub.substituteTeacher }} → {{ sub.grade }} ({{ sub.subject }})</span>
+                <span class="text-[11px] text-slate-500">Covering {{ sub.absentTeacher }}</span>
+              </div>
+              <span class="font-semibold shrink-0" [class]="sub.status === 'Completed' ? 'text-emerald-700' : 'text-indigo-700'">{{ sub.status }}</span>
+            </div>
+          } @empty {
+            <p class="text-xs text-slate-400">Zero teacher absences requiring substitute cover.</p>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPLETE INSTITUTIONAL HEADCOUNT AUDIT TABLE -->
+    <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <div>
+          <h3 class="text-base font-bold text-slate-950">Institutional Headcount &amp; Attendance Directory</h3>
+          <p class="text-xs text-slate-500">Click Open Table on any category row to manage complete records</p>
+        </div>
+        <button type="button" (click)="v.exportAllPersonnelCSV()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
+          <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">download</mat-icon>
+          <span>Download All Personnel CSV</span>
+        </button>
+      </div>
+
+      <div data-scs-table-scroll="1" class="overflow-x-auto custom-scrollbar">
+        <table appSchoolTable="owner_campus_directory_summary" tableTitle="Campus Directory Summary" class="w-full text-left border-collapse text-xs tabular-nums">
+          <thead class="text-slate-500 font-bold text-[11px] border-b border-slate-200">
+            <tr>
+              <th class="py-2.5 pr-4">Campus Role / Group</th>
+              <th class="py-2.5 px-3 text-right">Total Registered</th>
+              <th class="py-2.5 px-3 text-right">Active / Present</th>
+              <th class="py-2.5 px-3 text-right">Remaining / Away / Dues</th>
+              <th class="py-2.5 pl-4 text-right">Manage</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 font-medium">
+            <tr data-row-key="principals" class="hover:bg-slate-50/70">
+              <td class="py-3 pr-4 font-bold text-slate-900">Principals &amp; Executive Heads</td>
+              <td class="py-3 px-3 text-right font-mono">{{ dir.principals.total }}</td>
+              <td class="py-3 px-3 text-right text-emerald-700 font-semibold">{{ dir.principals.present }} On Duty</td>
+              <td class="py-3 px-3 text-right text-amber-700">{{ dir.principals.remaining }} Away</td>
+              <td class="py-3 pl-4 text-right"><button type="button" (click)="v.openRegistryDirectory('principals')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-[11px] cursor-pointer">Open Table</button></td>
+            </tr>
+            <tr data-row-key="accountants" class="hover:bg-slate-50/70">
+              <td class="py-3 pr-4 font-bold text-slate-900">Accountants &amp; Fee Desk Clerks</td>
+              <td class="py-3 px-3 text-right font-mono">{{ dir.accountants.total }}</td>
+              <td class="py-3 px-3 text-right text-emerald-700 font-semibold">{{ dir.accountants.present }} On Desk</td>
+              <td class="py-3 px-3 text-right text-rose-700">{{ dir.accountants.remaining }} Away · {{ dir.accountants.pendingClosings }} Closings</td>
+              <td class="py-3 pl-4 text-right"><button type="button" (click)="v.openRegistryDirectory('accountants')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-[11px] cursor-pointer">Open Table</button></td>
+            </tr>
+            <tr data-row-key="teachers" class="hover:bg-slate-50/70">
+              <td class="py-3 pr-4 font-bold text-slate-900">Teaching Faculty</td>
+              <td class="py-3 px-3 text-right font-mono">{{ dir.teachers.total }}</td>
+              <td class="py-3 px-3 text-right text-emerald-700 font-semibold">{{ dir.teachers.present }} Active</td>
+              <td class="py-3 px-3 text-right text-amber-700">{{ dir.teachers.remaining }} Remaining</td>
+              <td class="py-3 pl-4 text-right"><button type="button" (click)="v.openRegistryDirectory('teachers')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-[11px] cursor-pointer">Open Table</button></td>
+            </tr>
+            <tr data-row-key="support_staff" class="hover:bg-slate-50/70">
+              <td class="py-3 pr-4 font-bold text-slate-900">Support &amp; Admin Staff</td>
+              <td class="py-3 px-3 text-right font-mono">{{ dir.supportStaff.total }}</td>
+              <td class="py-3 px-3 text-right text-emerald-700 font-semibold">{{ dir.supportStaff.present }} Present</td>
+              <td class="py-3 px-3 text-right text-amber-700">{{ dir.supportStaff.remaining }} Remaining</td>
+              <td class="py-3 pl-4 text-right"><button type="button" (click)="v.openRegistryDirectory('support_staff')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-[11px] cursor-pointer">Open Table</button></td>
+            </tr>
+            <tr data-row-key="students" class="hover:bg-slate-50/70">
+              <td class="py-3 pr-4 font-bold text-slate-900">Enrolled Students</td>
+              <td class="py-3 px-3 text-right font-mono">{{ dir.students.total }}</td>
+              <td class="py-3 px-3 text-right text-emerald-700 font-semibold">{{ dir.students.present }} Present</td>
+              <td class="py-3 px-3 text-right text-rose-700">{{ dir.students.remaining }} Absent/Leave</td>
+              <td class="py-3 pl-4 text-right"><button type="button" (click)="v.openRegistryDirectory('students')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-[11px] cursor-pointer">Open Table</button></td>
+            </tr>
+            <tr data-row-key="parents" class="hover:bg-slate-50/70">
+              <td class="py-3 pr-4 font-bold text-slate-900">Parents &amp; Guardian Families</td>
+              <td class="py-3 px-3 text-right font-mono">{{ dir.parents.total }}</td>
+              <td class="py-3 px-3 text-right text-emerald-700 font-semibold">{{ dir.parents.clear }} All Clear</td>
+              <td class="py-3 px-3 text-right text-rose-700">{{ dir.parents.remainingDues }} Pending ({{ v.activeCurrencyCode }} {{ v.formatCurrency(dir.parents.totalDueAmount) }})</td>
+              <td class="py-3 pl-4 text-right"><button type="button" (click)="v.openRegistryDirectory('parents')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-[11px] cursor-pointer">Open Table</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- TAB 5: ACADEMICS, HOMEWORK, LIBRARY, TRANSPORT, HOSTEL, ASSETS & EVENTS   -->
+  <!-- ========================================================================= -->
+  @if (activeReportTab() === 'academics') {
+    @let ac = academicsAndCampusAnalytics;
+    @let ae = assetsAndEventsAnalytics;
+
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch tabular-nums">
+      <div class="xl:col-span-6 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-950">Examination Performance &amp; Grade Tiers</h3>
+            <p class="text-xs text-slate-500">Average Score: <strong class="text-indigo-700">{{ ac.avgExamScorePct }}%</strong> across {{ ac.gradedCount }} evaluated scripts · {{ ac.examsCount }} scheduled terms</p>
+          </div>
+          <button type="button" (click)="v.setTab('exams')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer whitespace-nowrap">
+            Exams Hub →
+          </button>
+        </div>
+
+        <div class="h-48 pt-4 pb-2 px-2 border-y border-slate-100 flex items-end justify-around gap-3">
+          @for (eb of ac.examBars; track eb.key) {
+            <div
+              class="flex-1 h-full flex flex-col items-center justify-end gap-1.5 cursor-pointer"
+              (mouseenter)="hoveredExamBarIdx.set(eb.idx)"
+              (mouseleave)="hoveredExamBarIdx.set(null)">
+              <span class="text-xs font-bold text-slate-900">{{ eb.count }}</span>
+              <div class="w-full max-w-[44px] flex-1 flex items-end">
+                <div
+                  class="w-full rounded-t-lg transition-all duration-150"
+                  [style.height.%]="eb.heightPct"
+                  [style.background-color]="eb.color"
+                  [style.opacity]="hoveredExamBarIdx() === null || hoveredExamBarIdx() === eb.idx ? 1 : 0.5">
+                </div>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-600 text-center whitespace-nowrap">{{ eb.label }}</span>
+            </div>
+          }
+        </div>
+
+        <div class="flex items-center justify-between text-xs text-slate-500">
+          <span>Moderation Queue: <strong class="text-slate-900">{{ ac.moderationCount }} records</strong></span>
+          <button type="button" (click)="v.openStudentDMCForStudent(v.scopedActiveStudents[0] || v.activeStudents[0])" class="font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer">
+            Preview Official DMC →
+          </button>
+        </div>
+      </div>
+
+      <div class="xl:col-span-6 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-950">Syllabus Completion &amp; Curriculum Pace</h3>
+            <p class="text-xs text-slate-500">Subject progress across active classes and faculty</p>
+          </div>
+          <button type="button" (click)="v.setTab('syllabus')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer whitespace-nowrap">
+            Syllabus Tracker →
+          </button>
+        </div>
+
+        <div class="space-y-3 flex-1">
+          @for (sy of ac.syllabusItems; track sy.subject + sy.grade) {
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs gap-2">
+                <span class="font-semibold text-slate-900 truncate">{{ sy.subject }} · <span class="text-slate-500 font-normal">{{ sy.grade }} ({{ sy.teacher }})</span></span>
+                <span class="font-bold text-slate-950 shrink-0">{{ sy.pct }}%</span>
+              </div>
+              <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full" [class]="sy.barCls" [style.width.%]="sy.pct"></div>
+              </div>
+            </div>
+          } @empty {
+            <p class="text-xs text-slate-400 py-8 text-center">No syllabus tracker items recorded yet.</p>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- HOMEWORK, STUDY MATERIALS & LIVE RECORDINGS STRIP -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 tabular-nums">
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Homework Completion</span>
+        <span class="text-2xl font-extrabold text-indigo-700 block mt-1">{{ ac.hwSubmissionRatePct }}%</span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ ac.hwCount }} assignments · {{ ac.hwCheckedCount }} checked</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Study Resource Bank</span>
+        <span class="text-2xl font-extrabold text-slate-950 block mt-1">{{ ac.studyMaterialsCount }} Files</span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ ac.studyDownloads }} total student downloads</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Live Classrooms &amp; Archive</span>
+        <span class="text-2xl font-extrabold text-emerald-700 block mt-1">{{ ac.liveActiveCount }} Live Now</span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ ac.liveRecordedCount }} recordings ({{ ac.livePendingRecs }} pending)</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Timetable &amp; Alumni</span>
+        <span class="text-2xl font-extrabold text-slate-950 block mt-1">{{ ac.timetablePeriods }} Periods</span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ ac.alumniCount }} verified alumni graduates</span>
+      </div>
+    </div>
+
+    <!-- PHYSICAL ASSETS VALUATION + CAMPUS EVENTS P&L -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch tabular-nums">
+      <div class="xl:col-span-6 bg-white border border-slate-200/80 rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-base font-bold text-slate-950">Physical Assets Valuation &amp; Stock Movement</h4>
+            <p class="text-xs text-slate-500">
+              {{ v.activeCurrencyCode }} {{ v.formatCurrency(ae.totalValue) }} total asset value across {{ ae.totalUnits }} units
+            </p>
+          </div>
+          <button type="button" (click)="v.setTab('assets')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer whitespace-nowrap">
+            Manage Assets →
+          </button>
+        </div>
+
+        <div class="space-y-3 py-2 border-y border-slate-100">
+          @for (cb of ae.categoryBars; track cb.key) {
+            <div class="space-y-1 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-slate-800">{{ cb.key }} ({{ cb.units }} units)</span>
+                <span class="font-bold text-slate-950">{{ v.activeCurrencyCode }} {{ formatCompact(cb.value) }} · {{ cb.pctOfTotal }}%</span>
+              </div>
+              <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full" [class]="cb.barCls" [style.width.%]="cb.barWidthPct"></div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center text-xs">
+          <div class="p-2.5 rounded-xl bg-slate-50">
+            <span class="text-[11px] text-slate-500 block">Excellent / Good</span>
+            <strong class="text-sm font-bold text-emerald-700">{{ ae.excellentCnt + ae.goodCnt }}</strong>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-50">
+            <span class="text-[11px] text-slate-500 block">Needs Repair</span>
+            <strong class="text-sm font-bold text-amber-700">{{ ae.repairCnt }}</strong>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-50">
+            <span class="text-[11px] text-slate-500 block">Stock IN / OUT</span>
+            <strong class="text-sm font-bold text-indigo-700">+{{ ae.stockInQty }} / -{{ ae.stockOutQty }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="xl:col-span-6 bg-white border border-slate-200/80 rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-base font-bold text-slate-950">Campus Events Financial Performance</h4>
+            <p class="text-xs text-slate-500">
+              {{ ae.eventsCount }} events · {{ ae.publishedEvents }} active/published · {{ ae.completedEvents }} completed
+            </p>
+          </div>
+          <button type="button" (click)="v.setTab('events')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer whitespace-nowrap">
+            Events Desk →
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5 text-center text-xs py-2 border-y border-slate-100">
+          <div>
+            <span class="text-slate-500 block">Allocated Budget</span>
+            <strong class="text-sm font-extrabold text-slate-950">{{ v.activeCurrencyCode }} {{ formatCompact(ae.eventsBudget) }}</strong>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Sponsors + Tickets</span>
+            <strong class="text-sm font-extrabold text-emerald-700">{{ v.activeCurrencyCode }} {{ formatCompact(ae.eventsCollections) }}</strong>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Net Event Balance</span>
+            <strong class="text-sm font-extrabold" [class]="ae.eventsNet >= 0 ? 'text-indigo-700' : 'text-rose-700'">
+              {{ v.activeCurrencyCode }} {{ formatCompact(ae.eventsNet) }}
+            </strong>
+          </div>
+        </div>
+
+        <div class="space-y-2.5 text-xs">
+          @for (ev of ae.topEvents; track ev.id) {
+            <div class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-50">
+              <div class="min-w-0">
+                <div class="font-semibold text-slate-900 truncate">{{ ev.title }}</div>
+                <div class="text-[11px] text-slate-500">{{ ev.eventDate }} · {{ ev.venue }}</div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="font-bold text-slate-900">{{ v.activeCurrencyCode }} {{ formatCompact(ev.totalExpenses) }} exp</div>
+                <div class="text-[11px]" [class]="ev.status === 'Published' ? 'text-emerald-700 font-semibold' : 'text-slate-500'">{{ ev.status }}</div>
+              </div>
+            </div>
+          } @empty {
+            <p class="text-xs text-slate-400 py-6 text-center">No campus events scheduled yet.</p>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- TRANSPORT, HOSTEL & LIBRARY CARDS -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-5 tabular-nums">
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-slate-950">Transport Fleet Utilization</h4>
+            <p class="text-xs text-slate-500">{{ ac.routes.length }} routes · {{ v.activeCurrencyCode }} {{ v.formatCurrency(ac.transportRev) }}/mo</p>
+          </div>
+          <button type="button" (click)="v.setTab('transport')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer">Open Fleet →</button>
+        </div>
+        <div class="space-y-2.5">
+          @for (r of ac.routes.slice(0, 4); track r.id) {
+            @let occ = calcPct(r.enrolledStudents, r.capacity);
+            <div class="space-y-1 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-slate-800 truncate">{{ r.routeName }}</span>
+                <span class="font-bold text-slate-900 shrink-0">{{ r.enrolledStudents }}/{{ r.capacity }}</span>
+              </div>
+              <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-sky-600 rounded-full" [style.width.%]="occ"></div>
+              </div>
+            </div>
+          } @empty {
+            <p class="text-xs text-slate-400">No transport routes configured.</p>
+          }
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-slate-950">Hostel Boarding &amp; Mess</h4>
+            <p class="text-xs text-slate-500">{{ ac.hostelOcc }}/{{ ac.hostelCap }} beds · {{ v.activeCurrencyCode }} {{ formatCompact(ac.hostelMessRev) }}/mo</p>
+          </div>
+          <button type="button" (click)="v.setTab('hostel')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer">Open Hostel →</button>
+        </div>
+        <div class="space-y-2.5">
+          @for (hr of ac.roomsHostel.slice(0, 4); track hr.id) {
+            @let hOcc = calcPct(hr.occupied, hr.capacity);
+            <div class="space-y-1 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-slate-800 truncate">{{ hr.roomNo }} · {{ hr.floor }}</span>
+                <span class="font-bold text-slate-900 shrink-0">{{ hr.occupied }}/{{ hr.capacity }}</span>
+              </div>
+              <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full" [class]="hr.status === 'Full' ? 'bg-amber-500' : 'bg-emerald-600'" [style.width.%]="hOcc"></div>
+              </div>
+            </div>
+          } @empty {
+            <p class="text-xs text-slate-400">No hostel rooms configured.</p>
+          }
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-slate-950">Library Inventory &amp; Fines</h4>
+            <p class="text-xs text-slate-500">{{ ac.booksCount }} titles · {{ ac.digitalCount }} digital e-books</p>
+          </div>
+          <button type="button" (click)="v.setTab('library')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer">Open Library →</button>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center text-xs">
+          <div class="p-2.5 rounded-xl bg-slate-50">
+            <span class="text-slate-500 block">Available</span>
+            <strong class="text-base font-extrabold text-emerald-700">{{ ac.availableCopies }}</strong>
+            <span class="text-[10px] text-slate-400 block">of {{ ac.totalCopies }}</span>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-50">
+            <span class="text-slate-500 block">Issued</span>
+            <strong class="text-base font-extrabold text-indigo-700">{{ ac.issuedCnt }}</strong>
+            <span class="text-[10px] text-slate-400 block">{{ ac.returnedCnt }} ret</span>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-50">
+            <span class="text-slate-500 block">Overdue</span>
+            <strong class="text-base font-extrabold text-rose-700">{{ ac.overdueCnt }}</strong>
+            <span class="text-[10px] text-slate-400 block">{{ v.activeCurrencyCode }} {{ ac.totalFines }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- TAB 6: GOVERNANCE, COMPLIANCE, AUDIT TRAIL, HEALTH, SAFETY & DISCIPLINE   -->
+  <!-- ========================================================================= -->
+  @if (activeReportTab() === 'governance') {
+    @let gov = governanceAndSafetyAnalytics;
+
+    <!-- 4 GOVERNANCE & SAFETY KPI CARDS -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 tabular-nums">
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Regulatory Compliance Rate</span>
+        <span class="text-2xl font-extrabold block mt-1" [class]="gov.actionComp > 0 ? 'text-amber-700' : 'text-emerald-700'">
+          {{ gov.complianceScorePct }}% Verified
+        </span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ gov.verifiedComp }}/{{ gov.complianceTotal }} compliant · {{ gov.actionComp }} action needed</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Security &amp; Audit Trail</span>
+        <span class="text-2xl font-extrabold text-slate-950 block mt-1">{{ gov.auditTotal }} Logged Events</span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ gov.highSeverityLogs }} overrides / compliance flags</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Student Medical &amp; Vaccination</span>
+        <span class="text-2xl font-extrabold text-emerald-700 block mt-1">{{ gov.immunizationPct }}% Immunized</span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ gov.medAlerts }} active medical alerts · {{ gov.safeguardingCount }} welfare</span>
+      </div>
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5">
+        <span class="text-xs font-medium text-slate-500 block">Discipline &amp; Parent Grievances</span>
+        <span class="text-2xl font-extrabold text-indigo-700 block mt-1">{{ gov.openIncidents }} Open Cases</span>
+        <span class="text-xs text-slate-500 mt-1 block">{{ gov.complaintsOpen }} open complaints · {{ gov.inspectionsCount }} inspections</span>
+      </div>
+    </div>
+
+    <!-- COMPLIANCE DONUT + AUDIT TRAIL CATEGORY SPLIT -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch tabular-nums">
+      <div class="xl:col-span-6 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-950">Institutional Compliance &amp; Accreditation</h3>
+            <p class="text-xs text-slate-500">Board affiliation, civil defence fire drills, FBR SRO, NADRA B-Form &amp; bus fitness</p>
+          </div>
+          <button type="button" (click)="exportComplianceAndAuditCSV()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs cursor-pointer whitespace-nowrap">
+            Export Compliance CSV
+          </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center gap-5 py-2 border-y border-slate-100">
+          <div class="relative w-32 h-32 shrink-0">
+            <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90" role="img" aria-label="Compliance status donut chart">
+              <circle cx="60" cy="60" r="46" fill="none" stroke="#f1f5f9" stroke-width="14"></circle>
+              @for (cs of gov.complianceDonutSegments; track cs.key) {
+                <circle cx="60" cy="60" r="46" fill="none"
+                  [attr.stroke]="cs.color"
+                  [attr.stroke-width]="hoveredComplianceSliceIdx() === cs.idx ? 17 : 14"
+                  [attr.stroke-dasharray]="cs.strokeDasharray"
+                  [attr.stroke-dashoffset]="cs.strokeDashoffset"
+                  class="transition-all duration-150 cursor-pointer"
+                  (mouseenter)="hoveredComplianceSliceIdx.set(cs.idx)"
+                  (mouseleave)="hoveredComplianceSliceIdx.set(null)"></circle>
+              }
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
+              @if (hoveredComplianceSliceIdx() !== null && gov.complianceDonutSegments[hoveredComplianceSliceIdx()!]; as hCs) {
+                <span class="text-sm font-extrabold text-slate-950">{{ hCs.count }}</span>
+                <span class="text-[9px] text-slate-500 truncate max-w-[64px]">{{ hCs.label }}</span>
+              } @else {
+                <span class="text-base font-extrabold text-emerald-700">{{ gov.complianceScorePct }}%</span>
+                <span class="text-[9px] text-slate-500">Compliant</span>
+              }
+            </div>
+          </div>
+
+          <div class="flex-1 w-full space-y-2 text-xs">
+            @for (ci of gov.complianceItems; track ci.id) {
+              <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-50">
+                <div class="min-w-0">
+                  <span class="font-semibold text-slate-900 truncate block">{{ ci.area }}: {{ ci.title }}</span>
+                  <span class="text-[11px] text-slate-500">{{ ci.responsiblePerson }} · Renewal {{ ci.nextRenewalDate }}</span>
+                </div>
+                <span class="font-bold shrink-0" [class]="ci.status === 'Compliant & Verified' ? 'text-emerald-700' : 'text-rose-700'">
+                  {{ ci.status === 'Compliant & Verified' ? 'Verified' : ci.status }}
+                </span>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="xl:col-span-6 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col gap-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-slate-950">Tamper-Proof System Audit Trail</h3>
+            <p class="text-xs text-slate-500">Logged actions across financial waivers, exam locks, SLC &amp; biometric overrides</p>
+          </div>
+          <button type="button" (click)="v.setTab('audit')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer whitespace-nowrap">
+            Full Audit Trail →
+          </button>
+        </div>
+
+        <div class="space-y-3 py-2 border-y border-slate-100 text-xs">
+          @for (ac of gov.auditCategories; track ac.key) {
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-slate-800">{{ ac.label }}</span>
+                <span class="font-bold text-slate-950">{{ ac.count }} logs ({{ ac.pct }}%)</span>
+              </div>
+              <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full rounded-full" [class]="ac.barCls" [style.width.%]="ac.pct"></div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="space-y-1.5 text-xs">
+          @for (lg of gov.recentAuditLogs.slice(0, 3); track lg.id) {
+            <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-50">
+              <div class="min-w-0">
+                <span class="font-semibold text-slate-900 truncate block">{{ lg.actionType }} — {{ lg.entityDescription }}</span>
+                <span class="text-[11px] text-slate-500">{{ lg.operatorName }} ({{ lg.operatorRole }}) · {{ lg.timestamp }}</span>
+              </div>
+              <span class="font-bold shrink-0" [class]="lg.severity === 'Normal Audit' ? 'text-slate-600' : 'text-amber-700'">{{ lg.severity }}</span>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- MEDICAL IMMUNIZATION + DISCIPLINE & PARENT GRIEVANCES + GATE & INSPECTIONS -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 tabular-nums">
+      <!-- Student Medical & Safeguarding -->
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-slate-950">Student Health &amp; Safeguarding</h4>
+            <p class="text-xs text-slate-500">{{ gov.medicalTotal }} medical files · {{ gov.safeguardingCount }} welfare cases</p>
+          </div>
+          <button type="button" (click)="v.setTab('medical')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer">Medical Bay →</button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center text-xs">
+          <div class="p-2.5 rounded-xl bg-slate-50">
+            <span class="text-slate-500 block">Vaccinated</span>
+            <strong class="text-base font-extrabold text-emerald-700">{{ gov.fullyVax }}</strong>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-50">
+            <span class="text-slate-500 block">Partial/Pend</span>
+            <strong class="text-base font-extrabold text-amber-700">{{ gov.partialVax + gov.pendingVax }}</strong>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-50">
+            <span class="text-slate-500 block">Health Alerts</span>
+            <strong class="text-base font-extrabold text-rose-700">{{ gov.medAlerts }}</strong>
+          </div>
+        </div>
+
+        <div class="space-y-1.5 text-xs pt-1 border-t border-slate-100">
+          @for (sf of gov.safeguardingList.slice(0, 3); track sf.id) {
+            <div class="py-1 border-b border-slate-50">
+              <div class="font-semibold text-slate-900 truncate">{{ sf.studentName }} ({{ sf.grade }})</div>
+              <div class="text-[11px] text-slate-500 truncate">{{ sf.type }}</div>
+            </div>
+          } @empty {
+            <p class="text-xs text-slate-400">No active safeguarding alerts.</p>
+          }
+        </div>
+      </div>
+
+      <!-- Discipline Incidents Breakdown -->
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-slate-950">Conduct &amp; Discipline Categories</h4>
+            <p class="text-xs text-slate-500">{{ gov.disciplineTotal }} total cases · {{ v.activeCurrencyCode }} {{ gov.disciplineFines }} fines</p>
+          </div>
+          <button type="button" (click)="v.setTab('discipline')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer">Discipline →</button>
+        </div>
+
+        <div class="space-y-2.5 text-xs">
+          @for (dc of gov.discBreakdown; track dc.category) {
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-slate-800">{{ dc.category }}</span>
+                <span class="font-bold text-slate-950">{{ dc.count }}</span>
+              </div>
+              <div class="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-rose-500 rounded-full" [style.width.%]="dc.widthPct"></div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Parent Complaints SLA + Gate Security & SLC -->
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-slate-950">Grievances, Gate Security &amp; SLC</h4>
+            <p class="text-xs text-slate-500">{{ gov.visitorsInSchool }} visitors inside · {{ gov.slcsCount }} SLCs issued</p>
+          </div>
+          <button type="button" (click)="v.setTab('gate')" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 cursor-pointer">Gate Logs →</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="p-2.5 rounded-xl bg-slate-50">
+            <span class="text-slate-500 block">Parent Grievances</span>
+            <strong class="text-sm font-extrabold text-slate-950">{{ gov.complaintsResolved }}/{{ gov.complaintsTotal }} Closed</strong>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-50">
+            <span class="text-slate-500 block">Gate Security Passes</span>
+            <strong class="text-sm font-extrabold" [class]="gov.flaggedVisitors > 0 ? 'text-rose-700' : 'text-emerald-700'">
+              {{ gov.visitorsTotal }} Passes ({{ gov.flaggedVisitors }} Flagged)
+            </strong>
+          </div>
+        </div>
+
+        <div class="space-y-1.5 text-xs pt-1 border-t border-slate-100">
+          @for (cmp of gov.complaintsList.slice(0, 3); track cmp.id) {
+            <div class="py-1 border-b border-slate-50 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <span class="font-semibold text-slate-900 truncate block">{{ cmp.subject }}</span>
+                <span class="text-[11px] text-slate-500">{{ cmp.studentName }}</span>
+              </div>
+              <span class="font-semibold shrink-0" [class]="cmp.status === 'Resolved & Closed' ? 'text-emerald-700' : 'text-amber-700'">
+                {{ cmp.status === 'Resolved & Closed' ? 'Closed' : 'Active' }}
+              </span>
+            </div>
+          } @empty {
+            <p class="text-xs text-slate-400">Zero parent complaints logged.</p>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================================================= -->
+  <!-- TAB 7: EXPORTS, CSV REGISTERS & OFFICIAL PRINTABLE CERTIFICATES           -->
+  <!-- ========================================================================= -->
+  @if (activeReportTab() === 'exports') {
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-5 tabular-nums">
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div>
+          <h3 class="text-base font-bold text-slate-950">CSV &amp; Excel Data Registers</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Download clean spreadsheet exports synced with your active campus scope</p>
+        </div>
+
+        <div class="divide-y divide-slate-100">
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Master Students &amp; Enrollment Register</div>
+              <div class="text-[11px] text-slate-500">{{ v.activeStudents.length }} total enrolled student records</div>
+            </div>
+            <button type="button" (click)="v.exportAllSchoolData()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs cursor-pointer whitespace-nowrap shrink-0">Download CSV</button>
+          </div>
+
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Daily Cash Closings &amp; Bank Reconciliation Audit</div>
+              <div class="text-[11px] text-slate-500">{{ v.scopedFeeReconciliations.length }} counter closings with Meezan, HBL, KuickPay &amp; variance</div>
+            </div>
+            <button type="button" (click)="exportDailyClosingsCSV()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-xs cursor-pointer whitespace-nowrap shrink-0">Download CSV</button>
+          </div>
+
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Master Invoices &amp; Receivables Ledger</div>
+              <div class="text-[11px] text-slate-500">{{ v.masterInvoices.length }} fee, payroll, vendor &amp; certificate invoices</div>
+            </div>
+            <button type="button" (click)="exportInvoicesCSV()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-xs cursor-pointer whitespace-nowrap shrink-0">Download CSV</button>
+          </div>
+
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">All Campus Personnel &amp; Payroll Directory</div>
+              <div class="text-[11px] text-slate-500">Principals, Accountants, Teachers &amp; Support Staff ({{ m.totalStaff }})</div>
+            </div>
+            <button type="button" (click)="v.exportAllPersonnelCSV()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-xs cursor-pointer whitespace-nowrap shrink-0">Download CSV</button>
+          </div>
+
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Branch Financial Matrix &amp; Academic Wings</div>
+              <div class="text-[11px] text-slate-500">{{ v.branchComparisonRows.length }} branches · {{ v.wingComparisonRows.length }} academic wings</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" (click)="v.exportBranchMatrixCSV()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-xs cursor-pointer whitespace-nowrap">Branches</button>
+              <button type="button" (click)="v.exportWingReportCSV()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-xs cursor-pointer whitespace-nowrap">Wings</button>
+            </div>
+          </div>
+
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Fee Defaulters &amp; Parent Dues Register</div>
+              <div class="text-[11px] text-slate-500">{{ m.defaultersCount }} pending accounts ({{ v.activeCurrencyCode }} {{ v.formatCurrency(m.pendingArrears) }})</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" (click)="v.exportFinanceDefaultersCSV()" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 font-semibold text-xs cursor-pointer whitespace-nowrap">Defaulters</button>
+              <button type="button" (click)="v.exportOwnerParentsCSV()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-xs cursor-pointer whitespace-nowrap">Parents</button>
+            </div>
+          </div>
+
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Expenses, Attendance &amp; Library Logs</div>
+              <div class="text-[11px] text-slate-500">Vendor bills, attendance summaries &amp; book circulation</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" (click)="v.downloadExpensesCSV()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-xs cursor-pointer whitespace-nowrap">Expenses</button>
+              <button type="button" (click)="v.exportAttendanceCSV()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-xs cursor-pointer whitespace-nowrap">Attendance</button>
+              <button type="button" (click)="v.exportLibraryCirculationCSV()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-xs cursor-pointer whitespace-nowrap">Library</button>
+            </div>
+          </div>
+
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Governance Compliance &amp; System Audit Trail</div>
+              <div class="text-[11px] text-slate-500">{{ v.complianceAuditList.length }} compliance audits &amp; {{ v.schoolAuditLogs.length }} security/financial logs</div>
+            </div>
+            <button type="button" (click)="exportComplianceAndAuditCSV()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-xs cursor-pointer whitespace-nowrap shrink-0">Download CSV</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div>
+          <h3 class="text-base font-bold text-slate-950">Official Documents, Certificates &amp; Statements</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Print verified campus PDFs, transcripts, challans, and certificates</p>
+        </div>
+
+        <div class="divide-y divide-slate-100">
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Executive Campus Analytics &amp; Governance Pack (PDF)</div>
+              <div class="text-[11px] text-slate-500">Complete A4 owner pack: KPIs, closings variance, branches, classes &amp; compliance</div>
+            </div>
+            <button type="button" (click)="printExecutiveSummaryPdf()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs cursor-pointer whitespace-nowrap shrink-0">Print PDF</button>
+          </div>
+
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Official Result Card / Marksheet (DMC)</div>
+              <div class="text-[11px] text-slate-500">Branded terminal DMC with subject breakdown, GPA &amp; custom logo support</div>
+            </div>
+            <button type="button" (click)="v.openStudentDMCForStudent(v.scopedActiveStudents[0] || v.activeStudents[0])" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs cursor-pointer whitespace-nowrap shrink-0">Open DMC Studio</button>
+          </div>
+
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Academic Session Report</div>
+              <div class="text-[11px] text-slate-500">Full institutional annual session summary modal &amp; print view</div>
+            </div>
+            <button type="button" (click)="v.openSessionReportModal()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-xs cursor-pointer whitespace-nowrap shrink-0">Open Session Report</button>
+          </div>
+
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Daily Cash Closing (Rooznama) Statement</div>
+              <div class="text-[11px] text-slate-500">Official counter cash, Meezan/HBL deposits &amp; petty voucher reconciliation slip</div>
+            </div>
+            <button type="button" (click)="v.printDailyClosingSlip()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-xs cursor-pointer whitespace-nowrap shrink-0">Print Closing Slip</button>
+          </div>
+
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">School Leaving &amp; Conduct Certificate (SLC)</div>
+              <div class="text-[11px] text-slate-500">Verified migration &amp; conduct clearance certificate for outgoing students</div>
+            </div>
+            <button type="button" (click)="v.openCreateSLCModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs cursor-pointer whitespace-nowrap shrink-0">Issue SLC</button>
+          </div>
+
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Fee Clearance &amp; 3-Copy Bank Challan Voucher</div>
+              <div class="text-[11px] text-slate-500">Print official bank challan or fee clearance certificate with QR code</div>
+            </div>
+            <button type="button" (click)="v.openFeeChallanVoucher(v.scopedActiveStudents[0] || v.activeStudents[0])" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-xs cursor-pointer whitespace-nowrap shrink-0">Print Voucher</button>
+          </div>
+
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900">Class Results &amp; Annual Profit/Loss Ledger</div>
+              <div class="text-[11px] text-slate-500">Jump directly to Exam Class Results or full P&amp;L Statement view</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" (click)="v.setTab('exams'); v.examsSubTab = 'class_results'" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-xs cursor-pointer whitespace-nowrap">Class Results</button>
+              <button type="button" (click)="v.setTab('finance'); v.financeSubTab = 'profit_loss'" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold text-xs cursor-pointer whitespace-nowrap">P&amp;L Ledger</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>

@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectorRef, ViewChild, ViewContainerRef, HostListener, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, ViewChild, ViewContainerRef, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LocalizationService, CountryInfo, LanguageInfo } from '../services/localization.service';
@@ -2369,14 +2369,15 @@ export class DashboardComponent implements OnInit, OnDestroy {
       const el =
         document.getElementById('scs-main-scroll-canvas') ||
         document.querySelector('main > .overflow-y-auto');
-      if (el) {
+      if (el && el.scrollTop > 0) {
         el.scrollTop = 0;
       }
-      window.scrollTo(0, 0);
+      if (window.scrollY > 0) {
+        window.scrollTo(0, 0);
+      }
     };
     reset();
     requestAnimationFrame(reset);
-    setTimeout(reset, 50);
   }
 
   private getLockedSchoolUserRole(): 'principal' | 'teacher' | 'student' | 'parent' | 'accountant' | null {
@@ -2457,22 +2458,22 @@ export class DashboardComponent implements OnInit, OnDestroy {
     }
 
     const wasAlreadyInSchoolHub = this.activeView === 'school-hub' || this.activeView.startsWith('school-') || this.activeView === 'school_college';
+    const tabUnchanged = this.activePreviewSubModule === modId;
     this.activePreviewSubModule = modId;
     this.activeView = 'school-hub';
     if (this.isSidebarOpen && typeof window !== 'undefined' && window.innerWidth < 768) {
       this.isSidebarOpen = false;
     }
+    if (typeof window !== 'undefined' && wasAlreadyInSchoolHub && tabUnchanged) {
+      window.dispatchEvent(new CustomEvent('scs-school-action', { detail: modId }));
+    }
     try {
       this.cdr.detectChanges();
     } catch {}
-    if (typeof window !== 'undefined') {
-      if (wasAlreadyInSchoolHub) {
+    if (typeof window !== 'undefined' && !wasAlreadyInSchoolHub) {
+      setTimeout(() => {
         window.dispatchEvent(new CustomEvent('scs-school-action', { detail: modId }));
-      } else {
-        setTimeout(() => {
-          window.dispatchEvent(new CustomEvent('scs-school-action', { detail: modId }));
-        }, 0);
-      }
+      }, 0);
     }
     this.scrollMainCanvasToTop();
   }
@@ -3982,6 +3983,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
     } catch {}
     this.scrollMainCanvasToTop();
   };
+  private globalKeydownHandler = (event: KeyboardEvent) => {
+    this.handleGlobalKeyboard(event);
+  };
   private countdownTimer: any = null;
   private clockTimer: any = null;
 
@@ -4090,10 +4094,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
     window.addEventListener('online', this.onlineHandler);
     window.addEventListener('offline', this.offlineHandler);
     window.addEventListener('school-role-changed', this.schoolRoleChangedHandler);
+    window.addEventListener('keydown', this.globalKeydownHandler);
     this.updateDateTime();
     this.clockTimer = setInterval(() => {
       this.updateDateTime();
-      this.cdr.detectChanges();
+      if (!this.isSchoolPreviewActive) {
+        this.cdr.detectChanges();
+      }
     }, 60000);
     setTimeout(async () => {
       await this.loadCurrentUser();
@@ -4106,6 +4113,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     window.removeEventListener('online', this.onlineHandler);
     window.removeEventListener('offline', this.offlineHandler);
     window.removeEventListener('school-role-changed', this.schoolRoleChangedHandler);
+    window.removeEventListener('keydown', this.globalKeydownHandler);
     if (this.countdownTimer) clearInterval(this.countdownTimer);
     if (this.clockTimer) clearInterval(this.clockTimer);
   }
@@ -4114,14 +4122,21 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.autoRefreshCountdown = 30;
     if (this.countdownTimer) clearInterval(this.countdownTimer);
     this.countdownTimer = setInterval(() => {
+      const isSuperAdminMonitorView =
+        this.backendRole === 'super_admin' &&
+        !this.previewMode &&
+        (this.activeView === 'home' || this.activeView === 'all-clients');
+      if (!isSuperAdminMonitorView) {
+        return;
+      }
       this.autoRefreshCountdown--;
       if (this.autoRefreshCountdown <= 0) {
         this.autoRefreshCountdown = 30;
-        if (this.backendRole === 'super_admin' && this.isOnline && !this.isClientActionBusy) {
+        if (this.isOnline && !this.isClientActionBusy) {
           this.silentRefresh();
         }
       }
-      this.cdr.detectChanges(); // 🚀 FIX: Timer ticking update
+      this.cdr.detectChanges();
     }, 1000);
   }
 
@@ -6456,7 +6471,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   omniSelectedIndex = 0;
 
-  @HostListener('window:keydown', ['$event'])
   handleGlobalKeyboard(event: KeyboardEvent): void {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();

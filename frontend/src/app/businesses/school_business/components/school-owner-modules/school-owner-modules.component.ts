@@ -13,11 +13,12 @@ import { SchoolTableDirective } from '../../directives/school-table.directive';
 import { SchoolCustomFormFieldsComponent } from '../school-custom-form-fields/school-custom-form-fields.component';
 import { PasskeyManagerComponent } from '../../../../auth_security/passkey-manager/passkey-manager.component';
 import { SchoolInternationalComplianceComponent } from '../school-international-compliance/school-international-compliance.component';
+import { SchoolOwnerReportsComponent } from '../school-owner-reports/school-owner-reports.component';
 
 @Component({
   selector: 'app-school-owner-modules',
   standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule, MatIconModule, SchoolPrintStudioComponent, SchoolQrScannerComponent, SchoolLiveStageComponent, OfflineRecordingsVaultComponent, CourseTimetableComponent, SchoolTableDirective, SchoolCustomFormFieldsComponent, PasskeyManagerComponent, SchoolInternationalComplianceComponent],
+  imports: [CommonModule, FormsModule, LucideAngularModule, MatIconModule, SchoolPrintStudioComponent, SchoolQrScannerComponent, SchoolLiveStageComponent, OfflineRecordingsVaultComponent, CourseTimetableComponent, SchoolTableDirective, SchoolCustomFormFieldsComponent, PasskeyManagerComponent, SchoolInternationalComplianceComponent, SchoolOwnerReportsComponent],
   templateUrl: './school-owner-modules.component.html',
   styleUrl: '../../school-dashboard/school-dashboard-shared.css'
 })

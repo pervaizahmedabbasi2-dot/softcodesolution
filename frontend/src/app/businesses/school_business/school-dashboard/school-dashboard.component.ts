@@ -248,10 +248,7 @@ import { SchoolModalsSecondaryComponent } from '../components/school-modals-seco
     SchoolModalsSecondaryComponent
   ],
   templateUrl: './school-dashboard.component.html',
-  styleUrl: './school-dashboard-shared.css',
-  host: {
-    '(window:keydown)': 'onHardwareScannerKeydown($event)'
-  }
+  styleUrl: './school-dashboard-shared.css'
 })
 export class SchoolDashboardComponent implements OnInit, OnDestroy {
   private cdr = inject(ChangeDetectorRef);
@@ -2163,14 +2160,15 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
         document.getElementById('scs-main-scroll-canvas') ||
         document.querySelector('main > .overflow-y-auto') ||
         document.querySelector('.scs-canvas-3d.overflow-y-auto');
-      if (mainCanvas) {
+      if (mainCanvas && mainCanvas.scrollTop > 0) {
         mainCanvas.scrollTop = 0;
       }
-      window.scrollTo(0, 0);
+      if (window.scrollY > 0) {
+        window.scrollTo(0, 0);
+      }
     };
     scrollTopNow();
     requestAnimationFrame(scrollTopNow);
-    setTimeout(scrollTopNow, 50);
   }
 
   setPrincipalTab(tab: 'overview' | 'live_classes' | 'timetable' | 'stage_wise' | 'master_registries' | 'supervision' | 'substitutions' | 'syllabus' | 'inspections' | 'discipline' | 'directives' | 'appraisals' | 'exam_moderation' | 'academic_reports' | 'faculty_tasks' | 'teacher_leaves' | 'student_certificates' | 'ptm_interventions' | 'admissions_review' | 'fee_oversight' | 'parent_complaints' | 'safeguarding' | 'facilities_transport' | 'library' | 'biometric_attendance' | 'qr_scanner'): void {
@@ -2198,6 +2196,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       localStorage.setItem('activeSchoolRole', 'principal');
       localStorage.setItem('activeSchoolPortal', emittedTab);
     } catch {}
+    this._lastEmittedTab = emittedTab;
     this.tabChanged.emit(emittedTab);
     this.cdr.detectChanges();
     this.resetScrollToTop();
@@ -2294,6 +2293,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       localStorage.setItem('activeSchoolRole', 'parent');
       localStorage.setItem('activeSchoolPortal', emittedTab === 'feed' || emittedTab === 'events' ? 'parent-portal' : emittedTab);
     } catch {}
+    this._lastEmittedTab = emittedTab;
     this.tabChanged.emit(emittedTab);
     this.cdr.detectChanges();
     this.resetScrollToTop();
@@ -2349,6 +2349,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       localStorage.setItem('activeSchoolRole', 'student');
       localStorage.setItem('activeSchoolPortal', emittedTab === 'feed' || emittedTab === 'events' ? 'student-portal' : emittedTab);
     } catch {}
+    this._lastEmittedTab = emittedTab;
     this.tabChanged.emit(emittedTab);
     this.cdr.detectChanges();
     this.resetScrollToTop();
@@ -2381,6 +2382,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       localStorage.setItem('activeSchoolRole', 'teacher');
       localStorage.setItem('activeSchoolPortal', emittedTab === 'feed' || emittedTab === 'events' ? 'teacher-portal' : emittedTab);
     } catch {}
+    this._lastEmittedTab = emittedTab;
     this.tabChanged.emit(emittedTab);
     this.cdr.detectChanges();
     this.resetScrollToTop();
@@ -2672,9 +2674,15 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   @Output() tabChanged = new EventEmitter<string>();
   
   private _activeTab: string = 'overview';
+  private _lastEmittedTab: string = '';
   @Input() 
   set activeTab(val: string) {
     if (!val) return;
+    if (val === this._lastEmittedTab) {
+      this._lastEmittedTab = '';
+      this._activeTab = val;
+      return;
+    }
     this._activeTab = val;
     const v = val.toLowerCase();
     const savedRole = (typeof localStorage !== 'undefined') ? localStorage.getItem('activeSchoolRole') : null;
@@ -6413,6 +6421,9 @@ INSTRUCTIONS:
   }
 
   getParentsDirectory(): ParentDirectoryRecord[] {
+    if (this._hotParentsDir) {
+      return this._hotParentsDir;
+    }
     const map = new Map<string, ParentDirectoryRecord>();
     for (const s of this.scopedActiveStudents) {
       const key = s.guardianPhone || s.guardianCnic || s.guardian || 'Unknown';
@@ -6444,7 +6455,10 @@ INSTRUCTIONS:
       if (s.feeStatus === 'Overdue') p.familyFeeStatus = 'Defaulter';
       else if (s.feeStatus === 'Pending' && p.familyFeeStatus !== 'Defaulter') p.familyFeeStatus = 'Dues Pending';
     }
-    return Array.from(map.values());
+    const dir = Array.from(map.values());
+    this._hotParentsDir = dir;
+    this.scheduleHotCacheReset();
+    return dir;
   }
 
   scrollQuickPillBar(direction: 'left' | 'right'): void {
@@ -7007,12 +7021,47 @@ INSTRUCTIONS:
     };
   }
 
+  private _hotScopedStudents: StudentRecord[] | null = null;
+  private _hotScopedTeachers: TeacherRecord[] | null = null;
+  private _hotParentsDir: ParentDirectoryRecord[] | null = null;
+  private _hotCampusSummary: any | null = null;
+  private _hotCacheResetQueued = false;
+
+  private invalidateHotGetterCache(): void {
+    this._hotScopedStudents = null;
+    this._hotScopedTeachers = null;
+    this._hotParentsDir = null;
+    this._hotCampusSummary = null;
+  }
+
+  private scheduleHotCacheReset(): void {
+    if (this._hotCacheResetQueued) return;
+    this._hotCacheResetQueued = true;
+    const clear = () => {
+      this._hotCacheResetQueued = false;
+      this.invalidateHotGetterCache();
+    };
+    if (typeof queueMicrotask === 'function') {
+      queueMicrotask(clear);
+    } else {
+      Promise.resolve().then(clear);
+    }
+  }
+
   get scopedActiveStudents(): StudentRecord[] {
-    return (this.activeStudents || []).filter(s => this.matchesActiveBranchWing(s, s.grade));
+    if (!this._hotScopedStudents) {
+      this._hotScopedStudents = (this.activeStudents || []).filter(s => this.matchesActiveBranchWing(s, s.grade));
+      this.scheduleHotCacheReset();
+    }
+    return this._hotScopedStudents;
   }
 
   get scopedTeachers(): TeacherRecord[] {
-    return (this.teachers || []).filter(t => this.matchesActiveBranchWing(t, t.assignedGrade));
+    if (!this._hotScopedTeachers) {
+      this._hotScopedTeachers = (this.teachers || []).filter(t => this.matchesActiveBranchWing(t, t.assignedGrade));
+      this.scheduleHotCacheReset();
+    }
+    return this._hotScopedTeachers;
   }
 
   get scopedAdmissions(): AdmissionRecord[] {
@@ -7372,6 +7421,7 @@ INSTRUCTIONS:
   }
 
   setBranchScope(branchId: string): void {
+    this.invalidateHotGetterCache();
     this.selectedBranchScope = branchId || 'ALL';
     if (this.selectedBranchScope !== 'ALL') {
       const wingValid = (this.schoolWingRecords || []).some(w => w.id === this.selectedWingScope && w.branchId === this.selectedBranchScope);
@@ -7404,6 +7454,7 @@ INSTRUCTIONS:
   }
 
   setWingScope(wingId: string): void {
+    this.invalidateHotGetterCache();
     this.selectedWingScope = wingId || 'ALL';
     this.currentPage['students'] = 1;
     this.currentPage['finance'] = 1;
@@ -7422,6 +7473,7 @@ INSTRUCTIONS:
   }
 
   inspectWing(branchId: string, wingId: string): void {
+    this.invalidateHotGetterCache();
     this.selectedBranchScope = branchId;
     this.selectedWingScope = wingId;
     this.currentPage['students'] = 1;
@@ -10617,8 +10669,46 @@ INSTRUCTIONS:
   }> = [];
   private isFlushingOfflineQueue = false;
   private offlineSyncIntervalId: ReturnType<typeof setInterval> | null = null;
+  private persistStateTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly boundOnlineSyncHandler = () => {
     void this.flushOfflineSyncQueue();
+  };
+  private readonly boundHardwareScannerKeydown = (ev: KeyboardEvent) => {
+    this.onHardwareScannerKeydown(ev);
+  };
+  private readonly boundBeforeUnloadHandler = () => {
+    this.flushPendingStateSave();
+  };
+  private readonly boundModulesUpdatedHandler = (ev: any) => {
+    if (ev.detail) {
+      this.enabledModules = ev.detail;
+      this.cdr.detectChanges();
+    }
+  };
+  private readonly boundRoleChangedHandler = (ev: any) => {
+    if (ev.detail?.role) {
+      const activeLock = this.getLockedNonOwnerRole();
+      if (!this.isOwnerSession && activeLock && ev.detail.role !== activeLock) {
+        this.currentPortalRole = activeLock;
+        this.tableSchemaService.setPortalRole(activeLock);
+        this.cdr.detectChanges();
+        return;
+      }
+      this.currentPortalRole = ev.detail.role;
+      this.tableSchemaService.setPortalRole(this.currentPortalRole);
+      if (!this.isOwnerPortal) {
+        void this.tableSchemaService.loadFromBackend();
+      }
+      this.syncPortalAttendanceTabAccess();
+      void this.refreshLiveWorkspace();
+      this.cdr.detectChanges();
+      this.resetScrollToTop();
+    }
+  };
+  private readonly boundSchoolActionHandler = (ev: any) => {
+    if (ev.detail) {
+      this.handleSchoolAction(ev.detail);
+    }
   };
 
   ngOnInit(): void {
@@ -10685,6 +10775,8 @@ INSTRUCTIONS:
 
     if (typeof window !== 'undefined') {
       window.addEventListener('online', this.boundOnlineSyncHandler);
+      window.addEventListener('keydown', this.boundHardwareScannerKeydown);
+      window.addEventListener('beforeunload', this.boundBeforeUnloadHandler);
       this.offlineSyncIntervalId = setInterval(() => {
         if (this.offlineAttendanceQueue.length > 0 && navigator.onLine !== false) {
           void this.flushOfflineSyncQueue();
@@ -10696,41 +10788,14 @@ INSTRUCTIONS:
           this.cdr.markForCheck();
         }
       }, 60000);
-      window.addEventListener('scs-school-modules-updated', (ev: any) => {
-        if (ev.detail) {
-          this.enabledModules = ev.detail;
-          this.cdr.detectChanges();
-        }
-      });
-      window.addEventListener('school-role-changed', (ev: any) => {
-        if (ev.detail?.role) {
-          const activeLock = this.getLockedNonOwnerRole();
-          if (!this.isOwnerSession && activeLock && ev.detail.role !== activeLock) {
-            this.currentPortalRole = activeLock;
-            this.tableSchemaService.setPortalRole(activeLock);
-            this.cdr.detectChanges();
-            return;
-          }
-          this.currentPortalRole = ev.detail.role;
-          this.tableSchemaService.setPortalRole(this.currentPortalRole);
-          if (!this.isOwnerPortal) {
-            void this.tableSchemaService.loadFromBackend();
-          }
-          this.syncPortalAttendanceTabAccess();
-          void this.refreshLiveWorkspace();
-          this.cdr.detectChanges();
-          this.resetScrollToTop();
-        }
-      });
-      window.addEventListener('scs-school-action', (ev: any) => {
-        if (ev.detail) {
-          this.handleSchoolAction(ev.detail);
-        }
-      });
+      window.addEventListener('scs-school-modules-updated', this.boundModulesUpdatedHandler);
+      window.addEventListener('school-role-changed', this.boundRoleChangedHandler);
+      window.addEventListener('scs-school-action', this.boundSchoolActionHandler);
     }
   }
 
   ngOnDestroy(): void {
+    this.flushPendingStateSave();
     if (this.offlineSyncIntervalId !== null) {
       clearInterval(this.offlineSyncIntervalId);
       this.offlineSyncIntervalId = null;
@@ -10753,6 +10818,11 @@ INSTRUCTIONS:
     this.stopAssetCameraStream();
     if (typeof window !== 'undefined') {
       window.removeEventListener('online', this.boundOnlineSyncHandler);
+      window.removeEventListener('keydown', this.boundHardwareScannerKeydown);
+      window.removeEventListener('beforeunload', this.boundBeforeUnloadHandler);
+      window.removeEventListener('scs-school-modules-updated', this.boundModulesUpdatedHandler);
+      window.removeEventListener('school-role-changed', this.boundRoleChangedHandler);
+      window.removeEventListener('scs-school-action', this.boundSchoolActionHandler);
     }
     this.unregisterStatementProviders();
   }
@@ -12567,6 +12637,30 @@ INSTRUCTIONS:
   }
 
   saveStateToStorage(): void {
+    this.invalidateHotGetterCache();
+    this.recalculateDefaulters();
+    if (typeof window === 'undefined') {
+      this.persistStateNow();
+      return;
+    }
+    if (this.persistStateTimer !== null) {
+      clearTimeout(this.persistStateTimer);
+    }
+    this.persistStateTimer = setTimeout(() => {
+      this.persistStateTimer = null;
+      this.persistStateNow();
+    }, 0);
+  }
+
+  private flushPendingStateSave(): void {
+    if (this.persistStateTimer !== null) {
+      clearTimeout(this.persistStateTimer);
+      this.persistStateTimer = null;
+      this.persistStateNow();
+    }
+  }
+
+  private persistStateNow(): void {
     try {
       this.setScopedItem('scs_school_students_v2', JSON.stringify(this.activeStudents));
       this.setScopedItem('scs_school_teachers_v2', JSON.stringify(this.teachers));
@@ -12695,7 +12789,6 @@ INSTRUCTIONS:
       });
       this.syncToCloud(false);
     } catch {}
-    this.recalculateDefaulters();
   }
 
   recalculateDefaulters(): void {
@@ -16519,6 +16612,7 @@ INSTRUCTIONS:
     if (nextTab === 'live_classes') {
       void this.refreshLiveWorkspace();
     }
+    this._lastEmittedTab = String(tab);
     this.tabChanged.emit(tab);
     this.cdr.detectChanges();
     this.resetScrollToTop();
@@ -19407,6 +19501,9 @@ INSTRUCTIONS:
   }
 
   get campusDirectorySummary() {
+    if (this._hotCampusSummary) {
+      return this._hotCampusSummary;
+    }
     const stuTotal = (this.scopedActiveStudents || []).length;
     const stuPresent = (this.scopedActiveStudents || []).filter(s => s.status === 'Present' || s.status === 'Late').length;
     const stuRemaining = Math.max(0, stuTotal - stuPresent);
@@ -19440,7 +19537,7 @@ INSTRUCTIONS:
     const allStaffRemaining = Math.max(0, allStaff.length - allStaffPresent);
     const monthlyPayrollTotal = allStaff.reduce((sum, x) => sum + Number(x.monthlySalary || 0), 0);
 
-    return {
+    const summary = {
       students: { total: stuTotal, present: stuPresent, remaining: stuRemaining },
       parents: { total: parentsList.length, clear: parentsClear, remainingDues: parentsRemaining, totalDueAmount: parentsTotalDue },
       principals: { total: priList.length, present: priPresent, remaining: priRemaining },
@@ -19449,6 +19546,9 @@ INSTRUCTIONS:
       supportStaff: { total: stfList.length, present: stfPresent, remaining: stfRemaining },
       allStaff: { total: allStaff.length, present: allStaffPresent, remaining: allStaffRemaining, monthlyPayrollTotal }
     };
+    this._hotCampusSummary = summary;
+    this.scheduleHotCacheReset();
+    return summary;
   }
 
   get filteredOwnerParents(): ParentDirectoryRecord[] {
@@ -31126,6 +31226,7 @@ INSTRUCTIONS:
       this.syncClosingPettyExpensesFromVouchers();
     }
     const emittedTab = tab === 'overview' ? 'accountant-portal' : `accountant-${tab}`;
+    this._lastEmittedTab = emittedTab;
     this.tabChanged.emit(emittedTab);
     this.cdr.detectChanges();
     this.resetScrollToTop();
