@@ -1,6 +1,6 @@
 import type { LiveRoomRecord } from './school-live-class.models';
 
-export type SchoolDashboardTab = 'overview' | 'live_classes' | 'stage_wise' | 'feed' | 'events' | 'students' | 'teachers' | 'admissions' | 'attendance' | 'finance' | 'invoices' | 'expenses' | 'payment_gateway' | 'transport' | 'library' | 'exams' | 'timetable' | 'hostel' | 'alumni' | 'portals' | 'reports' | 'visitors' | 'assets' | 'print_studio' | 'qr_scanner' | 'settings' | 'audit' | 'lesson_plans' | 'appraisals' | 'inspections' | 'exam_moderation' | 'parent_complaints' | 'substitutions' | 'syllabus' | 'safeguarding' | 'directives';
+export type SchoolDashboardTab = 'overview' | 'live_classes' | 'stage_wise' | 'feed' | 'events' | 'students' | 'result_cards' | 'teachers' | 'admissions' | 'attendance' | 'finance' | 'invoices' | 'expenses' | 'payment_gateway' | 'transport' | 'library' | 'exams' | 'timetable' | 'hostel' | 'alumni' | 'portals' | 'reports' | 'visitors' | 'assets' | 'print_studio' | 'qr_scanner' | 'settings' | 'audit' | 'lesson_plans' | 'appraisals' | 'inspections' | 'exam_moderation' | 'parent_complaints' | 'substitutions' | 'syllabus' | 'safeguarding' | 'directives';
 export type SchoolPortalRole = 'owner' | 'principal' | 'teacher' | 'student' | 'parent' | 'accountant';
 
 export interface PersonnelIdCardData {
@@ -187,6 +187,7 @@ export interface StudentLeavingCertificateRecord {
   sportsClearance: boolean;
   issuedBy: string;
   status: 'Issued & Sealed' | 'Pending Dues Clearance' | 'Archived';
+  certificateKind?: 'slc' | 'character' | 'bonafide';
 }
 
 export interface ComplianceAuditItem {

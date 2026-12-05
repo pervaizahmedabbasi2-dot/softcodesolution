@@ -145,6 +145,7 @@ import {
   AcademicDocIssuanceRecord,
   AcademicDocPolicy,
   AcademicDocType,
+  SlcCertificateConfig,
   createDefaultAcademicDocPolicy,
   percentageToGpa
 } from '../models/school-academic-docs.models';
@@ -3306,6 +3307,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     feed: 1,
     events: 1,
     students: 1,
+    result_cards: 1,
     teachers: 1,
     admissions: 1,
     attendance: 1,
@@ -5413,7 +5415,7 @@ INSTRUCTIONS:
     { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard, badge: 'LIVE' },
     { id: 'live_classes', label: 'Live Classes & Meetings', shortLabel: 'Live Classes & Meetings', icon: Activity, badge: 'LIVE' },
     { id: 'students', label: 'Students & Parents', shortLabel: 'Students & Parents', icon: Users, count: 'Live' },
-    { id: 'result_cards', label: 'Result Cards (DMC)', shortLabel: 'Result Cards (DMC)', icon: Award, badge: 'DMC' },
+    { id: 'result_cards', label: 'All Certificates', shortLabel: 'All Certificates', icon: Award, badge: 'ALL' },
     { id: 'teachers', label: 'Faculty & Staff', shortLabel: 'Faculty & Staff', icon: GraduationCap, count: 'Live' },
     { id: 'admissions', label: 'Admissions & Inquiries', shortLabel: 'Admissions & Inquiries', icon: BookOpen, badge: 'New' },
     { id: 'stage_wise', label: 'Stage-Wise Operations', shortLabel: 'Stage-Wise Operations', icon: Layers, badge: 'Nur-10' },
@@ -5422,7 +5424,7 @@ INSTRUCTIONS:
     { id: 'invoices', label: 'Invoices & Billing Hub', shortLabel: 'Invoices & Billing Hub', icon: Receipt, badge: 'PRO' },
     { id: 'expenses', label: 'School Expenses Ledger', shortLabel: 'School Expenses Ledger', icon: Receipt, badge: 'Bills' },
     { id: 'payment_gateway', label: 'Payment Gateway & Online Fees', shortLabel: 'Payment Gateway & Online Fees', icon: WalletCards, badge: 'PK' },
-    { id: 'reports', label: 'Certificates & Transcripts', shortLabel: 'Certificates & Transcripts', icon: FileText, badge: 'PDF/CSV' },
+    { id: 'reports', label: 'All Reports', shortLabel: 'All Reports', icon: FileText, badge: 'Charts/PDF' },
     { id: 'exams', label: 'Examinations & Grades', shortLabel: 'Examinations & Grades', icon: Trophy, count: 'GPA 3.8' },
     { id: 'timetable', label: 'Timetable & Routine', shortLabel: 'Timetable & Routine', icon: Calendar, count: '8 Periods' },
     { id: 'lesson_plans', label: 'Lesson Plans & Syllabus', shortLabel: 'Lesson Plans & Syllabus', icon: BookOpen, badge: 'CRUD' },
@@ -16558,9 +16560,8 @@ INSTRUCTIONS:
       return;
     }
     let nextTab = tab as SchoolDashboardTab;
-    if ((tab as string) === 'result_cards') {
-      this.examsSubTab = 'class_results';
-      nextTab = 'exams';
+    if ((tab as string) === 'all_certificates') {
+      nextTab = 'result_cards';
     }
     const storedRole = typeof localStorage !== 'undefined' ? localStorage.getItem('activeSchoolRole') : null;
     if (this.currentPortalRole !== 'owner' && storedRole && storedRole !== 'owner' && nextTab === 'attendance') {
@@ -27446,8 +27447,73 @@ INSTRUCTIONS:
   academicDocIssuing = false;
   isProcessingAcademicDocLogo = false;
   isAcademicDocPolicyModalOpen = false;
-  academicDocPolicyTab: 'access' | 'result_card' | 'marksheet' | 'register' = 'access';
+  academicDocPolicyTab: 'access' | 'result_card' | 'marksheet' | 'certificate' | 'character' | 'bonafide' | 'register' = 'access';
   activeAcademicDocMode: AcademicDocType = 'marksheet';
+
+  // All Certificates Hub state (Result Card, Marksheet DMC, SLC, Character, Bonafide/Transfer)
+  allCertHubTab: 'result_card' | 'marksheet' | 'slc' | 'character' | 'bonafide' = 'result_card';
+  allCertSearchQuery = '';
+  allCertClassFilter = 'All';
+  activeCertPreviewKind: 'slc' | 'character' | 'bonafide' = 'slc';
+
+  get filteredAllCertStudents(): StudentRecord[] {
+    const q = String(this.allCertSearchQuery || '').trim().toLowerCase();
+    const cls = this.allCertClassFilter || 'All';
+    return (this.scopedActiveStudents || []).filter((st) => {
+      const clsMatch = cls === 'All' || st.grade === cls || String(st.grade || '').startsWith(cls);
+      if (!clsMatch) return false;
+      if (!q) return true;
+      return (
+        String(st.name || '').toLowerCase().includes(q) ||
+        String(st.rollNo || '').toLowerCase().includes(q) ||
+        String(st.guardian || '').toLowerCase().includes(q) ||
+        String(st.grade || '').toLowerCase().includes(q)
+      );
+    });
+  }
+
+  getSlcCertificatesByKind(kind: 'slc' | 'character' | 'bonafide'): StudentLeavingCertificateRecord[] {
+    const q = String(this.allCertSearchQuery || '').trim().toLowerCase();
+    return (this.studentLeavingCertificates || []).filter((c) => {
+      const recKind = c.certificateKind || 'slc';
+      if (recKind !== kind) return false;
+      if (!q) return true;
+      return (
+        String(c.studentName || '').toLowerCase().includes(q) ||
+        String(c.certificateNo || '').toLowerCase().includes(q) ||
+        String(c.rollNo || '').toLowerCase().includes(q) ||
+        String(c.grade || '').toLowerCase().includes(q)
+      );
+    });
+  }
+
+  getCertConfigBlock(kind: 'slc' | 'character' | 'bonafide', useDraft = false): SlcCertificateConfig {
+    const pol = useDraft ? this.academicDocPolicyDraft : this.academicDocPolicy;
+    const def = createDefaultAcademicDocPolicy();
+    if (kind === 'character') {
+      return pol?.characterCertConfig || def.characterCertConfig;
+    }
+    if (kind === 'bonafide') {
+      return pol?.bonafideCertConfig || def.bonafideCertConfig;
+    }
+    return pol?.certificateConfig || def.certificateConfig;
+  }
+
+  getActiveDraftCertConfig(): SlcCertificateConfig {
+    if (this.academicDocPolicyTab === 'character') return this.getCertConfigBlock('character', true);
+    if (this.academicDocPolicyTab === 'bonafide') return this.getCertConfigBlock('bonafide', true);
+    return this.getCertConfigBlock('slc', true);
+  }
+
+  getActiveCertPreviewConfig(): SlcCertificateConfig {
+    return this.getCertConfigBlock(this.activeCertPreviewKind, false);
+  }
+
+  getActiveCertCustomPolicyTab(): 'certificate' | 'character' | 'bonafide' {
+    if (this.activeCertPreviewKind === 'character') return 'character';
+    if (this.activeCertPreviewKind === 'bonafide') return 'bonafide';
+    return 'certificate';
+  }
 
   // Per-student editable Result Card (Progress Report) qualitative fields
   rcTeacherRemark = '';
@@ -27486,7 +27552,10 @@ INSTRUCTIONS:
     return {
       roleAccess,
       marksheetConfig: { ...def.marksheetConfig, ...(src?.marksheetConfig || {}) },
-      resultCardConfig: { ...def.resultCardConfig, ...(src?.resultCardConfig || {}) }
+      resultCardConfig: { ...def.resultCardConfig, ...(src?.resultCardConfig || {}) },
+      certificateConfig: { ...def.certificateConfig, ...(src?.certificateConfig || {}) },
+      characterCertConfig: { ...def.characterCertConfig, ...(src?.characterCertConfig || {}) },
+      bonafideCertConfig: { ...def.bonafideCertConfig, ...(src?.bonafideCertConfig || {}) }
     };
   }
 
@@ -27546,9 +27615,11 @@ INSTRUCTIONS:
     }
   }
 
-  openAcademicDocPolicyModal(initialTab: 'access' | 'result_card' | 'marksheet' | 'register' = 'access'): void {
+  openAcademicDocPolicyModal(
+    initialTab: 'access' | 'result_card' | 'marksheet' | 'certificate' | 'character' | 'bonafide' | 'register' = 'access'
+  ): void {
     if (!this.canDelegateAcademicDocsForCurrentRole && !this.canCustomizeAcademicDocsForCurrentRole) {
-      this.showToast('Only School Owner (or a delegated role) can customize Result Cards & Marksheets.', 'warning');
+      this.showToast('Only School Owner (or a delegated role) can customize certificates & access.', 'warning');
       return;
     }
     this.academicDocPolicyDraft = this.cloneAcademicDocPolicy(this.academicDocPolicy);
@@ -27584,21 +27655,44 @@ INSTRUCTIONS:
     this.cdr.detectChanges();
   }
 
-  resetAcademicDocPolicyDefaults(target: 'result_card' | 'marksheet'): void {
+  resetAcademicDocPolicyDefaults(
+    target: 'result_card' | 'marksheet' | 'certificate' | 'character' | 'bonafide'
+  ): void {
     const def = createDefaultAcademicDocPolicy();
     if (target === 'marksheet') {
       this.academicDocPolicyDraft.marksheetConfig = { ...def.marksheetConfig };
+    } else if (target === 'certificate') {
+      this.academicDocPolicyDraft.certificateConfig = { ...def.certificateConfig };
+    } else if (target === 'character') {
+      this.academicDocPolicyDraft.characterCertConfig = { ...def.characterCertConfig };
+    } else if (target === 'bonafide') {
+      this.academicDocPolicyDraft.bonafideCertConfig = { ...def.bonafideCertConfig };
     } else {
       this.academicDocPolicyDraft.resultCardConfig = { ...def.resultCardConfig };
     }
-    this.showToast(`Reset ${target === 'marksheet' ? 'Official Marksheet (DMC)' : 'Result Card'} fields to default. Click Save Changes to apply.`, 'info');
+    const labelMap: Record<string, string> = {
+      marksheet: 'Official Marksheet (DMC)',
+      result_card: 'Result Card',
+      certificate: 'School Leaving Certificate (SLC)',
+      character: 'Character & Conduct Certificate',
+      bonafide: 'Bonafide & Transfer Certificate'
+    };
+    this.showToast(`Reset ${labelMap[target] || 'Certificate'} fields to default. Click Save Changes to apply.`, 'info');
     this.cdr.detectChanges();
   }
 
-  getDraftAcademicDocLogo(target: 'result_card' | 'marksheet'): string {
+  getDraftAcademicDocLogo(
+    target: 'result_card' | 'marksheet' | 'certificate' | 'character' | 'bonafide'
+  ): string {
     const raw = target === 'marksheet'
       ? this.academicDocPolicyDraft?.marksheetConfig?.logoDataUrl
-      : this.academicDocPolicyDraft?.resultCardConfig?.logoDataUrl;
+      : target === 'certificate'
+        ? this.academicDocPolicyDraft?.certificateConfig?.logoDataUrl
+        : target === 'character'
+          ? this.academicDocPolicyDraft?.characterCertConfig?.logoDataUrl
+          : target === 'bonafide'
+            ? this.academicDocPolicyDraft?.bonafideCertConfig?.logoDataUrl
+            : this.academicDocPolicyDraft?.resultCardConfig?.logoDataUrl;
     return sanitizeBrandingLogoUrl(raw);
   }
 
@@ -27609,7 +27703,15 @@ INSTRUCTIONS:
     return sanitizeBrandingLogoUrl(raw) || this.printSafeLogoUrl;
   }
 
-  onAcademicDocLogoSelected(target: 'result_card' | 'marksheet', event: Event): void {
+  getEffectiveCertificateLogo(kind: 'slc' | 'character' | 'bonafide' = this.activeCertPreviewKind): string {
+    const raw = this.getCertConfigBlock(kind, false)?.logoDataUrl;
+    return sanitizeBrandingLogoUrl(raw) || this.printSafeLogoUrl;
+  }
+
+  onAcademicDocLogoSelected(
+    target: 'result_card' | 'marksheet' | 'certificate' | 'character' | 'bonafide',
+    event: Event
+  ): void {
     const inputEl = event.target as HTMLInputElement | null;
     const file = inputEl?.files?.[0];
     if (inputEl) {
@@ -27617,13 +27719,16 @@ INSTRUCTIONS:
     }
     if (!file) return;
     if (!this.canDelegateAcademicDocsForCurrentRole && !this.canCustomizeAcademicDocsForCurrentRole) {
-      this.showToast('Only School Owner (or a delegated role) can customize Result Card & Marksheet logos.', 'warning');
+      this.showToast('Only School Owner (or a delegated role) can customize certificate logos.', 'warning');
       return;
     }
     void this.processAcademicDocLogoFile(target, file);
   }
 
-  private async processAcademicDocLogoFile(target: 'result_card' | 'marksheet', file: File): Promise<void> {
+  private async processAcademicDocLogoFile(
+    target: 'result_card' | 'marksheet' | 'certificate' | 'character' | 'bonafide',
+    file: File
+  ): Promise<void> {
     if (!file.type.startsWith('image/')) {
       this.showToast('Please select a valid PNG, JPG, WebP, or SVG logo image.', 'warning');
       return;
@@ -27646,14 +27751,28 @@ INSTRUCTIONS:
           ...this.academicDocPolicyDraft.marksheetConfig,
           logoDataUrl: safe
         };
+      } else if (target === 'certificate') {
+        this.academicDocPolicyDraft.certificateConfig = {
+          ...this.academicDocPolicyDraft.certificateConfig,
+          logoDataUrl: safe
+        };
+      } else if (target === 'character') {
+        this.academicDocPolicyDraft.characterCertConfig = {
+          ...this.academicDocPolicyDraft.characterCertConfig,
+          logoDataUrl: safe
+        };
+      } else if (target === 'bonafide') {
+        this.academicDocPolicyDraft.bonafideCertConfig = {
+          ...this.academicDocPolicyDraft.bonafideCertConfig,
+          logoDataUrl: safe
+        };
       } else {
         this.academicDocPolicyDraft.resultCardConfig = {
           ...this.academicDocPolicyDraft.resultCardConfig,
           logoDataUrl: safe
         };
       }
-      const label = target === 'marksheet' ? 'Marksheet (DMC)' : 'Result Card';
-      this.showToast(`${label} logo uploaded. Click Save Changes to persist.`, 'success');
+      this.showToast('Certificate logo uploaded. Click Save Changes to persist.', 'success');
     } catch {
       this.showToast('Error loading logo file. Please try another PNG or JPG.', 'warning');
     } finally {
@@ -27662,11 +27781,26 @@ INSTRUCTIONS:
     }
   }
 
-  clearAcademicDocLogo(target: 'result_card' | 'marksheet'): void {
+  clearAcademicDocLogo(target: 'result_card' | 'marksheet' | 'certificate' | 'character' | 'bonafide'): void {
     if (!this.canDelegateAcademicDocsForCurrentRole && !this.canCustomizeAcademicDocsForCurrentRole) return;
     if (target === 'marksheet') {
       this.academicDocPolicyDraft.marksheetConfig = {
         ...this.academicDocPolicyDraft.marksheetConfig,
+        logoDataUrl: ''
+      };
+    } else if (target === 'certificate') {
+      this.academicDocPolicyDraft.certificateConfig = {
+        ...this.academicDocPolicyDraft.certificateConfig,
+        logoDataUrl: ''
+      };
+    } else if (target === 'character') {
+      this.academicDocPolicyDraft.characterCertConfig = {
+        ...this.academicDocPolicyDraft.characterCertConfig,
+        logoDataUrl: ''
+      };
+    } else if (target === 'bonafide') {
+      this.academicDocPolicyDraft.bonafideCertConfig = {
+        ...this.academicDocPolicyDraft.bonafideCertConfig,
         logoDataUrl: ''
       };
     } else {
@@ -27689,7 +27823,10 @@ INSTRUCTIONS:
     try {
       const payload: Partial<AcademicDocPolicy> = {
         marksheetConfig: this.academicDocPolicyDraft.marksheetConfig,
-        resultCardConfig: this.academicDocPolicyDraft.resultCardConfig
+        resultCardConfig: this.academicDocPolicyDraft.resultCardConfig,
+        certificateConfig: this.academicDocPolicyDraft.certificateConfig,
+        characterCertConfig: this.academicDocPolicyDraft.characterCertConfig,
+        bonafideCertConfig: this.academicDocPolicyDraft.bonafideCertConfig
       };
       if (this.canDelegateAcademicDocsForCurrentRole) {
         payload.roleAccess = this.academicDocPolicyDraft.roleAccess;
@@ -27701,9 +27838,9 @@ INSTRUCTIONS:
         this.dmcExamTitle = this.academicDocPolicy.marksheetConfig.examTitle;
         this.dmcAcademicYear = this.academicDocPolicy.marksheetConfig.sessionLabel;
         this.dmcControllerTitle = this.academicDocPolicy.marksheetConfig.controllerTitle;
-        this.showToast('Result Card & Marksheet settings & role access saved successfully.', 'success');
+        this.showToast('All Certificates settings & permissions saved successfully.', 'success');
       } else {
-        this.showToast(res?.message || 'Could not save academic document settings.', 'warning');
+        this.showToast(res?.message || 'Could not save certificate settings.', 'warning');
       }
     } finally {
       this.academicDocPolicySaving = false;
@@ -29087,7 +29224,8 @@ INSTRUCTIONS:
       return;
     }
 
-    const certNo = `SLC-AHA-2026-${String(this.studentLeavingCertificates.length + 101).padStart(3, '0')}`;
+    const prefix = String(this.academicDocPolicy?.certificateConfig?.serialPrefix || '').trim() || 'SLC-AHA-2026';
+    const certNo = `${prefix}-${String(this.studentLeavingCertificates.length + 101).padStart(3, '0')}`;
     const hash = `SEC-VAL-${Math.floor(1000 + Math.random() * 9000)}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
 
     const newSLC: StudentLeavingCertificateRecord = {
@@ -29147,33 +29285,112 @@ INSTRUCTIONS:
     this.showToast(`Official School Leaving Certificate ${newSLC.certificateNo} issued successfully!`, 'success');
   }
 
-  openSLCViewModal(slc: StudentLeavingCertificateRecord): void {
+  isEditingSLCPreviewDetails = false;
+
+  issueQuickCertPreview(student: StudentRecord, kind: 'slc' | 'character' | 'bonafide'): void {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Issuing official student certificates')) return;
+    if (!student) return;
+    const cfg = this.getCertConfigBlock(kind, false);
+    const prefix = String(cfg?.serialPrefix || '').trim() || (kind === 'character' ? 'CHR-2026' : kind === 'bonafide' ? 'BNF-2026' : 'SLC-2026');
+    const existing = this.studentLeavingCertificates.find(
+      (c) => (c.certificateKind || 'slc') === kind && (c.rollNo === student.rollNo || c.studentId === student.id)
+    );
+    if (existing) {
+      this.openSLCViewModal(existing, kind);
+      return;
+    }
+    const certNo = `${prefix}-${String(this.studentLeavingCertificates.length + 101).padStart(3, '0')}`;
+    const hash = `SEC-VAL-${Math.floor(1000 + Math.random() * 9000)}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
+    const today = new Date().toISOString().slice(0, 10);
+    const reason =
+      kind === 'character'
+        ? 'Character & Moral Conduct Verification'
+        : kind === 'bonafide'
+          ? 'Bonafide Enrollment & Institutional Transfer'
+          : 'Parent relocation / Higher education admission';
+    const rec: StudentLeavingCertificateRecord = {
+      id: `${kind.toUpperCase()}-${Date.now()}`,
+      certificateNo: certNo,
+      securityHash: hash,
+      studentId: student.id,
+      studentName: student.name,
+      fatherName: student.guardian || 'Guardian',
+      rollNo: student.rollNo || '1001',
+      grade: student.grade,
+      admissionDate: student.admissionDate || '2023-08-15',
+      leavingDate: today,
+      reasonForLeaving: reason,
+      conductRating: 'Exemplary & Outstanding',
+      academicAchievement: 'Distinguished Academic & Co-Curricular Standing',
+      accountsClearance: true,
+      libraryClearance: true,
+      labClearance: true,
+      sportsClearance: true,
+      issuedBy: `${this.activePrincipalProfile?.name || 'Dr. Tahir Malik'} (Principal & Academic Director)`,
+      status: 'Issued & Sealed',
+      certificateKind: kind
+    };
+    this.studentLeavingCertificates.unshift(rec);
+    this.saveStateToStorage();
+    this.openSLCViewModal(rec, kind);
+    this.showToast(`Prepared ${cfg.docTitle || 'Certificate'} (${certNo}).`, 'success');
+  }
+
+  openSLCViewModal(slc: StudentLeavingCertificateRecord, forceKind?: 'slc' | 'character' | 'bonafide'): void {
     this.selectedSLCForView = slc;
+    this.activeCertPreviewKind = forceKind || slc?.certificateKind || 'slc';
+    this.isEditingSLCPreviewDetails = false;
     this.isSLCCertificateModalOpen = true;
     this.cdr.detectChanges();
   }
 
   closeSLCViewModal(): void {
     this.isSLCCertificateModalOpen = false;
+    this.isEditingSLCPreviewDetails = false;
     this.selectedSLCForView = null;
+    this.cdr.detectChanges();
+  }
+
+  toggleSLCEditDetails(): void {
+    if (!this.canDelegateAcademicDocsForCurrentRole && !this.canCustomizeAcademicDocsForCurrentRole) {
+      this.showToast('Only School Owner (or a delegated role) can edit certificate details.', 'warning');
+      return;
+    }
+    this.isEditingSLCPreviewDetails = !this.isEditingSLCPreviewDetails;
+    this.cdr.detectChanges();
+  }
+
+  saveSLCPreviewDetails(): void {
+    if (!this.selectedSLCForView) return;
+    this.selectedSLCForView.status =
+      this.selectedSLCForView.accountsClearance &&
+      this.selectedSLCForView.libraryClearance &&
+      this.selectedSLCForView.labClearance
+        ? 'Issued & Sealed'
+        : 'Pending Dues Clearance';
+    this.saveStateToStorage();
+    this.isEditingSLCPreviewDetails = false;
+    this.showToast(`Certificate ${this.selectedSLCForView.certificateNo} details updated.`, 'success');
     this.cdr.detectChanges();
   }
 
   async printSLCCertificate(slc?: StudentLeavingCertificateRecord): Promise<void> {
     const target = slc || this.selectedSLCForView;
     if (!target) return;
+    const kind = target.certificateKind || this.activeCertPreviewKind || 'slc';
+    const certCfg = this.getCertConfigBlock(kind, false);
     const signed = await this.registerSignedPrintForDoc({
       docType: 'slc_certificate',
-      docLabel: `School Leaving Certificate (${target.certificateNo})`,
+      docLabel: `${certCfg.docTitle || 'Certificate'} (${target.certificateNo})`,
       tableId: 'owner_audit_slc',
-      tableTitle: 'School Leaving Certificates Register',
+      tableTitle: 'School Leaving & Official Certificates Register',
       portalTab: 'audit',
       rowKey: target.certificateNo || target.rollNo,
       rowLabel: target.studentName,
       subjectName: target.studentName,
       rollOrCode: target.certificateNo || target.rollNo,
       statusSnapshot: 'ISSUED',
-      snapshot: { certificateNo: target.certificateNo, rollNo: target.rollNo, status: 'ISSUED' }
+      snapshot: { certificateNo: target.certificateNo, rollNo: target.rollNo, status: 'ISSUED', kind }
     });
     const html = buildSlcCertificatePrintHtml(
       {
@@ -29197,11 +29414,12 @@ INSTRUCTIONS:
         printId: signed.printId,
         generatedBy: target.issuedBy || this.activeQrActorName
       },
-      this.printBranding
+      this.printBranding,
+      certCfg
     );
     const ok = await printHtmlInHiddenFrame(html);
     this.showToast(
-      ok ? `Prepared branded School Leaving Certificate (${target.certificateNo}).` : 'Print dialog unavailable in this view.',
+      ok ? `Prepared branded Certificate (${target.certificateNo}).` : 'Print dialog unavailable in this view.',
       ok ? 'success' : 'warning'
     );
   }
@@ -32887,11 +33105,17 @@ INSTRUCTIONS:
       rollOrCode: String(stu.rollNo || certNo),
       statusSnapshot: 'ISSUED'
     });
+    const certKind: 'slc' | 'character' | 'bonafide' =
+      this.certificateType === 'Character'
+        ? 'character'
+        : this.certificateType === 'Transfer'
+          ? 'bonafide'
+          : 'slc';
     const html = buildSlcCertificatePrintHtml(
       {
         certificateNo: certNo,
         securityHash: `SCS-CERT-${stu.rollNo || stu.id || '2026'}`,
-        studentName: `${stu.name} (${certTitle})`,
+        studentName: stu.name,
         fatherName: stu.guardian || 'Guardian',
         rollNo: String(stu.rollNo || stu.id || '1001'),
         grade: `${stu.grade || 'Class'}${stu.section ? ` (${stu.section})` : ''}`,
@@ -32909,7 +33133,8 @@ INSTRUCTIONS:
         printId: signed.printId,
         generatedBy: this.activeQrActorName
       },
-      this.printBranding
+      this.printBranding,
+      this.getCertConfigBlock(certKind, false)
     );
     await printHtmlInHiddenFrame(html);
   }

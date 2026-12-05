@@ -62,10 +62,40 @@ export interface StudentResultCardConfig {
   logoDataUrl?: string;
 }
 
+export type SlcCertificateLayoutStyle = 'classic_double' | 'royal_emblem' | 'modern_minimal';
+
+export interface SlcCertificateConfig {
+  layoutStyle: SlcCertificateLayoutStyle;
+  docTitle: string;
+  subtitle: string;
+  schoolNameOverride: string;
+  registrationHeader: string;
+  campusAddressLine: string;
+  serialPrefix: string;
+  accentColor: string;
+  secondaryColor: string;
+  watermarkText: string;
+  showLogo: boolean;
+  showWatermark: boolean;
+  showSecurityHash: boolean;
+  showClearanceBox: boolean;
+  showDigitalSeal: boolean;
+  showQrBarcode: boolean;
+  registrarTitle: string;
+  registrarSubtitle: string;
+  principalSignatoryTitle: string;
+  sealLabel: string;
+  footerNote: string;
+  logoDataUrl?: string;
+}
+
 export interface AcademicDocPolicy {
   roleAccess: Record<AcademicDocDelegableRole, AcademicDocRolePermission>;
   marksheetConfig: OfficialMarksheetConfig;
   resultCardConfig: StudentResultCardConfig;
+  certificateConfig: SlcCertificateConfig;
+  characterCertConfig: SlcCertificateConfig;
+  bonafideCertConfig: SlcCertificateConfig;
 }
 
 export interface AcademicDocIssuanceRecord {
@@ -150,6 +180,78 @@ export function createDefaultAcademicDocPolicy(): AcademicDocPolicy {
       principalTitle: 'Principal',
       parentTitle: 'Parent / Guardian',
       footerNote: 'Progress Result Card issued for parents & student review. For official board/transfer marks verification, obtain an Official Marksheet (DMC).',
+      logoDataUrl: ''
+    },
+    certificateConfig: {
+      layoutStyle: 'classic_double',
+      docTitle: 'Official School Leaving & Character Certificate',
+      subtitle: 'Migration, Academic Standing & Conduct Clearance',
+      schoolNameOverride: '',
+      registrationHeader: '',
+      campusAddressLine: '',
+      serialPrefix: 'SLC-2026',
+      accentColor: '#1e1b4b',
+      secondaryColor: '#047857',
+      watermarkText: '',
+      showLogo: true,
+      showWatermark: true,
+      showSecurityHash: true,
+      showClearanceBox: true,
+      showDigitalSeal: true,
+      showQrBarcode: true,
+      registrarTitle: 'Registrar / Incharge Admissions',
+      registrarSubtitle: 'Academic Records Section',
+      principalSignatoryTitle: 'Principal & Academic Director',
+      sealLabel: 'VERIFIED',
+      footerNote: '',
+      logoDataUrl: ''
+    },
+    characterCertConfig: {
+      layoutStyle: 'royal_emblem',
+      docTitle: 'Official Character & Conduct Certificate',
+      subtitle: 'Moral Standing, Discipline & Co-Curricular Excellence',
+      schoolNameOverride: '',
+      registrationHeader: '',
+      campusAddressLine: '',
+      serialPrefix: 'CHR-2026',
+      accentColor: '#0f766e',
+      secondaryColor: '#047857',
+      watermarkText: '',
+      showLogo: true,
+      showWatermark: true,
+      showSecurityHash: true,
+      showClearanceBox: false,
+      showDigitalSeal: true,
+      showQrBarcode: true,
+      registrarTitle: 'Student Affairs / Proctor',
+      registrarSubtitle: 'Discipline & Character Board',
+      principalSignatoryTitle: 'Principal & Head of Institution',
+      sealLabel: 'CHARACTER',
+      footerNote: '',
+      logoDataUrl: ''
+    },
+    bonafideCertConfig: {
+      layoutStyle: 'modern_minimal',
+      docTitle: 'Official Bonafide & Transfer Certificate',
+      subtitle: 'Verified Student Enrollment, Dues & Migration Standing',
+      schoolNameOverride: '',
+      registrationHeader: '',
+      campusAddressLine: '',
+      serialPrefix: 'BNF-2026',
+      accentColor: '#1d4ed8',
+      secondaryColor: '#0f766e',
+      watermarkText: '',
+      showLogo: true,
+      showWatermark: true,
+      showSecurityHash: true,
+      showClearanceBox: true,
+      showDigitalSeal: true,
+      showQrBarcode: true,
+      registrarTitle: 'Admissions & Registration Office',
+      registrarSubtitle: 'Institutional Records Desk',
+      principalSignatoryTitle: 'Principal & Academic Director',
+      sealLabel: 'BONAFIDE',
+      footerNote: '',
       logoDataUrl: ''
     }
   };

@@ -1,5 +1,6 @@
 import { buildCode128SvgMarkup } from '../../../shared/hardware/barcode.component';
 import { buildQrCodeSvgMarkup } from '../../../shared/hardware/qr-code.util';
+import { SlcCertificateConfig } from '../models/school-academic-docs.models';
 
 export type SchoolPrintDocumentType =
   | 'thermal_receipt'
@@ -1897,51 +1898,98 @@ export interface SlcCertificatePrintData {
 
 export function buildSlcCertificatePrintHtml(
   data: SlcCertificatePrintData,
-  rawBranding: SchoolPrintBrandingConfig
+  rawBranding: SchoolPrintBrandingConfig,
+  certConfig?: Partial<SlcCertificateConfig>
 ): string {
   const branding = normalizeSchoolPrintBranding(rawBranding);
-  const accent = safeAccent(branding.headerAccentColor);
-  const badgeHtml = branding.showLogoCrest !== false
-    ? renderLogoOrCrestHtml(branding, accent, Math.min(64, branding.logoSizePx + 8), 14, 10)
-    : '';
-  const barcodeSvg = branding.showBarcodeVerification !== false
-    ? buildCode128SvgMarkup(data.certificateNo, 28, '#0f172a')
-    : '';
-  const qrSvg = branding.showQrVerification !== false
-    ? buildQrCodeSvgMarkup(
-        (data.qrPayload && data.qrPayload.trim())
-          ? data.qrPayload.trim()
-          : `SLC:${data.certificateNo}|HASH:${data.securityHash}|STU:${data.studentName}|ROLL:${data.rollNo}`,
-        70,
-        accent,
-        2,
-        'M'
-      )
-    : '';
+  const cfg = certConfig || {};
+  const layoutStyle =
+    cfg.layoutStyle === 'royal_emblem' || cfg.layoutStyle === 'modern_minimal'
+      ? cfg.layoutStyle
+      : 'classic_double';
+  const accent = safeAccent(cfg.accentColor || branding.headerAccentColor);
+  const secondary = safeAccent(cfg.secondaryColor || '#047857');
+  const customLogo = sanitizeBrandingLogoUrl(cfg.logoDataUrl);
+  const effectiveBranding: SchoolPrintBrandingConfig = customLogo
+    ? { ...branding, logoDataUrl: customLogo, showLogoCrest: true }
+    : branding;
+
+  const showLogo = cfg.showLogo !== false;
+  const showWatermark = cfg.showWatermark !== false;
+  const showSecurityHash = cfg.showSecurityHash !== false;
+  const showClearanceBox = cfg.showClearanceBox !== false;
+  const showDigitalSeal = cfg.showDigitalSeal !== false;
+  const showQrBarcode = cfg.showQrBarcode !== false;
+
+  const schoolName = (cfg.schoolNameOverride || '').trim() || branding.schoolName;
+  const regHeader = (cfg.registrationHeader || '').trim() || branding.registrationNo;
+  const campusAddr = (cfg.campusAddressLine || '').trim() || `${branding.address} · ${branding.phone}`;
+  const docTitle = (cfg.docTitle || '').trim() || 'Official School Leaving & Character Certificate';
+  const subtitle = (cfg.subtitle || '').trim();
+  const watermarkText = (cfg.watermarkText || '').trim() || schoolName;
+  const registrarTitle = (cfg.registrarTitle || '').trim() || 'Registrar / Incharge Admissions';
+  const registrarSubtitle = (cfg.registrarSubtitle || '').trim() || 'Academic Records Section';
+  const principalSignTitle = (cfg.principalSignatoryTitle || '').trim() || branding.signatoryTitle;
+  const sealLabel = (cfg.sealLabel || '').trim() || (branding.stampLabel === 'NONE' ? 'VERIFIED' : branding.stampLabel);
+  const footerNote = (cfg.footerNote || '').trim() || branding.footerNote;
+
+  const badgeHtml =
+    showLogo && effectiveBranding.showLogoCrest !== false
+      ? renderLogoOrCrestHtml(effectiveBranding, accent, Math.min(68, effectiveBranding.logoSizePx + 10), 14, 10)
+      : '';
+  const barcodeSvg =
+    showQrBarcode && branding.showBarcodeVerification !== false
+      ? buildCode128SvgMarkup(data.certificateNo, 28, '#0f172a')
+      : '';
+  const qrSvg =
+    showQrBarcode && branding.showQrVerification !== false
+      ? buildQrCodeSvgMarkup(
+          data.qrPayload && data.qrPayload.trim()
+            ? data.qrPayload.trim()
+            : `SLC:${data.certificateNo}|HASH:${data.securityHash}|STU:${data.studentName}|ROLL:${data.rollNo}`,
+          70,
+          accent,
+          2,
+          'M'
+        )
+      : '';
+
+  const certBorderCss =
+    layoutStyle === 'royal_emblem'
+      ? `border: 3px solid ${accent}; box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 6px ${secondary};`
+      : layoutStyle === 'modern_minimal'
+        ? `border: 1.5px solid #cbd5e1; border-top: 6px solid ${accent};`
+        : `border: 4px double ${accent};`;
+
+  const royalBandHtml =
+    layoutStyle === 'royal_emblem'
+      ? `<div style="height:8px;background:linear-gradient(90deg,${accent},${secondary});border-radius:6px;margin:-4px -4px 4px -4px;"></div>`
+      : '';
 
   return `<!doctype html>
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>School Leaving Certificate - ${escapeHtml(data.certificateNo)}</title>
+  <title>${escapeHtml(docTitle)} - ${escapeHtml(data.certificateNo)}</title>
   <style>
     @page { size: A4 portrait; margin: 12mm; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; background: #fff; font-size: 12px; }
-    .cert { border: 4px double ${accent}; border-radius: 14px; padding: 26px; max-width: 190mm; margin: 0 auto; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 18px; }
-    .wm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0.045; font-size: 48px; font-weight: 900; letter-spacing: 6px; transform: rotate(-25deg); pointer-events: none; color: ${accent}; text-align: center; }
-    .hdr { text-align: center; position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .cert { ${certBorderCss} border-radius: 14px; padding: 26px; max-width: 190mm; margin: 0 auto; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 16px; }
+    .wm { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0.045; font-size: 46px; font-weight: 900; letter-spacing: 6px; transform: rotate(-25deg); pointer-events: none; color: ${accent}; text-align: center; }
+    .hdr { text-align: center; position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; }
     .reg { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; color: ${accent}; }
     .school { font-size: 22px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.5px; color: #0f172a; }
     .addr { font-size: 11px; color: #475569; font-style: italic; }
     .pill { display: inline-block; background: ${accent}; color: #fff; padding: 5px 16px; border-radius: 6px; font-weight: 900; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
-    .meta { display: flex; justify-content: space-between; border-top: 1.5px solid #cbd5e1; border-bottom: 1.5px solid #cbd5e1; padding: 8px 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; position: relative; z-index: 1; }
+    .sub { font-size: 10.5px; font-weight: 700; color: ${secondary}; letter-spacing: 0.4px; }
+    .meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; border-top: 1.5px solid #cbd5e1; border-bottom: 1.5px solid #cbd5e1; padding: 8px 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; position: relative; z-index: 1; }
     .prose { font-family: Georgia, Cambria, "Times New Roman", serif; font-size: 13px; line-height: 1.7; position: relative; z-index: 1; }
     .u { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-weight: 800; text-transform: uppercase; border-bottom: 1px solid #64748b; padding: 0 3px; }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; font-size: 11.5px; position: relative; z-index: 1; }
     .clr { border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 10px; padding: 10px 14px; position: relative; z-index: 1; }
-    .clr-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 6px; font-size: 10.5px; font-weight: 800; color: #047857; }
-    .signs { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 26px; position: relative; z-index: 1; }
+    .clr-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 6px; font-size: 10.5px; font-weight: 800; }
+    .signs { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-top: 24px; position: relative; z-index: 1; }
     .seal { width: 84px; height: 84px; border-radius: 9999px; border: 2px solid ${accent}; color: ${accent}; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-weight: 900; font-size: 8.5px; letter-spacing: 0.6px; text-transform: uppercase; }
     .s-line { border-top: 1.5px solid #0f172a; padding-top: 4px; min-width: 165px; text-align: center; font-size: 10.5px; font-weight: 800; }
     .ver { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 10px; border-top: 1px dashed #cbd5e1; position: relative; z-index: 1; }
@@ -1949,17 +1997,19 @@ export function buildSlcCertificatePrintHtml(
 </head>
 <body>
   <div class="cert">
-    <div class="wm">${escapeHtml(branding.schoolName.toUpperCase())}</div>
+    ${royalBandHtml}
+    ${showWatermark ? `<div class="wm">${escapeHtml(watermarkText.toUpperCase())}</div>` : ''}
     <div class="hdr">
       ${badgeHtml}
-      <div class="reg">${escapeHtml(branding.registrationNo)}</div>
-      <div class="school">${escapeHtml(branding.schoolName)}</div>
-      <div class="addr">${escapeHtml(branding.address)} · ${escapeHtml(branding.phone)}</div>
-      <div class="pill">Official School Leaving &amp; Character Certificate</div>
+      ${regHeader ? `<div class="reg">${escapeHtml(regHeader)}</div>` : ''}
+      <div class="school">${escapeHtml(schoolName)}</div>
+      <div class="addr">${escapeHtml(campusAddr)}</div>
+      <div class="pill">${escapeHtml(docTitle)}</div>
+      ${subtitle ? `<div class="sub">${escapeHtml(subtitle)}</div>` : ''}
     </div>
     <div class="meta">
       <div>Serial No: <strong>${escapeHtml(data.certificateNo)}</strong></div>
-      <div>Security Hash: <strong style="color:${accent};">${escapeHtml(data.securityHash)}</strong></div>
+      ${showSecurityHash ? `<div>Security Hash: <strong style="color:${accent};">${escapeHtml(data.securityHash)}</strong></div>` : ''}
       <div>Issue Date: <strong>${escapeHtml(data.leavingDate)}</strong></div>
     </div>
     <div class="prose">
@@ -1972,29 +2022,33 @@ export function buildSlcCertificatePrintHtml(
       <div><span style="color:#64748b;">Date of Admission:</span> <strong>${escapeHtml(data.admissionDate)}</strong></div>
       <div><span style="color:#64748b;">Date of Leaving:</span> <strong>${escapeHtml(data.leavingDate)}</strong></div>
       <div><span style="color:#64748b;">Reason for Leaving:</span> <strong>${escapeHtml(data.reasonForLeaving)}</strong></div>
-      <div><span style="color:#64748b;">Conduct &amp; Character:</span> <strong style="color:#047857;">${escapeHtml(data.conductRating)}</strong></div>
+      <div><span style="color:#64748b;">Conduct &amp; Character:</span> <strong style="color:${secondary};">${escapeHtml(data.conductRating)}</strong></div>
       <div style="grid-column:span 2;"><span style="color:#64748b;">Academic &amp; Co-Curricular Achievement:</span> <strong>${escapeHtml(data.academicAchievement)}</strong></div>
     </div>
+    ${showClearanceBox ? `
     <div class="clr">
       <div style="font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:0.6px;">Institutional Dues &amp; Departmental Clearance</div>
       <div class="clr-grid">
-        <div>${data.accountsClearance !== false ? '✓ Accounts: Cleared' : '• Accounts: Pending'}</div>
-        <div>${data.libraryClearance !== false ? '✓ Library: Cleared' : '• Library: Pending'}</div>
-        <div>${data.labClearance !== false ? '✓ Labs: Cleared' : '• Labs: Pending'}</div>
-        <div>${data.sportsClearance !== false ? '✓ Sports: Cleared' : '• Sports: Pending'}</div>
+        <div style="color:${data.accountsClearance !== false ? secondary : '#b45309'};">${data.accountsClearance !== false ? '✓ Accounts: Cleared' : '• Accounts: Pending'}</div>
+        <div style="color:${data.libraryClearance !== false ? secondary : '#b45309'};">${data.libraryClearance !== false ? '✓ Library: Cleared' : '• Library: Pending'}</div>
+        <div style="color:${data.labClearance !== false ? secondary : '#b45309'};">${data.labClearance !== false ? '✓ Labs: Cleared' : '• Labs: Pending'}</div>
+        <div style="color:${data.sportsClearance !== false ? secondary : '#b45309'};">${data.sportsClearance !== false ? '✓ Sports: Cleared' : '• Sports: Pending'}</div>
       </div>
-    </div>
+    </div>` : ''}
     <div class="signs">
-      <div><div class="s-line">Registrar / Incharge Admissions</div></div>
+      <div>
+        <div class="s-line">${escapeHtml(registrarTitle)}${registrarSubtitle ? `<br/><span style="font-size:9px;color:#64748b;font-weight:600;">${escapeHtml(registrarSubtitle)}</span>` : ''}</div>
+      </div>
+      ${showDigitalSeal ? `
       <div class="seal">
         <span>★ ${escapeHtml(branding.monogramInitials || 'SEAL')} ★</span>
         <span style="font-size:10px;margin:2px 0;">SEALED</span>
-        <span>${escapeHtml(branding.stampLabel === 'NONE' ? 'VERIFIED' : branding.stampLabel)}</span>
-      </div>
-      <div><div class="s-line">${escapeHtml(data.issuedBy)}<br/><span style="font-size:9px;color:#64748b;font-weight:600;">${escapeHtml(branding.signatoryTitle)}</span></div></div>
+        <span>${escapeHtml(sealLabel)}</span>
+      </div>` : ''}
+      <div><div class="s-line">${escapeHtml(data.issuedBy)}<br/><span style="font-size:9px;color:#64748b;font-weight:600;">${escapeHtml(principalSignTitle)}</span></div></div>
     </div>
     <div class="ver">
-      <div>${barcodeSvg}<div style="font-size:9px;color:#64748b;margin-top:4px;">${escapeHtml(branding.footerNote)}</div></div>
+      <div>${barcodeSvg}<div style="font-size:9px;color:#64748b;margin-top:4px;">${escapeHtml(footerNote)}</div></div>
       <div>${qrSvg}</div>
     </div>
   </div>

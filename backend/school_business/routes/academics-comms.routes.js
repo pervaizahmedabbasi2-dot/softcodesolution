@@ -1231,6 +1231,78 @@ export function registerAcademicsCommsRoutes(router, ctx) {
       parentTitle: 'Parent / Guardian',
       footerNote: 'Progress Result Card issued for parents & student review. For official board/transfer marks verification, obtain an Official Marksheet (DMC).',
       logoDataUrl: ''
+    },
+    certificateConfig: {
+      layoutStyle: 'classic_double',
+      docTitle: 'Official School Leaving & Character Certificate',
+      subtitle: 'Migration, Academic Standing & Conduct Clearance',
+      schoolNameOverride: '',
+      registrationHeader: '',
+      campusAddressLine: '',
+      serialPrefix: 'SLC-2026',
+      accentColor: '#1e1b4b',
+      secondaryColor: '#047857',
+      watermarkText: '',
+      showLogo: true,
+      showWatermark: true,
+      showSecurityHash: true,
+      showClearanceBox: true,
+      showDigitalSeal: true,
+      showQrBarcode: true,
+      registrarTitle: 'Registrar / Incharge Admissions',
+      registrarSubtitle: 'Academic Records Section',
+      principalSignatoryTitle: 'Principal & Academic Director',
+      sealLabel: 'VERIFIED',
+      footerNote: '',
+      logoDataUrl: ''
+    },
+    characterCertConfig: {
+      layoutStyle: 'royal_emblem',
+      docTitle: 'Official Character & Conduct Certificate',
+      subtitle: 'Moral Standing, Discipline & Co-Curricular Excellence',
+      schoolNameOverride: '',
+      registrationHeader: '',
+      campusAddressLine: '',
+      serialPrefix: 'CHR-2026',
+      accentColor: '#0f766e',
+      secondaryColor: '#047857',
+      watermarkText: '',
+      showLogo: true,
+      showWatermark: true,
+      showSecurityHash: true,
+      showClearanceBox: false,
+      showDigitalSeal: true,
+      showQrBarcode: true,
+      registrarTitle: 'Student Affairs / Proctor',
+      registrarSubtitle: 'Discipline & Character Board',
+      principalSignatoryTitle: 'Principal & Head of Institution',
+      sealLabel: 'CHARACTER',
+      footerNote: '',
+      logoDataUrl: ''
+    },
+    bonafideCertConfig: {
+      layoutStyle: 'modern_minimal',
+      docTitle: 'Official Bonafide & Transfer Certificate',
+      subtitle: 'Verified Student Enrollment, Dues & Migration Standing',
+      schoolNameOverride: '',
+      registrationHeader: '',
+      campusAddressLine: '',
+      serialPrefix: 'BNF-2026',
+      accentColor: '#1d4ed8',
+      secondaryColor: '#0f766e',
+      watermarkText: '',
+      showLogo: true,
+      showWatermark: true,
+      showSecurityHash: true,
+      showClearanceBox: true,
+      showDigitalSeal: true,
+      showQrBarcode: true,
+      registrarTitle: 'Admissions & Registration Office',
+      registrarSubtitle: 'Institutional Records Desk',
+      principalSignatoryTitle: 'Principal & Academic Director',
+      sealLabel: 'BONAFIDE',
+      footerNote: '',
+      logoDataUrl: ''
     }
   });
 
@@ -1243,6 +1315,12 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     if (val === undefined || val === null) return fallback;
     const cleaned = String(val).replace(/[\u0000-\u001F\u007F]/g, '').trim();
     return cleaned ? cleaned.slice(0, maxLen) : fallback;
+  };
+
+  const clampOptionalStr = (val, fallback, maxLen = 280) => {
+    if (val === undefined || val === null) return String(fallback || '');
+    const cleaned = String(val).replace(/[\u0000-\u001F\u007F]/g, '').trim();
+    return cleaned.slice(0, maxLen);
   };
 
   const safeLogoDataUrl = (val, fallback = '') => {
@@ -1275,7 +1353,45 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     const incM = inc.marksheetConfig && typeof inc.marksheetConfig === 'object' ? inc.marksheetConfig : {};
     const curR = { ...def.resultCardConfig, ...(cur.resultCardConfig || {}) };
     const incRc = inc.resultCardConfig && typeof inc.resultCardConfig === 'object' ? inc.resultCardConfig : {};
+    const curC = { ...def.certificateConfig, ...(cur.certificateConfig || {}) };
+    const incCert = inc.certificateConfig && typeof inc.certificateConfig === 'object' ? inc.certificateConfig : {};
+    const curChr = { ...def.characterCertConfig, ...(cur.characterCertConfig || {}) };
+    const incChr = inc.characterCertConfig && typeof inc.characterCertConfig === 'object' ? inc.characterCertConfig : {};
+    const curBnf = { ...def.bonafideCertConfig, ...(cur.bonafideCertConfig || {}) };
+    const incBnf = inc.bonafideCertConfig && typeof inc.bonafideCertConfig === 'object' ? inc.bonafideCertConfig : {};
     const passPctNum = Number(incM.passingPercent ?? curM.passingPercent ?? 40);
+
+    const normalizeCertConfigBlock = (defBlock, curBlock, incBlock, defaultPrefix) => {
+      const rawStyle = String(incBlock.layoutStyle ?? curBlock.layoutStyle ?? 'classic_double').trim();
+      const validLayoutStyle = ['classic_double', 'royal_emblem', 'modern_minimal'].includes(rawStyle)
+        ? rawStyle
+        : 'classic_double';
+      return {
+        layoutStyle: validLayoutStyle,
+        docTitle: clampStr(incBlock.docTitle, curBlock.docTitle || defBlock.docTitle, 120),
+        subtitle: clampOptionalStr(incBlock.subtitle, curBlock.subtitle, 160),
+        schoolNameOverride: clampOptionalStr(incBlock.schoolNameOverride, curBlock.schoolNameOverride, 120),
+        registrationHeader: clampOptionalStr(incBlock.registrationHeader, curBlock.registrationHeader, 140),
+        campusAddressLine: clampOptionalStr(incBlock.campusAddressLine, curBlock.campusAddressLine, 200),
+        serialPrefix: clampStr(incBlock.serialPrefix, curBlock.serialPrefix, 32).replace(/[^A-Za-z0-9_-]/g, '') || defaultPrefix,
+        accentColor: safeColorHex(incBlock.accentColor, curBlock.accentColor),
+        secondaryColor: safeColorHex(incBlock.secondaryColor, curBlock.secondaryColor),
+        watermarkText: clampOptionalStr(incBlock.watermarkText, curBlock.watermarkText, 80),
+        showLogo: incBlock.showLogo !== undefined ? Boolean(incBlock.showLogo) : Boolean(curBlock.showLogo),
+        showWatermark: incBlock.showWatermark !== undefined ? Boolean(incBlock.showWatermark) : Boolean(curBlock.showWatermark),
+        showSecurityHash: incBlock.showSecurityHash !== undefined ? Boolean(incBlock.showSecurityHash) : Boolean(curBlock.showSecurityHash),
+        showClearanceBox: incBlock.showClearanceBox !== undefined ? Boolean(incBlock.showClearanceBox) : Boolean(curBlock.showClearanceBox),
+        showDigitalSeal: incBlock.showDigitalSeal !== undefined ? Boolean(incBlock.showDigitalSeal) : Boolean(curBlock.showDigitalSeal),
+        showQrBarcode: incBlock.showQrBarcode !== undefined ? Boolean(incBlock.showQrBarcode) : Boolean(curBlock.showQrBarcode),
+        registrarTitle: clampStr(incBlock.registrarTitle, curBlock.registrarTitle, 100),
+        registrarSubtitle: clampOptionalStr(incBlock.registrarSubtitle, curBlock.registrarSubtitle, 100),
+        principalSignatoryTitle: clampStr(incBlock.principalSignatoryTitle, curBlock.principalSignatoryTitle, 100),
+        sealLabel: clampStr(incBlock.sealLabel, curBlock.sealLabel, 40),
+        footerNote: clampOptionalStr(incBlock.footerNote, curBlock.footerNote, 320),
+        logoDataUrl: safeLogoDataUrl(incBlock.logoDataUrl, curBlock.logoDataUrl)
+      };
+    };
+
     return {
       roleAccess: mergedRoleAccess,
       marksheetConfig: {
@@ -1323,7 +1439,10 @@ export function registerAcademicsCommsRoutes(router, ctx) {
         parentTitle: clampStr(incRc.parentTitle, curR.parentTitle, 80),
         footerNote: clampStr(incRc.footerNote, curR.footerNote, 320),
         logoDataUrl: safeLogoDataUrl(incRc.logoDataUrl, curR.logoDataUrl)
-      }
+      },
+      certificateConfig: normalizeCertConfigBlock(def.certificateConfig, curC, incCert, 'SLC-2026'),
+      characterCertConfig: normalizeCertConfigBlock(def.characterCertConfig, curChr, incChr, 'CHR-2026'),
+      bonafideCertConfig: normalizeCertConfigBlock(def.bonafideCertConfig, curBnf, incBnf, 'BNF-2026')
     };
   };
 
@@ -1437,7 +1556,13 @@ export function registerAcademicsCommsRoutes(router, ctx) {
 
     const patch = isOwner
       ? body
-      : { marksheetConfig: body.marksheetConfig, resultCardConfig: body.resultCardConfig };
+      : {
+          marksheetConfig: body.marksheetConfig,
+          resultCardConfig: body.resultCardConfig,
+          certificateConfig: body.certificateConfig,
+          characterCertConfig: body.characterCertConfig,
+          bonafideCertConfig: body.bonafideCertConfig
+        };
     const merged = mergeAcademicDocPolicy(current, patch);
     const actorName = clampStr(req.headers['x-user-name'], isOwner ? 'School Owner' : role, 80);
 

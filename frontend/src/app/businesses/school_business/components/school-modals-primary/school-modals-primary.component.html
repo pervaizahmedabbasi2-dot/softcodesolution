@@ -6306,7 +6306,7 @@
                 title="Customize template & manage role access"
                 class="px-2.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-extrabold text-xs cursor-pointer flex items-center gap-1 transition-all active:scale-95">
                 <mat-icon class="!text-[15px] !w-4 !h-4 text-amber-700">tune</mat-icon>
-                <span class="hidden sm:inline">Customize</span>
+                <span class="hidden sm:inline">Customize Layout &amp; Logo</span>
               </button>
             }
 
@@ -6927,35 +6927,35 @@
   }
 
   <!-- ========================================================================= -->
-  <!-- MODAL: OWNER RESULT CARD & MARKSHEET CUSTOMIZER + ROLE ACCESS DELEGATION  -->
+  <!-- MODAL: ALL CERTIFICATES — LAYOUT, LOGO & GOVERNANCE STUDIO               -->
   <!-- ========================================================================= -->
   @if (vm.isAcademicDocPolicyModalOpen && (vm.canDelegateAcademicDocsForCurrentRole || vm.canCustomizeAcademicDocsForCurrentRole)) {
     @let draftMc = vm.academicDocPolicyDraft.marksheetConfig;
     @let draftRc = vm.academicDocPolicyDraft.resultCardConfig;
-    <div class="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-5 bg-slate-950/75 backdrop-blur-md animate-fade-in">
-      <div class="rounded-3xl max-w-4xl w-full bg-white border border-slate-200 shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div (click)="vm.closeAcademicDocPolicyModal()" class="fixed inset-0 z-[140] flex items-center justify-center p-2.5 sm:p-5 bg-slate-950/75 backdrop-blur-md animate-fade-in">
+      <div (click)="$event.stopPropagation()" class="rounded-3xl max-w-4xl w-full bg-white border border-slate-200 shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
         <!-- Header -->
-        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50/70">
-          <div class="flex items-center gap-3">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50/70 shrink-0">
+          <div class="flex items-center gap-3 min-w-0">
             <div class="w-10 h-10 rounded-2xl bg-slate-900 text-amber-300 flex items-center justify-center shrink-0">
               <mat-icon class="!text-[20px] !w-5 !h-5">admin_panel_settings</mat-icon>
             </div>
-            <div>
-              <h3 class="font-black text-slate-900 text-sm sm:text-base">Result Card & Marksheet (DMC) Governance</h3>
-              <p class="text-[11px] text-slate-500 font-medium">Owner controls role access delegation, separate template layouts & issued register.</p>
+            <div class="min-w-0">
+              <h3 class="font-black text-slate-900 text-sm sm:text-base truncate">All Certificates — Layout, Logo &amp; Governance Studio</h3>
+              <p class="text-[11px] text-slate-500 font-medium truncate">Uniform customization for Result Card, Marksheet (DMC), Leaving (SLC), Character &amp; Bonafide certificates.</p>
             </div>
           </div>
           <button
             type="button"
             (click)="vm.closeAcademicDocPolicyModal()"
             aria-label="Close settings modal"
-            class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 cursor-pointer">
-            <lucide-icon [name]="'x'" class="w-5 h-5"></lucide-icon>
+            class="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-700 hover:text-rose-700 hover:bg-rose-50 hover:border-rose-200 flex items-center justify-center shrink-0 cursor-pointer transition-colors">
+            <mat-icon class="!text-[20px] !w-5 !h-5">close</mat-icon>
           </button>
         </div>
 
         <!-- Tabs -->
-        <div class="px-5 pt-3 pb-2 border-b border-slate-200 flex items-center gap-1.5 flex-wrap bg-white">
+        <div class="px-4 sm:px-5 pt-3 pb-2 border-b border-slate-200 flex items-center gap-1.5 flex-wrap bg-white shrink-0">
           @if (vm.canDelegateAcademicDocsForCurrentRole) {
             <button
               type="button"
@@ -6963,7 +6963,7 @@
               class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
               [class]="vm.academicDocPolicyTab === 'access' ? 'bg-slate-900 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'">
               <mat-icon class="!text-[15px] !w-4 !h-4">vpn_key</mat-icon>
-              <span>Role Access (Owner Only)</span>
+              <span>Role Access</span>
             </button>
           }
           <button
@@ -6972,7 +6972,7 @@
             class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
             [class]="vm.academicDocPolicyTab === 'result_card' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'">
             <mat-icon class="!text-[15px] !w-4 !h-4">assignment_ind</mat-icon>
-            <span>Customize Result Card</span>
+            <span>Result Card</span>
           </button>
           <button
             type="button"
@@ -6980,13 +6980,37 @@
             class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
             [class]="vm.academicDocPolicyTab === 'marksheet' ? 'bg-[#0f2e63] text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'">
             <mat-icon class="!text-[15px] !w-4 !h-4">verified</mat-icon>
-            <span>Customize Marksheet (DMC)</span>
+            <span>Marksheet (DMC)</span>
+          </button>
+          <button
+            type="button"
+            (click)="vm.academicDocPolicyTab = 'certificate'"
+            class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
+            [class]="vm.academicDocPolicyTab === 'certificate' ? 'bg-purple-700 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'">
+            <mat-icon class="!text-[15px] !w-4 !h-4">card_membership</mat-icon>
+            <span>Leaving Cert (SLC)</span>
+          </button>
+          <button
+            type="button"
+            (click)="vm.academicDocPolicyTab = 'character'"
+            class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
+            [class]="vm.academicDocPolicyTab === 'character' ? 'bg-emerald-700 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'">
+            <mat-icon class="!text-[15px] !w-4 !h-4">workspace_premium</mat-icon>
+            <span>Character Cert</span>
+          </button>
+          <button
+            type="button"
+            (click)="vm.academicDocPolicyTab = 'bonafide'"
+            class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
+            [class]="vm.academicDocPolicyTab === 'bonafide' ? 'bg-amber-700 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'">
+            <mat-icon class="!text-[15px] !w-4 !h-4">fact_check</mat-icon>
+            <span>Bonafide / Transfer</span>
           </button>
           <button
             type="button"
             (click)="vm.academicDocPolicyTab = 'register'; vm.loadAcademicDocIssuances()"
             class="px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1.5 transition-all"
-            [class]="vm.academicDocPolicyTab === 'register' ? 'bg-emerald-700 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'">
+            [class]="vm.academicDocPolicyTab === 'register' ? 'bg-slate-800 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'">
             <mat-icon class="!text-[15px] !w-4 !h-4">history_edu</mat-icon>
             <span>Issued Register ({{ vm.academicDocIssuances.length }})</span>
           </button>
@@ -7066,8 +7090,8 @@
           <!-- TAB 2: CUSTOMIZE RESULT CARD -->
           @if (vm.academicDocPolicyTab === 'result_card') {
             @let draftRcLogo = vm.getDraftAcademicDocLogo('result_card');
-            <div class="flex items-center justify-between gap-2">
-              <p class="text-xs font-bold text-slate-600">Student Result Card (Progress Report with Attendance, Conduct & Remarks)</p>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <p class="text-xs font-bold text-slate-600">Student Result Card (Progress Report with Attendance, Conduct &amp; Remarks)</p>
               <button type="button" (click)="vm.resetAcademicDocPolicyDefaults('result_card')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">Reset Defaults</button>
             </div>
             <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 flex-wrap">
@@ -7082,7 +7106,7 @@
                   }
                 </div>
                 <div>
-                  <p class="text-xs font-black text-slate-800">Result Card Logo</p>
+                  <p class="text-xs font-black text-slate-800">Result Card Crest / Logo</p>
                   <p class="text-[10px] font-semibold text-slate-500">
                     @if (draftRcLogo) {
                       Custom Result Card logo active (PNG/JPG/WebP/SVG).
@@ -7186,7 +7210,7 @@
           <!-- TAB 3: CUSTOMIZE OFFICIAL MARKSHEET (DMC) -->
           @if (vm.academicDocPolicyTab === 'marksheet') {
             @let draftMcLogo = vm.getDraftAcademicDocLogo('marksheet');
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
               <p class="text-xs font-bold text-slate-600">Official Marksheet (DMC — Formal Detail Marks Certificate)</p>
               <button type="button" (click)="vm.resetAcademicDocPolicyDefaults('marksheet')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">Reset Defaults</button>
             </div>
@@ -7202,7 +7226,7 @@
                   }
                 </div>
                 <div>
-                  <p class="text-xs font-black text-slate-800">Marksheet (DMC) Logo</p>
+                  <p class="text-xs font-black text-slate-800">Marksheet (DMC) Crest / Logo</p>
                   <p class="text-[10px] font-semibold text-slate-500">
                     @if (draftMcLogo) {
                       Custom Official Marksheet (DMC) logo active (PNG/JPG/WebP/SVG).
@@ -7296,7 +7320,178 @@
             </div>
           }
 
-          <!-- TAB 4: ISSUED DOCUMENTS REGISTER -->
+          <!-- TABS 4, 5 & 6: UNIFORM CERTIFICATE CUSTOMIZER (SLC / CHARACTER / BONAFIDE & TRANSFER) -->
+          @if (vm.academicDocPolicyTab === 'certificate' || vm.academicDocPolicyTab === 'character' || vm.academicDocPolicyTab === 'bonafide') {
+            @let certTabKey = vm.academicDocPolicyTab === 'character' ? 'character' : (vm.academicDocPolicyTab === 'bonafide' ? 'bonafide' : 'certificate');
+            @let draftCert = vm.getActiveDraftCertConfig();
+            @let draftCertLogo = vm.getDraftAcademicDocLogo(certTabKey);
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <p class="text-xs font-bold text-slate-600">
+                @if (certTabKey === 'character') {
+                  Character &amp; Conduct Certificate — Uniform Crest, Colors, Style, Signatories &amp; Toggles
+                } @else if (certTabKey === 'bonafide') {
+                  Bonafide &amp; Transfer Certificate — Uniform Crest, Colors, Style, Signatories &amp; Toggles
+                } @else {
+                  School Leaving Certificate (SLC) — Uniform Crest, Colors, Style, Signatories &amp; Toggles
+                }
+              </p>
+              <button type="button" (click)="vm.resetAcademicDocPolicyDefaults(certTabKey)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">Reset Defaults</button>
+            </div>
+
+            <!-- Certificate Custom Logo Block -->
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 flex-wrap">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl border border-slate-200 bg-white p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                  @if (draftCertLogo) {
+                    <img [src]="draftCertLogo" alt="Certificate Logo" referrerpolicy="no-referrer" class="w-full h-full object-contain">
+                  } @else if (vm.printSafeLogoUrl) {
+                    <img [src]="vm.printSafeLogoUrl" alt="School Default Logo" referrerpolicy="no-referrer" class="w-full h-full object-contain opacity-65">
+                  } @else {
+                    <mat-icon class="!text-[22px] !w-[22px] !h-[22px] text-slate-400">workspace_premium</mat-icon>
+                  }
+                </div>
+                <div>
+                  <p class="text-xs font-black text-slate-800">
+                    {{ certTabKey === 'character' ? 'Character Certificate Crest / Logo' : (certTabKey === 'bonafide' ? 'Bonafide / Transfer Crest / Logo' : 'Leaving Certificate (SLC) Crest / Logo') }}
+                  </p>
+                  <p class="text-[10px] font-semibold text-slate-500">
+                    @if (draftCertLogo) {
+                      Custom logo active for this certificate (PNG/JPG/WebP/SVG).
+                    } @else if (vm.printSafeLogoUrl) {
+                      Using default school logo. Upload to set a dedicated crest for this certificate.
+                    } @else {
+                      Upload institution crest or emblem (PNG, JPG, WebP, SVG).
+                    }
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="px-3 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-600 text-white text-[11px] font-black cursor-pointer inline-flex items-center gap-1.5 shadow-xs">
+                  <mat-icon class="!text-[14px] !w-3.5 !h-3.5">upload</mat-icon>
+                  <span>{{ vm.isProcessingAcademicDocLogo ? 'Processing...' : (draftCertLogo ? 'Change Logo' : 'Upload Logo') }}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    [disabled]="vm.isProcessingAcademicDocLogo"
+                    (change)="vm.onAcademicDocLogoSelected(certTabKey, $event)"
+                    class="hidden">
+                </label>
+                @if (draftCertLogo) {
+                  <button
+                    type="button"
+                    (click)="vm.clearAcademicDocLogo(certTabKey)"
+                    class="px-2.5 py-1.5 rounded-xl bg-white border border-rose-200 hover:bg-rose-50 text-rose-700 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
+                    <mat-icon class="!text-[14px] !w-3.5 !h-3.5">delete_outline</mat-icon>
+                    <span>Remove</span>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Certificate Style Preset Selector -->
+            <div class="space-y-1.5">
+              <span class="text-[10px] font-black uppercase text-slate-500 block">Certificate Border &amp; Frame Style</span>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                <button
+                  type="button"
+                  (click)="draftCert.layoutStyle = 'classic_double'"
+                  class="p-3 rounded-xl border text-left cursor-pointer transition-all"
+                  [class]="draftCert.layoutStyle === 'classic_double' ? 'border-purple-600 bg-purple-50/70 ring-1 ring-purple-600' : 'border-slate-200 bg-white hover:bg-slate-50'">
+                  <div class="font-black text-slate-900">Classic Double Border</div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">Traditional twin framed academic parchment look</div>
+                </button>
+                <button
+                  type="button"
+                  (click)="draftCert.layoutStyle = 'royal_emblem'"
+                  class="p-3 rounded-xl border text-left cursor-pointer transition-all"
+                  [class]="draftCert.layoutStyle === 'royal_emblem' ? 'border-purple-600 bg-purple-50/70 ring-1 ring-purple-600' : 'border-slate-200 bg-white hover:bg-slate-50'">
+                  <div class="font-black text-slate-900">Royal Emblem &amp; Ribbon</div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">Accent crown strip with dual-tone inner trim</div>
+                </button>
+                <button
+                  type="button"
+                  (click)="draftCert.layoutStyle = 'modern_minimal'"
+                  class="p-3 rounded-xl border text-left cursor-pointer transition-all"
+                  [class]="draftCert.layoutStyle === 'modern_minimal' ? 'border-purple-600 bg-purple-50/70 ring-1 ring-purple-600' : 'border-slate-200 bg-white hover:bg-slate-50'">
+                  <div class="font-black text-slate-900">Modern Minimal Executive</div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">Crisp executive top bar &amp; structured sheet</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Certificate Text, Colors & Details -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Certificate Heading Badge</span>
+                <input type="text" [value]="draftCert.docTitle" (input)="draftCert.docTitle = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <label class="block sm:col-span-2">
+                <span class="text-[10px] font-black uppercase text-slate-500">Certificate Subtitle</span>
+                <input type="text" [value]="draftCert.subtitle" (input)="draftCert.subtitle = $any($event.target).value" placeholder="Official Institutional Verification" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold">
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">School Title Override (Optional)</span>
+                <input type="text" [value]="draftCert.schoolNameOverride" (input)="draftCert.schoolNameOverride = $any($event.target).value" [placeholder]="vm.printBranding.schoolName || vm.schoolName" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Registration / Board Line</span>
+                <input type="text" [value]="draftCert.registrationHeader" (input)="draftCert.registrationHeader = $any($event.target).value" [placeholder]="vm.printBranding.registrationNo" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Watermark Text (Optional)</span>
+                <input type="text" [value]="draftCert.watermarkText" (input)="draftCert.watermarkText = $any($event.target).value" [placeholder]="vm.printBranding.schoolName || vm.schoolName" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold">
+              </label>
+              <label class="block sm:col-span-2">
+                <span class="text-[10px] font-black uppercase text-slate-500">Campus Address &amp; Contact Line</span>
+                <input type="text" [value]="draftCert.campusAddressLine" (input)="draftCert.campusAddressLine = $any($event.target).value" [placeholder]="vm.printBranding.address" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200">
+              </label>
+              <div class="grid grid-cols-3 gap-2">
+                <label class="block">
+                  <span class="text-[10px] font-black uppercase text-slate-500">Serial Prefix</span>
+                  <input type="text" [value]="draftCert.serialPrefix" (input)="draftCert.serialPrefix = $any($event.target).value" class="mt-1 w-full px-2 py-2 rounded-xl border border-slate-200 font-mono font-bold">
+                </label>
+                <label class="block">
+                  <span class="text-[10px] font-black uppercase text-slate-500">Primary</span>
+                  <input type="color" [value]="draftCert.accentColor" (input)="draftCert.accentColor = $any($event.target).value" class="mt-1 w-full h-9 rounded-xl border border-slate-200 cursor-pointer p-0.5">
+                </label>
+                <label class="block">
+                  <span class="text-[10px] font-black uppercase text-slate-500">Secondary</span>
+                  <input type="color" [value]="draftCert.secondaryColor" (input)="draftCert.secondaryColor = $any($event.target).value" class="mt-1 w-full h-9 rounded-xl border border-slate-200 cursor-pointer p-0.5">
+                </label>
+              </div>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Left Signatory Title</span>
+                <input type="text" [value]="draftCert.registrarTitle" (input)="draftCert.registrarTitle = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Left Signatory Subtitle</span>
+                <input type="text" [value]="draftCert.registrarSubtitle" (input)="draftCert.registrarSubtitle = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200">
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Principal / Head Signatory</span>
+                <input type="text" [value]="draftCert.principalSignatoryTitle" (input)="draftCert.principalSignatoryTitle = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
+              </label>
+              <label class="block">
+                <span class="text-[10px] font-black uppercase text-slate-500">Digital Seal Label</span>
+                <input type="text" [value]="draftCert.sealLabel" (input)="draftCert.sealLabel = $any($event.target).value" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 font-bold uppercase">
+              </label>
+              <label class="block sm:col-span-2">
+                <span class="text-[10px] font-black uppercase text-slate-500">Footer Note</span>
+                <input type="text" [value]="draftCert.footerNote" (input)="draftCert.footerNote = $any($event.target).value" [placeholder]="vm.printBranding.footerNote" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200">
+              </label>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-2 text-xs">
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftCert.showLogo" (change)="draftCert.showLogo = $any($event.target).checked" class="accent-purple-700"><span class="font-bold">Show Logo</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftCert.showWatermark" (change)="draftCert.showWatermark = $any($event.target).checked" class="accent-purple-700"><span class="font-bold">Watermark</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftCert.showSecurityHash" (change)="draftCert.showSecurityHash = $any($event.target).checked" class="accent-purple-700"><span class="font-bold">Security Hash</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftCert.showClearanceBox" (change)="draftCert.showClearanceBox = $any($event.target).checked" class="accent-purple-700"><span class="font-bold">4-Way Clearance</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftCert.showDigitalSeal" (change)="draftCert.showDigitalSeal = $any($event.target).checked" class="accent-purple-700"><span class="font-bold">Digital Seal</span></label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer"><input type="checkbox" [checked]="draftCert.showQrBarcode" (change)="draftCert.showQrBarcode = $any($event.target).checked" class="accent-purple-700"><span class="font-bold">QR / Barcode</span></label>
+            </div>
+          }
+
+          <!-- TAB 7: ISSUED DOCUMENTS REGISTER -->
           @if (vm.academicDocPolicyTab === 'register') {
             <div class="overflow-x-auto rounded-2xl border border-slate-200">
               <table class="w-full text-left border-collapse text-xs">

@@ -1388,7 +1388,7 @@
                 class="px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5"
                 [class]="vm.examsSubTab === 'class_results' ? 'bg-white text-indigo-700 shadow-2xs font-black' : 'text-slate-600 hover:text-slate-900'">
                 <lucide-icon [name]="'award'" class="w-3.5 h-3.5"></lucide-icon>
-                <span>Result Cards (DMC) &amp; Merit List</span>
+                <span>Class Results &amp; Merit List</span>
               </button>
               <button (click)="vm.examsSubTab = 'subjects'; vm.currentPage['exams'] = 1"
                 class="px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5"
@@ -4983,10 +4983,16 @@
                     Official tamper-proof transfer certificates with digital clearance seals for Accounts, Library, Science/IT Labs, and Sports Dues.
                   </p>
                 </div>
-                <button (click)="vm.openCreateSLCModal()" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs shadow cursor-pointer flex items-center gap-1.5 shrink-0">
-                  <mat-icon class="text-sm">add_circle</mat-icon>
-                  Issue New SLC Certificate
-                </button>
+                <div class="flex items-center gap-2 flex-wrap shrink-0">
+                  <button type="button" (click)="vm.openAcademicDocPolicyModal('certificate')" class="px-3.5 py-2 rounded-xl bg-white hover:bg-purple-50 text-purple-800 border border-purple-200 font-extrabold text-xs shadow-xs cursor-pointer inline-flex items-center gap-1.5">
+                    <mat-icon class="!text-[16px] !w-4 !h-4">tune</mat-icon>
+                    <span>Customize Certificate Layout</span>
+                  </button>
+                  <button type="button" (click)="vm.openCreateSLCModal()" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs shadow cursor-pointer inline-flex items-center gap-1.5">
+                    <mat-icon class="!text-[16px] !w-4 !h-4">add_circle</mat-icon>
+                    <span>Issue New SLC Certificate</span>
+                  </button>
+                </div>
               </div>
 
               <!-- SLC Table -->
