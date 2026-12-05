@@ -181,16 +181,6 @@
                 }
               </select>
             </div>
-
-            @if (vm.canDelegateAcademicDocsForCurrentRole || vm.canCustomizeAcademicDocsForCurrentRole) {
-              <button
-                type="button"
-                (click)="vm.openAcademicDocPolicyModal(vm.getAllCertPolicyModalTabForHub())"
-                class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-black text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors">
-                <mat-icon class="!text-[16px] !w-4 !h-4">tune</mat-icon>
-                <span>Customize This Template</span>
-              </button>
-            }
           </div>
 
           <!-- VIEW A: RESULT CARD & OFFICIAL MARKSHEET (DMC) STUDENT DIRECTORY -->
@@ -386,13 +376,6 @@
                     Tamper-proof sealed certificates with 4-way clearance status, QR print verification &amp; custom crest/layout support.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  (click)="vm.openCreateSLCModal()"
-                  class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs cursor-pointer inline-flex items-center gap-1.5 shadow-xs">
-                  <mat-icon class="!text-[15px] !w-4 !h-4">add_circle</mat-icon>
-                  <span>New SLC Form</span>
-                </button>
               </div>
 
               <div class="overflow-x-auto custom-scrollbar">
