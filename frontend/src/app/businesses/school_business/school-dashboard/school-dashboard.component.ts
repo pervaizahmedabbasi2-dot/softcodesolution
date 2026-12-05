@@ -27459,6 +27459,67 @@ INSTRUCTIONS:
   allCertSearchQuery = '';
   allCertClassFilter = 'All';
   activeCertPreviewKind: 'slc' | 'character' | 'bonafide' = 'slc';
+  allCertStudentsPage = 1;
+  allCertIssuedDocsPage = 1;
+  allCertIssuedSlcPage = 1;
+
+  resetAllCertPages(): void {
+    this.allCertStudentsPage = 1;
+    this.allCertIssuedDocsPage = 1;
+    this.allCertIssuedSlcPage = 1;
+    this.cdr.detectChanges();
+  }
+
+  prevAllCertPage(kind: 'students' | 'docs' | 'slc'): void {
+    if (kind === 'docs') {
+      if (this.allCertIssuedDocsPage > 1) {
+        this.allCertIssuedDocsPage--;
+        this.cdr.detectChanges();
+      }
+      return;
+    }
+    if (kind === 'slc') {
+      if (this.allCertIssuedSlcPage > 1) {
+        this.allCertIssuedSlcPage--;
+        this.cdr.detectChanges();
+      }
+      return;
+    }
+    if (this.allCertStudentsPage > 1) {
+      this.allCertStudentsPage--;
+      this.cdr.detectChanges();
+    }
+  }
+
+  nextAllCertPage(kind: 'students' | 'docs' | 'slc', totalItems: number): void {
+    const totalPages = this.getTotalPages(totalItems);
+    if (kind === 'docs') {
+      if (this.allCertIssuedDocsPage < totalPages) {
+        this.allCertIssuedDocsPage++;
+        this.cdr.detectChanges();
+      }
+      return;
+    }
+    if (kind === 'slc') {
+      if (this.allCertIssuedSlcPage < totalPages) {
+        this.allCertIssuedSlcPage++;
+        this.cdr.detectChanges();
+      }
+      return;
+    }
+    if (this.allCertStudentsPage < totalPages) {
+      this.allCertStudentsPage++;
+      this.cdr.detectChanges();
+    }
+  }
+
+  getPaginatedAllCertItems<T>(items: T[], page: number): T[] {
+    const list = Array.isArray(items) ? items : [];
+    const totalPages = this.getTotalPages(list.length);
+    const safePage = Math.max(1, Math.min(page || 1, totalPages));
+    const start = (safePage - 1) * this.pageSize;
+    return list.slice(start, start + this.pageSize);
+  }
 
   get filteredAllCertStudents(): StudentRecord[] {
     const q = String(this.allCertSearchQuery || '').trim().toLowerCase();

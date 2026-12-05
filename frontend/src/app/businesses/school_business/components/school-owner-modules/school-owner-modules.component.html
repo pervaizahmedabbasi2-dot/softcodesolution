@@ -56,7 +56,7 @@
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             <button
               type="button"
-              (click)="vm.allCertHubTab = 'result_card'"
+              (click)="vm.allCertHubTab = 'result_card'; vm.resetAllCertPages()"
               class="rounded-2xl p-3.5 text-left border transition-all cursor-pointer flex items-center justify-between gap-2"
               [class]="vm.allCertHubTab === 'result_card' ? 'bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-600/25' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'">
               <div class="flex items-center gap-2.5 min-w-0">
@@ -75,7 +75,7 @@
 
             <button
               type="button"
-              (click)="vm.allCertHubTab = 'marksheet'"
+              (click)="vm.allCertHubTab = 'marksheet'; vm.resetAllCertPages()"
               class="rounded-2xl p-3.5 text-left border transition-all cursor-pointer flex items-center justify-between gap-2"
               [class]="vm.allCertHubTab === 'marksheet' ? 'bg-[#0f2e63] text-white border-blue-900 shadow-md shadow-blue-900/25' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'">
               <div class="flex items-center gap-2.5 min-w-0">
@@ -94,7 +94,7 @@
 
             <button
               type="button"
-              (click)="vm.allCertHubTab = 'slc'"
+              (click)="vm.allCertHubTab = 'slc'; vm.resetAllCertPages()"
               class="rounded-2xl p-3.5 text-left border transition-all cursor-pointer flex items-center justify-between gap-2"
               [class]="vm.allCertHubTab === 'slc' ? 'bg-purple-700 text-white border-purple-600 shadow-md shadow-purple-700/25' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'">
               <div class="flex items-center gap-2.5 min-w-0">
@@ -113,7 +113,7 @@
 
             <button
               type="button"
-              (click)="vm.allCertHubTab = 'character'"
+              (click)="vm.allCertHubTab = 'character'; vm.resetAllCertPages()"
               class="rounded-2xl p-3.5 text-left border transition-all cursor-pointer flex items-center justify-between gap-2"
               [class]="vm.allCertHubTab === 'character' ? 'bg-emerald-700 text-white border-emerald-600 shadow-md shadow-emerald-700/25' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'">
               <div class="flex items-center gap-2.5 min-w-0">
@@ -132,7 +132,7 @@
 
             <button
               type="button"
-              (click)="vm.allCertHubTab = 'bonafide'"
+              (click)="vm.allCertHubTab = 'bonafide'; vm.resetAllCertPages()"
               class="rounded-2xl p-3.5 text-left border transition-all cursor-pointer flex items-center justify-between gap-2 col-span-2 sm:col-span-1"
               [class]="vm.allCertHubTab === 'bonafide' ? 'bg-amber-700 text-white border-amber-600 shadow-md shadow-amber-700/25' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'">
               <div class="flex items-center gap-2.5 min-w-0">
@@ -158,13 +158,13 @@
                 <input
                   type="text"
                   [value]="vm.allCertSearchQuery"
-                  (input)="vm.allCertSearchQuery = $any($event.target).value"
+                  (input)="vm.allCertSearchQuery = $any($event.target).value; vm.resetAllCertPages()"
                   placeholder="Search by student name, roll #, guardian, class or certificate #..."
                   class="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
                 @if (vm.allCertSearchQuery) {
                   <button
                     type="button"
-                    (click)="vm.allCertSearchQuery = ''"
+                    (click)="vm.allCertSearchQuery = ''; vm.resetAllCertPages()"
                     aria-label="Clear search"
                     class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer">
                     <mat-icon class="!text-[16px] !w-4 !h-4">close</mat-icon>
@@ -174,7 +174,7 @@
 
               <select
                 [value]="vm.allCertClassFilter"
-                (change)="vm.allCertClassFilter = $any($event.target).value"
+                (change)="vm.allCertClassFilter = $any($event.target).value; vm.resetAllCertPages()"
                 class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
                 @for (cls of vm.gradeOptions; track cls) {
                   <option [value]="cls">{{ cls === 'All' ? 'All Classes' : cls }}</option>
@@ -221,7 +221,7 @@
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100 bg-white">
-                    @for (stu of vm.filteredAllCertStudents; track stu.id) {
+                    @for (stu of vm.getPaginatedAllCertItems(vm.filteredAllCertStudents, vm.allCertStudentsPage); track stu.id) {
                       @let stuDmc = vm.buildDmcResultFromStudent(stu);
                       <tr class="hover:bg-slate-50/80 transition-colors">
                         <td class="px-4 py-3 font-mono font-black text-indigo-700 whitespace-nowrap">#{{ stu.rollNo }}</td>
@@ -297,6 +297,34 @@
                   </tbody>
                 </table>
               </div>
+
+              <!-- Numbered Pagination Bar -->
+              <div class="px-5 py-3 border-t border-slate-200/80 bg-white flex flex-col sm:flex-row items-center justify-between text-xs gap-3">
+                <span class="text-slate-500 font-medium tabular-nums">
+                  Showing <span class="font-bold text-slate-900">{{ vm.filteredAllCertStudents.length === 0 ? 0 : vm.min(vm.filteredAllCertStudents.length, (vm.allCertStudentsPage - 1) * vm.pageSize + 1) }}</span> - <span class="font-bold text-slate-900">{{ vm.min(vm.filteredAllCertStudents.length, vm.allCertStudentsPage * vm.pageSize) }}</span> of <span class="font-bold text-slate-900">{{ vm.filteredAllCertStudents.length }}</span> students
+                </span>
+                <div class="flex items-center gap-4 sm:gap-6 select-none">
+                  <button
+                    type="button"
+                    (click)="vm.prevAllCertPage('students')"
+                    [disabled]="vm.allCertStudentsPage <= 1"
+                    aria-label="Previous page"
+                    class="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 shadow-xs hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer">
+                    <mat-icon>chevron_left</mat-icon>
+                  </button>
+                  <span class="font-semibold text-slate-500 text-sm tabular-nums whitespace-nowrap">
+                    Page <span class="text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200 mx-1 font-bold">{{ vm.allCertStudentsPage }}</span> of {{ vm.getTotalPages(vm.filteredAllCertStudents.length) }}
+                  </span>
+                  <button
+                    type="button"
+                    (click)="vm.nextAllCertPage('students', vm.filteredAllCertStudents.length)"
+                    [disabled]="vm.allCertStudentsPage >= vm.getTotalPages(vm.filteredAllCertStudents.length)"
+                    aria-label="Next page"
+                    class="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 shadow-xs hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer">
+                    <mat-icon>chevron_right</mat-icon>
+                  </button>
+                </div>
+              </div>
             </div>
 
             <!-- Issued Register for Active Document Type -->
@@ -322,7 +350,7 @@
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100 bg-white">
-                    @for (item of issuedDocRows; track item.id) {
+                    @for (item of vm.getPaginatedAllCertItems(issuedDocRows, vm.allCertIssuedDocsPage); track item.id) {
                       <tr class="hover:bg-slate-50/70">
                         <td class="px-4 py-2.5 font-mono font-bold text-slate-800">{{ item.serialNo }}</td>
                         <td class="px-4 py-2.5 font-black text-slate-900">{{ item.studentName }} <span class="text-[10px] font-mono text-slate-400">#{{ item.rollNo }}</span></td>
@@ -352,6 +380,34 @@
                     }
                   </tbody>
                 </table>
+              </div>
+
+              <!-- Numbered Pagination Bar -->
+              <div class="px-5 py-3 border-t border-slate-200/80 bg-white flex flex-col sm:flex-row items-center justify-between text-xs gap-3">
+                <span class="text-slate-500 font-medium tabular-nums">
+                  Showing <span class="font-bold text-slate-900">{{ issuedDocRows.length === 0 ? 0 : vm.min(issuedDocRows.length, (vm.allCertIssuedDocsPage - 1) * vm.pageSize + 1) }}</span> - <span class="font-bold text-slate-900">{{ vm.min(issuedDocRows.length, vm.allCertIssuedDocsPage * vm.pageSize) }}</span> of <span class="font-bold text-slate-900">{{ issuedDocRows.length }}</span> issued records
+                </span>
+                <div class="flex items-center gap-4 sm:gap-6 select-none">
+                  <button
+                    type="button"
+                    (click)="vm.prevAllCertPage('docs')"
+                    [disabled]="vm.allCertIssuedDocsPage <= 1"
+                    aria-label="Previous page"
+                    class="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 shadow-xs hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer">
+                    <mat-icon>chevron_left</mat-icon>
+                  </button>
+                  <span class="font-semibold text-slate-500 text-sm tabular-nums whitespace-nowrap">
+                    Page <span class="text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200 mx-1 font-bold">{{ vm.allCertIssuedDocsPage }}</span> of {{ vm.getTotalPages(issuedDocRows.length) }}
+                  </span>
+                  <button
+                    type="button"
+                    (click)="vm.nextAllCertPage('docs', issuedDocRows.length)"
+                    [disabled]="vm.allCertIssuedDocsPage >= vm.getTotalPages(issuedDocRows.length)"
+                    aria-label="Next page"
+                    class="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 shadow-xs hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer">
+                    <mat-icon>chevron_right</mat-icon>
+                  </button>
+                </div>
               </div>
             </div>
           }
@@ -392,7 +448,7 @@
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100 bg-white">
-                    @for (slc of issuedCerts; track slc.id) {
+                    @for (slc of vm.getPaginatedAllCertItems(issuedCerts, vm.allCertIssuedSlcPage); track slc.id) {
                       <tr class="hover:bg-slate-50/80 transition-colors">
                         <td class="px-4 py-3 whitespace-nowrap">
                           <div class="font-mono font-black text-slate-900">{{ slc.certificateNo }}</div>
@@ -451,6 +507,34 @@
                   </tbody>
                 </table>
               </div>
+
+              <!-- Numbered Pagination Bar -->
+              <div class="px-5 py-3 border-t border-slate-200/80 bg-white flex flex-col sm:flex-row items-center justify-between text-xs gap-3">
+                <span class="text-slate-500 font-medium tabular-nums">
+                  Showing <span class="font-bold text-slate-900">{{ issuedCerts.length === 0 ? 0 : vm.min(issuedCerts.length, (vm.allCertIssuedSlcPage - 1) * vm.pageSize + 1) }}</span> - <span class="font-bold text-slate-900">{{ vm.min(issuedCerts.length, vm.allCertIssuedSlcPage * vm.pageSize) }}</span> of <span class="font-bold text-slate-900">{{ issuedCerts.length }}</span> certificates
+                </span>
+                <div class="flex items-center gap-4 sm:gap-6 select-none">
+                  <button
+                    type="button"
+                    (click)="vm.prevAllCertPage('slc')"
+                    [disabled]="vm.allCertIssuedSlcPage <= 1"
+                    aria-label="Previous page"
+                    class="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 shadow-xs hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer">
+                    <mat-icon>chevron_left</mat-icon>
+                  </button>
+                  <span class="font-semibold text-slate-500 text-sm tabular-nums whitespace-nowrap">
+                    Page <span class="text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200 mx-1 font-bold">{{ vm.allCertIssuedSlcPage }}</span> of {{ vm.getTotalPages(issuedCerts.length) }}
+                  </span>
+                  <button
+                    type="button"
+                    (click)="vm.nextAllCertPage('slc', issuedCerts.length)"
+                    [disabled]="vm.allCertIssuedSlcPage >= vm.getTotalPages(issuedCerts.length)"
+                    aria-label="Next page"
+                    class="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 shadow-xs hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer">
+                    <mat-icon>chevron_right</mat-icon>
+                  </button>
+                </div>
+              </div>
             </div>
 
             <!-- 1-Click Issue From Student Directory -->
@@ -475,7 +559,7 @@
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100 bg-white">
-                    @for (stu of vm.filteredAllCertStudents; track stu.id) {
+                    @for (stu of vm.getPaginatedAllCertItems(vm.filteredAllCertStudents, vm.allCertStudentsPage); track stu.id) {
                       <tr class="hover:bg-slate-50/70">
                         <td class="px-4 py-2.5 font-mono font-bold text-indigo-700">#{{ stu.rollNo }}</td>
                         <td class="px-4 py-2.5 font-black text-slate-900">{{ stu.name }}</td>
@@ -501,6 +585,34 @@
                     }
                   </tbody>
                 </table>
+              </div>
+
+              <!-- Numbered Pagination Bar -->
+              <div class="px-5 py-3 border-t border-slate-200/80 bg-white flex flex-col sm:flex-row items-center justify-between text-xs gap-3">
+                <span class="text-slate-500 font-medium tabular-nums">
+                  Showing <span class="font-bold text-slate-900">{{ vm.filteredAllCertStudents.length === 0 ? 0 : vm.min(vm.filteredAllCertStudents.length, (vm.allCertStudentsPage - 1) * vm.pageSize + 1) }}</span> - <span class="font-bold text-slate-900">{{ vm.min(vm.filteredAllCertStudents.length, vm.allCertStudentsPage * vm.pageSize) }}</span> of <span class="font-bold text-slate-900">{{ vm.filteredAllCertStudents.length }}</span> students
+                </span>
+                <div class="flex items-center gap-4 sm:gap-6 select-none">
+                  <button
+                    type="button"
+                    (click)="vm.prevAllCertPage('students')"
+                    [disabled]="vm.allCertStudentsPage <= 1"
+                    aria-label="Previous page"
+                    class="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 shadow-xs hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer">
+                    <mat-icon>chevron_left</mat-icon>
+                  </button>
+                  <span class="font-semibold text-slate-500 text-sm tabular-nums whitespace-nowrap">
+                    Page <span class="text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200 mx-1 font-bold">{{ vm.allCertStudentsPage }}</span> of {{ vm.getTotalPages(vm.filteredAllCertStudents.length) }}
+                  </span>
+                  <button
+                    type="button"
+                    (click)="vm.nextAllCertPage('students', vm.filteredAllCertStudents.length)"
+                    [disabled]="vm.allCertStudentsPage >= vm.getTotalPages(vm.filteredAllCertStudents.length)"
+                    aria-label="Next page"
+                    class="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 shadow-xs hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer">
+                    <mat-icon>chevron_right</mat-icon>
+                  </button>
+                </div>
               </div>
             </div>
           }

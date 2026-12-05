@@ -16,5 +16,6 @@ import { SchoolOwnerModulesComponent } from '../school-owner-modules/school-owne
   styleUrl: '../../school-dashboard/school-dashboard-shared.css'
 })
 export class SchoolOwnerPortalComponent {
+  readonly Math = Math;
   @Input({ required: true }) vm!: SchoolDashboardComponent;
 }
