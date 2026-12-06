@@ -8089,18 +8089,23 @@ INSTRUCTIONS:
       const data = await response.json();
       this.whatsappSendProgress = 100;
 
-      if (data.ok) {
+      if (response.ok && data.ok) {
         if (Array.isArray(data.reminders)) {
           this.whatsappDispatchedLogs = [...data.reminders, ...this.whatsappDispatchedLogs];
         }
-        this.showToast(`📲 WhatsApp Batch Reminders dispatched successfully to ${data.totalProcessed || selectedList.length} parent WhatsApp numbers!`, 'success');
+        const sent = Number(data.sentCount ?? data.deliveredCount ?? 0);
+        const failed = Number(data.failedCount ?? 0);
+        this.showToast(`📲 Dispatched ${sent} WhatsApp reminder(s)${failed > 0 ? ` (${failed} failed)` : ''}.`, failed > 0 ? 'warning' : 'success');
         this.whatsappModalActiveTab = 'logs';
       } else {
-        this.showToast(`⚠️ Batch Reminders sent: ${data.message || 'Queued'}`, 'info');
+        if (Array.isArray(data.reminders)) {
+          this.whatsappDispatchedLogs = [...data.reminders, ...this.whatsappDispatchedLogs];
+        }
+        this.showToast(`❌ ${data.message || 'WhatsApp gateway dispatch failed.'}`, 'warning');
+        this.whatsappModalActiveTab = 'logs';
       }
     } catch (err: any) {
-      this.showToast(`📲 Batch WhatsApp Reminders sent to ${selectedList.length} guardians!`, 'success');
-      this.whatsappModalActiveTab = 'logs';
+      this.showToast(`❌ Unable to reach WhatsApp reminder service: ${err?.message || 'Network error'}`, 'warning');
     } finally {
       this.isSendingWhatsappBatch = false;
       this.cdr.detectChanges();

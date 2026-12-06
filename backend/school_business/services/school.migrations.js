@@ -706,5 +706,33 @@ export function ensureColumnMigrations(sqliteDb) {
     safeAddCol('local_school_lesson_plans', 'period', 'TEXT');
     safeAddCol('local_school_lesson_plans', 'teaching_aids', 'TEXT');
     safeAddCol('local_school_lesson_plans', 'homework_assigned', 'TEXT');
+
+    const authPortalCols = [
+      ['full_name', "TEXT DEFAULT ''"],
+      ['school_role', "TEXT DEFAULT ''"],
+      ['linked_entity_id', "TEXT DEFAULT ''"],
+      ['linked_student_ids_json', "TEXT DEFAULT '[]'"],
+      ['assigned_classes_json', "TEXT DEFAULT '[]'"],
+      ['branch_id', "TEXT DEFAULT ''"],
+      ['wing_id', "TEXT DEFAULT ''"],
+      ['wing_scope_locked', 'INTEGER DEFAULT 0'],
+      ['portal_user_id', "TEXT DEFAULT ''"]
+    ];
+    for (const [c, d] of authPortalCols) safeAddCol('auth_users', c, d);
+    try {
+      sqliteDb.exec(`
+        CREATE TABLE IF NOT EXISTS local_school_parent_student_links (
+          id TEXT PRIMARY KEY,
+          tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+          parent_user_id TEXT NOT NULL,
+          student_id TEXT NOT NULL,
+          relation TEXT DEFAULT 'Parent/Guardian',
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(tenant_id, parent_user_id, student_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_school_ps_links_parent ON local_school_parent_student_links(tenant_id, parent_user_id);
+        CREATE INDEX IF NOT EXISTS idx_school_ps_links_student ON local_school_parent_student_links(tenant_id, student_id);
+      `);
+    } catch {}
   } catch {}
 }

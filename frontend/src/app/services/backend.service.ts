@@ -365,53 +365,238 @@ export class BackendService {
   }
 
   // --- INVOICES & BILLING ---
-  async getInvoices(limit = 50, offset = 0) {
+  private buildBillingHeaders(includeJson = false): Record<string, string> {
+    const headers: Record<string, string> = {};
+    if (includeJson) {
+      headers['Content-Type'] = 'application/json';
+    }
+    if (typeof localStorage !== 'undefined') {
+      const token = localStorage.getItem('scs_auth_session');
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+    }
+    return headers;
+  }
+
+  async getInvoices(limit = 50, offset = 0, tenantId = '') {
     try {
-      const response = await fetch(`/api/invoices?limit=${limit}&offset=${offset}`, { credentials: 'include' });
+      const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+      if (tenantId) qs.set('tenant_id', tenantId);
+      const response = await fetch(`/api/invoices?${qs.toString()}`, {
+        headers: this.buildBillingHeaders(false),
+        credentials: 'include'
+      });
       const data = await response.json().catch(() => null);
       if (data && data.ok) return data;
-    } catch(e) {}
+    } catch {}
     return null;
+  }
+
+  async getInvoiceDetail(invoiceId: string) {
+    try {
+      const response = await fetch(`/api/invoices/detail?invoice_id=${encodeURIComponent(invoiceId)}`, {
+        headers: this.buildBillingHeaders(false),
+        credentials: 'include'
+      });
+      return await response.json().catch(() => null);
+    } catch { return null; }
+  }
+
+  async generateInvoice(payload: any) {
+    try {
+      const response = await fetch('/api/invoices/generate', {
+        method: 'POST',
+        headers: this.buildBillingHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify(payload)
+      });
+      return await response.json().catch(() => null);
+    } catch { return null; }
+  }
+
+  async cancelInvoice(invoiceId: string) {
+    try {
+      const response = await fetch('/api/invoices/cancel', {
+        method: 'POST',
+        headers: this.buildBillingHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify({ invoiceId })
+      });
+      return await response.json().catch(() => null);
+    } catch { return null; }
   }
 
   async getPendingApprovals() {
     try {
-      const response = await fetch('/api/payment/pending-approvals', { credentials: 'include' });
+      const response = await fetch('/api/payment/pending-approvals', {
+        headers: this.buildBillingHeaders(false),
+        credentials: 'include'
+      });
       return await response.json().catch(() => null);
-    } catch(e) { return null; }
+    } catch { return null; }
   }
 
   async approvePayment(transactionId: string) {
     try {
       const response = await fetch('/api/payment/approve', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: this.buildBillingHeaders(true),
         credentials: 'include',
         body: JSON.stringify({ transaction_id: transactionId })
       });
       return await response.json().catch(() => null);
-    } catch(e) { return null; }
+    } catch { return null; }
+  }
+
+  async rejectPayment(transactionId: string, reason: string) {
+    try {
+      const response = await fetch('/api/payment/reject', {
+        method: 'POST',
+        headers: this.buildBillingHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify({ transaction_id: transactionId, reason })
+      });
+      return await response.json().catch(() => null);
+    } catch { return null; }
   }
 
   async getWalletBalance(tenantId?: string) {
     try {
-      const response = await fetch(`/api/wallet/balance${tenantId ? `?tenant_id=${tenantId}` : ''}`, { credentials: 'include' });
+      const qs = tenantId ? `?tenant_id=${encodeURIComponent(tenantId)}` : '';
+      const response = await fetch(`/api/wallet/balance${qs}`, {
+        headers: this.buildBillingHeaders(false),
+        credentials: 'include'
+      });
       return await response.json().catch(() => null);
-    } catch(e) { return null; }
+    } catch { return null; }
+  }
+
+  async getWalletHistory(tenantId?: string, limit = 50, offset = 0) {
+    try {
+      const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+      if (tenantId) qs.set('tenant_id', tenantId);
+      const response = await fetch(`/api/wallet/history?${qs.toString()}`, {
+        headers: this.buildBillingHeaders(false),
+        credentials: 'include'
+      });
+      return await response.json().catch(() => null);
+    } catch { return null; }
+  }
+
+  async depositWallet(payload: { tenantId?: string; amount: number; currency?: string; reference?: string }) {
+    try {
+      const response = await fetch('/api/wallet/deposit', {
+        method: 'POST',
+        headers: this.buildBillingHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify(payload)
+      });
+      return await response.json().catch(() => null);
+    } catch { return null; }
+  }
+
+  async deductWallet(payload: { tenantId?: string; amount: number; reference?: string }) {
+    try {
+      const response = await fetch('/api/wallet/deduct', {
+        method: 'POST',
+        headers: this.buildBillingHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify(payload)
+      });
+      return await response.json().catch(() => null);
+    } catch { return null; }
   }
 
   async getCoupons() {
     try {
-      const response = await fetch('/api/coupons', { credentials: 'include' });
+      const response = await fetch('/api/coupons', {
+        headers: this.buildBillingHeaders(false),
+        credentials: 'include'
+      });
       return await response.json().catch(() => null);
-    } catch(e) { return null; }
+    } catch { return null; }
+  }
+
+  async createCoupon(payload: any) {
+    try {
+      const response = await fetch('/api/coupons', {
+        method: 'POST',
+        headers: this.buildBillingHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify(payload)
+      });
+      return await response.json().catch(() => null);
+    } catch { return null; }
+  }
+
+  async validateCoupon(payload: { code: string; amount: number; businessType?: string; tenantId?: string }) {
+    try {
+      const response = await fetch('/api/coupons/validate', {
+        method: 'POST',
+        headers: this.buildBillingHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify(payload)
+      });
+      return await response.json().catch(() => null);
+    } catch { return null; }
+  }
+
+  async toggleCoupon(payload: { id?: string; code?: string }) {
+    try {
+      const response = await fetch('/api/coupons/toggle', {
+        method: 'POST',
+        headers: this.buildBillingHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify(payload)
+      });
+      return await response.json().catch(() => null);
+    } catch { return null; }
   }
 
   async getTaxRules() {
     try {
-      const response = await fetch('/api/tax/rules', { credentials: 'include' });
+      const response = await fetch('/api/tax/rules', {
+        headers: this.buildBillingHeaders(false),
+        credentials: 'include'
+      });
       return await response.json().catch(() => null);
-    } catch(e) { return null; }
+    } catch { return null; }
+  }
+
+  async saveTaxRule(payload: { country: string; state?: string; tax_name: string; tax_rate: number; status?: string }) {
+    try {
+      const response = await fetch('/api/tax/rules', {
+        method: 'POST',
+        headers: this.buildBillingHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify(payload)
+      });
+      return await response.json().catch(() => null);
+    } catch { return null; }
+  }
+
+  async toggleTaxRule(id: string) {
+    try {
+      const response = await fetch(`/api/tax/rules/${encodeURIComponent(id)}/toggle`, {
+        method: 'PUT',
+        headers: this.buildBillingHeaders(false),
+        credentials: 'include'
+      });
+      return await response.json().catch(() => null);
+    } catch { return null; }
+  }
+
+  async calculateTax(payload: { amount: number; country: string; state?: string }) {
+    try {
+      const response = await fetch('/api/tax/calculate', {
+        method: 'POST',
+        headers: this.buildBillingHeaders(true),
+        credentials: 'include',
+        body: JSON.stringify(payload)
+      });
+      return await response.json().catch(() => null);
+    } catch { return null; }
   }
 
   async authMe() {
@@ -2744,9 +2929,22 @@ export class BackendService {
   }
 
   // --- NOTIFICATION CHANNELS (WHATSAPP, SMS, EMAIL) ---
+  async getNotificationProviders() {
+    try {
+      const res = await fetch('/api/notifications/providers', {
+        headers: this.buildBillingHeaders(false),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false, providers: null }));
+    } catch { return { ok: false, providers: null }; }
+  }
+
   async getNotificationLogs() {
     try {
-      const res = await fetch('/api/notifications/logs', { credentials: 'include' });
+      const res = await fetch('/api/notifications/logs', {
+        headers: this.buildBillingHeaders(false),
+        credentials: 'include'
+      });
       return await res.json().catch(() => ({ ok: false, logs: [] }));
     } catch { return { ok: false, logs: [] }; }
   }
@@ -2755,24 +2953,24 @@ export class BackendService {
     try {
       const res = await fetch('/api/notifications/send-test', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: this.buildBillingHeaders(true),
         body: JSON.stringify(payload),
         credentials: 'include'
       });
-      return await res.json();
-    } catch { return { ok: false }; }
+      return await res.json().catch(() => ({ ok: false, message: `HTTP ${res.status}` }));
+    } catch { return { ok: false, message: 'Network error calling notification API.' }; }
   }
 
   async sendTenantCustomerNotification(payload: any) {
     try {
       const res = await fetch('/api/tenant/notify-customer', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: this.buildBillingHeaders(true),
         body: JSON.stringify(payload),
         credentials: 'include'
       });
-      return await res.json();
-    } catch { return { ok: false }; }
+      return await res.json().catch(() => ({ ok: false, message: `HTTP ${res.status}` }));
+    } catch { return { ok: false, message: 'Network error calling tenant notification API.' }; }
   }
 
   // --- TECHNICAL SUPPORT, LIVE CHAT, AUTO-BOT, EMAIL CAMPAIGNS & SMTP ---

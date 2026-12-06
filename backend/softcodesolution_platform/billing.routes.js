@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import express from 'express';
-import { NOTIFICATION_LOGS } from './notifications.routes.js';
+import { dispatchNotificationMessage } from './notifications.routes.js';
 import { getCryptoVault } from '../auth_security/crypto_vault.js';
 import { createSessionAuth } from '../auth_security/session_auth.js';
 
@@ -311,6 +311,34 @@ function ensurePlatformBillingSchema(sqliteDb) {
   if (!sqliteDb) return;
   try {
     sqliteDb.exec(`
+      CREATE TABLE IF NOT EXISTS platform_invoices (
+        id TEXT PRIMARY KEY,
+        invoice_no TEXT UNIQUE NOT NULL,
+        tenant_id TEXT,
+        transaction_id TEXT,
+        client_name TEXT NOT NULL,
+        customer_email TEXT,
+        amount TEXT NOT NULL,
+        currency TEXT DEFAULT 'PKR',
+        subtotal REAL DEFAULT 0,
+        discount_amount REAL DEFAULT 0,
+        coupon_code TEXT,
+        tax_name TEXT,
+        tax_rate REAL DEFAULT 0,
+        tax_amount REAL DEFAULT 0,
+        total_numeric REAL DEFAULT 0,
+        status TEXT DEFAULT 'PENDING',
+        plan_name TEXT,
+        billing_cycle TEXT DEFAULT 'monthly',
+        payment_method TEXT,
+        issued_date TEXT,
+        due_date TEXT,
+        paid_at TEXT,
+        line_items_json TEXT,
+        notes TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
       CREATE TABLE IF NOT EXISTS platform_payment_gateways (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
@@ -338,6 +366,7 @@ function ensurePlatformBillingSchema(sqliteDb) {
         payment_method TEXT NOT NULL,
         status TEXT DEFAULT 'PENDING_PAYMENT',
         slip_reference TEXT,
+        rejection_reason TEXT,
         gateway_session_id TEXT,
         gateway_payment_intent TEXT,
         paid_at TEXT,
@@ -353,29 +382,143 @@ function ensurePlatformBillingSchema(sqliteDb) {
         payload_hash TEXT,
         processed_at DATETIME DEFAULT CURRENT_TIMESTAMP
       );
+      CREATE TABLE IF NOT EXISTS platform_wallets (
+        tenant_id TEXT PRIMARY KEY,
+        balance REAL NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL DEFAULT 'PKR',
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS platform_wallet_transactions (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL,
+        txn_type TEXT NOT NULL,
+        amount REAL NOT NULL,
+        balance_after REAL NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'PKR',
+        reference TEXT,
+        created_by TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS platform_coupons (
+        id TEXT PRIMARY KEY,
+        code TEXT UNIQUE NOT NULL,
+        type TEXT NOT NULL DEFAULT 'percentage',
+        value REAL NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL DEFAULT 'PKR',
+        max_uses INTEGER DEFAULT 0,
+        current_uses INTEGER DEFAULT 0,
+        min_amount REAL DEFAULT 0,
+        applicable_plans TEXT,
+        valid_from TEXT,
+        valid_until TEXT,
+        status TEXT NOT NULL DEFAULT 'active',
+        created_by TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS platform_coupon_redemptions (
+        id TEXT PRIMARY KEY,
+        coupon_id TEXT NOT NULL,
+        coupon_code TEXT NOT NULL,
+        tenant_id TEXT,
+        invoice_number TEXT,
+        discount_amount REAL NOT NULL DEFAULT 0,
+        redeemed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(coupon_code, tenant_id, invoice_number)
+      );
+      CREATE TABLE IF NOT EXISTS platform_tax_rules (
+        id TEXT PRIMARY KEY,
+        country TEXT NOT NULL,
+        state TEXT NOT NULL DEFAULT 'All',
+        tax_name TEXT NOT NULL,
+        tax_rate REAL NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'active',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(country, state, tax_name)
+      );
     `);
-    const cols = new Set(sqliteDb.prepare('PRAGMA table_info(platform_transactions)').all().map((c) => c.name));
-    const additions = [
+
+    const txCols = new Set(sqliteDb.prepare('PRAGMA table_info(platform_transactions)').all().map((c) => c.name));
+    const txAdditions = [
       ['tenant_id', 'TEXT'],
       ['business_type', 'TEXT'],
       ['currency', "TEXT DEFAULT 'PKR'"],
       ['amount_numeric', 'REAL DEFAULT 0'],
+      ['rejection_reason', 'TEXT'],
       ['gateway_session_id', 'TEXT'],
       ['gateway_payment_intent', 'TEXT'],
       ['paid_at', 'TEXT'],
       ['metadata_json', 'TEXT'],
       ['updated_at', 'DATETIME DEFAULT CURRENT_TIMESTAMP']
     ];
-    for (const [col, def] of additions) {
-      if (!cols.has(col)) {
+    for (const [col, def] of txAdditions) {
+      if (!txCols.has(col)) {
         sqliteDb.exec(`ALTER TABLE platform_transactions ADD COLUMN ${col} ${def}`);
       }
     }
+
+    const invCols = new Set(sqliteDb.prepare('PRAGMA table_info(platform_invoices)').all().map((c) => c.name));
+    const invAdditions = [
+      ['tenant_id', 'TEXT'],
+      ['transaction_id', 'TEXT'],
+      ['customer_email', 'TEXT'],
+      ['subtotal', 'REAL DEFAULT 0'],
+      ['discount_amount', 'REAL DEFAULT 0'],
+      ['coupon_code', 'TEXT'],
+      ['tax_name', 'TEXT'],
+      ['tax_rate', 'REAL DEFAULT 0'],
+      ['tax_amount', 'REAL DEFAULT 0'],
+      ['total_numeric', 'REAL DEFAULT 0'],
+      ['billing_cycle', "TEXT DEFAULT 'monthly'"],
+      ['payment_method', 'TEXT'],
+      ['paid_at', 'TEXT'],
+      ['line_items_json', 'TEXT'],
+      ['notes', 'TEXT'],
+      ['updated_at', 'DATETIME DEFAULT CURRENT_TIMESTAMP']
+    ];
+    for (const [col, def] of invAdditions) {
+      if (!invCols.has(col)) {
+        sqliteDb.exec(`ALTER TABLE platform_invoices ADD COLUMN ${col} ${def}`);
+      }
+    }
+
     sqliteDb.exec(`
       CREATE INDEX IF NOT EXISTS idx_platform_tx_invoice ON platform_transactions(invoice_number);
       CREATE INDEX IF NOT EXISTS idx_platform_tx_session ON platform_transactions(gateway_session_id);
       CREATE INDEX IF NOT EXISTS idx_platform_tx_tenant ON platform_transactions(tenant_id);
+      CREATE INDEX IF NOT EXISTS idx_platform_inv_tenant ON platform_invoices(tenant_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_platform_inv_status ON platform_invoices(status);
+      CREATE INDEX IF NOT EXISTS idx_platform_wallet_tx_tenant ON platform_wallet_transactions(tenant_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_platform_coupon_red_tenant ON platform_coupon_redemptions(coupon_code, tenant_id);
     `);
+
+    const nowIso = new Date().toISOString();
+    const couponCount = sqliteDb.prepare('SELECT COUNT(*) AS cnt FROM platform_coupons').get()?.cnt || 0;
+    if (couponCount === 0) {
+      sqliteDb.prepare(`
+        INSERT OR IGNORE INTO platform_coupons (id, code, type, value, currency, max_uses, current_uses, min_amount, valid_from, valid_until, status, created_by, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'active', 'system', ?, ?)
+      `).run('cpn-default-ent2026', 'ENTERPRISE2026', 'percentage', 20, 'PKR', 500, 0, '2026-01-01T00:00:00.000Z', '2026-12-31T23:59:59.000Z', nowIso, nowIso);
+    }
+
+    const taxCount = sqliteDb.prepare('SELECT COUNT(*) AS cnt FROM platform_tax_rules').get()?.cnt || 0;
+    if (taxCount === 0) {
+      const defaults = [
+        ['tax-pk-all', 'Pakistan', 'All', 'Sales Tax / GST', 17.0],
+        ['tax-us-all', 'US', 'All', 'Reverse Charge (B2B)', 0.0],
+        ['tax-eu-all', 'EU', 'All', 'Standard VAT', 21.0],
+        ['tax-uk-all', 'UK', 'All', 'Standard VAT', 20.0],
+        ['tax-uae-all', 'UAE', 'All', 'UAE VAT', 5.0]
+      ];
+      const insTax = sqliteDb.prepare(`
+        INSERT OR IGNORE INTO platform_tax_rules (id, country, state, tax_name, tax_rate, status, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, 'active', ?, ?)
+      `);
+      for (const [id, country, state, taxName, rate] of defaults) {
+        insTax.run(id, country, state, taxName, rate, nowIso, nowIso);
+      }
+    }
   } catch {
     // Non-fatal in case SQLite handle is read-only in restricted tests.
   }
@@ -406,11 +549,234 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
     paymentMethod: r.payment_method,
     status: r.status,
     slipReference: vault.decryptField(rootTid, r.slip_reference),
+    rejectionReason: r.rejection_reason || '',
     gatewaySessionId: r.gateway_session_id || '',
     gatewayPaymentIntent: r.gateway_payment_intent || '',
     paidAt: r.paid_at || null,
     createdAt: r.created_at
   });
+
+  const formatMoneyDisplay = (amountNum, currency = 'PKR') => {
+    const val = Number(amountNum || 0);
+    const cur = String(currency || 'PKR').toUpperCase();
+    const formatted = Math.round(val * 100) / 100;
+    return `${cur === 'PKR' ? 'PKR' : cur} ${formatted.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+  };
+
+  const evaluateCouponForOrder = (codeRaw, { amount = 0, tenantId = '', planSlug = '' } = {}) => {
+    const code = String(codeRaw || '').trim().toUpperCase();
+    if (!code) {
+      return { ok: false, status: 400, code: 'MISSING_COUPON_CODE', message: 'Coupon code is required.' };
+    }
+    if (!sqliteDb) {
+      return { ok: false, status: 503, code: 'DB_UNAVAILABLE', message: 'Coupon store unavailable.' };
+    }
+    const row = sqliteDb.prepare('SELECT * FROM platform_coupons WHERE UPPER(code) = ? LIMIT 1').get(code);
+    if (!row) {
+      return { ok: false, status: 404, code: 'COUPON_NOT_FOUND', message: 'Coupon code not found.' };
+    }
+    if (String(row.status || '').toLowerCase() !== 'active') {
+      return { ok: false, status: 400, code: 'COUPON_INACTIVE', message: 'This coupon is currently inactive.' };
+    }
+    if (Number(row.max_uses || 0) > 0 && Number(row.current_uses || 0) >= Number(row.max_uses)) {
+      return { ok: false, status: 400, code: 'COUPON_LIMIT_REACHED', message: 'This coupon has reached its maximum usage limit.' };
+    }
+    const nowMs = Date.now();
+    if (row.valid_from) {
+      const fromMs = Date.parse(row.valid_from);
+      if (Number.isFinite(fromMs) && nowMs < fromMs) {
+        return { ok: false, status: 400, code: 'COUPON_NOT_STARTED', message: 'This coupon is not valid yet.' };
+      }
+    }
+    if (row.valid_until) {
+      const untilMs = Date.parse(row.valid_until);
+      if (Number.isFinite(untilMs) && nowMs > untilMs) {
+        return { ok: false, status: 400, code: 'COUPON_EXPIRED', message: 'This coupon has expired.' };
+      }
+    }
+    const orderAmt = Number(amount || 0);
+    if (Number(row.min_amount || 0) > 0 && orderAmt > 0 && orderAmt < Number(row.min_amount)) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'COUPON_MIN_AMOUNT',
+        message: `Minimum order of ${row.currency || 'PKR'} ${row.min_amount} required for this coupon.`
+      };
+    }
+    if (row.applicable_plans && planSlug) {
+      try {
+        const plans = JSON.parse(row.applicable_plans);
+        if (Array.isArray(plans) && plans.length > 0 && !plans.includes(planSlug)) {
+          return { ok: false, status: 400, code: 'COUPON_PLAN_MISMATCH', message: 'Coupon does not apply to the selected software suite.' };
+        }
+      } catch {}
+    }
+    if (tenantId) {
+      const prior = sqliteDb
+        .prepare('SELECT id FROM platform_coupon_redemptions WHERE UPPER(coupon_code) = ? AND tenant_id = ? LIMIT 1')
+        .get(code, String(tenantId));
+      if (prior) {
+        return { ok: false, status: 400, code: 'COUPON_ALREADY_USED', message: 'This coupon has already been redeemed by your workspace.' };
+      }
+    }
+
+    let discountAmount = 0;
+    if (String(row.type || 'percentage').toLowerCase() === 'percentage') {
+      discountAmount = Math.round(orderAmt * (Number(row.value || 0) / 100));
+    } else {
+      discountAmount = Number(row.value || 0);
+    }
+    if (orderAmt > 0 && discountAmount > orderAmt) {
+      discountAmount = orderAmt;
+    }
+    if (discountAmount < 0 || !Number.isFinite(discountAmount)) discountAmount = 0;
+    const finalAmount = Math.max(0, Math.round((orderAmt - discountAmount) * 100) / 100);
+
+    return {
+      ok: true,
+      coupon: {
+        id: row.id,
+        code: row.code,
+        type: row.type,
+        value: Number(row.value || 0),
+        currency: row.currency || 'PKR',
+        max_uses: Number(row.max_uses || 0),
+        current_uses: Number(row.current_uses || 0),
+        valid_until: row.valid_until || ''
+      },
+      discountAmount,
+      finalAmount
+    };
+  };
+
+  const resolveRegionalTaxRule = (countryRaw, stateRaw = 'All') => {
+    const country = String(countryRaw || '').trim();
+    const state = String(stateRaw || 'All').trim() || 'All';
+    if (!sqliteDb || !country) {
+      return { taxName: 'Tax', taxRate: 0, country: country || 'Global', state };
+    }
+    const exact = sqliteDb
+      .prepare("SELECT country, state, tax_name, tax_rate FROM platform_tax_rules WHERE LOWER(country) = LOWER(?) AND LOWER(state) = LOWER(?) AND status = 'active' LIMIT 1")
+      .get(country, state);
+    if (exact) {
+      return { taxName: exact.tax_name, taxRate: Number(exact.tax_rate || 0), country: exact.country, state: exact.state };
+    }
+    const fallback = sqliteDb
+      .prepare("SELECT country, state, tax_name, tax_rate FROM platform_tax_rules WHERE LOWER(country) = LOWER(?) AND status = 'active' ORDER BY CASE WHEN LOWER(state) = 'all' THEN 0 ELSE 1 END LIMIT 1")
+      .get(country);
+    if (fallback) {
+      return { taxName: fallback.tax_name, taxRate: Number(fallback.tax_rate || 0), country: fallback.country, state: fallback.state };
+    }
+    return { taxName: 'Tax (0%)', taxRate: 0, country, state };
+  };
+
+  const syncMissingTransactionInvoices = () => {
+    if (!sqliteDb) return;
+    try {
+      const missing = sqliteDb.prepare(`
+        SELECT t.* FROM platform_transactions t
+        LEFT JOIN platform_invoices i ON i.invoice_no = t.invoice_number
+        WHERE i.id IS NULL
+        ORDER BY t.created_at DESC LIMIT 100
+      `).all();
+      if (!missing.length) return;
+      const ins = sqliteDb.prepare(`
+        INSERT OR IGNORE INTO platform_invoices
+        (id, invoice_no, tenant_id, transaction_id, client_name, customer_email, amount, currency, subtotal, discount_amount, tax_name, tax_rate, tax_amount, total_numeric, status, plan_name, billing_cycle, payment_method, issued_date, due_date, paid_at, line_items_json, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'Tax', 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      for (const r of missing) {
+        const createdIso = r.created_at || new Date().toISOString();
+        const dueDate = new Date(Date.parse(createdIso) + 14 * 86400000).toISOString().slice(0, 10);
+        const amtNum = Number(r.amount_numeric || 0);
+        const lineItems = JSON.stringify([
+          { description: `${r.software_title} (${r.billing_cycle || 'monthly'})`, quantity: 1, unitPrice: amtNum, total: amtNum }
+        ]);
+        ins.run(
+          `inv-${r.id}`,
+          r.invoice_number,
+          r.tenant_id || null,
+          r.id,
+          r.customer_name,
+          r.customer_email || null,
+          r.amount,
+          r.currency || 'PKR',
+          amtNum,
+          amtNum,
+          r.status || 'PENDING_PAYMENT',
+          r.software_title,
+          r.billing_cycle || 'monthly',
+          r.payment_method || r.gateway_id,
+          String(createdIso).slice(0, 10),
+          dueDate,
+          r.paid_at || null,
+          lineItems,
+          createdIso,
+          r.updated_at || createdIso
+        );
+      }
+    } catch {}
+  };
+
+  const mapInvoiceRow = (r) => {
+    const clientName = vault.decryptField(rootTid, r.client_name);
+    const customerEmail = vault.decryptField(rootTid, r.customer_email);
+    const totalNum = Number(r.total_numeric || 0);
+    const subtotal = Number(r.subtotal || totalNum);
+    const discountAmount = Number(r.discount_amount || 0);
+    const taxRate = Number(r.tax_rate || 0);
+    const taxAmount = Number(r.tax_amount || 0);
+    let lineItems = [];
+    if (r.line_items_json) {
+      try {
+        const parsed = JSON.parse(r.line_items_json);
+        if (Array.isArray(parsed)) lineItems = parsed;
+      } catch {}
+    }
+    if (lineItems.length === 0) {
+      lineItems = [
+        {
+          description: `${r.plan_name || 'Enterprise Cloud Subscription'} (${r.billing_cycle || 'monthly'})`,
+          quantity: 1,
+          unitPrice: subtotal,
+          total: subtotal
+        }
+      ];
+    }
+    return {
+      id: r.id,
+      invoice_number: r.invoice_no,
+      invoiceNo: r.invoice_no,
+      tenant_id: r.tenant_id || 'Unassigned',
+      tenantId: r.tenant_id || '',
+      transaction_id: r.transaction_id || '',
+      client: clientName,
+      client_name: clientName,
+      customer_email: customerEmail,
+      plan: r.plan_name || 'Enterprise Suite',
+      plan_name: r.plan_name || 'Enterprise Suite',
+      billing_cycle: r.billing_cycle || 'monthly',
+      currency: r.currency || 'PKR',
+      subtotal,
+      discount_amount: discountAmount,
+      coupon_code: r.coupon_code || '',
+      tax_name: r.tax_name || 'Tax',
+      tax_rate: taxRate,
+      tax_amount: taxAmount,
+      total: totalNum,
+      total_numeric: totalNum,
+      amount: r.amount || formatMoneyDisplay(totalNum, r.currency || 'PKR'),
+      status: r.status || 'PENDING',
+      payment_method: r.payment_method || 'Platform Billing',
+      date: r.issued_date || String(r.created_at || '').slice(0, 10),
+      dueDate: r.due_date || '',
+      due_date: r.due_date || '',
+      paid_at: r.paid_at || null,
+      line_items: lineItems,
+      notes: r.notes || '',
+      created_at: r.created_at
+    };
+  };
 
   const findPlatformTransaction = ({ txId, invoiceNumber, sessionId }) => {
     if (sqliteDb) {
@@ -450,7 +816,8 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
         }
       }
 
-      const runAtomic = sqliteDb.transaction(() => {
+      sqliteDb.exec('BEGIN IMMEDIATE');
+      try {
         if (webhookEventId) {
           sqliteDb.prepare(`
             INSERT OR IGNORE INTO platform_webhook_events (event_id, provider, txn_id, status, payload_hash, processed_at)
@@ -467,6 +834,14 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
                 updated_at = ?
             WHERE id = ?
           `).run(String(paymentIntent || ''), nowIso, nowIso, txRecord.id);
+
+          sqliteDb.prepare(`
+            UPDATE platform_invoices
+            SET status = 'PAID',
+                paid_at = COALESCE(paid_at, ?),
+                updated_at = ?
+            WHERE invoice_no = ? OR transaction_id = ?
+          `).run(nowIso, nowIso, txRecord.invoiceNumber, txRecord.id);
         }
 
         if (txRecord.tenantId) {
@@ -490,15 +865,46 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
             WHERE tenant_id = ? OR id = ?
           `).run(String(txRecord.businessType || ''), nowIso, String(txRecord.tenantId), String(txRecord.tenantId));
         }
-      });
-
-      runAtomic();
+        sqliteDb.exec('COMMIT');
+      } catch (txErr) {
+        try { sqliteDb.exec('ROLLBACK'); } catch {}
+        throw txErr;
+      }
       const updated = findPlatformTransaction({ txId: txRecord.id });
       const memIdx = PAYMENT_TRANSACTIONS.findIndex((t) => t.id === txRecord.id);
       if (memIdx !== -1 && updated) {
         PAYMENT_TRANSACTIONS[memIdx] = updated;
       }
-      return { found: true, alreadyPaid: txRecord.status === 'PAID', duplicateEvent: false, transaction: updated || txRecord };
+      const settledTx = updated || txRecord;
+      if (txRecord.status !== 'PAID') {
+        if (settledTx.customerEmail) {
+          void dispatchNotificationMessage({
+            sqliteDb,
+            channel: 'EMAIL',
+            target: 'CUSTOMER',
+            tenantId: settledTx.tenantId || 'tenant-root-platform',
+            recipient: settledTx.customerEmail,
+            recipientName: settledTx.customerName,
+            subject: `Official Receipt: ${settledTx.softwareTitle} [${settledTx.invoiceNumber}]`,
+            message: `Dear ${settledTx.customerName}, your payment of ${settledTx.amount} (${settledTx.billingCycle}) is verified. Invoice ${settledTx.invoiceNumber} is now PAID.`,
+            category: 'SOFTWARE_PURCHASE'
+          }).catch(() => {});
+        }
+        if (settledTx.customerPhone) {
+          void dispatchNotificationMessage({
+            sqliteDb,
+            channel: 'WHATSAPP',
+            target: 'CUSTOMER',
+            tenantId: settledTx.tenantId || 'tenant-root-platform',
+            recipient: settledTx.customerPhone,
+            recipientName: settledTx.customerName,
+            subject: `License Activated: ${settledTx.softwareTitle}`,
+            message: `Assalam-o-Alaikum ${settledTx.customerName}! Payment of ${settledTx.amount} verified for ${settledTx.softwareTitle}. Invoice ${settledTx.invoiceNumber} is ACTIVE.`,
+            category: 'SOFTWARE_PURCHASE'
+          }).catch(() => {});
+        }
+      }
+      return { found: true, alreadyPaid: txRecord.status === 'PAID', duplicateEvent: false, transaction: settledTx };
     }
 
     txRecord.status = 'PAID';
@@ -506,29 +912,310 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
     return { found: true, alreadyPaid: false, duplicateEvent: false, transaction: txRecord };
   };
 
-  const markPlatformTransactionFailed = ({ txId, invoiceNumber, sessionId, provider, webhookEventId, payloadHash, status = 'FAILED' }) => {
+  const markPlatformTransactionFailed = ({ txId, invoiceNumber, sessionId, provider, webhookEventId, payloadHash, status = 'FAILED', reason = '' }) => {
     const nowIso = new Date().toISOString();
     const txRecord = findPlatformTransaction({ txId, invoiceNumber, sessionId });
     if (!txRecord) return { found: false };
     if (sqliteDb) {
-      if (webhookEventId) {
-        sqliteDb.prepare(`
-          INSERT OR IGNORE INTO platform_webhook_events (event_id, provider, txn_id, status, payload_hash, processed_at)
-          VALUES (?, ?, ?, ?, ?, ?)
-        `).run(String(webhookEventId), String(provider || txRecord.gatewayId), txRecord.id, status, String(payloadHash || ''), nowIso);
+      sqliteDb.exec('BEGIN IMMEDIATE');
+      try {
+        if (webhookEventId) {
+          sqliteDb.prepare(`
+            INSERT OR IGNORE INTO platform_webhook_events (event_id, provider, txn_id, status, payload_hash, processed_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+          `).run(String(webhookEventId), String(provider || txRecord.gatewayId), txRecord.id, status, String(payloadHash || ''), nowIso);
+        }
+        if (txRecord.status !== 'PAID') {
+          sqliteDb.prepare(`
+            UPDATE platform_transactions SET status = ?, rejection_reason = COALESCE(NULLIF(?, ''), rejection_reason), updated_at = ? WHERE id = ?
+          `).run(status, String(reason || ''), nowIso, txRecord.id);
+
+          sqliteDb.prepare(`
+            UPDATE platform_invoices SET status = ?, updated_at = ? WHERE invoice_no = ? OR transaction_id = ?
+          `).run(status, nowIso, txRecord.invoiceNumber, txRecord.id);
+
+          if (txRecord.tenantId) {
+            sqliteDb.prepare(`
+              UPDATE platform_subscriptions
+              SET status = CASE WHEN status = 'active' THEN 'active' ELSE ? END, updated_at = ?
+              WHERE tenant_id = ?
+            `).run(status === 'REJECTED' ? 'rejected' : 'payment_failed', nowIso, String(txRecord.tenantId));
+          }
+
+          // Release coupon redemption if the transaction was rejected/failed before settlement.
+          const redemptions = sqliteDb
+            .prepare('SELECT id, coupon_id FROM platform_coupon_redemptions WHERE invoice_number = ?')
+            .all(txRecord.invoiceNumber);
+          for (const red of redemptions) {
+            sqliteDb
+              .prepare('UPDATE platform_coupons SET current_uses = CASE WHEN current_uses > 0 THEN current_uses - 1 ELSE 0 END, updated_at = ? WHERE id = ?')
+              .run(nowIso, red.coupon_id);
+            sqliteDb.prepare('DELETE FROM platform_coupon_redemptions WHERE id = ?').run(red.id);
+          }
+        }
+        sqliteDb.exec('COMMIT');
+      } catch (err) {
+        try { sqliteDb.exec('ROLLBACK'); } catch {}
+        throw err;
       }
-      if (txRecord.status !== 'PAID') {
-        sqliteDb.prepare(`
-          UPDATE platform_transactions SET status = ?, updated_at = ? WHERE id = ?
-        `).run(status, nowIso, txRecord.id);
+      const updated = findPlatformTransaction({ txId: txRecord.id });
+      const memIdx = PAYMENT_TRANSACTIONS.findIndex((t) => t.id === txRecord.id);
+      if (memIdx !== -1 && updated) {
+        PAYMENT_TRANSACTIONS[memIdx] = updated;
       }
+      return { found: true, status: updated?.status || status, transaction: updated };
     }
     return { found: true, status: txRecord.status === 'PAID' ? 'PAID' : status };
   };
 
-  router.get(['/invoices', '/billing/invoices'], requireAuthSession, async (req, res) => {
-    const invoices = getCollectionDocs ? await getCollectionDocs('invoices', DEFAULT_INVOICES) : DEFAULT_INVOICES;
-    res.json({ ok: true, invoices, totalPending: '$1,950.00', totalPaid: '$44,150.00' });
+  router.get(['/invoices', '/billing/invoices'], requireAuthSession, (req, res) => {
+    syncMissingTransactionInvoices();
+    const isSuper = String(req.user?.role || '').toLowerCase() === 'super_admin';
+    const userTid = String(req.user?.tid || '').trim();
+    const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query?.limit || '50'), 10) || 50));
+    const offset = Math.max(0, Number.parseInt(String(req.query?.offset || '0'), 10) || 0);
+    const requestedTenant = String(req.query?.tenant_id || req.query?.tenantId || '').trim();
+    if (!isSuper && requestedTenant && requestedTenant !== userTid) {
+      return res.status(403).json({ ok: false, code: 'TENANT_FORBIDDEN', message: 'Cannot access another tenant invoices.' });
+    }
+    const filterTid = isSuper ? requestedTenant : userTid;
+
+    let rows = [];
+    let totalCount = 0;
+    let paidSum = 0;
+    let pendingSum = 0;
+    let overdueSum = 0;
+    let mrrSum = 0;
+    let activeSubscriptionsCount = 0;
+
+    if (sqliteDb) {
+      const whereClause = filterTid ? 'WHERE tenant_id = ?' : '';
+      const params = filterTid ? [filterTid] : [];
+      totalCount = sqliteDb.prepare(`SELECT COUNT(*) AS cnt FROM platform_invoices ${whereClause}`).get(...params)?.cnt || 0;
+      rows = sqliteDb
+        .prepare(`SELECT * FROM platform_invoices ${whereClause} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
+        .all(...params, limit, offset);
+
+      const allInvStats = sqliteDb
+        .prepare(`SELECT status, total_numeric, billing_cycle, due_date FROM platform_invoices ${whereClause}`)
+        .all(...params);
+      const todayIso = new Date().toISOString().slice(0, 10);
+      for (const st of allInvStats) {
+        const amt = Number(st.total_numeric || 0);
+        const statusUpper = String(st.status || '').toUpperCase();
+        if (statusUpper === 'PAID') {
+          paidSum += amt;
+          mrrSum += String(st.billing_cycle || '').toLowerCase() === 'yearly' ? Math.round(amt / 12) : amt;
+        } else if (statusUpper === 'PENDING' || statusUpper === 'PENDING_PAYMENT' || statusUpper === 'PENDING_APPROVAL') {
+          pendingSum += amt;
+          if (st.due_date && String(st.due_date) < todayIso) {
+            overdueSum += amt;
+          }
+        }
+      }
+
+      if (isSuper) {
+        activeSubscriptionsCount = sqliteDb.prepare("SELECT COUNT(*) AS cnt FROM platform_subscriptions WHERE status = 'active'").get()?.cnt || 0;
+      } else if (filterTid) {
+        activeSubscriptionsCount = sqliteDb.prepare("SELECT COUNT(*) AS cnt FROM platform_subscriptions WHERE tenant_id = ? AND status = 'active'").get(filterTid)?.cnt || 0;
+      }
+    }
+
+    const invoices = rows.map(mapInvoiceRow);
+    res.json({
+      ok: true,
+      invoices,
+      total: totalCount,
+      totalPaid: formatMoneyDisplay(paidSum, 'PKR'),
+      totalPending: formatMoneyDisplay(pendingSum, 'PKR'),
+      summary: {
+        collectedRevenueNumeric: paidSum,
+        collectedRevenueDisplay: formatMoneyDisplay(paidSum, 'PKR'),
+        pendingNumeric: pendingSum,
+        pendingDisplay: formatMoneyDisplay(pendingSum, 'PKR'),
+        overdueNumeric: overdueSum,
+        overdueDisplay: formatMoneyDisplay(overdueSum, 'PKR'),
+        monthlyRecurringNumeric: mrrSum,
+        monthlyRecurringDisplay: formatMoneyDisplay(mrrSum, 'PKR'),
+        activeSubscriptionsCount
+      }
+    });
+  });
+
+  router.post('/invoices/generate', requireSuperAdmin, (req, res) => {
+    if (!sqliteDb) {
+      return res.status(503).json({ ok: false, code: 'DB_UNAVAILABLE', message: 'SQLite database unavailable.' });
+    }
+    const body = req.body || {};
+    const tenantId = String(body.tenantId || body.tenant_id || '').trim();
+    const clientName = String(body.clientName || body.client_name || '').trim();
+    const customerEmail = String(body.customerEmail || body.customer_email || '').trim();
+    const businessType = String(body.businessType || body.business_type || '').trim();
+    const planName = String(body.planName || body.plan_name || body.softwareTitle || 'Enterprise Software Suite').trim();
+    const billingCycle = String(body.billingCycle || body.billing_cycle || 'monthly').toLowerCase() === 'yearly' ? 'yearly' : 'monthly';
+    const currency = String(body.currency || 'PKR').trim().toUpperCase() || 'PKR';
+    const country = String(body.country || '').trim();
+    const state = String(body.state || 'All').trim() || 'All';
+    const couponCode = String(body.couponCode || body.coupon_code || '').trim().toUpperCase();
+    const notes = String(body.notes || '').trim();
+
+    if (!clientName && !tenantId) {
+      return res.status(400).json({ ok: false, code: 'MISSING_CLIENT', message: 'tenantId or clientName is required.' });
+    }
+
+    let resolvedClientName = clientName;
+    let resolvedEmail = customerEmail;
+    let resolvedCountry = country;
+    if (tenantId && (!resolvedClientName || !resolvedEmail)) {
+      const tRow = sqliteDb.prepare('SELECT company_name, full_name, email, country FROM local_tenants WHERE tenant_id = ? OR id = ? LIMIT 1').get(tenantId, tenantId);
+      if (tRow) {
+        if (!resolvedClientName) resolvedClientName = tRow.company_name || tRow.full_name || tenantId;
+        if (!resolvedEmail) resolvedEmail = tRow.email || '';
+        if (!resolvedCountry) resolvedCountry = tRow.country || '';
+      }
+    }
+    if (!resolvedClientName) resolvedClientName = tenantId;
+
+    let lineItems = [];
+    let subtotal = 0;
+    if (Array.isArray(body.lineItems) && body.lineItems.length > 0) {
+      for (const item of body.lineItems) {
+        const qty = Math.max(1, Number(item.quantity || 1));
+        const unit = Number(item.unitPrice ?? item.amount ?? 0);
+        if (!Number.isFinite(unit) || unit < 0) {
+          return res.status(400).json({ ok: false, code: 'INVALID_LINE_ITEM', message: 'Invalid line item unit price.' });
+        }
+        const lineTotal = Math.round(qty * unit * 100) / 100;
+        subtotal += lineTotal;
+        lineItems.push({
+          description: String(item.description || planName).trim(),
+          quantity: qty,
+          unitPrice: unit,
+          total: lineTotal
+        });
+      }
+    } else if (body.amount !== undefined && Number(body.amount) > 0) {
+      subtotal = Number(body.amount);
+      lineItems = [{ description: `${planName} (${billingCycle})`, quantity: 1, unitPrice: subtotal, total: subtotal }];
+    } else {
+      const pricing = resolveSuitePricing({ businessType, softwareTitle: planName, billingCycle });
+      subtotal = pricing.amountNumeric;
+      lineItems = [{ description: `${planName} (${pricing.billingCycle})`, quantity: 1, unitPrice: subtotal, total: subtotal }];
+    }
+
+    if (subtotal <= 0 || !Number.isFinite(subtotal)) {
+      return res.status(400).json({ ok: false, code: 'INVALID_AMOUNT', message: 'Invoice amount must be greater than zero.' });
+    }
+
+    let discountAmount = 0;
+    let appliedCoupon = null;
+    if (couponCode) {
+      const evalRes = evaluateCouponForOrder(couponCode, { amount: subtotal, tenantId, planSlug: businessType });
+      if (!evalRes.ok) {
+        return res.status(evalRes.status).json({ ok: false, code: evalRes.code, message: evalRes.message });
+      }
+      discountAmount = evalRes.discountAmount;
+      appliedCoupon = evalRes.coupon;
+    }
+
+    const taxableBase = Math.max(0, subtotal - discountAmount);
+    const taxInfo = resolvedCountry ? resolveRegionalTaxRule(resolvedCountry, state) : { taxName: 'Tax', taxRate: 0 };
+    const taxAmount = Math.round(taxableBase * (Number(taxInfo.taxRate || 0) / 100) * 100) / 100;
+    const totalNumeric = Math.round((taxableBase + taxAmount) * 100) / 100;
+    const displayAmount = formatMoneyDisplay(totalNumeric, currency);
+
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const issuedDate = nowIso.slice(0, 10);
+    const dueDate = String(body.dueDate || new Date(now.getTime() + 14 * 86400000).toISOString().slice(0, 10));
+    const invoiceId = `inv-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    const invoiceNo = `INV-${now.getUTCFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+    sqliteDb.exec('BEGIN IMMEDIATE');
+    try {
+      sqliteDb.prepare(`
+        INSERT INTO platform_invoices
+        (id, invoice_no, tenant_id, client_name, customer_email, amount, currency, subtotal, discount_amount, coupon_code, tax_name, tax_rate, tax_amount, total_numeric, status, plan_name, billing_cycle, payment_method, issued_date, due_date, line_items_json, notes, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        invoiceId,
+        invoiceNo,
+        tenantId || null,
+        vault.encryptField(rootTid, resolvedClientName),
+        resolvedEmail ? vault.encryptField(rootTid, resolvedEmail) : null,
+        displayAmount,
+        currency,
+        subtotal,
+        discountAmount,
+        appliedCoupon ? appliedCoupon.code : null,
+        taxInfo.taxName,
+        Number(taxInfo.taxRate || 0),
+        taxAmount,
+        totalNumeric,
+        planName,
+        billingCycle,
+        'Invoice / Bank Wire',
+        issuedDate,
+        dueDate,
+        JSON.stringify(lineItems),
+        notes,
+        nowIso,
+        nowIso
+      );
+
+      if (appliedCoupon) {
+        sqliteDb.prepare(`
+          INSERT INTO platform_coupon_redemptions (id, coupon_id, coupon_code, tenant_id, invoice_number, discount_amount, redeemed_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `).run(`red-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`, appliedCoupon.id, appliedCoupon.code, tenantId || 'direct', invoiceNo, discountAmount, nowIso);
+        sqliteDb.prepare('UPDATE platform_coupons SET current_uses = current_uses + 1, updated_at = ? WHERE id = ?').run(nowIso, appliedCoupon.id);
+      }
+
+      sqliteDb.exec('COMMIT');
+    } catch (err) {
+      try { sqliteDb.exec('ROLLBACK'); } catch {}
+      return res.status(500).json({ ok: false, code: 'INVOICE_CREATE_FAILED', message: 'Failed to generate invoice.' });
+    }
+
+    const row = sqliteDb.prepare('SELECT * FROM platform_invoices WHERE id = ?').get(invoiceId);
+    return res.status(201).json({ ok: true, invoice: mapInvoiceRow(row), message: `Invoice ${invoiceNo} generated.` });
+  });
+
+  router.get('/invoices/detail', requireAuthSession, (req, res) => {
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const ref = String(req.query?.invoice_id || req.query?.invoice_no || req.query?.id || '').trim();
+    if (!ref) {
+      return res.status(400).json({ ok: false, code: 'MISSING_INVOICE_ID', message: 'invoice_id is required.' });
+    }
+    syncMissingTransactionInvoices();
+    const row = sqliteDb.prepare('SELECT * FROM platform_invoices WHERE id = ? OR invoice_no = ? LIMIT 1').get(ref, ref);
+    if (!row) {
+      return res.status(404).json({ ok: false, code: 'INVOICE_NOT_FOUND', message: 'Invoice not found.' });
+    }
+    const isSuper = String(req.user?.role || '').toLowerCase() === 'super_admin';
+    if (!isSuper && String(row.tenant_id || '') !== String(req.user?.tid || '')) {
+      return res.status(403).json({ ok: false, code: 'TENANT_FORBIDDEN', message: 'Access denied to another tenant invoice.' });
+    }
+    res.json({ ok: true, invoice: mapInvoiceRow(row) });
+  });
+
+  router.post('/invoices/cancel', requireSuperAdmin, (req, res) => {
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const ref = String(req.body?.invoiceId || req.body?.invoice_id || req.body?.invoice_no || '').trim();
+    if (!ref) {
+      return res.status(400).json({ ok: false, code: 'MISSING_INVOICE_ID', message: 'invoice_id is required.' });
+    }
+    const row = sqliteDb.prepare('SELECT * FROM platform_invoices WHERE id = ? OR invoice_no = ? LIMIT 1').get(ref, ref);
+    if (!row) {
+      return res.status(404).json({ ok: false, code: 'INVOICE_NOT_FOUND', message: 'Invoice not found.' });
+    }
+    if (String(row.status || '').toUpperCase() === 'PAID') {
+      return res.status(400).json({ ok: false, code: 'INVALID_STATUS', message: 'Cannot cancel an already paid invoice.' });
+    }
+    const nowIso = new Date().toISOString();
+    sqliteDb.prepare("UPDATE platform_invoices SET status = 'CANCELLED', updated_at = ? WHERE id = ?").run(nowIso, row.id);
+    const updated = sqliteDb.prepare('SELECT * FROM platform_invoices WHERE id = ?').get(row.id);
+    res.json({ ok: true, invoice: mapInvoiceRow(updated), message: `Invoice ${row.invoice_no} cancelled.` });
   });
 
   router.get('/payment/pending-approvals', requireSuperAdmin, (req, res) => {
@@ -567,6 +1254,12 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
     if (!existing) {
       return res.status(404).json({ ok: false, code: 'TRANSACTION_NOT_FOUND', message: 'Pending transaction not found.' });
     }
+    if (existing.status === 'FAILED' || existing.status === 'REJECTED') {
+      return res.status(400).json({ ok: false, code: 'INVALID_STATUS', message: 'Cannot approve a failed or rejected transaction.' });
+    }
+    if (existing.status === 'PAID') {
+      return res.json({ ok: true, alreadyPaid: true, message: 'Transaction already verified and approved', transaction: existing });
+    }
     const result = settlePlatformTransaction({
       txId: existing.id,
       provider: existing.gatewayId || 'bank_transfer',
@@ -575,22 +1268,362 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
     res.json({ ok: true, message: 'Transaction verified and approved', transaction: result.transaction });
   });
 
-  router.get('/wallet/balance', requireSuperAdmin, (req, res) => {
+  router.post('/payment/reject', requireSuperAdmin, (req, res) => {
+    const txId = String(req.body?.transactionId || req.body?.transaction_id || req.body?.id || '').trim();
+    const invoiceNumber = String(req.body?.invoiceNumber || '').trim();
+    const reason = String(req.body?.reason || 'Bank slip / payment reference could not be verified.').trim().slice(0, 300);
+    if (!txId && !invoiceNumber) {
+      return res.status(400).json({ ok: false, code: 'MISSING_TRANSACTION_ID', message: 'transactionId is required.' });
+    }
+    const existing = findPlatformTransaction({ txId, invoiceNumber });
+    if (!existing) {
+      return res.status(404).json({ ok: false, code: 'TRANSACTION_NOT_FOUND', message: 'Transaction not found.' });
+    }
+    if (existing.status === 'PAID') {
+      return res.status(400).json({ ok: false, code: 'INVALID_STATUS', message: 'Cannot reject a transaction that is already PAID.' });
+    }
+    if (existing.status === 'REJECTED' || existing.status === 'FAILED') {
+      return res.status(400).json({ ok: false, code: 'INVALID_STATUS', message: 'Transaction is already rejected or failed.' });
+    }
+    const result = markPlatformTransactionFailed({
+      txId: existing.id,
+      provider: existing.gatewayId || 'bank_transfer',
+      status: 'REJECTED',
+      reason
+    });
     res.json({
       ok: true,
-      balance: '$48,500.00',
-      availableCredits: '250,000 API Credits',
-      currency: 'USD',
-      nextRechargeDate: '2026-04-01'
+      message: 'Payment rejected and invoice marked REJECTED.',
+      status: result.status,
+      transaction: result.transaction || existing
+    });
+  });
+
+  router.get('/wallet/balance', requireAuthSession, (req, res) => {
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const isSuper = String(req.user?.role || '').toLowerCase() === 'super_admin';
+    const userTid = String(req.user?.tid || '').trim() || rootTid;
+    const requestedTid = String(req.query?.tenant_id || req.query?.tenantId || '').trim();
+    if (!isSuper && requestedTid && requestedTid !== userTid) {
+      return res.status(403).json({ ok: false, code: 'TENANT_FORBIDDEN', message: 'Cannot view another tenant wallet.' });
+    }
+    const targetTid = isSuper ? (requestedTid || rootTid) : userTid;
+    const walletRow = sqliteDb.prepare('SELECT tenant_id, balance, currency, updated_at FROM platform_wallets WHERE tenant_id = ?').get(targetTid);
+    const balanceNumeric = Number(walletRow?.balance || 0);
+    const currency = String(walletRow?.currency || 'PKR');
+    const history = sqliteDb
+      .prepare('SELECT id, tenant_id, txn_type, amount, balance_after, currency, reference, created_by, created_at FROM platform_wallet_transactions WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 50')
+      .all(targetTid);
+
+    res.json({
+      ok: true,
+      tenantId: targetTid,
+      balanceNumeric,
+      balance: formatMoneyDisplay(balanceNumeric, currency),
+      currency,
+      updatedAt: walletRow?.updated_at || null,
+      transactions: history,
+      ledger: history
+    });
+  });
+
+  router.get('/wallet/history', requireAuthSession, (req, res) => {
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const isSuper = String(req.user?.role || '').toLowerCase() === 'super_admin';
+    const userTid = String(req.user?.tid || '').trim() || rootTid;
+    const requestedTid = String(req.query?.tenant_id || req.query?.tenantId || '').trim();
+    if (!isSuper && requestedTid && requestedTid !== userTid) {
+      return res.status(403).json({ ok: false, code: 'TENANT_FORBIDDEN', message: 'Cannot view another tenant wallet history.' });
+    }
+    const targetTid = isSuper ? (requestedTid || rootTid) : userTid;
+    const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query?.limit || '50'), 10) || 50));
+    const offset = Math.max(0, Number.parseInt(String(req.query?.offset || '0'), 10) || 0);
+    const rows = sqliteDb
+      .prepare('SELECT id, tenant_id, txn_type, amount, balance_after, currency, reference, created_by, created_at FROM platform_wallet_transactions WHERE tenant_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?')
+      .all(targetTid, limit, offset);
+    res.json({ ok: true, tenantId: targetTid, transactions: rows, data: rows });
+  });
+
+  router.post('/wallet/deposit', requireSuperAdmin, (req, res) => {
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const body = req.body || {};
+    const tenantId = String(body.tenantId || body.tenant_id || rootTid).trim() || rootTid;
+    const amount = Number(body.amount);
+    const currency = String(body.currency || 'PKR').trim().toUpperCase() || 'PKR';
+    const reference = String(body.reference || body.method || 'Manual SuperAdmin Wallet Credit').trim().slice(0, 200);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({ ok: false, code: 'INVALID_AMOUNT', message: 'Deposit amount must be greater than zero.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    const ledgerId = `wtx-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    let newBalance = 0;
+
+    sqliteDb.exec('BEGIN IMMEDIATE');
+    try {
+      sqliteDb.prepare(`
+        INSERT INTO platform_wallets (tenant_id, balance, currency, updated_at)
+        VALUES (?, 0, ?, ?)
+        ON CONFLICT(tenant_id) DO NOTHING
+      `).run(tenantId, currency, nowIso);
+
+      const cur = sqliteDb.prepare('SELECT balance, currency FROM platform_wallets WHERE tenant_id = ?').get(tenantId);
+      newBalance = Math.round((Number(cur?.balance || 0) + amount) * 100) / 100;
+      const effectiveCurrency = cur?.currency || currency;
+
+      sqliteDb.prepare('UPDATE platform_wallets SET balance = ?, updated_at = ? WHERE tenant_id = ?').run(newBalance, nowIso, tenantId);
+      sqliteDb.prepare(`
+        INSERT INTO platform_wallet_transactions (id, tenant_id, txn_type, amount, balance_after, currency, reference, created_by, created_at)
+        VALUES (?, ?, 'CREDIT', ?, ?, ?, ?, ?, ?)
+      `).run(ledgerId, tenantId, amount, newBalance, effectiveCurrency, reference, req.user?.email || req.user?.uid || 'super_admin', nowIso);
+
+      sqliteDb.exec('COMMIT');
+    } catch {
+      try { sqliteDb.exec('ROLLBACK'); } catch {}
+      return res.status(500).json({ ok: false, code: 'WALLET_DEPOSIT_FAILED', message: 'Failed to credit wallet.' });
+    }
+
+    res.json({
+      ok: true,
+      tenantId,
+      balanceNumeric: newBalance,
+      balance: formatMoneyDisplay(newBalance, currency),
+      currency,
+      message: `Deposited ${formatMoneyDisplay(amount, currency)} to ${tenantId}`
+    });
+  });
+
+  router.post('/wallet/deduct', requireSuperAdmin, (req, res) => {
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const body = req.body || {};
+    const tenantId = String(body.tenantId || body.tenant_id || rootTid).trim() || rootTid;
+    const amount = Number(body.amount);
+    const reference = String(body.reference || 'Manual SuperAdmin Wallet Debit').trim().slice(0, 200);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({ ok: false, code: 'INVALID_AMOUNT', message: 'Deduct amount must be greater than zero.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    const ledgerId = `wtx-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    let newBalance = 0;
+    let effectiveCurrency = 'PKR';
+
+    sqliteDb.exec('BEGIN IMMEDIATE');
+    try {
+      const cur = sqliteDb.prepare('SELECT balance, currency FROM platform_wallets WHERE tenant_id = ?').get(tenantId);
+      const currentBalance = Number(cur?.balance || 0);
+      effectiveCurrency = String(cur?.currency || 'PKR');
+      if (currentBalance < amount) {
+        sqliteDb.exec('ROLLBACK');
+        return res.status(400).json({
+          ok: false,
+          code: 'INSUFFICIENT_BALANCE',
+          message: `Insufficient wallet balance (${formatMoneyDisplay(currentBalance, effectiveCurrency)}).`
+        });
+      }
+      newBalance = Math.round((currentBalance - amount) * 100) / 100;
+      sqliteDb.prepare('UPDATE platform_wallets SET balance = ?, updated_at = ? WHERE tenant_id = ?').run(newBalance, nowIso, tenantId);
+      sqliteDb.prepare(`
+        INSERT INTO platform_wallet_transactions (id, tenant_id, txn_type, amount, balance_after, currency, reference, created_by, created_at)
+        VALUES (?, ?, 'DEBIT', ?, ?, ?, ?, ?, ?)
+      `).run(ledgerId, tenantId, amount, newBalance, effectiveCurrency, reference, req.user?.email || req.user?.uid || 'super_admin', nowIso);
+
+      sqliteDb.exec('COMMIT');
+    } catch {
+      try { sqliteDb.exec('ROLLBACK'); } catch {}
+      return res.status(500).json({ ok: false, code: 'WALLET_DEDUCT_FAILED', message: 'Failed to debit wallet.' });
+    }
+
+    res.json({
+      ok: true,
+      tenantId,
+      balanceNumeric: newBalance,
+      balance: formatMoneyDisplay(newBalance, effectiveCurrency),
+      currency: effectiveCurrency,
+      message: `Deducted ${formatMoneyDisplay(amount, effectiveCurrency)} from ${tenantId}`
     });
   });
 
   router.get('/coupons', requireAuthSession, (req, res) => {
-    res.json({ ok: true, coupons: [{ code: 'ENTERPRISE2026', discount: '20%', validTill: '2026-12-31' }] });
+    if (!sqliteDb) return res.json({ ok: true, coupons: [] });
+    const isSuper = String(req.user?.role || '').toLowerCase() === 'super_admin';
+    const rows = isSuper
+      ? sqliteDb.prepare('SELECT * FROM platform_coupons ORDER BY created_at DESC LIMIT 100').all()
+      : sqliteDb.prepare("SELECT id, code, type, value, currency, min_amount, valid_until, status FROM platform_coupons WHERE status = 'active' ORDER BY created_at DESC LIMIT 100").all();
+    res.json({
+      ok: true,
+      coupons: rows.map((c) => ({
+        id: c.id,
+        code: c.code,
+        type: c.type,
+        value: Number(c.value || 0),
+        discount: c.type === 'percentage' ? `${c.value}%` : `${c.currency} ${c.value}`,
+        currency: c.currency || 'PKR',
+        max_uses: Number(c.max_uses || 0),
+        current_uses: Number(c.current_uses || 0),
+        min_amount: Number(c.min_amount || 0),
+        valid_from: c.valid_from || '',
+        valid_until: c.valid_until || '',
+        validTill: c.valid_until ? String(c.valid_until).slice(0, 10) : '',
+        status: c.status
+      }))
+    });
+  });
+
+  router.post('/coupons', requireSuperAdmin, (req, res) => {
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const body = req.body || {};
+    const code = String(body.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    const type = String(body.type || 'percentage').toLowerCase() === 'fixed' ? 'fixed' : 'percentage';
+    const value = Number(body.value);
+    const currency = String(body.currency || 'PKR').trim().toUpperCase() || 'PKR';
+    const maxUses = Math.max(0, Number.parseInt(String(body.maxUses ?? body.max_uses ?? 0), 10) || 0);
+    const minAmount = Math.max(0, Number(body.minAmount ?? body.min_amount ?? 0) || 0);
+    const validFrom = body.validFrom || body.valid_from || new Date().toISOString();
+    const validUntil = body.validUntil || body.valid_until || '';
+
+    if (!code || code.length < 3) {
+      return res.status(400).json({ ok: false, code: 'INVALID_COUPON_CODE', message: 'Coupon code must be at least 3 alphanumeric characters.' });
+    }
+    if (!Number.isFinite(value) || value <= 0) {
+      return res.status(400).json({ ok: false, code: 'INVALID_COUPON_VALUE', message: 'Coupon value must be greater than zero.' });
+    }
+    if (type === 'percentage' && value > 100) {
+      return res.status(400).json({ ok: false, code: 'INVALID_COUPON_VALUE', message: 'Percentage coupon cannot exceed 100%.' });
+    }
+
+    const exists = sqliteDb.prepare('SELECT id FROM platform_coupons WHERE UPPER(code) = ?').get(code);
+    if (exists) {
+      return res.status(409).json({ ok: false, code: 'COUPON_EXISTS', message: `Coupon ${code} already exists.` });
+    }
+
+    const id = `cpn-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+    const nowIso = new Date().toISOString();
+    const plansJson = Array.isArray(body.applicablePlans || body.applicable_plans)
+      ? JSON.stringify(body.applicablePlans || body.applicable_plans)
+      : '';
+
+    sqliteDb.prepare(`
+      INSERT INTO platform_coupons (id, code, type, value, currency, max_uses, current_uses, min_amount, applicable_plans, valid_from, valid_until, status, created_by, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'active', ?, ?, ?)
+    `).run(id, code, type, value, currency, maxUses, minAmount, plansJson, validFrom, validUntil, req.user?.email || req.user?.uid || 'super_admin', nowIso, nowIso);
+
+    const created = sqliteDb.prepare('SELECT * FROM platform_coupons WHERE id = ?').get(id);
+    res.status(201).json({ ok: true, coupon: created, message: `Coupon ${code} created.` });
+  });
+
+  router.post('/coupons/validate', requireAuthSession, (req, res) => {
+    const body = req.body || {};
+    const code = String(body.code || '').trim();
+    const planSlug = String(body.businessType || body.planId || body.plan_id || '').trim();
+    const amount = Number(body.amount || 0);
+    const isSuper = String(req.user?.role || '').toLowerCase() === 'super_admin';
+    const requestedTid = String(body.tenantId || body.tenant_id || '').trim();
+    const effectiveTid = isSuper ? requestedTid : String(req.user?.tid || '');
+
+    const result = evaluateCouponForOrder(code, { amount, tenantId: effectiveTid, planSlug });
+    if (!result.ok) {
+      return res.status(result.status).json({ ok: false, valid: false, code: result.code, message: result.message });
+    }
+    res.json({
+      ok: true,
+      valid: true,
+      coupon: result.coupon,
+      discount: result.discountAmount,
+      discountAmount: result.discountAmount,
+      finalAmount: result.finalAmount
+    });
+  });
+
+  router.post(['/coupons/toggle', '/coupons/disable'], requireSuperAdmin, (req, res) => {
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const id = String(req.body?.id || '').trim();
+    const code = String(req.body?.code || '').trim().toUpperCase();
+    if (!id && !code) {
+      return res.status(400).json({ ok: false, code: 'MISSING_COUPON', message: 'Coupon id or code is required.' });
+    }
+    const existing = id
+      ? sqliteDb.prepare('SELECT * FROM platform_coupons WHERE id = ?').get(id)
+      : sqliteDb.prepare('SELECT * FROM platform_coupons WHERE UPPER(code) = ?').get(code);
+    if (!existing) {
+      return res.status(404).json({ ok: false, code: 'COUPON_NOT_FOUND', message: 'Coupon not found.' });
+    }
+    const forceDisable = req.path.endsWith('/disable');
+    const nextStatus = forceDisable ? 'disabled' : (existing.status === 'active' ? 'disabled' : 'active');
+    const nowIso = new Date().toISOString();
+    sqliteDb.prepare('UPDATE platform_coupons SET status = ?, updated_at = ? WHERE id = ?').run(nextStatus, nowIso, existing.id);
+    const updated = sqliteDb.prepare('SELECT * FROM platform_coupons WHERE id = ?').get(existing.id);
+    res.json({ ok: true, coupon: updated, message: `Coupon ${existing.code} is now ${nextStatus}.` });
   });
 
   router.get('/tax/rules', requireAuthSession, (req, res) => {
-    res.json({ ok: true, rules: [{ region: 'US', rate: '0.00% (Reverse Charge)' }, { region: 'EU', rate: 'Standard VAT 21%' }] });
+    if (!sqliteDb) return res.json({ ok: true, rules: [] });
+    const rows = sqliteDb.prepare('SELECT id, country, state, tax_name, tax_rate, status, created_at, updated_at FROM platform_tax_rules ORDER BY country ASC, state ASC').all();
+    res.json({ ok: true, rules: rows });
+  });
+
+  router.post('/tax/rules', requireSuperAdmin, (req, res) => {
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const body = req.body || {};
+    const country = String(body.country || '').trim();
+    const state = String(body.state || 'All').trim() || 'All';
+    const taxName = String(body.taxName || body.tax_name || '').trim();
+    const taxRate = Number(body.taxRate ?? body.tax_rate);
+    const status = String(body.status || 'active').toLowerCase() === 'disabled' ? 'disabled' : 'active';
+
+    if (!country || !taxName) {
+      return res.status(400).json({ ok: false, code: 'MISSING_TAX_FIELDS', message: 'country and tax_name are required.' });
+    }
+    if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
+      return res.status(400).json({ ok: false, code: 'INVALID_TAX_RATE', message: 'tax_rate must be between 0 and 100.' });
+    }
+
+    const id = String(body.id || '').trim() || `tax-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+    const nowIso = new Date().toISOString();
+    sqliteDb.prepare(`
+      INSERT INTO platform_tax_rules (id, country, state, tax_name, tax_rate, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(country, state, tax_name) DO UPDATE SET
+        tax_rate = excluded.tax_rate,
+        status = excluded.status,
+        updated_at = excluded.updated_at
+    `).run(id, country, state, taxName, taxRate, status, nowIso, nowIso);
+
+    const saved = sqliteDb.prepare('SELECT * FROM platform_tax_rules WHERE country = ? AND state = ? AND tax_name = ?').get(country, state, taxName);
+    res.status(201).json({ ok: true, rule: saved, message: `Tax rule ${taxName} (${country}) saved.` });
+  });
+
+  router.put('/tax/rules/:id/toggle', requireSuperAdmin, (req, res) => {
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const existing = sqliteDb.prepare('SELECT * FROM platform_tax_rules WHERE id = ?').get(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ ok: false, code: 'TAX_RULE_NOT_FOUND', message: 'Tax rule not found.' });
+    }
+    const nextStatus = existing.status === 'active' ? 'disabled' : 'active';
+    const nowIso = new Date().toISOString();
+    sqliteDb.prepare('UPDATE platform_tax_rules SET status = ?, updated_at = ? WHERE id = ?').run(nextStatus, nowIso, existing.id);
+    const updated = sqliteDb.prepare('SELECT * FROM platform_tax_rules WHERE id = ?').get(existing.id);
+    res.json({ ok: true, rule: updated, message: `${updated.tax_name} (${updated.country}) is now ${nextStatus}.` });
+  });
+
+  router.post('/tax/calculate', requireAuthSession, (req, res) => {
+    const body = req.body || {};
+    const amount = Number(body.amount || 0);
+    if (!Number.isFinite(amount) || amount < 0) {
+      return res.status(400).json({ ok: false, code: 'INVALID_AMOUNT', message: 'Valid non-negative amount required.' });
+    }
+    const taxInfo = resolveRegionalTaxRule(body.country, body.state);
+    const taxAmount = Math.round(amount * (Number(taxInfo.taxRate || 0) / 100) * 100) / 100;
+    const total = Math.round((amount + taxAmount) * 100) / 100;
+    res.json({
+      ok: true,
+      country: taxInfo.country,
+      state: taxInfo.state,
+      taxName: taxInfo.taxName,
+      taxRate: taxInfo.taxRate,
+      taxAmount,
+      total
+    });
   });
 
   router.get('/payment-gateways', (req, res) => {
@@ -727,7 +1760,10 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
         });
         if (stripeRes.ok) {
           const stripeSess = await stripeRes.json();
-          if (stripeSess?.payment_status === 'paid' && stripeSess?.status === 'complete') {
+          const paidMinor = Number(stripeSess?.amount_total);
+          const expectedMinor = Math.round(Number(txRecord.amountNumeric || 0) * 100);
+          const amountMatches = !Number.isFinite(paidMinor) || expectedMinor <= 0 || Math.abs(paidMinor - expectedMinor) <= 100;
+          if (stripeSess?.payment_status === 'paid' && stripeSess?.status === 'complete' && amountMatches) {
             const settled = settlePlatformTransaction({
               txId: txRecord.id,
               sessionId,
@@ -775,6 +1811,9 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
     const slipReference = String(body.slipReference || '').trim();
     const requestedTenantId = String(body.tenantId || '').trim();
     const businessType = String(body.businessType || '').trim();
+    const couponCode = String(body.couponCode || body.coupon_code || '').trim().toUpperCase();
+    const taxCountry = String(body.country || body.taxCountry || '').trim();
+    const taxState = String(body.state || 'All').trim() || 'All';
 
     if (!customerName || customerName.length < 2) {
       return res.status(400).json({ ok: false, code: 'INVALID_CUSTOMER_NAME', message: 'Please provide your full name.' });
@@ -818,9 +1857,41 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
     }
 
     const pricing = resolveSuitePricing({ businessType, softwareTitle, billingCycle });
+    const subtotal = pricing.amountNumeric;
+    let discountAmount = 0;
+    let appliedCoupon = null;
+    if (couponCode) {
+      const couponRes = evaluateCouponForOrder(couponCode, {
+        amount: subtotal,
+        tenantId: effectiveTenantId,
+        planSlug: pricing.slug
+      });
+      if (!couponRes.ok) {
+        return res.status(couponRes.status).json({
+          ok: false,
+          code: couponRes.code,
+          message: couponRes.message
+        });
+      }
+      discountAmount = couponRes.discountAmount;
+      appliedCoupon = couponRes.coupon;
+    }
+
+    const taxableBase = Math.max(0, subtotal - discountAmount);
+    const taxInfo = taxCountry
+      ? resolveRegionalTaxRule(taxCountry, taxState)
+      : { taxName: 'Tax', taxRate: 0, country: '', state: 'All' };
+    const taxRate = Number(taxInfo.taxRate || 0);
+    const taxAmount = Math.round(taxableBase * (taxRate / 100) * 100) / 100;
+    const finalAmountNumeric = Math.round((taxableBase + taxAmount) * 100) / 100;
+    const finalAmountDisplay = (discountAmount === 0 && taxAmount === 0)
+      ? pricing.amountDisplay
+      : `RS ${Math.round(finalAmountNumeric)}`;
+
     const txId = `tx-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
     const invoiceNumber = `INV-${Date.now().toString().slice(-6)}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const nowIso = new Date().toISOString();
+    const dueDate = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
     const appBaseUrl = resolvePublicAppBaseUrl(req);
     const paymentMethodLabel = String(body.paymentMethod || gwEntry?.name || gatewayId).trim();
 
@@ -848,13 +1919,16 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
       params.set('cancel_url', `${appBaseUrl}/?checkout_status=cancelled&gateway=stripe&invoice=${encodeURIComponent(invoiceNumber)}#store`);
       params.set('line_items[0][quantity]', '1');
       params.set('line_items[0][price_data][currency]', 'pkr');
-      params.set('line_items[0][price_data][unit_amount]', String(Math.round(pricing.amountNumeric * 100)));
+      params.set('line_items[0][price_data][unit_amount]', String(Math.round(finalAmountNumeric * 100)));
       params.set('line_items[0][price_data][product_data][name]', `${softwareTitle} (${pricing.billingCycle})`);
       params.set('metadata[tx_id]', txId);
       params.set('metadata[invoice_number]', invoiceNumber);
       params.set('metadata[tenant_id]', effectiveTenantId);
       params.set('metadata[business_type]', pricing.slug);
       params.set('metadata[billing_cycle]', pricing.billingCycle);
+      if (appliedCoupon) {
+        params.set('metadata[coupon_code]', appliedCoupon.code);
+      }
 
       try {
         const stripeRes = await fetch('https://api.stripe.com/v1/checkout/sessions', {
@@ -906,7 +1980,7 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
         pp_MerchantID: merchantId,
         pp_Password: password,
         pp_TxnRefNo: txnRefNo,
-        pp_Amount: String(Math.round(pricing.amountNumeric * 100)),
+        pp_Amount: String(Math.round(finalAmountNumeric * 100)),
         pp_TxnCurrency: 'PKR',
         pp_TxnDateTime: formatJazzCashTimestamp(now),
         pp_BillReference: invoiceNumber,
@@ -938,7 +2012,7 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
       const expiry = new Date(Date.now() + 60 * 60 * 1000);
       const fields = {
         storeId,
-        amount: pricing.amountNumeric.toFixed(2),
+        amount: finalAmountNumeric.toFixed(2),
         postBackURL: `${appBaseUrl}/api/webhooks/easypaisa`,
         orderRefNum: invoiceNumber,
         expiryDate: formatJazzCashTimestamp(expiry),
@@ -974,8 +2048,14 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
       softwareTitle,
       billingCycle: pricing.billingCycle,
       currency: pricing.currency,
-      amount: pricing.amountDisplay,
-      amountNumeric: pricing.amountNumeric,
+      subtotal,
+      discountAmount,
+      couponCode: appliedCoupon ? appliedCoupon.code : '',
+      taxName: taxInfo.taxName,
+      taxRate,
+      taxAmount,
+      amount: finalAmountDisplay,
+      amountNumeric: finalAmountNumeric,
       gatewayId,
       paymentMethod: paymentMethodLabel,
       status,
@@ -989,6 +2069,20 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
     PAYMENT_TRANSACTIONS.unshift(transaction);
 
     if (sqliteDb) {
+      const encCustomerName = vault.encryptField(rootTid, transaction.customerName);
+      const encCustomerEmail = vault.encryptField(rootTid, transaction.customerEmail);
+      const encCustomerPhone = vault.encryptField(rootTid, transaction.customerPhone);
+      const encSlip = vault.encryptField(rootTid, transaction.slipReference);
+      const lineItemsJson = JSON.stringify([
+        {
+          description: `${softwareTitle} (${pricing.billingCycle})`,
+          quantity: 1,
+          unitPrice: subtotal,
+          total: subtotal
+        }
+      ]);
+
+      sqliteDb.exec('BEGIN IMMEDIATE');
       try {
         sqliteDb.prepare(`
           INSERT INTO platform_transactions
@@ -999,9 +2093,9 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
           transaction.invoiceNumber,
           effectiveTenantId || null,
           pricing.slug,
-          vault.encryptField(rootTid, transaction.customerName),
-          vault.encryptField(rootTid, transaction.customerEmail),
-          vault.encryptField(rootTid, transaction.customerPhone),
+          encCustomerName,
+          encCustomerEmail,
+          encCustomerPhone,
           transaction.softwareTitle,
           transaction.billingCycle,
           transaction.currency,
@@ -1010,18 +2104,72 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
           transaction.gatewayId,
           transaction.paymentMethod,
           transaction.status,
-          vault.encryptField(rootTid, transaction.slipReference),
+          encSlip,
           transaction.gatewaySessionId || null,
-          JSON.stringify({ source: 'public_checkout', cycle: pricing.billingCycle }),
+          JSON.stringify({
+            source: 'public_checkout',
+            cycle: pricing.billingCycle,
+            subtotal,
+            discountAmount,
+            couponCode: appliedCoupon ? appliedCoupon.code : '',
+            taxName: taxInfo.taxName,
+            taxRate,
+            taxAmount
+          }),
           transaction.createdAt,
           nowIso
         );
-      } catch {}
 
-      // Only record pending subscription entry; NEVER activate local_tenants or 'active' subscription before payment confirmation.
-      if (effectiveTenantId) {
-        const pendingSubStatus = status === 'PENDING_APPROVAL' ? 'pending_approval' : 'pending_payment';
-        try {
+        sqliteDb.prepare(`
+          INSERT INTO platform_invoices
+          (id, invoice_no, tenant_id, transaction_id, client_name, customer_email, amount, currency, subtotal, discount_amount, coupon_code, tax_name, tax_rate, tax_amount, total_numeric, status, plan_name, billing_cycle, payment_method, issued_date, due_date, line_items_json, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          `inv-${txId}`,
+          invoiceNumber,
+          effectiveTenantId || null,
+          txId,
+          encCustomerName,
+          encCustomerEmail,
+          finalAmountDisplay,
+          pricing.currency,
+          subtotal,
+          discountAmount,
+          appliedCoupon ? appliedCoupon.code : null,
+          taxInfo.taxName,
+          taxRate,
+          taxAmount,
+          finalAmountNumeric,
+          status,
+          softwareTitle,
+          pricing.billingCycle,
+          paymentMethodLabel,
+          nowIso.slice(0, 10),
+          dueDate,
+          lineItemsJson,
+          nowIso,
+          nowIso
+        );
+
+        if (appliedCoupon) {
+          sqliteDb.prepare(`
+            INSERT INTO platform_coupon_redemptions (id, coupon_id, coupon_code, tenant_id, invoice_number, discount_amount, redeemed_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+          `).run(
+            `red-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+            appliedCoupon.id,
+            appliedCoupon.code,
+            effectiveTenantId || customerEmail.toLowerCase(),
+            invoiceNumber,
+            discountAmount,
+            nowIso
+          );
+          sqliteDb.prepare('UPDATE platform_coupons SET current_uses = current_uses + 1, updated_at = ? WHERE id = ?').run(nowIso, appliedCoupon.id);
+        }
+
+        // Only record pending subscription entry; NEVER activate local_tenants or 'active' subscription before payment confirmation.
+        if (effectiveTenantId) {
+          const pendingSubStatus = status === 'PENDING_APPROVAL' ? 'pending_approval' : 'pending_payment';
           sqliteDb.prepare(`
             INSERT INTO platform_subscriptions (tenant_id, plan_id, status, billing_cycle, amount, updated_at)
             VALUES (?, ?, ?, ?, ?, ?)
@@ -1031,24 +2179,29 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
               billing_cycle = excluded.billing_cycle,
               amount = excluded.amount,
               updated_at = excluded.updated_at
-          `).run(effectiveTenantId, pricing.slug, pendingSubStatus, pricing.billingCycle, pricing.amountNumeric, nowIso);
-        } catch {}
+          `).run(effectiveTenantId, pricing.slug, pendingSubStatus, pricing.billingCycle, finalAmountNumeric, nowIso);
+        }
+
+        sqliteDb.exec('COMMIT');
+      } catch (err) {
+        try { sqliteDb.exec('ROLLBACK'); } catch {}
+        return res.status(500).json({ ok: false, code: 'CHECKOUT_PERSIST_FAILED', message: 'Failed to initialize checkout transaction.' });
       }
     }
 
     if (status === 'PENDING_APPROVAL') {
-      NOTIFICATION_LOGS.unshift({
-        id: `notif-${Date.now()}-manual`,
+      const adminNotifyEmail = String(process.env.SCS_BILLING_ADMIN_EMAIL || 'billing@softcodesolution.com').trim();
+      void dispatchNotificationMessage({
+        sqliteDb,
         channel: 'EMAIL',
         target: 'ADMIN_COMPANY',
-        recipient: 'billing@softcodesolution.com',
+        tenantId: effectiveTenantId || 'tenant-root-platform',
+        recipient: adminNotifyEmail,
         recipientName: 'SoftCodeSolution Billing Approvals',
-        subject: `Manual Bank Slip Submitted: ${invoiceNumber} (${pricing.amountDisplay})`,
+        subject: `Manual Bank Slip Submitted: ${invoiceNumber} (${finalAmountDisplay})`,
         message: `${customerName} (${customerEmail}) submitted deposit reference ${slipReference} for ${softwareTitle} (${pricing.billingCycle}). Awaiting SuperAdmin verification.`,
-        status: 'QUEUED',
-        category: 'COMPANY_REVENUE_ALERT',
-        timestamp: nowIso
-      });
+        category: 'COMPANY_REVENUE_ALERT'
+      }).catch(() => {});
     }
 
     res.json({
@@ -1193,6 +2346,14 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
     const isSuccess = responseCode === '000';
     let settledResult = null;
     if (isSuccess) {
+      const existingTx = findPlatformTransaction({ txId, invoiceNumber, sessionId: txnRefNo });
+      if (existingTx && body.pp_Amount !== undefined && String(body.pp_Amount).trim() !== '' && existingTx.amountNumeric > 0) {
+        const paidMinor = Number(body.pp_Amount);
+        const expectedMinor = Math.round(existingTx.amountNumeric * 100);
+        if (!Number.isFinite(paidMinor) || Math.abs(paidMinor - expectedMinor) > 100) {
+          return res.status(400).json({ ok: false, code: 'AMOUNT_MISMATCH', message: 'JazzCash paid amount does not match invoice total.' });
+        }
+      }
       settledResult = settlePlatformTransaction({
         txId,
         invoiceNumber,
@@ -1265,6 +2426,14 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
 
     let settledResult = null;
     if (isSuccess) {
+      const existingTx = findPlatformTransaction({ invoiceNumber: orderRefNum, sessionId: orderRefNum });
+      const rawPaidAmt = body.amount ?? body.transactionAmount;
+      if (existingTx && rawPaidAmt !== undefined && String(rawPaidAmt).trim() !== '' && existingTx.amountNumeric > 0) {
+        const paidAmt = Number(rawPaidAmt);
+        if (!Number.isFinite(paidAmt) || Math.abs(paidAmt - existingTx.amountNumeric) > 1) {
+          return res.status(400).json({ ok: false, code: 'AMOUNT_MISMATCH', message: 'EasyPaisa paid amount does not match invoice total.' });
+        }
+      }
       settledResult = settlePlatformTransaction({
         invoiceNumber: orderRefNum,
         sessionId: orderRefNum,

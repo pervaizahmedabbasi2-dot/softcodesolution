@@ -71,11 +71,32 @@ CREATE TABLE IF NOT EXISTS auth_users (
   email_blind_idx TEXT,
   password_hash TEXT NOT NULL,
   role TEXT DEFAULT 'client_admin',
+  full_name TEXT DEFAULT '',
+  school_role TEXT DEFAULT '',
+  linked_entity_id TEXT DEFAULT '',
+  linked_student_ids_json TEXT DEFAULT '[]',
+  assigned_classes_json TEXT DEFAULT '[]',
+  branch_id TEXT DEFAULT '',
+  wing_id TEXT DEFAULT '',
+  wing_scope_locked INTEGER DEFAULT 0,
+  portal_user_id TEXT DEFAULT '',
   status TEXT DEFAULT 'active',
   failed_login_count INTEGER DEFAULT 0,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS local_school_parent_student_links (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+  parent_user_id TEXT NOT NULL,
+  student_id TEXT NOT NULL,
+  relation TEXT DEFAULT 'Parent/Guardian',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(tenant_id, parent_user_id, student_id)
+);
+CREATE INDEX IF NOT EXISTS idx_school_ps_links_parent ON local_school_parent_student_links(tenant_id, parent_user_id);
+CREATE INDEX IF NOT EXISTS idx_school_ps_links_student ON local_school_parent_student_links(tenant_id, student_id);
 
 CREATE TABLE IF NOT EXISTS auth_passkeys (
   id TEXT PRIMARY KEY,
@@ -210,19 +231,38 @@ CREATE TABLE IF NOT EXISTS platform_services (
   description TEXT
 );
 
--- 8. Company Billing Invoices
+-- 8. Company Billing Invoices (Transactional Ledger)
 CREATE TABLE IF NOT EXISTS platform_invoices (
   id TEXT PRIMARY KEY,
   invoice_no TEXT UNIQUE NOT NULL,
+  tenant_id TEXT,
+  transaction_id TEXT,
   client_name TEXT NOT NULL,
+  customer_email TEXT,
   amount TEXT NOT NULL,
-  currency TEXT DEFAULT 'USD',
+  currency TEXT DEFAULT 'PKR',
+  subtotal REAL DEFAULT 0,
+  discount_amount REAL DEFAULT 0,
+  coupon_code TEXT,
+  tax_name TEXT,
+  tax_rate REAL DEFAULT 0,
+  tax_amount REAL DEFAULT 0,
+  total_numeric REAL DEFAULT 0,
   status TEXT DEFAULT 'PENDING',
   plan_name TEXT,
+  billing_cycle TEXT DEFAULT 'monthly',
+  payment_method TEXT,
   issued_date TEXT,
   due_date TEXT,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  paid_at TEXT,
+  line_items_json TEXT,
+  notes TEXT,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX IF NOT EXISTS idx_platform_inv_tenant ON platform_invoices(tenant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_platform_inv_status ON platform_invoices(status);
 
 -- 9. Payment Gateways & Checkout Transactions
 CREATE TABLE IF NOT EXISTS platform_payment_gateways (
@@ -253,6 +293,7 @@ CREATE TABLE IF NOT EXISTS platform_transactions (
   payment_method TEXT NOT NULL,
   status TEXT DEFAULT 'PENDING_PAYMENT',
   slip_reference TEXT,
+  rejection_reason TEXT,
   gateway_session_id TEXT,
   gateway_payment_intent TEXT,
   paid_at TEXT,
@@ -274,9 +315,75 @@ CREATE TABLE IF NOT EXISTS platform_webhook_events (
   processed_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 9B. Platform Tenant Wallets, Coupons & Regional Tax Rules
+CREATE TABLE IF NOT EXISTS platform_wallets (
+  tenant_id TEXT PRIMARY KEY,
+  balance REAL NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'PKR',
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS platform_wallet_transactions (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL,
+  txn_type TEXT NOT NULL,
+  amount REAL NOT NULL,
+  balance_after REAL NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'PKR',
+  reference TEXT,
+  created_by TEXT,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_platform_wallet_tx_tenant ON platform_wallet_transactions(tenant_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS platform_coupons (
+  id TEXT PRIMARY KEY,
+  code TEXT UNIQUE NOT NULL,
+  type TEXT NOT NULL DEFAULT 'percentage',
+  value REAL NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'PKR',
+  max_uses INTEGER DEFAULT 0,
+  current_uses INTEGER DEFAULT 0,
+  min_amount REAL DEFAULT 0,
+  applicable_plans TEXT,
+  valid_from TEXT,
+  valid_until TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  created_by TEXT,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS platform_coupon_redemptions (
+  id TEXT PRIMARY KEY,
+  coupon_id TEXT NOT NULL,
+  coupon_code TEXT NOT NULL,
+  tenant_id TEXT,
+  invoice_number TEXT,
+  discount_amount REAL NOT NULL DEFAULT 0,
+  redeemed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(coupon_code, tenant_id, invoice_number)
+);
+
+CREATE INDEX IF NOT EXISTS idx_platform_coupon_red_tenant ON platform_coupon_redemptions(coupon_code, tenant_id);
+
+CREATE TABLE IF NOT EXISTS platform_tax_rules (
+  id TEXT PRIMARY KEY,
+  country TEXT NOT NULL,
+  state TEXT NOT NULL DEFAULT 'All',
+  tax_name TEXT NOT NULL,
+  tax_rate REAL NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(country, state, tax_name)
+);
+
 -- 10. Multi-Channel Notification Dispatch Logs (WhatsApp / SMS / Email)
 CREATE TABLE IF NOT EXISTS platform_notification_logs (
   id TEXT PRIMARY KEY,
+  tenant_id TEXT,
   batch_id TEXT,
   channel TEXT NOT NULL,
   target TEXT NOT NULL,
@@ -284,10 +391,16 @@ CREATE TABLE IF NOT EXISTS platform_notification_logs (
   recipient_name TEXT,
   subject TEXT,
   message TEXT NOT NULL,
-  status TEXT DEFAULT 'DELIVERED',
+  status TEXT DEFAULT 'PENDING',
+  provider TEXT,
+  provider_message_id TEXT,
+  error_message TEXT,
   category TEXT,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX IF NOT EXISTS idx_platform_notif_tenant ON platform_notification_logs(tenant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_platform_notif_msg ON platform_notification_logs(provider_message_id);
 
 -- 11. Tenant Module Entitlements & SaaS Subscriptions
 CREATE TABLE IF NOT EXISTS platform_tenant_modules (

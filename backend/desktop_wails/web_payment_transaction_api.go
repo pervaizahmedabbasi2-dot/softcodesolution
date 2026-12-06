@@ -157,7 +157,29 @@ func handlePaymentApprove(w http.ResponseWriter, r *http.Request) {
 	var amount float64
 	err = tx.QueryRowContext(ctx, "SELECT status, tenant_id, invoice_id, amount FROM transactions WHERE id = $1", payload.TransactionID).Scan(&currentStatus, &tenantID, &invoiceID, &amount)
 	if err == sql.ErrNoRows {
-		writeAPIError(w, http.StatusNotFound, "NOT_FOUND", "Transaction not found")
+		_ = tx.Rollback()
+		_ = ensurePlatformBillingSchemaGo(ctx, db)
+		pTx, pErr := findPlatformTransactionGo(ctx, db, payload.TransactionID, "", "")
+		if pErr == sql.ErrNoRows || pTx == nil {
+			writeAPIError(w, http.StatusNotFound, "NOT_FOUND", "Transaction not found")
+			return
+		}
+		if pTx.Status == "FAILED" || pTx.Status == "REJECTED" {
+			writeAPIError(w, http.StatusBadRequest, "INVALID_STATUS", "Transaction is failed or rejected")
+			return
+		}
+		_, _, _, settledTx, settleErr := settlePlatformTransactionGo(ctx, db, pTx.ID, "", "", pTx.SlipReference, "bank_transfer", "", "")
+		if settleErr != nil {
+			writeAPIError(w, http.StatusInternalServerError, "DB_ERROR", "Failed to approve platform transaction")
+			return
+		}
+		writeAPIJSON(w, http.StatusOK, map[string]interface{}{
+			"ok":          true,
+			"success":     true,
+			"id":          pTx.ID,
+			"status":      "PAID",
+			"transaction": settledTx,
+		})
 		return
 	} else if err != nil {
 		writeAPIError(w, http.StatusInternalServerError, "DB_ERROR", "Failed to query transaction")
@@ -439,15 +461,32 @@ func handlePaymentHistory(w http.ResponseWriter, r *http.Request) {
 
 func registerPaymentHTTPRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/payment/log-manual", handlePaymentLogManual)
-	mux.HandleFunc("/api/payment/approve", handlePaymentApprove)
-	mux.HandleFunc("/api/payment/reject", handlePaymentReject)
-	mux.HandleFunc("/api/payment/pending-approvals", handlePendingApprovals)
+	mux.HandleFunc("/api/payment/approve", handlePlatformPaymentApproveGo)
+	mux.HandleFunc("/api/payment/reject", handlePlatformPaymentRejectGo)
+	mux.HandleFunc("/api/payment/pending-approvals", handlePlatformPendingApprovalsGo)
 	mux.HandleFunc("/api/payment/history", handlePaymentHistory)
 
-	mux.HandleFunc("/api/invoices/generate", handleInvoiceGenerate)
-	mux.HandleFunc("/api/invoices", handleInvoiceList)
-	mux.HandleFunc("/api/invoices/detail", handleInvoiceDetail)
-	mux.HandleFunc("/api/invoices/cancel", handleInvoiceCancel)
-	
+	mux.HandleFunc("/api/invoices/generate", handlePlatformInvoiceGenerateGo)
+	mux.HandleFunc("/api/invoices", handlePlatformInvoicesListGo)
+	mux.HandleFunc("/api/billing/invoices", handlePlatformInvoicesListGo)
+	mux.HandleFunc("/api/invoices/detail", handlePlatformInvoiceDetailGo)
+	mux.HandleFunc("/api/invoices/cancel", handlePlatformInvoiceCancelGo)
+
+	mux.HandleFunc("/api/wallet/balance", handlePlatformWalletBalanceGo)
+	mux.HandleFunc("/api/wallet/history", handlePlatformWalletHistoryGo)
+	mux.HandleFunc("/api/wallet/deposit", handlePlatformWalletDepositGo)
+	mux.HandleFunc("/api/wallet/deduct", handlePlatformWalletDeductGo)
+
+	mux.HandleFunc("/api/coupons", handlePlatformCouponsRootGo)
+	mux.HandleFunc("/api/coupons/validate", handlePlatformCouponValidateGo)
+	mux.HandleFunc("/api/coupons/toggle", handlePlatformCouponToggleGo)
+	mux.HandleFunc("/api/coupons/disable", handlePlatformCouponToggleGo)
+
+	mux.HandleFunc("/api/tax/rules", handlePlatformTaxRulesRootGo)
+	mux.HandleFunc("/api/tax/rules/", handlePlatformTaxRuleToggleGo)
+	mux.HandleFunc("/api/tax/calculate", handlePlatformTaxCalculateGo)
+
 	mux.HandleFunc("/api/client/billing", handleClientBilling)
+	registerPlatformCheckoutHTTPRoutes(mux)
+	registerPlatformNotificationHTTPRoutesGo(mux)
 }

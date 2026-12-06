@@ -882,12 +882,19 @@ export class StoreComponent implements OnInit {
   gatewayId: 'stripe' | 'jazzcash' | 'easypaisa' | 'bank_transfer' = 'stripe';
   paymentMethod = 'Stripe Hosted Checkout (Cards / Apple Pay)';
 
+  appliedCouponCode = '';
+  appliedCouponDiscount = 0;
+  isApplyingCoupon = false;
+  couponFeedback = '';
+  couponError = '';
+
   checkoutForm = new FormGroup({
     name: new FormControl('', { nonNullable: true }),
     email: new FormControl('', { nonNullable: true }),
     phone: new FormControl('', { nonNullable: true }),
     walletNumber: new FormControl('', { nonNullable: true }),
-    slipRef: new FormControl('', { nonNullable: true })
+    slipRef: new FormControl('', { nonNullable: true }),
+    couponCode: new FormControl('', { nonNullable: true })
   });
 
   getBusinessTypeSlug(p: StoreProduct): string {
@@ -1011,6 +1018,11 @@ export class StoreComponent implements OnInit {
     this.billingCycle = 'monthly';
     this.gatewayId = 'stripe';
     this.paymentMethod = 'Stripe Hosted Checkout (Cards / Apple Pay)';
+    this.appliedCouponCode = '';
+    this.appliedCouponDiscount = 0;
+    this.couponFeedback = '';
+    this.couponError = '';
+    this.checkoutForm.patchValue({ couponCode: '' });
     void this.loadGatewayStatuses();
 
     if (typeof localStorage !== 'undefined') {
@@ -1039,14 +1051,23 @@ export class StoreComponent implements OnInit {
     this.checkoutSuccessData = null;
     this.validationError = '';
     this.isSubmittingCheckout = false;
+    this.appliedCouponCode = '';
+    this.appliedCouponDiscount = 0;
+    this.couponFeedback = '';
+    this.couponError = '';
     this.checkoutForm.patchValue({
-      slipRef: ''
+      slipRef: '',
+      couponCode: ''
     });
     this.cdr.detectChanges();
   }
 
   setBillingCycle(cycle: 'monthly' | 'yearly') {
     this.billingCycle = cycle;
+    if (this.appliedCouponCode) {
+      void this.applyCoupon();
+      return;
+    }
     this.cdr.detectChanges();
   }
 
@@ -1076,14 +1097,85 @@ export class StoreComponent implements OnInit {
     }
   }
 
-  getCalculatedAmount(): string {
-    if (!this.checkoutProduct) return this.loc.formatPrice(0, 'PKR');
+  getBaseAmountNumeric(): number {
+    if (!this.checkoutProduct) return 0;
     const basePriceNum = parseInt(this.checkoutProduct.price.replace(/[^0-9]/g, ''), 10) || 12000;
     if (this.billingCycle === 'yearly') {
-      const yearlyDiscounted = basePriceNum * 12 * 0.8;
-      return this.loc.formatPrice(yearlyDiscounted, 'PKR');
+      return Math.round(basePriceNum * 12 * 0.8);
     }
-    return this.loc.formatPrice(basePriceNum, 'PKR');
+    return basePriceNum;
+  }
+
+  getCalculatedAmount(): string {
+    if (!this.checkoutProduct) return this.loc.formatPrice(0, 'PKR');
+    const finalNum = Math.max(0, this.getBaseAmountNumeric() - this.appliedCouponDiscount);
+    return this.loc.formatPrice(finalNum, 'PKR');
+  }
+
+  getFormattedDiscount(): string {
+    return this.loc.formatPrice(this.appliedCouponDiscount, 'PKR');
+  }
+
+  async applyCoupon() {
+    if (!this.checkoutProduct || this.isApplyingCoupon) return;
+    const code = (this.checkoutForm.controls.couponCode.value || this.appliedCouponCode).trim().toUpperCase();
+    if (!code) {
+      this.couponError = 'Please enter a promo code.';
+      this.couponFeedback = '';
+      this.cdr.detectChanges();
+      return;
+    }
+    this.isApplyingCoupon = true;
+    this.couponError = '';
+    this.couponFeedback = '';
+    this.cdr.detectChanges();
+
+    try {
+      const authUser = this.getAuthenticatedUser();
+      const authToken = typeof localStorage !== 'undefined' ? localStorage.getItem('scs_auth_session') : '';
+      const tenantId =
+        authUser?.tenant_id ||
+        (typeof localStorage !== 'undefined' ? localStorage.getItem('scs_tenant_id') : '') ||
+        '';
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+
+      const res = await fetch('/api/coupons/validate', {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({
+          code,
+          amount: this.getBaseAmountNumeric(),
+          businessType: this.getBusinessTypeSlug(this.checkoutProduct),
+          tenantId
+        })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok || !data?.valid) {
+        this.appliedCouponCode = '';
+        this.appliedCouponDiscount = 0;
+        this.couponError = data?.message || 'Promo code is invalid or expired.';
+        return;
+      }
+      this.appliedCouponCode = String(data.coupon?.code || code);
+      this.appliedCouponDiscount = Number(data.discountAmount ?? data.discount ?? 0);
+      this.couponFeedback = `Code ${this.appliedCouponCode} applied (-${this.getFormattedDiscount()})`;
+    } catch {
+      this.couponError = 'Unable to verify promo code right now.';
+    } finally {
+      this.isApplyingCoupon = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  clearAppliedCoupon() {
+    this.appliedCouponCode = '';
+    this.appliedCouponDiscount = 0;
+    this.couponFeedback = '';
+    this.couponError = '';
+    this.checkoutForm.patchValue({ couponCode: '' });
+    this.cdr.detectChanges();
   }
 
   private validateCheckout(): string | null {
@@ -1180,7 +1272,8 @@ export class StoreComponent implements OnInit {
       amount: amountVal,
       slipReference: this.gatewayId === 'bank_transfer' ? this.checkoutForm.controls.slipRef.value.trim() : '',
       tenantId,
-      businessType: businessTypeSlug
+      businessType: businessTypeSlug,
+      couponCode: this.appliedCouponCode || ''
     };
 
     try {

@@ -316,6 +316,15 @@ export class SoftCodeCryptoVault {
       safeAddCol('encrypted_domain_records', 'payload_blake2b TEXT');
       safeAddCol('local_tenants', 'email_blind_idx TEXT');
       safeAddCol('auth_users', 'email_blind_idx TEXT');
+      safeAddCol('auth_users', "full_name TEXT DEFAULT ''");
+      safeAddCol('auth_users', "school_role TEXT DEFAULT ''");
+      safeAddCol('auth_users', "linked_entity_id TEXT DEFAULT ''");
+      safeAddCol('auth_users', "linked_student_ids_json TEXT DEFAULT '[]'");
+      safeAddCol('auth_users', "assigned_classes_json TEXT DEFAULT '[]'");
+      safeAddCol('auth_users', "branch_id TEXT DEFAULT ''");
+      safeAddCol('auth_users', "wing_id TEXT DEFAULT ''");
+      safeAddCol('auth_users', 'wing_scope_locked INTEGER DEFAULT 0');
+      safeAddCol('auth_users', "portal_user_id TEXT DEFAULT ''");
       safeAddCol('local_intruder_logs', 'email_blind_idx TEXT');
       safeAddCol('local_school_students', "tenant_id TEXT DEFAULT 'tenant-root-platform'");
       safeAddCol('local_school_teachers', "tenant_id TEXT DEFAULT 'tenant-root-platform'");
@@ -323,10 +332,23 @@ export class SoftCodeCryptoVault {
       safeAddCol('local_pharmacy_sales', "tenant_id TEXT DEFAULT 'tenant-root-platform'");
 
       try {
-        this.sqliteDb.exec('CREATE INDEX IF NOT EXISTS idx_local_tenants_blind_email ON local_tenants(email_blind_idx);');
-        this.sqliteDb.exec('CREATE INDEX IF NOT EXISTS idx_auth_users_blind_email ON auth_users(email_blind_idx);');
-        this.sqliteDb.exec('CREATE INDEX IF NOT EXISTS idx_intruder_blind_email ON local_intruder_logs(email_blind_idx);');
-        this.sqliteDb.exec('CREATE INDEX IF NOT EXISTS idx_enc_domain_lookup ON encrypted_domain_records(tenant_id, domain_key, entity_type);');
+        this.sqliteDb.exec(`
+          CREATE TABLE IF NOT EXISTS local_school_parent_student_links (
+            id TEXT PRIMARY KEY,
+            tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+            parent_user_id TEXT NOT NULL,
+            student_id TEXT NOT NULL,
+            relation TEXT DEFAULT 'Parent/Guardian',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(tenant_id, parent_user_id, student_id)
+          );
+          CREATE INDEX IF NOT EXISTS idx_local_tenants_blind_email ON local_tenants(email_blind_idx);
+          CREATE INDEX IF NOT EXISTS idx_auth_users_blind_email ON auth_users(email_blind_idx);
+          CREATE INDEX IF NOT EXISTS idx_intruder_blind_email ON local_intruder_logs(email_blind_idx);
+          CREATE INDEX IF NOT EXISTS idx_enc_domain_lookup ON encrypted_domain_records(tenant_id, domain_key, entity_type);
+          CREATE INDEX IF NOT EXISTS idx_school_ps_links_parent ON local_school_parent_student_links(tenant_id, parent_user_id);
+          CREATE INDEX IF NOT EXISTS idx_school_ps_links_student ON local_school_parent_student_links(tenant_id, student_id);
+        `);
       } catch {}
     } catch (err) {
       console.warn('[CryptoVault] Schema initialization notice:', err.message);

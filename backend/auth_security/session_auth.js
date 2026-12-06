@@ -10,6 +10,39 @@ export const SCHOOL_OWNER_ROLES = new Set([
   'admin'
 ]);
 
+const SCHOOL_PORTAL_ROLES = new Set([
+  'principal',
+  'teacher',
+  'accountant',
+  'student',
+  'parent'
+]);
+
+const parseStringList = (raw) => {
+  let list = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) list = parsed;
+      else list = raw.split(',');
+    } catch {
+      list = raw.split(',');
+    }
+  }
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    const clean = String(item || '').trim();
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out;
+};
+
 const PROCESS_FALLBACK_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 
 export function createSessionAuth(sqliteDb) {
@@ -36,12 +69,34 @@ export function createSessionAuth(sqliteDb) {
 
   const issueSessionToken = (user) => {
     const role = String(user?.role || 'client_admin').trim().toLowerCase() || 'client_admin';
+    const schoolRole = String(user?.schoolRole || user?.school_role || (SCHOOL_PORTAL_ROLES.has(role) ? role : '')).trim().toLowerCase();
+    const linkedEntityId = String(user?.linkedEntityId || user?.linked_entity_id || '').trim();
+    const linkedStudentIds = parseStringList(user?.linkedStudentIds ?? user?.linked_student_ids_json);
+    if ((schoolRole === 'student' || role === 'student') && linkedEntityId && !linkedStudentIds.includes(linkedEntityId)) {
+      linkedStudentIds.unshift(linkedEntityId);
+    }
+    const assignedClasses = parseStringList(user?.assignedClasses ?? user?.assigned_classes_json);
+    const branchId = String(user?.branchId || user?.branch_id || '').trim();
+    const wingId = String(user?.wingId || user?.wing_id || '').trim();
+    const wingScopeLocked = Boolean(user?.wingScopeLocked ?? (user?.wing_scope_locked === 1 || user?.wing_scope_locked === true));
+    const fullName = String(user?.fullName || user?.full_name || user?.name || '').trim();
+    const portalUserId = String(user?.portalUserId || user?.portal_user_id || user?.id || '').trim();
+
     const payload = {
       uid: String(user?.id || ''),
       tid: String(user?.tenant_id || user?.tid || 'tenant-root-platform').trim() || 'tenant-root-platform',
       email: String(user?.email || '').toLowerCase().trim(),
       role,
-      portalType: String(user?.portal_type || user?.portalType || (role === 'super_admin' ? 'superadmin' : 'platform')),
+      portalType: String(user?.portal_type || user?.portalType || (role === 'super_admin' ? 'superadmin' : (schoolRole || 'platform'))),
+      ...(fullName ? { fullName } : {}),
+      ...(schoolRole ? { schoolRole } : {}),
+      ...(linkedEntityId ? { linkedEntityId } : {}),
+      ...(linkedStudentIds.length > 0 ? { linkedStudentIds } : {}),
+      ...(assignedClasses.length > 0 ? { assignedClasses } : {}),
+      ...(branchId ? { branchId } : {}),
+      ...(wingId ? { wingId } : {}),
+      ...(wingScopeLocked ? { wingScopeLocked: true } : {}),
+      ...(portalUserId ? { portalUserId } : {}),
       exp: Date.now() + SESSION_TTL_MS
     };
     const payloadB64u = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -87,48 +142,78 @@ export function createSessionAuth(sqliteDb) {
     }
   };
 
-  const checkAccountRevoked = (session) => {
+  const inspectLiveAccount = (session) => {
     if (!sqliteDb || !session || String(session.role || '').toLowerCase() === 'super_admin') {
-      return null;
+      return { error: null, liveUser: null };
     }
+    let liveUser = null;
     try {
       const emailLower = String(session.email || '').toLowerCase().trim();
       const emailBlindIdx = emailLower ? vault.blindIndex(emailLower, 'email') : '';
+      const sessionTid = String(session.tid || '').trim();
       const tRow = sqliteDb
-        .prepare('SELECT status FROM local_tenants WHERE id = ? OR email_blind_idx = ? LIMIT 1')
-        .get(session.uid || '', emailBlindIdx);
+        .prepare('SELECT status FROM local_tenants WHERE id = ? OR (email_blind_idx != \'\' AND email_blind_idx = ?) LIMIT 1')
+        .get(session.uid || '', emailBlindIdx || '');
       if (tRow) {
         const st = String(tRow.status || '').toUpperCase();
         if (st === 'LOCKED_FAILED_ATTEMPTS' || st === 'LOGIN_DISABLED' || st === 'SUSPENDED' || st === 'REJECTED') {
           return {
-            status: st === 'LOCKED_FAILED_ATTEMPTS' ? 423 : 403,
-            code: 'ACCOUNT_DISABLED',
-            message: 'Account access has been locked or suspended.'
+            error: {
+              status: st === 'LOCKED_FAILED_ATTEMPTS' ? 423 : 403,
+              code: 'ACCOUNT_DISABLED',
+              message: 'Account access has been locked or suspended.'
+            },
+            liveUser: null
           };
         }
       }
-      const uRow = sqliteDb
-        .prepare('SELECT status FROM auth_users WHERE id = ? OR email_blind_idx = ? LIMIT 1')
-        .get(session.uid || '', emailBlindIdx);
+
+      let uRow = null;
+      try {
+        uRow = sqliteDb
+          .prepare(`
+            SELECT id, tenant_id, status, role, full_name, school_role, linked_entity_id,
+                   linked_student_ids_json, assigned_classes_json, branch_id, wing_id, wing_scope_locked, portal_user_id
+            FROM auth_users
+            WHERE id = ? OR (email_blind_idx IS NOT NULL AND email_blind_idx != '' AND email_blind_idx = ?)
+            LIMIT 1
+          `)
+          .get(session.uid || '', emailBlindIdx || '');
+      } catch {
+        uRow = sqliteDb
+          .prepare("SELECT id, tenant_id, status, role FROM auth_users WHERE id = ? OR (email_blind_idx IS NOT NULL AND email_blind_idx != '' AND email_blind_idx = ?) LIMIT 1")
+          .get(session.uid || '', emailBlindIdx || '');
+      }
       if (uRow) {
         const ust = String(uRow.status || '').toUpperCase();
-        if (ust === 'LOCKED' || ust === 'DISABLED' || ust === 'SUSPENDED' || ust === 'REVOKED') {
+        if (ust === 'LOCKED' || ust === 'DISABLED' || ust === 'SUSPENDED' || ust === 'REVOKED' || ust === 'DELETED') {
           return {
-            status: 403,
-            code: 'ACCOUNT_DISABLED',
-            message: 'User session is no longer active.'
+            error: {
+              status: 403,
+              code: 'ACCOUNT_DISABLED',
+              message: 'User session is no longer active.'
+            },
+            liveUser: null
           };
         }
+        let linkedFromLinks = [];
+        try {
+          const linkRows = sqliteDb
+            .prepare('SELECT student_id FROM local_school_parent_student_links WHERE tenant_id = ? AND parent_user_id = ?')
+            .all(uRow.tenant_id || sessionTid, uRow.id);
+          linkedFromLinks = linkRows.map((lr) => String(lr.student_id || '').trim()).filter(Boolean);
+        } catch {}
+        liveUser = { ...uRow, _linkedFromLinks: linkedFromLinks };
       }
     } catch {
       // ignore optional lookup errors on partial test schemas
     }
-    return null;
+    return { error: null, liveUser };
   };
 
-  const attachSessionContext = (req, res, session) => {
-    const role = String(session.role || 'client_admin').trim().toLowerCase() || 'client_admin';
-    const tokenTid = String(session.tid || 'tenant-root-platform').trim() || 'tenant-root-platform';
+  const attachSessionContext = (req, res, session, liveUser = null) => {
+    const role = String(liveUser?.role || session.role || 'client_admin').trim().toLowerCase() || 'client_admin';
+    const tokenTid = String(liveUser?.tenant_id || session.tid || 'tenant-root-platform').trim() || 'tenant-root-platform';
     const isSuperAdmin = role === 'super_admin';
 
     const reqHeaderTid = String(req.headers?.['x-tenant-id'] || '').trim();
@@ -165,17 +250,101 @@ export function createSessionAuth(sqliteDb) {
       ? (reqHeaderTid || reqQueryTid || reqBodyTid || tokenTid)
       : tokenTid;
 
+    const schoolRole = String(liveUser?.school_role || session.schoolRole || (SCHOOL_PORTAL_ROLES.has(role) ? role : '')).trim().toLowerCase();
+    const linkedEntityId = String(liveUser?.linked_entity_id ?? session.linkedEntityId ?? '').trim();
+    const linkedStudentIds = parseStringList([
+      ...parseStringList(liveUser?.linked_student_ids_json),
+      ...parseStringList(liveUser?._linkedFromLinks),
+      ...parseStringList(session.linkedStudentIds),
+      ...((schoolRole === 'student' || role === 'student') && linkedEntityId ? [linkedEntityId] : [])
+    ]);
+    const assignedClasses = parseStringList(
+      liveUser && liveUser.assigned_classes_json !== undefined
+        ? liveUser.assigned_classes_json
+        : session.assignedClasses
+    );
+    const assignedBranchId = String(liveUser?.branch_id ?? session.branchId ?? '').trim();
+    const assignedWingId = String(liveUser?.wing_id ?? session.wingId ?? '').trim();
+    const wingScopeLocked = Boolean(
+      liveUser && liveUser.wing_scope_locked !== undefined
+        ? (liveUser.wing_scope_locked === 1 || liveUser.wing_scope_locked === true)
+        : session.wingScopeLocked
+    );
+    const decryptedLiveName = liveUser?.full_name ? String(vault.decryptField(effectiveTid, liveUser.full_name) || '').trim() : '';
+    const fullName = decryptedLiveName || String(session.fullName || '').trim();
+    const portalUserId = String(liveUser?.portal_user_id || session.portalUserId || session.uid || '').trim();
+
+    if (!SCHOOL_OWNER_ROLES.has(role)) {
+      if (assignedBranchId && assignedBranchId.toUpperCase() !== 'ALL') {
+        const branchCandidates = [
+          req.headers?.['x-branch-id'],
+          req.query?.branch_id,
+          req.query?.branchId,
+          req.body?.branchId,
+          req.body?.branch_id
+        ];
+        for (const cand of branchCandidates) {
+          const clean = String(cand || '').trim();
+          if (clean && clean.toUpperCase() !== 'ALL' && clean !== assignedBranchId) {
+            res.status(403).json({
+              ok: false,
+              code: 'BRANCH_SCOPE_FORBIDDEN',
+              error: 'BRANCH_SCOPE_FORBIDDEN',
+              message: `Account is locked to branch '${assignedBranchId}' and cannot access branch '${clean}'.`
+            });
+            return false;
+          }
+        }
+        req.headers['x-branch-id'] = assignedBranchId;
+      }
+      if (wingScopeLocked && assignedWingId && assignedWingId.toUpperCase() !== 'ALL') {
+        const wingCandidates = [
+          req.headers?.['x-wing-id'],
+          req.query?.wing_id,
+          req.query?.wingId,
+          req.body?.wingId,
+          req.body?.wing_id
+        ];
+        for (const cand of wingCandidates) {
+          const clean = String(cand || '').trim();
+          if (clean && clean.toUpperCase() !== 'ALL' && clean !== assignedWingId) {
+            res.status(403).json({
+              ok: false,
+              code: 'WING_SCOPE_FORBIDDEN',
+              error: 'WING_SCOPE_FORBIDDEN',
+              message: `Account is locked to wing '${assignedWingId}' and cannot access wing '${clean}'.`
+            });
+            return false;
+          }
+        }
+        req.headers['x-wing-id'] = assignedWingId;
+        req.headers['x-wing-scope-locked'] = 'true';
+      }
+      if (fullName && !req.headers['x-user-name']) {
+        req.headers['x-user-name'] = fullName;
+      }
+    }
+
     req.session = session;
     req.tenantId = effectiveTid;
     req.user = {
-      id: String(session.uid || ''),
-      uid: String(session.uid || ''),
+      id: String(liveUser?.id || session.uid || ''),
+      uid: String(liveUser?.id || session.uid || ''),
       tenant_id: effectiveTid,
       tid: effectiveTid,
       token_tenant_id: tokenTid,
       email: String(session.email || '').toLowerCase().trim(),
       role,
-      portalType: String(session.portalType || (isSuperAdmin ? 'superadmin' : 'platform'))
+      portalType: String(session.portalType || (isSuperAdmin ? 'superadmin' : (schoolRole || 'platform'))),
+      fullName,
+      schoolRole,
+      linkedEntityId,
+      linkedStudentIds,
+      assignedClasses,
+      branchId: assignedBranchId,
+      wingId: assignedWingId,
+      wingScopeLocked,
+      portalUserId
     };
     return true;
   };
@@ -190,11 +359,11 @@ export function createSessionAuth(sqliteDb) {
         message: 'Signed authentication session required.'
       });
     }
-    const revoked = checkAccountRevoked(session);
+    const { error: revoked, liveUser } = inspectLiveAccount(session);
     if (revoked) {
       return res.status(revoked.status).json({ ok: false, code: revoked.code, message: revoked.message });
     }
-    if (!attachSessionContext(req, res, session)) {
+    if (!attachSessionContext(req, res, session, liveUser)) {
       return;
     }
     return next();

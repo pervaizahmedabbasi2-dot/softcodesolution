@@ -271,3 +271,21 @@ DROP POLICY IF EXISTS isolate_tenant_school_ptx ON local_school_payment_transact
 CREATE POLICY isolate_tenant_school_ptx ON local_school_payment_transactions
     USING (tenant_id = current_setting('app.current_tenant_id', true));
 
+CREATE TABLE IF NOT EXISTS local_school_parent_student_links (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    parent_user_id VARCHAR(128) NOT NULL,
+    student_id VARCHAR(128) NOT NULL,
+    relation VARCHAR(64) DEFAULT 'Parent/Guardian',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (tenant_id, parent_user_id, student_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_school_ps_links_parent_school ON local_school_parent_student_links(tenant_id, parent_user_id);
+CREATE INDEX IF NOT EXISTS idx_pg_school_ps_links_student_school ON local_school_parent_student_links(tenant_id, student_id);
+
+ALTER TABLE local_school_parent_student_links ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_ps_links ON local_school_parent_student_links;
+CREATE POLICY isolate_tenant_school_ps_links ON local_school_parent_student_links
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+

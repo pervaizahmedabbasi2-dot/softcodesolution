@@ -276,6 +276,15 @@ CREATE TABLE IF NOT EXISTS auth_users (
     email_blind_idx TEXT,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL CHECK (role IN ('super_admin', 'client_admin', 'client_user', 'support', 'owner', 'principal', 'teacher', 'accountant', 'student', 'parent')),
+    full_name TEXT DEFAULT '',
+    school_role TEXT DEFAULT '',
+    linked_entity_id TEXT DEFAULT '',
+    linked_student_ids_json TEXT DEFAULT '[]',
+    assigned_classes_json TEXT DEFAULT '[]',
+    branch_id TEXT DEFAULT '',
+    wing_id TEXT DEFAULT '',
+    wing_scope_locked BOOLEAN NOT NULL DEFAULT FALSE,
+    portal_user_id TEXT DEFAULT '',
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'pending', 'suspended', 'deleted', 'locked')),
     failed_login_count INTEGER NOT NULL DEFAULT 0,
     locked_until TEXT,
@@ -288,6 +297,22 @@ CREATE TABLE IF NOT EXISTS auth_users (
 CREATE INDEX IF NOT EXISTS idx_pg_auth_users_role ON auth_users(role);
 CREATE INDEX IF NOT EXISTS idx_pg_auth_users_tenant_id ON auth_users(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_pg_auth_users_status ON auth_users(status);
+
+CREATE TABLE IF NOT EXISTS local_school_parent_student_links (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+    parent_user_id TEXT NOT NULL,
+    student_id TEXT NOT NULL,
+    relation TEXT DEFAULT 'Parent/Guardian',
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (tenant_id, parent_user_id, student_id)
+);
+CREATE INDEX IF NOT EXISTS idx_pg_school_ps_links_parent ON local_school_parent_student_links(tenant_id, parent_user_id);
+CREATE INDEX IF NOT EXISTS idx_pg_school_ps_links_student ON local_school_parent_student_links(tenant_id, student_id);
+ALTER TABLE local_school_parent_student_links ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_ps_links ON local_school_parent_student_links;
+CREATE POLICY isolate_tenant_school_ps_links ON local_school_parent_student_links
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
 
 CREATE TABLE IF NOT EXISTS auth_sessions (
     id TEXT PRIMARY KEY,
@@ -609,15 +634,34 @@ CREATE POLICY isolate_tenant_school_ptx ON local_school_payment_transactions
 CREATE TABLE IF NOT EXISTS platform_invoices (
     id VARCHAR(128) PRIMARY KEY,
     invoice_no VARCHAR(128) UNIQUE NOT NULL,
+    tenant_id VARCHAR(128),
+    transaction_id VARCHAR(128),
     client_name TEXT NOT NULL,
+    customer_email TEXT,
     amount TEXT NOT NULL,
-    currency VARCHAR(16) DEFAULT 'USD',
+    currency VARCHAR(16) DEFAULT 'PKR',
+    subtotal DOUBLE PRECISION DEFAULT 0,
+    discount_amount DOUBLE PRECISION DEFAULT 0,
+    coupon_code VARCHAR(64),
+    tax_name VARCHAR(128),
+    tax_rate DOUBLE PRECISION DEFAULT 0,
+    tax_amount DOUBLE PRECISION DEFAULT 0,
+    total_numeric DOUBLE PRECISION DEFAULT 0,
     status VARCHAR(64) DEFAULT 'PENDING',
     plan_name TEXT,
+    billing_cycle VARCHAR(32) DEFAULT 'monthly',
+    payment_method TEXT,
     issued_date TEXT,
     due_date TEXT,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    paid_at TEXT,
+    line_items_json TEXT,
+    notes TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX IF NOT EXISTS idx_pg_platform_inv_tenant ON platform_invoices(tenant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pg_platform_inv_status ON platform_invoices(status);
 
 CREATE TABLE IF NOT EXISTS platform_payment_gateways (
     id VARCHAR(64) PRIMARY KEY,
@@ -647,6 +691,7 @@ CREATE TABLE IF NOT EXISTS platform_transactions (
     payment_method TEXT NOT NULL,
     status VARCHAR(64) DEFAULT 'PENDING_PAYMENT',
     slip_reference TEXT,
+    rejection_reason TEXT,
     gateway_session_id TEXT,
     gateway_payment_intent TEXT,
     paid_at TEXT,
@@ -676,3 +721,88 @@ CREATE TABLE IF NOT EXISTS platform_webhook_events (
     payload_hash TEXT,
     processed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS platform_wallets (
+    tenant_id VARCHAR(128) PRIMARY KEY,
+    balance DOUBLE PRECISION NOT NULL DEFAULT 0,
+    currency VARCHAR(16) NOT NULL DEFAULT 'PKR',
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS platform_wallet_transactions (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL,
+    txn_type VARCHAR(32) NOT NULL,
+    amount DOUBLE PRECISION NOT NULL,
+    balance_after DOUBLE PRECISION NOT NULL,
+    currency VARCHAR(16) NOT NULL DEFAULT 'PKR',
+    reference TEXT,
+    created_by VARCHAR(128),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_platform_wallet_tx_tenant ON platform_wallet_transactions(tenant_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS platform_coupons (
+    id VARCHAR(128) PRIMARY KEY,
+    code VARCHAR(64) UNIQUE NOT NULL,
+    type VARCHAR(32) NOT NULL DEFAULT 'percentage',
+    value DOUBLE PRECISION NOT NULL DEFAULT 0,
+    currency VARCHAR(16) NOT NULL DEFAULT 'PKR',
+    max_uses INTEGER DEFAULT 0,
+    current_uses INTEGER DEFAULT 0,
+    min_amount DOUBLE PRECISION DEFAULT 0,
+    applicable_plans TEXT,
+    valid_from TEXT,
+    valid_until TEXT,
+    status VARCHAR(32) NOT NULL DEFAULT 'active',
+    created_by VARCHAR(128),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS platform_coupon_redemptions (
+    id VARCHAR(128) PRIMARY KEY,
+    coupon_id VARCHAR(128) NOT NULL,
+    coupon_code VARCHAR(64) NOT NULL,
+    tenant_id VARCHAR(128),
+    invoice_number VARCHAR(128),
+    discount_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+    redeemed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (coupon_code, tenant_id, invoice_number)
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_platform_coupon_red_tenant ON platform_coupon_redemptions(coupon_code, tenant_id);
+
+CREATE TABLE IF NOT EXISTS platform_tax_rules (
+    id VARCHAR(128) PRIMARY KEY,
+    country VARCHAR(128) NOT NULL,
+    state VARCHAR(128) NOT NULL DEFAULT 'All',
+    tax_name VARCHAR(128) NOT NULL,
+    tax_rate DOUBLE PRECISION NOT NULL DEFAULT 0,
+    status VARCHAR(32) NOT NULL DEFAULT 'active',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (country, state, tax_name)
+);
+
+CREATE TABLE IF NOT EXISTS platform_notification_logs (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128),
+    batch_id VARCHAR(128),
+    channel VARCHAR(32) NOT NULL,
+    target VARCHAR(64) NOT NULL,
+    recipient TEXT NOT NULL,
+    recipient_name TEXT,
+    subject TEXT,
+    message TEXT NOT NULL,
+    status VARCHAR(32) NOT NULL DEFAULT 'PENDING',
+    provider VARCHAR(64),
+    provider_message_id VARCHAR(255),
+    error_message TEXT,
+    category VARCHAR(64),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_platform_notif_tenant ON platform_notification_logs(tenant_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pg_platform_notif_msg ON platform_notification_logs(provider_message_id);

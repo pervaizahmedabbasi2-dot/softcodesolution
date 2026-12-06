@@ -856,21 +856,53 @@ export function createAuthRouter(sqliteDb, db, existingSessionAuth = null) {
       // 2. Lookup standard tenant / user in SQLite (Blind Index + Legacy Fallback)
       if (sqliteDb && emailLower) {
         try {
-          const stmt = sqliteDb.prepare('SELECT * FROM auth_users WHERE email_blind_idx = ? OR LOWER(email) = ? LIMIT 1');
+          const stmt = sqliteDb.prepare('SELECT * FROM auth_users WHERE (email_blind_idx IS NOT NULL AND email_blind_idx != \'\' AND email_blind_idx = ?) OR LOWER(email) = ? LIMIT 1');
           const row = stmt.get ? stmt.get(emailBlindIdx, emailLower) : null;
           if (row) {
             let tenantMeta = null;
             try {
               tenantMeta = sqliteDb.prepare('SELECT country, country_code, company_name, business_type FROM local_tenants WHERE tenant_id = ? LIMIT 1').get(row.tenant_id);
             } catch {}
+            const parseArr = (raw) => {
+              try {
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed.map((x) => String(x || '').trim()).filter(Boolean) : [];
+              } catch { return []; }
+            };
+            let linkedStudentIds = parseArr(row.linked_student_ids_json);
+            try {
+              const linkRows = sqliteDb.prepare('SELECT student_id FROM local_school_parent_student_links WHERE tenant_id = ? AND parent_user_id = ?').all(row.tenant_id, row.id);
+              for (const lr of linkRows) {
+                const sid = String(lr.student_id || '').trim();
+                if (sid && !linkedStudentIds.includes(sid)) linkedStudentIds.push(sid);
+              }
+            } catch {}
+            const assignedClasses = parseArr(row.assigned_classes_json);
+            const schoolRole = String(row.school_role || (['principal', 'teacher', 'accountant', 'student', 'parent'].includes(String(row.role || '').toLowerCase()) ? row.role : '')).trim().toLowerCase();
+            const linkedEntityId = String(row.linked_entity_id || '').trim();
+            if (schoolRole === 'student' && linkedEntityId && !linkedStudentIds.includes(linkedEntityId)) {
+              linkedStudentIds.unshift(linkedEntityId);
+            }
+            const decFullName = row.full_name ? String(vault.decryptField(row.tenant_id, row.full_name) || '').trim() : '';
             foundUser = {
               id: row.id,
               tenant_id: row.tenant_id,
-              email: vault.decryptField(row.tenant_id, row.email),
+              email: vault.decryptField(row.tenant_id, row.email) || emailLower,
+              full_name: decFullName,
+              fullName: decFullName,
               role: row.role || 'client_admin',
+              schoolRole,
+              portal_type: schoolRole || (row.role === 'super_admin' ? 'superadmin' : 'platform'),
+              linkedEntityId,
+              linkedStudentIds,
+              assignedClasses,
+              branchId: String(row.branch_id || '').trim(),
+              wingId: String(row.wing_id || '').trim(),
+              wingScopeLocked: row.wing_scope_locked === 1 || row.wing_scope_locked === true,
+              portalUserId: String(row.portal_user_id || row.id || '').trim(),
               status: row.status || 'active',
               company_name: row.company_name || tenantMeta?.company_name || 'Enterprise Client',
-              business_type: row.business_type || tenantMeta?.business_type || '',
+              business_type: row.business_type || tenantMeta?.business_type || (schoolRole ? 'School Management ERP' : ''),
               country: tenantMeta?.country || '',
               country_code: tenantMeta?.country_code || ''
             };
@@ -955,10 +987,19 @@ export function createAuthRouter(sqliteDb, db, existingSessionAuth = null) {
         FAILED_LOGIN_ATTEMPTS.set(attemptKey, currentAttempts);
         console.log(`[SECURITY AUDIT] Failed login attempt #${currentAttempts} for ${emailLower}`);
 
+        if (sqliteDb && authSource === 'LOCAL_SQLITE_AUTH_USERS' && foundUser.id) {
+          try {
+            sqliteDb.prepare('UPDATE auth_users SET failed_login_count = COALESCE(failed_login_count, 0) + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(foundUser.id);
+          } catch {}
+        }
+
         if (currentAttempts >= 5) {
           if (sqliteDb && foundUser.id) {
             try {
               sqliteDb.prepare("UPDATE local_tenants SET status = 'LOCKED_FAILED_ATTEMPTS' WHERE email_blind_idx = ? OR LOWER(email) = ?").run(emailBlindIdx, emailLower);
+              if (authSource === 'LOCAL_SQLITE_AUTH_USERS') {
+                sqliteDb.prepare("UPDATE auth_users SET status = 'locked', updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(foundUser.id);
+              }
             } catch (e) {}
           }
           logIntruderEvent(
@@ -986,7 +1027,22 @@ export function createAuthRouter(sqliteDb, db, existingSessionAuth = null) {
         });
       }
 
+      const acctStatusUpper = String(foundUser.status || 'ACTIVE').trim().toUpperCase();
+      if (['SUSPENDED', 'DISABLED', 'LOCKED', 'LOCKED_FAILED_ATTEMPTS', 'LOGIN_DISABLED', 'REJECTED', 'DELETED', 'REVOKED'].includes(acctStatusUpper)) {
+        await enforceTimingFloor();
+        return res.status(acctStatusUpper === 'LOCKED_FAILED_ATTEMPTS' ? 423 : 403).json({
+          ok: false,
+          code: 'ACCOUNT_DISABLED',
+          message: 'Portal access has been suspended or locked by administration.'
+        });
+      }
+
       FAILED_LOGIN_ATTEMPTS.delete(attemptKey);
+      if (sqliteDb && authSource === 'LOCAL_SQLITE_AUTH_USERS' && foundUser.id) {
+        try {
+          sqliteDb.prepare('UPDATE auth_users SET failed_login_count = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(foundUser.id);
+        } catch {}
+      }
 
       if (sqliteDb && needsPasswordHashUpgrade(storedHash)) {
         try {
@@ -2186,8 +2242,18 @@ export function createAuthRouter(sqliteDb, db, existingSessionAuth = null) {
       id: authUser.id,
       tenant_id: authUser.tenant_id,
       email: authUser.email,
+      full_name: authUser.fullName || '',
+      fullName: authUser.fullName || '',
       role: authUser.role,
+      schoolRole: authUser.schoolRole || '',
       portal_type: authUser.portalType,
+      linkedEntityId: authUser.linkedEntityId || '',
+      linkedStudentIds: Array.isArray(authUser.linkedStudentIds) ? authUser.linkedStudentIds : [],
+      assignedClasses: Array.isArray(authUser.assignedClasses) ? authUser.assignedClasses : [],
+      branchId: authUser.branchId || '',
+      wingId: authUser.wingId || '',
+      wingScopeLocked: Boolean(authUser.wingScopeLocked),
+      portalUserId: authUser.portalUserId || authUser.id,
       status: 'ACTIVE',
       company_name: authUser.role === 'super_admin' ? 'SoftCode Solution' : 'Enterprise Client'
     };
@@ -2196,15 +2262,17 @@ export function createAuthRouter(sqliteDb, db, existingSessionAuth = null) {
       try {
         const emailBlindIdx = authUser.email ? vault.blindIndex(authUser.email, 'email') : '';
         const tRow = sqliteDb
-          .prepare('SELECT * FROM local_tenants WHERE id = ? OR email_blind_idx = ? LIMIT 1')
+          .prepare("SELECT * FROM local_tenants WHERE id = ? OR (email_blind_idx IS NOT NULL AND email_blind_idx != '' AND email_blind_idx = ?) LIMIT 1")
           .get(authUser.id || '', emailBlindIdx);
         if (tRow) {
           const dec = vault.decryptFields(tRow.tenant_id, tRow, ['full_name', 'email', 'phone']);
           userPayload = {
+            ...userPayload,
             id: tRow.id,
             tenant_id: tRow.tenant_id,
             email: dec.email || authUser.email,
-            full_name: dec.full_name || '',
+            full_name: dec.full_name || userPayload.full_name || '',
+            fullName: dec.full_name || userPayload.fullName || '',
             company_name: tRow.company_name || userPayload.company_name,
             business_type: tRow.business_type || '',
             country: tRow.country || '',
@@ -2215,17 +2283,34 @@ export function createAuthRouter(sqliteDb, db, existingSessionAuth = null) {
           };
         } else {
           const uRow = sqliteDb
-            .prepare('SELECT id, tenant_id, email, role, status FROM auth_users WHERE id = ? OR email_blind_idx = ? LIMIT 1')
+            .prepare("SELECT id, tenant_id, email, role, status, full_name, school_role, linked_entity_id, linked_student_ids_json, assigned_classes_json, branch_id, wing_id, wing_scope_locked, portal_user_id FROM auth_users WHERE id = ? OR (email_blind_idx IS NOT NULL AND email_blind_idx != '' AND email_blind_idx = ?) LIMIT 1")
             .get(authUser.id || '', emailBlindIdx);
           if (uRow) {
+            let tenantMeta = null;
+            try {
+              tenantMeta = sqliteDb.prepare('SELECT company_name, business_type, country, country_code FROM local_tenants WHERE tenant_id = ? LIMIT 1').get(uRow.tenant_id);
+            } catch {}
+            const decName = uRow.full_name ? String(vault.decryptField(uRow.tenant_id, uRow.full_name) || '').trim() : '';
             userPayload = {
+              ...userPayload,
               id: uRow.id,
               tenant_id: uRow.tenant_id,
               email: vault.decryptField(uRow.tenant_id, uRow.email) || authUser.email,
+              full_name: decName || userPayload.full_name || '',
+              fullName: decName || userPayload.fullName || '',
               role: uRow.role || authUser.role,
+              schoolRole: uRow.school_role || userPayload.schoolRole || '',
               portal_type: authUser.portalType,
+              linkedEntityId: uRow.linked_entity_id || userPayload.linkedEntityId || '',
+              branchId: uRow.branch_id || userPayload.branchId || '',
+              wingId: uRow.wing_id || userPayload.wingId || '',
+              wingScopeLocked: uRow.wing_scope_locked === 1 || Boolean(userPayload.wingScopeLocked),
+              portalUserId: uRow.portal_user_id || uRow.id,
               status: uRow.status || 'ACTIVE',
-              company_name: userPayload.company_name
+              company_name: tenantMeta?.company_name || userPayload.company_name,
+              business_type: tenantMeta?.business_type || '',
+              country: tenantMeta?.country || '',
+              country_code: tenantMeta?.country_code || ''
             };
           }
         }

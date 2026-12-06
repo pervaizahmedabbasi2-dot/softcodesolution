@@ -43,7 +43,7 @@
       <div class="rounded-2xl scs-tile-3d p-5 border-t-4 border-t-indigo-600 flex items-center justify-between gap-4">
         <div>
           <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Collected Revenue</p>
-          <p class="text-2xl font-black text-slate-900 tabular-nums mt-1">PKR 16,800</p>
+          <p class="text-2xl font-black text-slate-900 tabular-nums mt-1">{{ invoiceSummary?.collectedRevenueDisplay || 'PKR 0' }}</p>
           <p class="text-[11px] font-bold text-indigo-600 mt-0.5">Verified settlements</p>
         </div>
         <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-md shadow-indigo-500/25 shrink-0">
@@ -53,7 +53,7 @@
       <div class="rounded-2xl scs-tile-3d p-5 border-t-4 border-t-purple-600 flex items-center justify-between gap-4">
         <div>
           <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Monthly Recurring</p>
-          <p class="text-2xl font-black text-slate-900 tabular-nums mt-1">PKR 23,100</p>
+          <p class="text-2xl font-black text-slate-900 tabular-nums mt-1">{{ invoiceSummary?.monthlyRecurringDisplay || 'PKR 0' }}</p>
           <p class="text-[11px] font-bold text-purple-600 mt-0.5">Active cycle run-rate</p>
         </div>
         <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 text-white shadow-md shadow-purple-500/25 shrink-0">
@@ -63,7 +63,7 @@
       <div class="rounded-2xl scs-tile-3d p-5 border-t-4 border-t-emerald-500 flex items-center justify-between gap-4">
         <div>
           <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Active Subscriptions</p>
-          <p class="text-2xl font-black text-emerald-700 tabular-nums mt-1">5</p>
+          <p class="text-2xl font-black text-emerald-700 tabular-nums mt-1">{{ invoiceSummary?.activeSubscriptionsCount ?? 0 }}</p>
           <p class="text-[11px] font-bold text-emerald-600 mt-0.5">Auto-renewal enabled</p>
         </div>
         <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/25 shrink-0">
@@ -73,7 +73,7 @@
       <div class="rounded-2xl scs-tile-3d p-5 border-t-4 border-t-rose-500 flex items-center justify-between gap-4">
         <div>
           <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Overdue Invoices</p>
-          <p class="text-2xl font-black text-rose-700 tabular-nums mt-1">PKR 7,000</p>
+          <p class="text-2xl font-black text-rose-700 tabular-nums mt-1">{{ invoiceSummary?.overdueDisplay || 'PKR 0' }}</p>
           <p class="text-[11px] font-bold text-rose-600 mt-0.5">Dunning queued</p>
         </div>
         <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-md shadow-rose-500/25 shrink-0">
@@ -107,7 +107,7 @@
           <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none text-slate-400">
             <lucide-icon [img]="myIcons.Search" [size]="16"></lucide-icon>
           </div>
-          <input type="text" placeholder="Search records..." class="h-10 w-full rounded-xl border-0 bg-white pl-10 pr-4 text-sm font-medium text-slate-900 ring-1 ring-inset ring-slate-200 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-inset focus:ring-green-500">
+          <input type="text" [(ngModel)]="searchQuery" placeholder="Search records..." class="h-10 w-full rounded-xl border-0 bg-white pl-10 pr-4 text-sm font-medium text-slate-900 ring-1 ring-inset ring-slate-200 placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-inset focus:ring-green-500">
         </div>
       </div>
 
@@ -117,7 +117,16 @@
           <lucide-icon [img]="myIcons.CheckCircle2" [size]="16" class="text-emerald-600"></lucide-icon>
           <span>{{ gatewayActionMsg }}</span>
         </div>
-        <button (click)="gatewayActionMsg = ''" class="text-emerald-600 hover:text-emerald-900">✕</button>
+        <button (click)="gatewayActionMsg = ''" class="text-emerald-600 hover:text-emerald-900 cursor-pointer">✕</button>
+      </div>
+
+      <!-- Inline Error Banner -->
+      <div *ngIf="actionErrorMsg" class="p-3 mx-5 mt-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-bold flex items-center justify-between animate-fade-in">
+        <div class="flex items-center gap-2">
+          <lucide-icon [img]="myIcons.XCircle" [size]="16" class="text-rose-600"></lucide-icon>
+          <span>{{ actionErrorMsg }}</span>
+        </div>
+        <button (click)="actionErrorMsg = ''" class="text-rose-600 hover:text-rose-900 cursor-pointer">✕</button>
       </div>
 
       <div *ngIf="isLoading" class="p-12 flex flex-col items-center justify-center text-slate-400">
@@ -183,6 +192,16 @@
 
               <!-- Gateway Parameters Specs -->
               <div class="bg-white rounded-xl p-3 border border-slate-200/80 space-y-1.5 text-xs">
+                <div class="flex justify-between items-center text-slate-600">
+                  <span class="font-medium">Server Credentials:</span>
+                  <span class="font-mono px-2 py-0.5 rounded text-[10px] font-bold"
+                        [class.bg-emerald-100]="gw.configured"
+                        [class.text-emerald-800]="gw.configured"
+                        [class.bg-amber-100]="!gw.configured"
+                        [class.text-amber-800]="!gw.configured">
+                    {{ gw.configured ? 'Configured (Env)' : 'Env Secrets Needed' }}
+                  </span>
+                </div>
                 <div *ngIf="gw.id === 'stripe'" class="flex justify-between items-center text-slate-600">
                   <span class="font-medium">Stripe Mode:</span>
                   <span class="font-mono px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">{{ gw.testMode ? 'Sandbox (Test)' : 'Production (Live)' }}</span>
@@ -234,8 +253,10 @@
                 <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider"
                       [class.bg-emerald-100]="tx.status === 'PAID'"
                       [class.text-emerald-800]="tx.status === 'PAID'"
-                      [class.bg-amber-100]="tx.status === 'PENDING_APPROVAL'"
-                      [class.text-amber-800]="tx.status === 'PENDING_APPROVAL'">
+                      [class.bg-amber-100]="tx.status === 'PENDING_APPROVAL' || tx.status === 'PENDING_PAYMENT'"
+                      [class.text-amber-800]="tx.status === 'PENDING_APPROVAL' || tx.status === 'PENDING_PAYMENT'"
+                      [class.bg-rose-100]="tx.status === 'FAILED'"
+                      [class.text-rose-800]="tx.status === 'FAILED'">
                   {{ tx.status }}
                 </span>
               </div>
@@ -291,8 +312,10 @@
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
                           [class.bg-emerald-100]="tx.status === 'PAID'"
                           [class.text-emerald-800]="tx.status === 'PAID'"
-                          [class.bg-amber-100]="tx.status === 'PENDING_APPROVAL'"
-                          [class.text-amber-800]="tx.status === 'PENDING_APPROVAL'">
+                          [class.bg-amber-100]="tx.status === 'PENDING_APPROVAL' || tx.status === 'PENDING_PAYMENT'"
+                          [class.text-amber-800]="tx.status === 'PENDING_APPROVAL' || tx.status === 'PENDING_PAYMENT'"
+                          [class.bg-rose-100]="tx.status === 'FAILED'"
+                          [class.text-rose-800]="tx.status === 'FAILED'">
                       {{ tx.status }}
                     </span>
                   </td>
@@ -349,7 +372,7 @@
           </div>
         </div>
 
-        <!-- Channel Status Cards -->
+        <!-- Channel Status Cards (Bound to Real Env Configuration) -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <!-- WhatsApp Business Cloud API -->
           <div class="scs-tile-3d border-t-4 border-t-emerald-500 rounded-2xl p-5 space-y-3">
@@ -357,15 +380,27 @@
               <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/25 flex items-center justify-center">
                 <lucide-icon [img]="myIcons.MessageSquare" [size]="18"></lucide-icon>
               </div>
-              <span class="px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black uppercase tracking-wider">Connected (Live)</span>
+              <span class="px-2.5 py-0.5 rounded-lg border text-[10px] font-black uppercase tracking-wider"
+                    [class.bg-emerald-50]="notificationProviders?.whatsapp?.configured"
+                    [class.text-emerald-700]="notificationProviders?.whatsapp?.configured"
+                    [class.border-emerald-200]="notificationProviders?.whatsapp?.configured"
+                    [class.bg-amber-50]="!notificationProviders?.whatsapp?.configured"
+                    [class.text-amber-700]="!notificationProviders?.whatsapp?.configured"
+                    [class.border-amber-200]="!notificationProviders?.whatsapp?.configured">
+                {{ notificationProviders?.whatsapp?.configured ? 'Configured (Live)' : 'Env Secrets Needed' }}
+              </span>
             </div>
             <div>
               <h5 class="text-sm font-black text-slate-900">WhatsApp Business API</h5>
-              <p class="text-xs text-slate-500 mt-0.5">Meta Cloud API &bull; Instant 2-way messaging &amp; interactive templates with buttons.</p>
+              <p class="text-xs text-slate-500 mt-0.5">Meta Graph Cloud API ({{ notificationProviders?.whatsapp?.apiVersion || 'v21.0' }}) &bull; E.164 templates &amp; signed webhook status.</p>
             </div>
             <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-600">
-              <span>Avg Delivery:</span>
-              <strong class="font-mono text-emerald-700">1.2 Seconds</strong>
+              <span>Webhook Verify:</span>
+              <strong class="font-mono"
+                      [class.text-emerald-700]="notificationProviders?.whatsapp?.webhookVerifyConfigured"
+                      [class.text-slate-500]="!notificationProviders?.whatsapp?.webhookVerifyConfigured">
+                {{ notificationProviders?.whatsapp?.webhookVerifyConfigured ? 'HMAC Ready' : 'Not Set' }}
+              </strong>
             </div>
           </div>
 
@@ -375,15 +410,23 @@
               <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-md shadow-blue-500/25 flex items-center justify-center">
                 <lucide-icon [img]="myIcons.Smartphone" [size]="18"></lucide-icon>
               </div>
-              <span class="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-black uppercase tracking-wider">Telco Gateway Live</span>
+              <span class="px-2.5 py-0.5 rounded-lg border text-[10px] font-black uppercase tracking-wider"
+                    [class.bg-blue-50]="notificationProviders?.sms?.configured"
+                    [class.text-blue-700]="notificationProviders?.sms?.configured"
+                    [class.border-blue-200]="notificationProviders?.sms?.configured"
+                    [class.bg-amber-50]="!notificationProviders?.sms?.configured"
+                    [class.text-amber-700]="!notificationProviders?.sms?.configured"
+                    [class.border-amber-200]="!notificationProviders?.sms?.configured">
+                {{ notificationProviders?.sms?.configured ? 'Configured (Live)' : 'Env Secrets Needed' }}
+              </span>
             </div>
             <div>
               <h5 class="text-sm font-black text-slate-900">Telecom SMS Gateway</h5>
-              <p class="text-xs text-slate-500 mt-0.5">Zong, Jazz, Telenor, Ufone multi-route direct alphanumeric SMS sender.</p>
+              <p class="text-xs text-slate-500 mt-0.5">Twilio REST API or custom Pakistani telco HTTP gateway configured via server env vars.</p>
             </div>
             <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-600">
-              <span>Success Rate:</span>
-              <strong class="font-mono text-blue-700">99.8% Delivered</strong>
+              <span>Active Provider:</span>
+              <strong class="font-mono text-blue-700">{{ notificationProviders?.sms?.provider || 'none' }}</strong>
             </div>
           </div>
 
@@ -393,15 +436,23 @@
               <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 text-white shadow-md shadow-purple-500/25 flex items-center justify-center">
                 <lucide-icon [img]="myIcons.Mail" [size]="18"></lucide-icon>
               </div>
-              <span class="px-2.5 py-0.5 rounded-lg bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-black uppercase tracking-wider">SMTP / DKIM Verified</span>
+              <span class="px-2.5 py-0.5 rounded-lg border text-[10px] font-black uppercase tracking-wider"
+                    [class.bg-purple-50]="notificationProviders?.email?.configured"
+                    [class.text-purple-700]="notificationProviders?.email?.configured"
+                    [class.border-purple-200]="notificationProviders?.email?.configured"
+                    [class.bg-amber-50]="!notificationProviders?.email?.configured"
+                    [class.text-amber-700]="!notificationProviders?.email?.configured"
+                    [class.border-amber-200]="!notificationProviders?.email?.configured">
+                {{ notificationProviders?.email?.configured ? 'SMTP Configured' : 'SMTP Needed' }}
+              </span>
             </div>
             <div>
               <h5 class="text-sm font-black text-slate-900">Transactional Email Engine</h5>
-              <p class="text-xs text-slate-500 mt-0.5">Automated HTML tax invoices, PDF dossiers, and receipts with zero spam rate.</p>
+              <p class="text-xs text-slate-500 mt-0.5">Nodemailer SMTP transport for billing receipts, invoices, and support ticket replies.</p>
             </div>
             <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-600">
-              <span>Domain Score:</span>
-              <strong class="font-mono text-purple-700">100% Inbox Rate</strong>
+              <span>Sender Identity:</span>
+              <strong class="font-mono text-purple-700">{{ notificationProviders?.email?.fromConfigured ? 'Configured' : 'Not Set' }}</strong>
             </div>
           </div>
         </div>
@@ -410,10 +461,10 @@
         <div class="scs-surface-3d rounded-2xl p-6 space-y-4">
           <div class="flex items-center justify-between pb-3 border-b border-slate-100">
             <div>
-              <h4 class="text-sm font-extrabold text-slate-900">Test Multi-Channel Dispatcher</h4>
-              <p class="text-xs text-slate-500 mt-0.5">Send a real-time trial WhatsApp, SMS, or Email message to any contact number or address.</p>
+              <h4 class="text-sm font-extrabold text-slate-900">Live Multi-Channel Dispatcher</h4>
+              <p class="text-xs text-slate-500 mt-0.5">Dispatches directly via Meta WhatsApp Cloud API, Twilio/Telco SMS, or SMTP (records FAILED if credentials are unset or rejected).</p>
             </div>
-            <span class="text-[10px] font-mono text-indigo-600 font-bold bg-indigo-50 px-2 py-1 rounded-md">Live Sandbox</span>
+            <span class="text-[10px] font-mono text-indigo-600 font-bold bg-indigo-50 px-2 py-1 rounded-md">Provider API</span>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
@@ -514,15 +565,28 @@
                   </td>
                   <td class="px-4 py-3 whitespace-nowrap">
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
-                          [class.bg-emerald-100]="log.status === 'DELIVERED' || log.status === 'READ'"
-                          [class.text-emerald-800]="log.status === 'DELIVERED' || log.status === 'READ'"
-                          [class.bg-amber-100]="log.status === 'QUEUED'"
-                          [class.text-amber-800]="log.status === 'QUEUED'">
-                      ✓ {{ log.status }}
+                          [class.bg-emerald-100]="log.status === 'DELIVERED' || log.status === 'READ' || log.status === 'SENT'"
+                          [class.text-emerald-800]="log.status === 'DELIVERED' || log.status === 'READ' || log.status === 'SENT'"
+                          [class.bg-red-100]="log.status === 'FAILED'"
+                          [class.text-red-800]="log.status === 'FAILED'"
+                          [class.bg-amber-100]="log.status === 'QUEUED' || log.status === 'PENDING'"
+                          [class.text-amber-800]="log.status === 'QUEUED' || log.status === 'PENDING'">
+                      {{ log.status === 'FAILED' ? '✕' : '✓' }} {{ log.status }}
                     </span>
+                    <div *ngIf="log.provider && log.provider !== 'none'" class="text-[10px] font-mono text-slate-400 mt-0.5">
+                      {{ log.provider }}
+                    </div>
+                    <div *ngIf="log.errorMessage" class="text-[10px] text-red-600 mt-0.5 max-w-[200px] truncate" [title]="log.errorMessage">
+                      {{ log.errorMessage }}
+                    </div>
                   </td>
                   <td class="px-4 py-3 text-slate-400 text-[11px] whitespace-nowrap">
                     {{ log.timestamp | date:'short' }}
+                  </td>
+                </tr>
+                <tr *ngIf="notificationLogs.length === 0">
+                  <td colspan="6" class="px-4 py-8 text-center text-xs text-slate-500">
+                    No notification dispatch attempts logged yet. Configure provider env credentials and send a message to view live delivery receipts.
                   </td>
                 </tr>
               </tbody>
@@ -538,16 +602,26 @@
           </app-pagination-bar>
         </div>
       </div>
+      <!-- INVOICES TAB -->
       <div *ngIf="!isLoading && activeTab === 'invoices'">
-        <div *ngIf="invoices.length === 0" class="p-12 text-center text-slate-400">
+        <div class="p-4 border-b border-slate-200/70 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="text-xs text-slate-500 font-medium">
+            Showing <strong class="text-slate-900">{{ filteredInvoices.length }}</strong> transactional invoices synced with checkout &amp; manual billing.
+          </div>
+          <button (click)="openCreateInvoiceModal()" class="bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-2 shadow-xs transition-all cursor-pointer self-start sm:self-auto">
+            <lucide-icon [img]="myIcons.Plus" [size]="15"></lucide-icon>
+            <span>Generate Invoice</span>
+          </button>
+        </div>
+        <div *ngIf="filteredInvoices.length === 0" class="p-12 text-center text-slate-400">
           <p class="font-medium text-sm">No invoices found in database.</p>
         </div>
-        <div *ngIf="invoices.length > 0" class="overflow-x-auto">
+        <div *ngIf="filteredInvoices.length > 0" class="overflow-x-auto">
           <table class="w-full text-left text-sm whitespace-nowrap">
             <thead class="bg-white border-b border-slate-200/70 text-[10px] font-black uppercase tracking-wider text-slate-700">
               <tr>
                 <th class="px-6 py-4">Invoice No</th>
-                <th class="px-6 py-4">Tenant</th>
+                <th class="px-6 py-4">Tenant / Client</th>
                 <th class="px-6 py-4">Status</th>
                 <th class="px-6 py-4">Amount</th>
                 <th class="px-6 py-4">Date</th>
@@ -556,16 +630,33 @@
             </thead>
             <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
               <tr *ngFor="let inv of paginatedInvoices" class="hover:bg-slate-50/50 transition-colors">
-                <td class="px-6 py-4 text-slate-900 font-bold">{{ inv.invoice_number }}</td>
-                <td class="px-6 py-4">{{ inv.tenant_id }}</td>
+                <td class="px-6 py-4 text-slate-900 font-bold font-mono">{{ inv.invoice_number }}</td>
                 <td class="px-6 py-4">
-                  <span class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">{{ inv.status }}</span>
+                  <div class="font-bold text-slate-900">{{ inv.client_name || inv.client || inv.tenant_id }}</div>
+                  <div class="text-[11px] font-mono text-slate-400">{{ inv.tenant_id }}</div>
                 </td>
-                <td class="px-6 py-4 font-bold text-slate-900">{{ inv.currency }} {{ inv.total }}</td>
+                <td class="px-6 py-4">
+                  <span class="rounded-lg px-2.5 py-1 text-xs font-bold uppercase"
+                        [class.bg-emerald-100]="inv.status === 'PAID'"
+                        [class.text-emerald-800]="inv.status === 'PAID'"
+                        [class.bg-amber-100]="inv.status === 'PENDING' || inv.status === 'PENDING_PAYMENT' || inv.status === 'PENDING_APPROVAL'"
+                        [class.text-amber-800]="inv.status === 'PENDING' || inv.status === 'PENDING_PAYMENT' || inv.status === 'PENDING_APPROVAL'"
+                        [class.bg-rose-100]="inv.status === 'REJECTED' || inv.status === 'CANCELLED' || inv.status === 'FAILED'"
+                        [class.text-rose-800]="inv.status === 'REJECTED' || inv.status === 'CANCELLED' || inv.status === 'FAILED'"
+                        [class.bg-slate-100]="!inv.status"
+                        [class.text-slate-600]="!inv.status">{{ inv.status }}</span>
+                </td>
+                <td class="px-6 py-4 font-bold text-slate-900">
+                  {{ inv.amount || (inv.currency + ' ' + inv.total) }}
+                  <span *ngIf="inv.coupon_code" class="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-mono">{{ inv.coupon_code }}</span>
+                </td>
                 <td class="px-6 py-4 text-slate-500">{{ inv.created_at | date }}</td>
-                <td class="px-6 py-4 text-right">
-                  <button (click)="openInvoiceModal(inv)" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition-all inline-flex items-center gap-1.5">
+                <td class="px-6 py-4 text-right space-x-2">
+                  <button (click)="openInvoiceModal(inv)" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer">
                     <lucide-icon [img]="myIcons.Receipt" [size]="14"></lucide-icon> Tax Invoice
+                  </button>
+                  <button *ngIf="inv.status !== 'PAID' && inv.status !== 'CANCELLED'" (click)="cancelInvoiceRecord(inv)" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-all inline-flex items-center gap-1 cursor-pointer">
+                    <lucide-icon [img]="myIcons.XCircle" [size]="14"></lucide-icon> Cancel
                   </button>
                 </td>
               </tr>
@@ -573,10 +664,10 @@
           </table>
         </div>
         <app-pagination-bar
-          *ngIf="invoices.length > 0"
+          *ngIf="filteredInvoices.length > 0"
           [page]="invoicesPage"
           [pageSize]="pageSize"
-          [totalItems]="invoices.length"
+          [totalItems]="filteredInvoices.length"
           itemLabel="invoices"
           (pageChange)="invoicesPage = $event">
         </app-pagination-bar>
@@ -584,21 +675,21 @@
 
       <!-- APPROVALS TAB -->
       <div *ngIf="!isLoading && activeTab === 'approvals'">
-        <div *ngIf="pendingApprovals.length === 0" class="p-12 text-center text-slate-400">
+        <div *ngIf="filteredApprovals.length === 0" class="p-12 text-center text-slate-400">
           <div class="mx-auto w-16 h-16 bg-white border border-slate-200 rounded-full flex items-center justify-center mb-4">
             <lucide-icon [img]="myIcons.Shield" [size]="24"></lucide-icon>
           </div>
           <p class="font-bold text-slate-900 mb-1">No Pending Approvals</p>
           <p class="text-sm">All manual payments have been processed.</p>
         </div>
-        <div *ngIf="pendingApprovals.length > 0" class="overflow-x-auto">
+        <div *ngIf="filteredApprovals.length > 0" class="overflow-x-auto">
           <table class="w-full text-left text-sm whitespace-nowrap">
             <thead class="bg-white border-b border-slate-200/70 text-[10px] font-black uppercase tracking-wider text-slate-700">
               <tr>
                 <th class="px-6 py-4">Tenant / Invoice</th>
                 <th class="px-6 py-4">Method</th>
                 <th class="px-6 py-4">Amount</th>
-                <th class="px-6 py-4">Agent Notes</th>
+                <th class="px-6 py-4">Agent Notes / Slip Ref</th>
                 <th class="px-6 py-4 text-right">Action</th>
               </tr>
             </thead>
@@ -606,58 +697,117 @@
               <tr *ngFor="let txn of paginatedApprovals" class="hover:bg-slate-50/50 transition-colors">
                 <td class="px-6 py-4">
                   <p class="font-bold text-slate-900">{{ txn.company_name || txn.tenant_id }}</p>
-                  <p class="text-xs text-slate-500">{{ txn.invoice_id || 'Wallet Deposit' }}</p>
+                  <p class="text-xs font-mono text-slate-500">{{ txn.invoice_id || 'Wallet Deposit' }}</p>
                 </td>
                 <td class="px-6 py-4">
                   <span class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 uppercase">{{ txn.method }}</span>
                 </td>
-                <td class="px-6 py-4 font-bold text-slate-900">{{ txn.currency }} {{ txn.amount }}</td>
+                <td class="px-6 py-4 font-bold text-slate-900">{{ txn.amount }}</td>
                 <td class="px-6 py-4 text-slate-500 truncate max-w-[200px]">{{ txn.proof_note }}</td>
                 <td class="px-6 py-4 text-right">
-                  <button (click)="approvePayment(txn.id)" class="bg-emerald-50 text-emerald-600 hover:bg-emerald-100 px-4 py-2 rounded-lg font-bold text-xs mr-2 transition-colors">Approve</button>
-                  <button class="bg-red-50 text-red-600 hover:bg-red-100 px-4 py-2 rounded-lg font-bold text-xs transition-colors">Reject</button>
+                  <button (click)="approvePayment(txn.id)" class="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-4 py-2 rounded-lg font-bold text-xs mr-2 transition-colors cursor-pointer">Approve</button>
+                  <button (click)="openRejectModal(txn)" class="bg-rose-50 text-rose-700 hover:bg-rose-100 px-4 py-2 rounded-lg font-bold text-xs transition-colors cursor-pointer">Reject</button>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
         <app-pagination-bar
-          *ngIf="pendingApprovals.length > 0"
+          *ngIf="filteredApprovals.length > 0"
           [page]="approvalsPage"
           [pageSize]="pageSize"
-          [totalItems]="pendingApprovals.length"
+          [totalItems]="filteredApprovals.length"
           itemLabel="approvals"
           (pageChange)="approvalsPage = $event">
         </app-pagination-bar>
       </div>
 
       <!-- WALLET TAB -->
-      <div *ngIf="!isLoading && activeTab === 'wallet'" class="p-6">
-        <div *ngIf="!walletBalance" class="text-center text-slate-400 p-8">
-           <p>Enter a Tenant ID in search to view their wallet balance.</p>
-        </div>
-        <div *ngIf="walletBalance" class="rounded-2xl scs-tile-3d p-8 text-center max-w-md mx-auto">
-          <lucide-icon [img]="myIcons.WalletCards" [size]="48" class="text-slate-300 mx-auto mb-4"></lucide-icon>
-          <p class="text-sm font-bold uppercase tracking-widest text-slate-400 mb-2">Current Balance</p>
-          <h2 class="text-4xl font-black text-slate-900">{{walletBalance?.currency || 'USD'}} {{walletBalance?.balance || 0}}</h2>
-          <div class="mt-8 flex gap-4 justify-center">
-            <button class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-6 py-3 rounded-xl font-bold shadow-sm transition-all">Deposit Funds</button>
-            <button class="bg-white text-slate-900 px-6 py-3 rounded-xl font-bold border border-slate-200 hover:bg-slate-50 transition-colors">Deduct</button>
+      <div *ngIf="!isLoading && activeTab === 'wallet'" class="p-6 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-slate-200/80 rounded-2xl p-4">
+          <div class="flex items-center gap-2 flex-1 max-w-md">
+            <input [(ngModel)]="walletTenantId" placeholder="Tenant ID (e.g. tenant-root-platform)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-mono font-medium" />
+            <button (click)="loadWalletForTenant()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0 cursor-pointer">Load Wallet</button>
           </div>
+          <div class="flex items-center gap-2">
+            <button (click)="openWalletModal('deposit')" class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-4 py-2 rounded-xl font-bold text-xs shadow-xs transition-all cursor-pointer flex items-center gap-1.5">
+              <lucide-icon [img]="myIcons.Plus" [size]="14"></lucide-icon> Deposit Funds
+            </button>
+            <button (click)="openWalletModal('deduct')" class="bg-white text-slate-900 px-4 py-2 rounded-xl font-bold text-xs border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer">Deduct</button>
+          </div>
+        </div>
+
+        <div *ngIf="walletBalance" class="rounded-2xl scs-tile-3d p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Wallet Ledger Account</p>
+            <p class="text-xs font-mono font-bold text-indigo-700 mt-1">{{ walletBalance.tenantId }}</p>
+          </div>
+          <div class="sm:text-right">
+            <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Available Balance</p>
+            <h2 class="text-3xl font-black text-slate-900 tabular-nums mt-0.5">{{ walletBalance.balance }}</h2>
+          </div>
+        </div>
+
+        <div class="scs-surface-3d rounded-2xl overflow-hidden">
+          <div class="p-4 bg-white border-b border-slate-200/70 flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-800">Immutable Wallet Ledger History</span>
+            <span class="font-mono text-slate-500">{{ walletHistory.length }} Entries</span>
+          </div>
+          <div *ngIf="walletHistory.length === 0" class="p-10 text-center text-slate-400 text-xs">
+            No wallet ledger entries recorded yet for this tenant.
+          </div>
+          <div *ngIf="walletHistory.length > 0" class="overflow-x-auto">
+            <table class="w-full text-left text-xs whitespace-nowrap">
+              <thead class="bg-white border-b border-slate-200/70 font-black uppercase text-[10px] tracking-wider text-slate-700">
+                <tr>
+                  <th class="px-5 py-3.5">Type</th>
+                  <th class="px-5 py-3.5">Amount</th>
+                  <th class="px-5 py-3.5">Balance After</th>
+                  <th class="px-5 py-3.5">Reference</th>
+                  <th class="px-5 py-3.5">Operator</th>
+                  <th class="px-5 py-3.5">Timestamp</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
+                <tr *ngFor="let entry of paginatedWalletHistory" class="hover:bg-slate-50/50">
+                  <td class="px-5 py-3">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-black uppercase"
+                          [class.bg-emerald-100]="entry.txn_type === 'CREDIT'"
+                          [class.text-emerald-800]="entry.txn_type === 'CREDIT'"
+                          [class.bg-rose-100]="entry.txn_type === 'DEBIT'"
+                          [class.text-rose-800]="entry.txn_type === 'DEBIT'">{{ entry.txn_type }}</span>
+                  </td>
+                  <td class="px-5 py-3 font-mono font-bold text-slate-900">{{ entry.currency }} {{ entry.amount | number:'1.0-2' }}</td>
+                  <td class="px-5 py-3 font-mono text-slate-700">{{ entry.currency }} {{ entry.balance_after | number:'1.0-2' }}</td>
+                  <td class="px-5 py-3">{{ entry.reference }}</td>
+                  <td class="px-5 py-3 text-slate-500">{{ entry.created_by }}</td>
+                  <td class="px-5 py-3 text-slate-400">{{ entry.created_at | date:'short' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <app-pagination-bar
+            *ngIf="walletHistory.length > 0"
+            [page]="walletPage"
+            [pageSize]="pageSize"
+            [totalItems]="walletHistory.length"
+            itemLabel="entries"
+            (pageChange)="walletPage = $event">
+          </app-pagination-bar>
         </div>
       </div>
 
       <!-- COUPONS TAB -->
       <div *ngIf="!isLoading && activeTab === 'coupons'">
         <div class="p-4 border-b border-slate-200/70 bg-white flex justify-end">
-          <button class="bg-green-500 text-white px-4 py-2 rounded-lg font-bold text-sm flex items-center gap-2 hover:bg-green-600 transition-colors">
+          <button (click)="openCreateCouponModal()" class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-2 transition-all cursor-pointer shadow-xs">
             <lucide-icon [img]="myIcons.Plus" [size]="16"></lucide-icon> Create Coupon
           </button>
         </div>
-        <div *ngIf="coupons.length === 0" class="p-12 text-center text-slate-400">
+        <div *ngIf="filteredCoupons.length === 0" class="p-12 text-center text-slate-400">
           <p class="font-medium text-sm">No coupons found in database.</p>
         </div>
-        <div *ngIf="coupons.length > 0" class="overflow-x-auto">
+        <div *ngIf="filteredCoupons.length > 0" class="overflow-x-auto">
           <table class="w-full text-left text-sm whitespace-nowrap">
             <thead class="bg-white border-b border-slate-200/70 text-[10px] font-black uppercase tracking-wider text-slate-700">
               <tr>
@@ -666,26 +816,38 @@
                 <th class="px-6 py-4">Value</th>
                 <th class="px-6 py-4">Uses</th>
                 <th class="px-6 py-4">Status</th>
+                <th class="px-6 py-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
               <tr *ngFor="let coupon of paginatedCoupons">
-                <td class="px-6 py-4 text-slate-900 font-bold tracking-widest">{{ coupon.code }}</td>
+                <td class="px-6 py-4 text-slate-900 font-bold tracking-widest font-mono">{{ coupon.code }}</td>
                 <td class="px-6 py-4 uppercase text-xs">{{ coupon.type }}</td>
                 <td class="px-6 py-4 font-bold text-green-600">{{ coupon.type === 'percentage' ? coupon.value + '%' : coupon.currency + ' ' + coupon.value }}</td>
                 <td class="px-6 py-4">{{ coupon.current_uses }} / {{ coupon.max_uses || '∞' }}</td>
                 <td class="px-6 py-4">
-                  <span [class.bg-emerald-50]="coupon.status === 'active'" [class.text-emerald-600]="coupon.status === 'active'" class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600 uppercase">{{ coupon.status }}</span>
+                  <span [class.bg-emerald-50]="coupon.status === 'active'" [class.text-emerald-700]="coupon.status === 'active'" [class.bg-rose-50]="coupon.status !== 'active'" [class.text-rose-700]="coupon.status !== 'active'" class="rounded-lg px-2.5 py-1 text-xs font-bold uppercase">{{ coupon.status }}</span>
+                </td>
+                <td class="px-6 py-4 text-right">
+                  <button (click)="toggleCouponStatus(coupon)" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                          [class.bg-rose-50]="coupon.status === 'active'"
+                          [class.text-rose-700]="coupon.status === 'active'"
+                          [class.hover:bg-rose-100]="coupon.status === 'active'"
+                          [class.bg-emerald-50]="coupon.status !== 'active'"
+                          [class.text-emerald-700]="coupon.status !== 'active'"
+                          [class.hover:bg-emerald-100]="coupon.status !== 'active'">
+                    {{ coupon.status === 'active' ? 'Disable' : 'Activate' }}
+                  </button>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
         <app-pagination-bar
-          *ngIf="coupons.length > 0"
+          *ngIf="filteredCoupons.length > 0"
           [page]="couponsPage"
           [pageSize]="pageSize"
-          [totalItems]="coupons.length"
+          [totalItems]="filteredCoupons.length"
           itemLabel="coupons"
           (pageChange)="couponsPage = $event">
         </app-pagination-bar>
@@ -694,14 +856,14 @@
       <!-- TAX RULES TAB -->
       <div *ngIf="!isLoading && activeTab === 'tax'">
         <div class="p-4 border-b border-slate-200/70 bg-white flex justify-end">
-          <button class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-2 shadow-xs transition-all">
+          <button (click)="openCreateTaxModal()" class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-4 py-2 rounded-xl font-bold text-sm flex items-center gap-2 shadow-xs transition-all cursor-pointer">
             <lucide-icon [img]="myIcons.Plus" [size]="16"></lucide-icon> Add Tax Rule
           </button>
         </div>
-        <div *ngIf="taxRules.length === 0" class="p-12 text-center text-slate-400">
+        <div *ngIf="filteredTaxRules.length === 0" class="p-12 text-center text-slate-400">
           <p class="font-medium text-sm">No tax rules found in database.</p>
         </div>
-        <div *ngIf="taxRules.length > 0" class="overflow-x-auto">
+        <div *ngIf="filteredTaxRules.length > 0" class="overflow-x-auto">
           <table class="w-full text-left text-sm whitespace-nowrap">
             <thead class="bg-white border-b border-slate-200/70 text-[10px] font-black uppercase tracking-wider text-slate-700">
               <tr>
@@ -709,6 +871,7 @@
                 <th class="px-6 py-4">Tax Name</th>
                 <th class="px-6 py-4">Rate (%)</th>
                 <th class="px-6 py-4">Status</th>
+                <th class="px-6 py-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
@@ -717,17 +880,26 @@
                 <td class="px-6 py-4">{{ tax.tax_name }}</td>
                 <td class="px-6 py-4 font-black text-slate-900">{{ tax.tax_rate }}%</td>
                 <td class="px-6 py-4">
-                  <span class="rounded-lg bg-emerald-50 text-emerald-600 px-2.5 py-1 text-xs font-bold uppercase">{{ tax.status }}</span>
+                  <span [class.bg-emerald-50]="tax.status === 'active'" [class.text-emerald-700]="tax.status === 'active'" [class.bg-slate-100]="tax.status !== 'active'" [class.text-slate-600]="tax.status !== 'active'" class="rounded-lg px-2.5 py-1 text-xs font-bold uppercase">{{ tax.status }}</span>
+                </td>
+                <td class="px-6 py-4 text-right">
+                  <button (click)="toggleTaxRuleStatus(tax)" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                          [class.bg-rose-50]="tax.status === 'active'"
+                          [class.text-rose-700]="tax.status === 'active'"
+                          [class.bg-emerald-50]="tax.status !== 'active'"
+                          [class.text-emerald-700]="tax.status !== 'active'">
+                    {{ tax.status === 'active' ? 'Disable' : 'Enable' }}
+                  </button>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
         <app-pagination-bar
-          *ngIf="taxRules.length > 0"
+          *ngIf="filteredTaxRules.length > 0"
           [page]="taxPage"
           [pageSize]="pageSize"
-          [totalItems]="taxRules.length"
+          [totalItems]="filteredTaxRules.length"
           itemLabel="tax rules"
           (pageChange)="taxPage = $event">
         </app-pagination-bar>
@@ -781,15 +953,16 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
           <div class="p-4 rounded-2xl bg-white border border-slate-200/80 space-y-1">
             <p class="font-bold text-slate-400 uppercase tracking-wider text-[10px]">Billed To</p>
-            <p class="font-black text-slate-900 text-sm">Tenant Account</p>
+            <p class="font-black text-slate-900 text-sm">{{ selectedInvoiceForModal.client_name || selectedInvoiceForModal.client || 'Tenant Account' }}</p>
             <p class="font-mono text-slate-600 font-semibold">{{ selectedInvoiceForModal.tenant_id }}</p>
-            <p class="text-slate-500">Corporate Enterprise Subscription</p>
+            <p *ngIf="selectedInvoiceForModal.customer_email" class="text-slate-500">{{ selectedInvoiceForModal.customer_email }}</p>
           </div>
           <div class="p-4 rounded-2xl bg-white border border-slate-200/80 space-y-1">
             <p class="font-bold text-slate-400 uppercase tracking-wider text-[10px]">Payment Details</p>
-            <p class="text-slate-600 font-medium">Method: <strong class="text-slate-900 font-mono uppercase">Bank Wire / Instant Card</strong></p>
-            <p class="text-slate-600 font-medium">Currency: <strong class="text-slate-900 font-mono">{{ selectedInvoiceForModal.currency || 'PKR' }}</strong></p>
-            <p class="text-emerald-700 font-bold">✓ Transaction Settled & Verified</p>
+            <p class="text-slate-600 font-medium">Method: <strong class="text-slate-900 font-mono uppercase">{{ selectedInvoiceForModal.payment_method || 'Platform Billing' }}</strong></p>
+            <p class="text-slate-600 font-medium">Cycle: <strong class="text-slate-900 uppercase">{{ selectedInvoiceForModal.billing_cycle || 'monthly' }}</strong> &bull; <strong class="text-slate-900 font-mono">{{ selectedInvoiceForModal.currency || 'PKR' }}</strong></p>
+            <p *ngIf="selectedInvoiceForModal.status === 'PAID'" class="text-emerald-700 font-bold">✓ Transaction Settled &amp; Verified</p>
+            <p *ngIf="selectedInvoiceForModal.status !== 'PAID'" class="text-amber-700 font-bold">Status: {{ selectedInvoiceForModal.status }}</p>
           </div>
         </div>
 
@@ -805,23 +978,13 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 text-slate-700">
-              <tr>
+              <tr *ngFor="let li of getModalLineItems()">
                 <td class="py-3 px-4">
-                  <p class="font-bold text-slate-900">Enterprise Cloud Core Subscription</p>
-                  <p class="text-[11px] text-slate-400">Multi-tenant runtime, RBAC, API Gateway, Real-time metrics</p>
+                  <p class="font-bold text-slate-900">{{ li.description }}</p>
                 </td>
-                <td class="py-3 px-4 text-center">1</td>
-                <td class="py-3 px-4 text-right font-mono">{{ selectedInvoiceForModal.currency }} {{ (selectedInvoiceForModal.total * 0.8) | number:'1.0-0' }}</td>
-                <td class="py-3 px-4 text-right font-mono font-bold text-slate-900">{{ selectedInvoiceForModal.currency }} {{ (selectedInvoiceForModal.total * 0.8) | number:'1.0-0' }}</td>
-              </tr>
-              <tr>
-                <td class="py-3 px-4">
-                  <p class="font-bold text-slate-900">Custom Domain & Wildcard TLS Gateway</p>
-                  <p class="text-[11px] text-slate-400">Dedicated edge SSL certificate routing</p>
-                </td>
-                <td class="py-3 px-4 text-center">1</td>
-                <td class="py-3 px-4 text-right font-mono">{{ selectedInvoiceForModal.currency }} {{ (selectedInvoiceForModal.total * 0.2) | number:'1.0-0' }}</td>
-                <td class="py-3 px-4 text-right font-mono font-bold text-slate-900">{{ selectedInvoiceForModal.currency }} {{ (selectedInvoiceForModal.total * 0.2) | number:'1.0-0' }}</td>
+                <td class="py-3 px-4 text-center">{{ li.quantity || 1 }}</td>
+                <td class="py-3 px-4 text-right font-mono">{{ selectedInvoiceForModal.currency }} {{ li.unitPrice | number:'1.0-2' }}</td>
+                <td class="py-3 px-4 text-right font-mono font-bold text-slate-900">{{ selectedInvoiceForModal.currency }} {{ li.total | number:'1.0-2' }}</td>
               </tr>
             </tbody>
           </table>
@@ -829,24 +992,29 @@
 
         <!-- Totals Breakdown -->
         <div class="flex justify-end pt-2">
-          <div class="w-full sm:w-64 space-y-2 text-xs">
+          <div class="w-full sm:w-72 space-y-2 text-xs">
             <div class="flex justify-between text-slate-500">
               <span>Subtotal:</span>
-              <span class="font-mono font-bold">{{ selectedInvoiceForModal.currency }} {{ selectedInvoiceForModal.total | number:'1.0-0' }}</span>
+              <span class="font-mono font-bold">{{ selectedInvoiceForModal.currency }} {{ (selectedInvoiceForModal.subtotal ?? selectedInvoiceForModal.total) | number:'1.0-2' }}</span>
+            </div>
+            <div *ngIf="selectedInvoiceForModal.discount_amount > 0" class="flex justify-between text-emerald-700">
+              <span>Discount <span *ngIf="selectedInvoiceForModal.coupon_code" class="font-mono">({{ selectedInvoiceForModal.coupon_code }})</span>:</span>
+              <span class="font-mono font-bold">- {{ selectedInvoiceForModal.currency }} {{ selectedInvoiceForModal.discount_amount | number:'1.0-2' }}</span>
             </div>
             <div class="flex justify-between text-slate-500">
-              <span>Sales Tax (0% B2B):</span>
-              <span class="font-mono font-bold">PKR 0</span>
+              <span>{{ selectedInvoiceForModal.tax_name || 'Tax' }} ({{ selectedInvoiceForModal.tax_rate || 0 }}%):</span>
+              <span class="font-mono font-bold">{{ selectedInvoiceForModal.currency }} {{ (selectedInvoiceForModal.tax_amount || 0) | number:'1.0-2' }}</span>
             </div>
             <div class="border-t border-slate-200 pt-2 flex justify-between text-base font-black text-slate-900">
-              <span>Total Paid:</span>
-              <span class="font-mono text-indigo-600">{{ selectedInvoiceForModal.currency }} {{ selectedInvoiceForModal.total | number:'1.0-0' }}</span>
+              <span>Total {{ selectedInvoiceForModal.status === 'PAID' ? 'Paid' : 'Due' }}:</span>
+              <span class="font-mono text-indigo-600">{{ selectedInvoiceForModal.currency }} {{ (selectedInvoiceForModal.total_numeric ?? selectedInvoiceForModal.total) | number:'1.0-2' }}</span>
             </div>
           </div>
         </div>
 
         <!-- Footer Notice -->
         <div class="pt-4 border-t border-slate-100 text-center text-[10px] text-slate-400">
+          <p *ngIf="selectedInvoiceForModal.notes" class="text-slate-600 mb-1">Note: {{ selectedInvoiceForModal.notes }}</p>
           <p>Thank you for choosing Soft Code Solution Enterprise Platform. For billing inquiries, contact billing@softcodesolution.com</p>
         </div>
       </div>
@@ -873,8 +1041,12 @@
         <!-- Stripe Specific Inputs -->
         <div *ngIf="editingGateway.id === 'stripe'" class="space-y-3 bg-white p-4 rounded-2xl border border-slate-200/80">
           <div>
-            <label class="block font-bold text-slate-700 mb-1">Publishable Key (pk_test... / pk_live...)</label>
-            <input [(ngModel)]="editingGateway.publishableKey" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-[11px]" />
+            <label class="block font-bold text-slate-700 mb-1">Publishable Key (Public)</label>
+            <input [(ngModel)]="editingGateway.publishableKey" placeholder="Set STRIPE_PUBLISHABLE_KEY in server env or override public key" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-[11px]" />
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-[11px] text-slate-600">
+            <p class="font-bold text-slate-800">Server Secret Keys (Managed via Environment Variables)</p>
+            <p class="mt-0.5">STRIPE_SECRET_KEY: <strong>{{ editingGateway.secretKeyConfigured ? 'Configured' : 'Missing' }}</strong> • STRIPE_WEBHOOK_SECRET: <strong>{{ editingGateway.webhookSecretConfigured ? 'Configured' : 'Missing' }}</strong></p>
           </div>
           <div class="flex items-center gap-2 pt-1">
             <input type="checkbox" id="testModeCheck" [(ngModel)]="editingGateway.testMode" class="rounded text-indigo-600 focus:ring-0" />
@@ -885,12 +1057,12 @@
         <!-- JazzCash / EasyPaisa Specific Inputs -->
         <div *ngIf="editingGateway.id === 'jazzcash' || editingGateway.id === 'easypaisa'" class="space-y-3 bg-white p-4 rounded-2xl border border-slate-200/80">
           <div>
-            <label class="block font-bold text-slate-700 mb-1">Merchant Store ID</label>
+            <label class="block font-bold text-slate-700 mb-1">Merchant / Store ID</label>
             <input [(ngModel)]="editingGateway.merchantId" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-[11px]" />
           </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Merchant Secure Hash / Password</label>
-            <input type="password" value="••••••••••••••••" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-[11px]" />
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-[11px] text-slate-600">
+            <p class="font-bold text-slate-800">Signing Secrets (Server Environment Only)</p>
+            <p class="mt-0.5">Merchant Password &amp; Integrity/Hash Key: <strong>{{ editingGateway.secretKeyConfigured ? 'Configured' : 'Missing in Server Env' }}</strong></p>
           </div>
         </div>
 
@@ -923,11 +1095,230 @@
       </div>
 
       <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
-        <button (click)="closeEditGateway()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 transition-colors">
+        <button (click)="closeEditGateway()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 transition-colors cursor-pointer">
           Cancel
         </button>
-        <button (click)="saveGateway()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition-all shadow-sm">
+        <button (click)="saveGateway()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition-all shadow-sm cursor-pointer">
           Save Credentials
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generate Invoice Modal -->
+  <div *ngIf="showInvoiceCreateModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-fade-in">
+    <div class="w-full max-w-lg bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 sm:p-8 space-y-5">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Generate Tax Invoice</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Create a transactional invoice with coupon &amp; regional tax rules</p>
+        </div>
+        <button (click)="showInvoiceCreateModal = false" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Tenant ID (Optional)</label>
+          <input [(ngModel)]="invoiceForm.tenantId" placeholder="tenant-..." class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Client / Company Name *</label>
+          <input [(ngModel)]="invoiceForm.clientName" placeholder="Al-Noor Enterprises" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-medium" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Customer Email</label>
+          <input [(ngModel)]="invoiceForm.customerEmail" placeholder="billing@company.com" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-medium" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Plan / Suite Name</label>
+          <input [(ngModel)]="invoiceForm.planName" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-medium" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Amount ({{ invoiceForm.currency }}) *</label>
+          <input type="number" [(ngModel)]="invoiceForm.amount" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Billing Cycle</label>
+          <select [(ngModel)]="invoiceForm.billingCycle" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium">
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Coupon Code (Optional)</label>
+          <input [(ngModel)]="invoiceForm.couponCode" placeholder="ENTERPRISE2026" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono uppercase" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Tax Country</label>
+          <input [(ngModel)]="invoiceForm.country" placeholder="Pakistan" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-medium" />
+        </div>
+      </div>
+      <div class="text-xs">
+        <label class="block font-bold text-slate-700 mb-1">Notes</label>
+        <input [(ngModel)]="invoiceForm.notes" placeholder="Optional invoice memo or PO reference" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-medium" />
+      </div>
+
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-3 text-xs">
+        <button (click)="showInvoiceCreateModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer">Cancel</button>
+        <button (click)="submitCreateInvoice()" [disabled]="isSubmittingModal" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold cursor-pointer">
+          {{ isSubmittingModal ? 'Generating...' : 'Generate Invoice' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reject Payment Reason Modal -->
+  <div *ngIf="rejectingTxn" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-fade-in">
+    <div class="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Reject Manual Payment</h3>
+          <p class="text-xs text-slate-500 font-mono mt-0.5">{{ rejectingTxn.invoice_id || rejectingTxn.id }}</p>
+        </div>
+        <button (click)="rejectingTxn = null" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">✕</button>
+      </div>
+      <div class="text-xs">
+        <label class="block font-bold text-slate-700 mb-1.5">Rejection Reason *</label>
+        <textarea [(ngModel)]="rejectReason" rows="3" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-medium"></textarea>
+      </div>
+      <div class="pt-2 flex items-center justify-end gap-3 text-xs">
+        <button (click)="rejectingTxn = null" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer">Cancel</button>
+        <button (click)="submitRejectPayment()" [disabled]="isSubmittingModal" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white font-bold cursor-pointer">
+          {{ isSubmittingModal ? 'Rejecting...' : 'Confirm Rejection' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wallet Deposit / Deduct Modal -->
+  <div *ngIf="walletModalMode" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-fade-in">
+    <div class="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">{{ walletModalMode === 'deposit' ? 'Deposit Wallet Funds' : 'Deduct Wallet Funds' }}</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Atomic balance adjustment with immutable ledger entry</p>
+        </div>
+        <button (click)="walletModalMode = null" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Tenant ID *</label>
+          <input [(ngModel)]="walletForm.tenantId" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Amount *</label>
+            <input type="number" [(ngModel)]="walletForm.amount" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Currency</label>
+            <input [(ngModel)]="walletForm.currency" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono uppercase" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Audit Reference *</label>
+          <input [(ngModel)]="walletForm.reference" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-medium" />
+        </div>
+      </div>
+      <div class="pt-2 flex items-center justify-end gap-3 text-xs">
+        <button (click)="walletModalMode = null" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer">Cancel</button>
+        <button (click)="submitWalletAdjustment()" [disabled]="isSubmittingModal" class="px-5 py-2 rounded-xl text-white font-bold cursor-pointer disabled:opacity-60"
+                [class.bg-emerald-600]="walletModalMode === 'deposit'"
+                [class.bg-rose-600]="walletModalMode === 'deduct'">
+          {{ isSubmittingModal ? 'Processing...' : (walletModalMode === 'deposit' ? 'Credit Wallet' : 'Debit Wallet') }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Coupon Modal -->
+  <div *ngIf="showCouponModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-fade-in">
+    <div class="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Create Promo Coupon</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Configure checkout discount code &amp; usage limits</p>
+        </div>
+        <button (click)="showCouponModal = false" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Coupon Code *</label>
+          <input [(ngModel)]="couponForm.code" placeholder="LAUNCH25" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono uppercase font-bold" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Discount Type</label>
+            <select [(ngModel)]="couponForm.type" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-medium">
+              <option value="percentage">Percentage (%)</option>
+              <option value="fixed">Fixed Amount</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Value *</label>
+            <input type="number" [(ngModel)]="couponForm.value" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Max Uses (0 = ∞)</label>
+            <input type="number" [(ngModel)]="couponForm.max_uses" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Min Order Amount</label>
+            <input type="number" [(ngModel)]="couponForm.min_amount" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Expiry Date (Optional)</label>
+          <input type="date" [(ngModel)]="couponForm.valid_until" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono" />
+        </div>
+      </div>
+      <div class="pt-2 flex items-center justify-end gap-3 text-xs">
+        <button (click)="showCouponModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer">Cancel</button>
+        <button (click)="submitCreateCoupon()" [disabled]="isSubmittingModal" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold cursor-pointer">
+          {{ isSubmittingModal ? 'Creating...' : 'Save Coupon' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Tax Rule Modal -->
+  <div *ngIf="showTaxModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-fade-in">
+    <div class="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Add Regional Tax Rule</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Define country/state VAT, GST, or sales tax rates</p>
+        </div>
+        <button (click)="showTaxModal = false" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Country *</label>
+            <input [(ngModel)]="taxForm.country" placeholder="Pakistan" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-medium" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">State / Region</label>
+            <input [(ngModel)]="taxForm.state" placeholder="All or Sindh" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-medium" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Tax Name *</label>
+            <input [(ngModel)]="taxForm.tax_name" placeholder="GST / PRA" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-medium" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Rate (%) *</label>
+            <input type="number" [(ngModel)]="taxForm.tax_rate" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold" />
+          </div>
+        </div>
+      </div>
+      <div class="pt-2 flex items-center justify-end gap-3 text-xs">
+        <button (click)="showTaxModal = false" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer">Cancel</button>
+        <button (click)="submitCreateTaxRule()" [disabled]="isSubmittingModal" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold cursor-pointer">
+          {{ isSubmittingModal ? 'Saving...' : 'Save Tax Rule' }}
         </button>
       </div>
     </div>

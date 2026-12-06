@@ -2,12 +2,18 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func setupPhase3TestServer(t *testing.T) *http.ServeMux {
@@ -318,3 +324,410 @@ func TestPhase3SchoolGatewaysTransactionsAndBarcodeParity(t *testing.T) {
 		t.Fatalf("expected decrypted studentName 'Zainab Fatima', got %v", paidChallan["studentName"])
 	}
 }
+
+func TestStep21CheckoutAndWebhooksParity(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "step21_parity_test.db")
+	t.Setenv("SOFTCODE_SQLITE_DB", dbPath)
+	t.Setenv("SCS_VAULT_MASTER_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+
+	mux := http.NewServeMux()
+	registerPaymentHTTPRoutes(mux)
+
+	// 1. Missing STRIPE_SECRET_KEY fails closed with 503 GATEWAY_NOT_CONFIGURED
+	recUnconf, unconfBody := doPhase3JSON(t, mux, http.MethodPost, "/api/public/checkout", map[string]interface{}{
+		"customerName":  "Tariq Mehmood",
+		"customerEmail": "tariq@example.com",
+		"softwareTitle": "Retail Shop & Point of Sale",
+		"billingCycle":  "monthly",
+		"gatewayId":     "stripe",
+	}, nil)
+	if recUnconf.Code != http.StatusServiceUnavailable || unconfBody["code"] != "GATEWAY_NOT_CONFIGURED" {
+		t.Fatalf("expected 503 GATEWAY_NOT_CONFIGURED, got %d body=%v", recUnconf.Code, unconfBody)
+	}
+
+	// 2. JazzCash signed checkout produces PENDING_PAYMENT + pp_SecureHash, and webhook verification settles PAID
+	t.Setenv("JAZZCASH_MERCHANT_ID", "JC-LIVE-TEST")
+	t.Setenv("JAZZCASH_PASSWORD", "jc-pass-test")
+	t.Setenv("JAZZCASH_INTEGRITY_SALT", "jc-salt-secret-test")
+	t.Setenv("STRIPE_WEBHOOK_SECRET", "whsec_test_step21")
+
+	recJC, jcBody := doPhase3JSON(t, mux, http.MethodPost, "/api/public/checkout", map[string]interface{}{
+		"customerName":  "Amina Bibi",
+		"customerEmail": "amina@example.com",
+		"softwareTitle": "Retail Shop & Point of Sale",
+		"billingCycle":  "monthly",
+		"gatewayId":     "jazzcash",
+	}, nil)
+	if recJC.Code != http.StatusOK || jcBody["status"] != "PENDING_PAYMENT" || jcBody["tenantActivated"] != false {
+		t.Fatalf("expected PENDING_PAYMENT non-activated JazzCash checkout, got %d body=%v", recJC.Code, jcBody)
+	}
+	txObj, _ := jcBody["transaction"].(map[string]interface{})
+	redir, _ := jcBody["redirectForm"].(map[string]interface{})
+	fields, _ := redir["fields"].(map[string]interface{})
+	if fields["pp_SecureHash"] == "" {
+		t.Fatalf("expected JazzCash pp_SecureHash in redirectForm")
+	}
+
+	// Forged JazzCash webhook rejected with 401
+	recBadJC, _ := doPhase3JSON(t, mux, http.MethodPost, "/api/webhooks/jazzcash", map[string]interface{}{
+		"pp_TxnRefNo":     fields["pp_TxnRefNo"],
+		"pp_BillReference": txObj["invoiceNumber"],
+		"pp_ResponseCode": "000",
+		"pp_SecureHash":   "0000BADHASH",
+	}, nil)
+	if recBadJC.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on invalid JazzCash hash, got %d", recBadJC.Code)
+	}
+
+	// Valid JazzCash IPN webhook settles transaction -> PAID, and replay reports duplicate: true
+	jcPayload := map[string]string{
+		"pp_TxnRefNo":     fmt.Sprintf("%v", fields["pp_TxnRefNo"]),
+		"pp_BillReference": fmt.Sprintf("%v", txObj["invoiceNumber"]),
+		"pp_Amount":       fmt.Sprintf("%v", fields["pp_Amount"]),
+		"pp_ResponseCode": "000",
+		"ppmpf_1":         fmt.Sprintf("%v", txObj["id"]),
+	}
+	jcPayload["pp_SecureHash"] = computeJazzCashSecureHashGo(jcPayload, "jc-salt-secret-test")
+	recGoodJC, goodJCBody := doPhase3JSON(t, mux, http.MethodPost, "/api/webhooks/jazzcash", jcPayload, nil)
+	if recGoodJC.Code != http.StatusOK || goodJCBody["settled"] != true || goodJCBody["status"] != "PAID" {
+		t.Fatalf("expected JazzCash webhook settlement PAID, got %d body=%v", recGoodJC.Code, goodJCBody)
+	}
+	recDupJC, dupJCBody := doPhase3JSON(t, mux, http.MethodPost, "/api/webhooks/jazzcash", jcPayload, nil)
+	if recDupJC.Code != http.StatusOK || dupJCBody["duplicate"] != true {
+		t.Fatalf("expected duplicate: true on JazzCash webhook replay, got %d body=%v", recDupJC.Code, dupJCBody)
+	}
+
+	// 3. Stripe webhook signature verification + timestamp enforcement
+	rawStripeEvent := `{"id":"evt_go_1","type":"checkout.session.completed","data":{"object":{"id":"cs_go_1","payment_status":"paid","metadata":{"tx_id":"missing_tx"}}}}`
+	recBadStripe, _ := doPhase3JSON(t, mux, http.MethodPost, "/api/webhooks/stripe", json.RawMessage(rawStripeEvent), map[string]string{
+		"Stripe-Signature": fmt.Sprintf("t=%d,v1=deadbeef", time.Now().Unix()),
+	})
+	if recBadStripe.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on invalid Stripe signature, got %d", recBadStripe.Code)
+	}
+	ts := time.Now().Unix()
+	mac := hmac.New(sha256.New, []byte("whsec_test_step21"))
+	_, _ = mac.Write([]byte(fmt.Sprintf("%d.%s", ts, rawStripeEvent)))
+	sig := hex.EncodeToString(mac.Sum(nil))
+	recGoodStripe, goodStripeBody := doPhase3JSON(t, mux, http.MethodPost, "/api/webhooks/stripe", json.RawMessage(rawStripeEvent), map[string]string{
+		"Stripe-Signature": fmt.Sprintf("t=%d,v1=%s", ts, sig),
+	})
+	if recGoodStripe.Code != http.StatusOK || goodStripeBody["received"] != true {
+		t.Fatalf("expected 200 on valid Stripe signature, got %d body=%v", recGoodStripe.Code, goodStripeBody)
+	}
+}
+
+func TestStep22BillingWalletCouponsTaxParity(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "step22_parity_test.db")
+	t.Setenv("SOFTCODE_SQLITE_DB", dbPath)
+	t.Setenv("SCS_VAULT_MASTER_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+	t.Setenv("SCS_SUPERADMIN_EMAIL", "superadmin-go@softcodesolution.com")
+	t.Setenv("SCS_SUPERADMIN_PASSWORD", "SuperAdminGo#2026!")
+
+	mux := http.NewServeMux()
+	registerAuthHTTPRoutes(mux)
+	registerPaymentHTTPRoutes(mux)
+
+	// 1. Login as SuperAdmin
+	recLogin, loginBody := doPhase3JSON(t, mux, http.MethodPost, "/api/auth/login", map[string]interface{}{
+		"email":      "superadmin-go@softcodesolution.com",
+		"password":   "SuperAdminGo#2026!",
+		"rememberMe": true,
+	}, nil)
+	if recLogin.Code != http.StatusOK || loginBody["token"] == "" {
+		t.Fatalf("expected SuperAdmin login 200, got %d body=%v", recLogin.Code, loginBody)
+	}
+	superToken, _ := loginBody["token"].(string)
+	superHdrs := map[string]string{"Authorization": "Bearer " + superToken}
+
+	// Create a client_admin user for tenant isolation tests
+	ctx := context.Background()
+	db, err := openRegisterDB(ctx)
+	if err != nil {
+		t.Fatalf("openRegisterDB: %v", err)
+	}
+	clientHash, _ := makePasswordHash("ClientPass#2026!")
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO auth_users (id, tenant_id, email, password_hash, role, status, failed_login_count)
+		VALUES ('usr-client-a', 'tenant-alpha-22', 'alpha@example.com', $1, 'client_admin', 'active', 0)
+	`, clientHash)
+	_ = db.Close()
+	if err != nil {
+		t.Fatalf("seed client user: %v", err)
+	}
+
+	recClientLogin, clientLoginBody := doPhase3JSON(t, mux, http.MethodPost, "/api/auth/login", map[string]interface{}{
+		"email":      "alpha@example.com",
+		"password":   "ClientPass#2026!",
+		"rememberMe": true,
+	}, nil)
+	if recClientLogin.Code != http.StatusOK || clientLoginBody["token"] == "" {
+		t.Fatalf("expected client_admin login 200, got %d body=%v", recClientLogin.Code, clientLoginBody)
+	}
+	clientToken, _ := clientLoginBody["token"].(string)
+	clientHdrs := map[string]string{"Authorization": "Bearer " + clientToken}
+
+	// 2. Coupons: non-SuperAdmin blocked from creating, SuperAdmin creates WELCOME25, validate + duplicate check
+	recNonSuperCpn, _ := doPhase3JSON(t, mux, http.MethodPost, "/api/coupons", map[string]interface{}{
+		"code":  "HACK50",
+		"type":  "percentage",
+		"value": 50,
+	}, clientHdrs)
+	if recNonSuperCpn.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for non-superadmin coupon create, got %d", recNonSuperCpn.Code)
+	}
+
+	recCreateCpn, createCpnBody := doPhase3JSON(t, mux, http.MethodPost, "/api/coupons", map[string]interface{}{
+		"code":     "WELCOME25",
+		"type":     "percentage",
+		"value":    25,
+		"max_uses": 10,
+	}, superHdrs)
+	if recCreateCpn.Code != http.StatusCreated || createCpnBody["ok"] != true {
+		t.Fatalf("expected 201 for WELCOME25 coupon, got %d body=%v", recCreateCpn.Code, createCpnBody)
+	}
+
+	recValCpn, valCpnBody := doPhase3JSON(t, mux, http.MethodPost, "/api/coupons/validate", map[string]interface{}{
+		"code":   "WELCOME25",
+		"amount": 10000,
+	}, clientHdrs)
+	if recValCpn.Code != http.StatusOK || valCpnBody["discountAmount"] != float64(2500) || valCpnBody["finalAmount"] != float64(7500) {
+		t.Fatalf("expected WELCOME25 discount 2500 / final 7500, got %d body=%v", recValCpn.Code, valCpnBody)
+	}
+
+	// 3. Tax rules CRUD + calculate
+	recSaveTax, saveTaxBody := doPhase3JSON(t, mux, http.MethodPost, "/api/tax/rules", map[string]interface{}{
+		"country":  "Pakistan",
+		"state":    "Federal",
+		"tax_name": "ICT Service Tax",
+		"tax_rate": 15,
+	}, superHdrs)
+	if recSaveTax.Code != http.StatusCreated || saveTaxBody["ok"] != true {
+		t.Fatalf("expected 201 saving tax rule, got %d body=%v", recSaveTax.Code, saveTaxBody)
+	}
+	recCalcTax, calcTaxBody := doPhase3JSON(t, mux, http.MethodPost, "/api/tax/calculate", map[string]interface{}{
+		"amount":  10000,
+		"country": "Pakistan",
+		"state":   "Federal",
+	}, clientHdrs)
+	if recCalcTax.Code != http.StatusOK || calcTaxBody["taxAmount"] != float64(1500) || calcTaxBody["total"] != float64(11500) {
+		t.Fatalf("expected 15%% tax (1500 / 11500), got %d body=%v", recCalcTax.Code, calcTaxBody)
+	}
+
+	// 4. Public checkout with coupon + regional tax + bank transfer -> PENDING_APPROVAL, then Reject -> REJECTED + releases coupon
+	recBankCo, bankCoBody := doPhase3JSON(t, mux, http.MethodPost, "/api/public/checkout", map[string]interface{}{
+		"customerName":  "Alpha Retail",
+		"customerEmail": "alpha@example.com",
+		"softwareTitle": "Retail Shop & Point of Sale",
+		"billingCycle":  "monthly",
+		"gatewayId":     "bank_transfer",
+		"slipReference": "SLIP-GO-2201",
+		"tenantId":      "tenant-alpha-22",
+		"couponCode":    "WELCOME25",
+		"country":       "Pakistan",
+		"state":         "Federal",
+	}, clientHdrs)
+	if recBankCo.Code != http.StatusOK || bankCoBody["status"] != "PENDING_APPROVAL" {
+		t.Fatalf("expected PENDING_APPROVAL checkout, got %d body=%v", recBankCo.Code, bankCoBody)
+	}
+	coTx, _ := bankCoBody["transaction"].(map[string]interface{})
+	// 10000 - 25% (2500) = 7500 + 15% tax (1125) = 8625
+	if coTx["amountNumeric"] != float64(8625) || coTx["couponCode"] != "WELCOME25" {
+		t.Fatalf("expected coupon+tax amountNumeric 8625, got %v", coTx)
+	}
+
+	// Reject transaction -> marks REJECTED and releases coupon redemption
+	recRej, rejBody := doPhase3JSON(t, mux, http.MethodPost, "/api/payment/reject", map[string]interface{}{
+		"transactionId": coTx["id"],
+		"reason":        "Unclear deposit receipt",
+	}, superHdrs)
+	if recRej.Code != http.StatusOK || rejBody["status"] != "REJECTED" {
+		t.Fatalf("expected 200 REJECTED, got %d body=%v", recRej.Code, rejBody)
+	}
+
+	// Invoice detail shows REJECTED
+	recInvDet, invDetBody := doPhase3JSON(t, mux, http.MethodGet, fmt.Sprintf("/api/invoices/detail?invoice_no=%v", coTx["invoiceNumber"]), nil, clientHdrs)
+	if recInvDet.Code != http.StatusOK {
+		t.Fatalf("expected 200 invoice detail, got %d body=%v", recInvDet.Code, invDetBody)
+	}
+	invObj, _ := invDetBody["invoice"].(map[string]interface{})
+	if invObj["status"] != "REJECTED" || invObj["tax_amount"] != float64(1125) {
+		t.Fatalf("expected invoice REJECTED with tax_amount 1125, got %v", invObj)
+	}
+
+	// 5. Generate manual invoice + cancel it (and verify another tenant cannot view it -> 403)
+	recGenInv, genInvBody := doPhase3JSON(t, mux, http.MethodPost, "/api/invoices/generate", map[string]interface{}{
+		"tenantId":   "tenant-beta-22",
+		"clientName": "Beta Corp",
+		"amount":     20000,
+		"country":    "Pakistan",
+		"state":      "Federal",
+	}, superHdrs)
+	if recGenInv.Code != http.StatusCreated {
+		t.Fatalf("expected 201 generated invoice, got %d body=%v", recGenInv.Code, genInvBody)
+	}
+	betaInv, _ := genInvBody["invoice"].(map[string]interface{})
+	recCrossInv, _ := doPhase3JSON(t, mux, http.MethodGet, fmt.Sprintf("/api/invoices/detail?id=%v", betaInv["id"]), nil, clientHdrs)
+	if recCrossInv.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 TENANT_FORBIDDEN for cross-tenant invoice, got %d", recCrossInv.Code)
+	}
+	recCancelInv, cancelInvBody := doPhase3JSON(t, mux, http.MethodPost, "/api/invoices/cancel", map[string]interface{}{
+		"invoiceId": betaInv["id"],
+	}, superHdrs)
+	if recCancelInv.Code != http.StatusOK {
+		t.Fatalf("expected 200 cancelling invoice, got %d body=%v", recCancelInv.Code, cancelInvBody)
+	}
+
+	// 6. Wallet deposit, deduct, overdraft guard, and cross-tenant isolation
+	recDep, depBody := doPhase3JSON(t, mux, http.MethodPost, "/api/wallet/deposit", map[string]interface{}{
+		"tenantId":  "tenant-alpha-22",
+		"amount":    5000,
+		"reference": "Prepaid Retainer",
+	}, superHdrs)
+	if recDep.Code != http.StatusOK || depBody["balanceNumeric"] != float64(5000) {
+		t.Fatalf("expected wallet balance 5000, got %d body=%v", recDep.Code, depBody)
+	}
+	recDed, dedBody := doPhase3JSON(t, mux, http.MethodPost, "/api/wallet/deduct", map[string]interface{}{
+		"tenantId":  "tenant-alpha-22",
+		"amount":    1200,
+		"reference": "SMS Addon",
+	}, superHdrs)
+	if recDed.Code != http.StatusOK || dedBody["balanceNumeric"] != float64(3800) {
+		t.Fatalf("expected wallet balance 3800, got %d body=%v", recDed.Code, dedBody)
+	}
+	recOverdraft, odBody := doPhase3JSON(t, mux, http.MethodPost, "/api/wallet/deduct", map[string]interface{}{
+		"tenantId": "tenant-alpha-22",
+		"amount":   9999,
+	}, superHdrs)
+	if recOverdraft.Code != http.StatusBadRequest || odBody["code"] != "INSUFFICIENT_BALANCE" {
+		t.Fatalf("expected 400 INSUFFICIENT_BALANCE, got %d body=%v", recOverdraft.Code, odBody)
+	}
+	recCrossWal, _ := doPhase3JSON(t, mux, http.MethodGet, "/api/wallet/balance?tenant_id=tenant-beta-22", nil, clientHdrs)
+	if recCrossWal.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 TENANT_FORBIDDEN reading other wallet, got %d", recCrossWal.Code)
+	}
+	recOwnWal, ownWalBody := doPhase3JSON(t, mux, http.MethodGet, "/api/wallet/balance", nil, clientHdrs)
+	if recOwnWal.Code != http.StatusOK || ownWalBody["balanceNumeric"] != float64(3800) {
+		t.Fatalf("expected own wallet balance 3800, got %d body=%v", recOwnWal.Code, ownWalBody)
+	}
+}
+
+func TestStep23RealWhatsAppSMSNotificationsParity(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "step23_parity_test.db")
+	t.Setenv("SOFTCODE_SQLITE_DB", dbPath)
+	t.Setenv("SCS_VAULT_MASTER_KEY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+	t.Setenv("SCS_SUPERADMIN_EMAIL", "superadmin-go@softcodesolution.com")
+	t.Setenv("SCS_SUPERADMIN_PASSWORD", "SuperAdminGo#2026!")
+
+	mux := http.NewServeMux()
+	registerAuthHTTPRoutes(mux)
+	registerPaymentHTTPRoutes(mux)
+
+	recLogin, loginBody := doPhase3JSON(t, mux, http.MethodPost, "/api/auth/login", map[string]interface{}{
+		"email":      "superadmin-go@softcodesolution.com",
+		"password":   "SuperAdminGo#2026!",
+		"rememberMe": true,
+	}, nil)
+	if recLogin.Code != http.StatusOK || loginBody["token"] == "" {
+		t.Fatalf("expected SuperAdmin login 200, got %d body=%v", recLogin.Code, loginBody)
+	}
+	superToken, _ := loginBody["token"].(string)
+	superHdrs := map[string]string{"Authorization": "Bearer " + superToken}
+
+	// 1. Fail-closed when WhatsApp / SMS providers are unconfigured -> 503 PROVIDER_NOT_CONFIGURED + FAILED log
+	recFailWA, failWABody := doPhase3JSON(t, mux, http.MethodPost, "/api/notifications/send-test", map[string]interface{}{
+		"channel":       "WHATSAPP",
+		"recipient":     "03001234567",
+		"recipientName": "Tariq",
+		"message":       "Test alert without env",
+	}, superHdrs)
+	if recFailWA.Code != http.StatusServiceUnavailable || failWABody["code"] != "PROVIDER_NOT_CONFIGURED" {
+		t.Fatalf("expected 503 PROVIDER_NOT_CONFIGURED for unconfigured WhatsApp, got %d body=%v", recFailWA.Code, failWABody)
+	}
+	entryFail, _ := failWABody["entry"].(map[string]interface{})
+	if entryFail["status"] != "FAILED" {
+		t.Fatalf("expected FAILED status on unconfigured send-test, got %v", entryFail)
+	}
+
+	// 2. Mock Meta WhatsApp Graph API + Twilio SMS HTTP endpoints
+	waMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer wa-test-token-23" {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"error":{"message":"Invalid token"}}`))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"messaging_product":"whatsapp","messages":[{"id":"wamid.HBgMTestGo23"}]}`))
+	}))
+	defer waMock.Close()
+
+	smsMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"sid":"SM_GO_TEST_23","status":"queued"}`))
+	}))
+	defer smsMock.Close()
+
+	t.Setenv("WHATSAPP_CLOUD_ACCESS_TOKEN", "wa-test-token-23")
+	t.Setenv("WHATSAPP_PHONE_NUMBER_ID", "10987654321")
+	t.Setenv("WHATSAPP_GRAPH_BASE_URL", waMock.URL)
+	t.Setenv("WHATSAPP_APP_SECRET", "wa_secret_23")
+	t.Setenv("WHATSAPP_WEBHOOK_VERIFY_TOKEN", "verify_tok_23")
+
+	t.Setenv("TWILIO_ACCOUNT_SID", "AC_TEST_23")
+	t.Setenv("TWILIO_AUTH_TOKEN", "AUTH_TEST_23")
+	t.Setenv("TWILIO_FROM_NUMBER", "+15005550006")
+	t.Setenv("TWILIO_API_BASE_URL", smsMock.URL)
+
+	// 3. Real WhatsApp send -> 200 SENT with provider_message_id
+	recOKWA, okWABody := doPhase3JSON(t, mux, http.MethodPost, "/api/notifications/send-test", map[string]interface{}{
+		"channel":       "WHATSAPP",
+		"recipient":     "03001234567",
+		"recipientName": "Tariq",
+		"message":       "Assalam-o-Alaikum Tariq",
+	}, superHdrs)
+	if recOKWA.Code != http.StatusOK || okWABody["ok"] != true {
+		t.Fatalf("expected 200 SENT on mocked WhatsApp Graph API, got %d body=%v", recOKWA.Code, okWABody)
+	}
+	entryOK, _ := okWABody["entry"].(map[string]interface{})
+	if entryOK["status"] != "SENT" || entryOK["providerMessageId"] != "wamid.HBgMTestGo23" {
+		t.Fatalf("expected SENT + wamid.HBgMTestGo23, got %v", entryOK)
+	}
+
+	// 4. Real Twilio SMS send -> 200 SENT
+	recOKSMS, okSMSBody := doPhase3JSON(t, mux, http.MethodPost, "/api/notifications/send-test", map[string]interface{}{
+		"channel":   "SMS",
+		"recipient": "+923211122334",
+		"message":   "Invoice paid SMS test",
+	}, superHdrs)
+	if recOKSMS.Code != http.StatusOK || okSMSBody["ok"] != true {
+		t.Fatalf("expected 200 SENT on mocked Twilio SMS, got %d body=%v", recOKSMS.Code, okSMSBody)
+	}
+
+	// 5. Signed WhatsApp delivery webhook upgrades SENT -> DELIVERED
+	hookPayload := `{"entry":[{"changes":[{"value":{"statuses":[{"id":"wamid.HBgMTestGo23","status":"delivered"}]}}]}]}`
+	recBadHook, _ := doPhase3JSON(t, mux, http.MethodPost, "/api/webhooks/whatsapp", json.RawMessage(hookPayload), map[string]string{
+		"X-Hub-Signature-256": "sha256=0000000000000000000000000000000000000000000000000000000000000000",
+	})
+	if recBadHook.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on invalid WhatsApp webhook signature, got %d", recBadHook.Code)
+	}
+	mac := hmac.New(sha256.New, []byte("wa_secret_23"))
+	_, _ = mac.Write([]byte(hookPayload))
+	sig := "sha256=" + hex.EncodeToString(mac.Sum(nil))
+	recGoodHook, hookBody := doPhase3JSON(t, mux, http.MethodPost, "/api/webhooks/whatsapp", json.RawMessage(hookPayload), map[string]string{
+		"X-Hub-Signature-256": sig,
+	})
+	if recGoodHook.Code != http.StatusOK || hookBody["updatedCount"] != float64(1) {
+		t.Fatalf("expected webhook updatedCount 1, got %d body=%v", recGoodHook.Code, hookBody)
+	}
+
+	// 6. Logs reflect DELIVERED status cleanly
+	recLogs, logsBody := doPhase3JSON(t, mux, http.MethodGet, "/api/notifications/logs?channel=WHATSAPP", nil, superHdrs)
+	if recLogs.Code != http.StatusOK || logsBody["ok"] != true {
+		t.Fatalf("expected 200 notification logs, got %d body=%v", recLogs.Code, logsBody)
+	}
+}
+
+
+

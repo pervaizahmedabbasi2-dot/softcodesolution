@@ -11,6 +11,7 @@ import { registerPaymentGatewaysRoutes } from './routes/payment-gateways.routes.
 import { registerQrScannerRoutes } from './routes/qr-scanner.routes.js';
 import { registerLiveClassesRoutes } from './routes/live-classes.routes.js';
 import { registerComplianceRoutes } from './routes/compliance.routes.js';
+import { registerPortalUsersRoutes } from './routes/portal-users.routes.js';
 
 export {
   SCHOOL_STUDENTS,
@@ -38,6 +39,7 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
   const ctx = createSchoolContext(sqliteDb, db, getCollectionDocs, memorySeedData);
 
   registerBranchesWingsRoutes(router, ctx);
+  registerPortalUsersRoutes(router, ctx);
   registerStudentsAdmissionsRoutes(router, ctx);
   registerFeesFinanceRoutes(router, ctx);
   registerStaffAttendanceRoutes(router, ctx);

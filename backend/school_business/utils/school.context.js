@@ -545,6 +545,172 @@ export function createSchoolContext(sqliteDb, db, getCollectionDocs, memorySeedD
 
   const liveMedia = createLiveMediaService({ sqliteDb, db });
 
+  const PORTAL_ONLY_ROLES = new Set(['principal', 'teacher', 'accountant', 'student', 'parent']);
+
+  const normalizeClassToken = (v) => String(v || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+  const gradeMatchesAssigned = (rowGrade, assignedClasses) => {
+    const cleanRow = normalizeClassToken(rowGrade);
+    if (!cleanRow || !Array.isArray(assignedClasses) || assignedClasses.length === 0) return false;
+    for (const ac of assignedClasses) {
+      const cleanAc = normalizeClassToken(ac);
+      if (!cleanAc) continue;
+      if (cleanAc === 'all' || cleanAc === 'allassigned' || cleanAc === cleanRow) return true;
+      if (/^\D*\d+$/.test(cleanAc) && cleanRow.startsWith(cleanAc)) return true;
+    }
+    return false;
+  };
+
+  const resolveRowIsolation = (req, tid) => {
+    const authRole = String(req?.user?.role || '').trim().toLowerCase();
+    const isOwnerAccount = Boolean(req?.user && OWNER_ROLES.has(authRole));
+    const isRealNonOwner = Boolean(req?.user && !isOwnerAccount && PORTAL_ONLY_ROLES.has(authRole));
+    const effectiveRole = resolveUserRole(req) || (req?.user ? authRole : 'owner');
+    const isOwnerEffective = !effectiveRole || OWNER_ROLES.has(effectiveRole);
+
+    const linkedEntityId = String(req?.user?.linkedEntityId || '').trim();
+    const linkedStudentIds = Array.isArray(req?.user?.linkedStudentIds) ? [...req.user.linkedStudentIds] : [];
+    const assignedClasses = Array.isArray(req?.user?.assignedClasses) ? [...req.user.assignedClasses] : [];
+
+    if (isRealNonOwner && sqliteDb) {
+      if (effectiveRole === 'parent' && req.user?.id) {
+        try {
+          const linkRows = sqliteDb
+            .prepare('SELECT student_id FROM local_school_parent_student_links WHERE tenant_id = ? AND parent_user_id = ?')
+            .all(tid, req.user.id);
+          for (const r of linkRows) {
+            const sid = String(r.student_id || '').trim();
+            if (sid && !linkedStudentIds.includes(sid)) linkedStudentIds.push(sid);
+          }
+        } catch {}
+      }
+      if (effectiveRole === 'teacher' && assignedClasses.length === 0 && linkedEntityId) {
+        try {
+          const tRow = sqliteDb
+            .prepare('SELECT classes, incharge_class FROM local_school_teachers WHERE tenant_id = ? AND (id = ? OR emp_code = ?) LIMIT 1')
+            .get(tid, linkedEntityId, linkedEntityId);
+          if (tRow) {
+            for (const raw of [tRow.classes, tRow.incharge_class]) {
+              for (const part of String(raw || '').split(',')) {
+                const p = part.trim();
+                const lower = p.toLowerCase();
+                if (p && lower !== 'all assigned' && lower !== 'assigned classes' && !assignedClasses.includes(p)) {
+                  assignedClasses.push(p);
+                }
+              }
+            }
+          }
+        } catch {}
+      }
+    }
+
+    const allowedStudentIdSet = new Set(linkedStudentIds.filter(Boolean));
+    if (effectiveRole === 'student' && linkedEntityId) {
+      allowedStudentIdSet.add(linkedEntityId);
+    }
+    const allowedRollNoSet = new Set();
+    const allowedStudentGradeList = [];
+
+    if (sqliteDb && allowedStudentIdSet.size > 0) {
+      try {
+        const ids = Array.from(allowedStudentIdSet);
+        const placeholders = ids.map(() => '?').join(',');
+        const sRows = sqliteDb
+          .prepare(`SELECT id, roll_no, grade FROM local_school_students WHERE tenant_id = ? AND (id IN (${placeholders}) OR roll_no IN (${placeholders}))`)
+          .all(tid, ...ids, ...ids);
+        for (const s of sRows) {
+          if (s.id) allowedStudentIdSet.add(String(s.id).trim());
+          if (s.roll_no) allowedRollNoSet.add(String(s.roll_no).trim().toLowerCase());
+          if (s.grade && !allowedStudentGradeList.includes(String(s.grade).trim())) {
+            allowedStudentGradeList.push(String(s.grade).trim());
+          }
+        }
+      } catch {}
+    }
+
+    const isStrictStudent = isRealNonOwner && effectiveRole === 'student';
+    const isStrictParent = isRealNonOwner && effectiveRole === 'parent';
+    const isStrictTeacher = isRealNonOwner && effectiveRole === 'teacher';
+    const isStrictSelfStudentOrParent = isStrictStudent || isStrictParent;
+
+    const isStudentAllowed = (studentId, rollNo = '') => {
+      if (!isStrictSelfStudentOrParent) return true;
+      const sid = String(studentId || '').trim();
+      const rno = String(rollNo || '').trim().toLowerCase();
+      if (sid && allowedStudentIdSet.has(sid)) return true;
+      if (rno && (allowedRollNoSet.has(rno) || allowedStudentIdSet.has(rno))) return true;
+      return false;
+    };
+
+    const isGradeAllowedForTeacher = (grade) => {
+      if (!isStrictTeacher) return true;
+      return gradeMatchesAssigned(grade, assignedClasses);
+    };
+
+    const isGradeAllowedForStudentOrParent = (grade) => {
+      if (!isStrictSelfStudentOrParent) return true;
+      if (!grade) return false;
+      const cleanG = normalizeClassToken(grade);
+      if (!cleanG || cleanG === 'all' || cleanG === 'allgrades') return true;
+      return allowedStudentGradeList.some((sg) => normalizeClassToken(sg) === cleanG);
+    };
+
+    return {
+      effectiveRole,
+      isOwnerEffective,
+      isRealNonOwner,
+      isStrictStudent,
+      isStrictParent,
+      isStrictTeacher,
+      isStrictSelfStudentOrParent,
+      linkedEntityId,
+      allowedStudentIds: Array.from(allowedStudentIdSet),
+      allowedStudentIdSet,
+      allowedRollNoSet,
+      allowedStudentGradeList,
+      assignedClasses,
+      isStudentAllowed,
+      isGradeAllowedForTeacher,
+      isGradeAllowedForStudentOrParent
+    };
+  };
+
+  const redactTeacherForActor = (teacherObj, iso) => {
+    if (!teacherObj || !iso) return teacherObj;
+    const isSelf = Boolean(
+      iso.linkedEntityId &&
+      (teacherObj.id === iso.linkedEntityId || teacherObj.empCode === iso.linkedEntityId)
+    );
+    if (iso.isOwnerEffective || iso.effectiveRole === 'principal' || iso.effectiveRole === 'accountant' || isSelf) {
+      return teacherObj;
+    }
+    return {
+      ...teacherObj,
+      cnic: '',
+      passportNo: '',
+      emergencyContact: '',
+      address: '',
+      salary: 'Protected',
+      basicSalary: 0,
+      salaryStatus: 'Restricted',
+      lastSalaryMonth: ''
+    };
+  };
+
+  const redactStaffForActor = (staffObj, iso) => {
+    if (!staffObj || !iso) return staffObj;
+    if (iso.isOwnerEffective || iso.effectiveRole === 'principal' || iso.effectiveRole === 'accountant') {
+      return staffObj;
+    }
+    return {
+      ...staffObj,
+      cnic: '',
+      passportNo: '',
+      emergencyContact: '',
+      address: ''
+    };
+  };
+
   return {
     sqliteDb,
     db,
@@ -578,6 +744,10 @@ export function createSchoolContext(sqliteDb, db, getCollectionDocs, memorySeedD
     mapStaffRow,
     mapPrincipalRow,
     mapPaymentTransactionRow,
+    gradeMatchesAssigned,
+    resolveRowIsolation,
+    redactTeacherForActor,
+    redactStaffForActor,
     ...liveMedia
   };
 }
