@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { NotificationService } from './notification.service';
+import { verifyServerSession } from '../auth_security/session-client';
 
 export interface EnterpriseClient {
   id: string;
@@ -415,17 +416,11 @@ export class BackendService {
 
   async authMe() {
     try {
-      const userDataStr = localStorage.getItem('user_data');
-      if (userDataStr) {
-        const user = JSON.parse(userDataStr);
-        return { ok: true, user };
+      const verification = await verifyServerSession();
+      if (verification.ok && verification.user) {
+        return { ok: true, user: verification.user };
       }
-      const response = await fetch('/api/auth/me', { credentials: 'include' });
-      const data = await response.json().catch(() => null);
-      if (data && data.ok) {
-        return data;
-      }
-    } catch(e) {}
+    } catch {}
 
     return { ok: false };
   }

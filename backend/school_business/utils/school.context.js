@@ -15,8 +15,15 @@ import { createLiveMediaService } from '../services/live-media.service.js';
 export function createSchoolContext(sqliteDb, db, getCollectionDocs, memorySeedData) {
   const vault = getCryptoVault(sqliteDb);
 
-  const resolveTenantId = (req) =>
-    String(req?.headers?.['x-tenant-id'] || req?.query?.tenantId || req?.body?.tenantId || ROOT_TENANT_ID).trim() || ROOT_TENANT_ID;
+  const resolveTenantId = (req) => {
+    if (req?.user) {
+      if (String(req.user.role || '').toLowerCase() === 'super_admin') {
+        return String(req?.headers?.['x-tenant-id'] || req?.query?.tenantId || req?.body?.tenantId || req.user.tenant_id || ROOT_TENANT_ID).trim() || ROOT_TENANT_ID;
+      }
+      return String(req.user.tenant_id || ROOT_TENANT_ID).trim() || ROOT_TENANT_ID;
+    }
+    return String(req?.headers?.['x-tenant-id'] || req?.query?.tenantId || req?.body?.tenantId || ROOT_TENANT_ID).trim() || ROOT_TENANT_ID;
+  };
 
   const OWNER_ROLES = new Set(['owner', 'super_admin', 'client_admin', 'school_admin', 'business_owner', 'admin']);
 

@@ -1,6 +1,7 @@
 import express from 'express';
 import { collection, addDoc } from 'firebase/firestore';
 import { getCryptoVault } from '../auth_security/crypto_vault.js';
+import { createSessionAuth } from '../auth_security/session_auth.js';
 
 export const NOTIFICATION_LOGS = [
   {
@@ -65,12 +66,13 @@ export const NOTIFICATION_LOGS = [
   }
 ];
 
-export function createNotificationsRouter(sqliteDb, db) {
+export function createNotificationsRouter(sqliteDb, db, existingSessionAuth = null) {
   const router = express.Router();
   const vault = getCryptoVault(sqliteDb);
-  const resolveTid = (req) => String(req?.headers?.['x-tenant-id'] || req?.query?.tenantId || req?.body?.tenantId || 'tenant-root-platform').trim();
+  const { requireAuthSession, requireSuperAdmin } = existingSessionAuth || createSessionAuth(sqliteDb);
+  const resolveTid = (req) => String(req?.user?.tenant_id || req?.headers?.['x-tenant-id'] || req?.query?.tenantId || req?.body?.tenantId || 'tenant-root-platform').trim();
 
-  router.get('/notifications/logs', (req, res) => {
+  router.get('/notifications/logs', requireSuperAdmin, (req, res) => {
     const tid = resolveTid(req);
     let logs = [...NOTIFICATION_LOGS];
     if (sqliteDb) {
@@ -100,7 +102,7 @@ export function createNotificationsRouter(sqliteDb, db) {
     res.json({ ok: true, logs, tenantId: tid });
   });
 
-  router.post('/notifications/send-test', (req, res) => {
+  router.post('/notifications/send-test', requireSuperAdmin, (req, res) => {
     const { channel, recipient, recipientName, message, subject, target } = req.body || {};
     if (!recipient || !message) {
       return res.status(400).json({ ok: false, message: 'Recipient and message content are required.' });
@@ -149,7 +151,7 @@ export function createNotificationsRouter(sqliteDb, db) {
     });
   });
 
-  router.post('/tenant/notify-customer', (req, res) => {
+  router.post('/tenant/notify-customer', requireAuthSession, (req, res) => {
     const { customerName, customerPhone, customerEmail, businessName, operationType, referenceCode, message } = req.body || {};
     const textMsg = message || `${businessName || 'Business'}: Your ${operationType || 'order'} (${referenceCode || 'REF-99'}) has been processed successfully.`;
 
@@ -196,7 +198,7 @@ export function createNotificationsRouter(sqliteDb, db) {
     });
   });
 
-  router.post('/notifications/dispatch-whatsapp-reminders', async (req, res) => {
+  router.post('/notifications/dispatch-whatsapp-reminders', requireAuthSession, async (req, res) => {
     try {
       const { reminders = [], templateType = 'gentle', customTemplate = '', schoolName = 'Al-Huda Model Academy' } = req.body || {};
 

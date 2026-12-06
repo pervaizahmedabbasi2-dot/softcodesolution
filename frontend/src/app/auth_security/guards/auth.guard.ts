@@ -1,22 +1,15 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
+import { verifyServerSession } from '../session-client';
 
-export const authGuard: CanActivateFn = () => {
+export const authGuard: CanActivateFn = async () => {
   const router = inject(Router);
   if (typeof localStorage === 'undefined') return true;
-  try {
-    const sessionToken = localStorage.getItem('scs_auth_session');
-    const rawUserData = localStorage.getItem('user_data');
-    if (sessionToken && rawUserData) {
-      const user = JSON.parse(rawUserData);
-      if (user && user.email && user.role) {
-        return true;
-      }
-    }
-  } catch (err) {}
 
-  localStorage.removeItem('user_data');
-  localStorage.removeItem('scs_auth_session');
-  router.navigateByUrl('/login');
-  return false;
+  const verification = await verifyServerSession();
+  if (verification.ok) {
+    return true;
+  }
+
+  return router.createUrlTree(['/login']);
 };

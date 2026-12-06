@@ -4,6 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { createApp } from '../../server.js';
+import { superAdminHeaders } from '../helpers/auth_test_helper.js';
 
 let server;
 let baseUrl;
@@ -94,7 +95,7 @@ test('Landing Page support ticket routes to SuperAdmin with Auto-Bot triage & em
   // SuperAdmin replies as Team Member with attribution + email outbox dispatch
   const replyRes = await fetch(`${baseUrl}/api/support/tickets/${encodeURIComponent(submitted.ticket.id)}/reply`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...superAdminHeaders(runtime) },
     body: JSON.stringify({
       responderType: 'TEAM_MEMBER',
       teamMemberId: 'tm-3',
@@ -113,7 +114,9 @@ test('Landing Page support ticket routes to SuperAdmin with Auto-Bot triage & em
   assert.equal(replied.messages[3].emailDeliveryStatus, 'OUTBOX_SAVED');
 
   // Verify in SuperAdmin Inbox listing
-  const inboxRes = await fetch(`${baseUrl}/api/support/tickets`);
+  const inboxRes = await fetch(`${baseUrl}/api/support/tickets`, {
+    headers: superAdminHeaders(runtime)
+  });
   assert.equal(inboxRes.status, 200);
   const inbox = await inboxRes.json();
   assert.equal(inbox.ok, true);
@@ -156,10 +159,12 @@ test('Live Chat Auto-Bot handles issue and supports human escalation to SuperAdm
 });
 
 test('Auto-Bot rules, Direct/Promo Email campaigns, and SMTP settings persist cleanly', async () => {
+  const adminHdrs = superAdminHeaders(runtime);
+
   // Bot Config Update
   const botSave = await fetch(`${baseUrl}/api/support/bot-config`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...adminHdrs },
     body: JSON.stringify({
       botEnabled: true,
       autoAckEmail: true,
@@ -176,7 +181,7 @@ test('Auto-Bot rules, Direct/Promo Email campaigns, and SMTP settings persist cl
   // Direct Email / Promo Dispatch
   const cmpRes = await fetch(`${baseUrl}/api/support/campaigns/send`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...adminHdrs },
     body: JSON.stringify({
       campaignType: 'PROMO_CAMPAIGN',
       audienceSegment: 'INDIVIDUAL',
@@ -193,7 +198,7 @@ test('Auto-Bot rules, Direct/Promo Email campaigns, and SMTP settings persist cl
   assert.equal(cmpJson.ok, true);
   assert.equal(cmpJson.campaign.senderName, 'Pervaiz SuperAdmin');
 
-  const cmpListRes = await fetch(`${baseUrl}/api/support/campaigns`);
+  const cmpListRes = await fetch(`${baseUrl}/api/support/campaigns`, { headers: adminHdrs });
   assert.equal(cmpListRes.status, 200);
   const cmpList = await cmpListRes.json();
   assert.ok(cmpList.campaigns.some((c) => c.subject === '20% Annual Enterprise Renewal Offer'));
@@ -201,7 +206,7 @@ test('Auto-Bot rules, Direct/Promo Email campaigns, and SMTP settings persist cl
   // SMTP Save & Diagnostic Test
   const smtpPut = await fetch(`${baseUrl}/api/support/smtp-settings`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...adminHdrs },
     body: JSON.stringify({
       smtpHost: 'smtp.example.org',
       smtpPort: 587,
@@ -213,7 +218,7 @@ test('Auto-Bot rules, Direct/Promo Email campaigns, and SMTP settings persist cl
   });
   assert.equal(smtpPut.status, 200);
 
-  const smtpGet = await fetch(`${baseUrl}/api/support/smtp-settings`);
+  const smtpGet = await fetch(`${baseUrl}/api/support/smtp-settings`, { headers: adminHdrs });
   assert.equal(smtpGet.status, 200);
   const smtpJson = await smtpGet.json();
   assert.equal(smtpJson.settings.smtpHost, 'smtp.example.org');

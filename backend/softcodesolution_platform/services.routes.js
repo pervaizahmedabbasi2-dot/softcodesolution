@@ -1,4 +1,5 @@
 import express from 'express';
+import { createSessionAuth } from '../auth_security/session_auth.js';
 
 export const DEFAULT_SERVICES = [
   { id: 'srv-auth', name: 'Auth & Identity Nexus', endpoint: '/api/v1/auth', status: 'HEALTHY', latencyMs: 18, uptime: '99.99%', version: 'v3.4.1', rateLimit: '10,000 req/min', description: 'Zero-trust JWT verification and RBAC evaluator' },
@@ -9,8 +10,10 @@ export const DEFAULT_SERVICES = [
   { id: 'srv-events', name: 'Event Streaming Engine', endpoint: '/api/v1/events', status: 'HEALTHY', latencyMs: 9, uptime: '99.99%', version: 'v3.1.2', rateLimit: '100,000 req/min', description: 'Low-latency distributed Kafka-compatible webhook dispatcher' }
 ];
 
-export function createServicesRouter(sqliteDb, db, getCollectionDocs) {
+export function createServicesRouter(sqliteDb, db, getCollectionDocs, existingSessionAuth = null) {
   const router = express.Router();
+  const { requireSuperAdmin } = existingSessionAuth || createSessionAuth(sqliteDb);
+  router.use(requireSuperAdmin);
 
   router.get('/catalog', async (req, res) => {
     const services = getCollectionDocs ? await getCollectionDocs('services_catalog', DEFAULT_SERVICES) : DEFAULT_SERVICES;

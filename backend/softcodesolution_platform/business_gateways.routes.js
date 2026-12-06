@@ -244,14 +244,28 @@ export function createBusinessGatewaysRouter(sqliteDb, db) {
   const enc = (tid, val) => vault.encryptField(tid, String(val || ''));
   const dec = (tid, val) => vault.decryptField(tid, String(val || ''));
 
-  const resolveTenantId = (req) =>
-    String(req?.headers?.['x-tenant-id'] || req?.query?.tenantId || req?.body?.tenantId || 'tenant-root-platform').trim() ||
-    'tenant-root-platform';
+  const OWNER_ROLES = new Set(['owner', 'admin', 'super_admin', 'superadmin', 'client_admin', 'school_admin', 'business_owner', 'manager', 'accountant', 'cashier']);
 
-  const resolveRole = (req) =>
-    String(req?.headers?.['x-user-role'] || req?.query?.role || req?.body?.userRole || 'owner').trim().toLowerCase();
+  const resolveTenantId = (req) => {
+    if (req?.user) {
+      if (String(req.user.role || '').toLowerCase() === 'super_admin') {
+        return String(req?.headers?.['x-tenant-id'] || req?.query?.tenantId || req?.body?.tenantId || req.user.tenant_id || 'tenant-root-platform').trim() ||
+          'tenant-root-platform';
+      }
+      return String(req.user.tenant_id || 'tenant-root-platform').trim() || 'tenant-root-platform';
+    }
+    return String(req?.headers?.['x-tenant-id'] || req?.query?.tenantId || req?.body?.tenantId || 'tenant-root-platform').trim() ||
+      'tenant-root-platform';
+  };
 
-  const OWNER_ROLES = new Set(['owner', 'admin', 'superadmin', 'client_admin', 'manager', 'accountant', 'cashier']);
+  const resolveRole = (req) => {
+    const authRole = String(req?.user?.role || '').trim().toLowerCase();
+    const headerRole = String(req?.headers?.['x-user-role'] || req?.query?.role || req?.body?.userRole || '').trim().toLowerCase();
+    if (authRole && !OWNER_ROLES.has(authRole)) {
+      return authRole;
+    }
+    return String(headerRole || authRole || 'owner').trim().toLowerCase();
+  };
 
   const requireManageRole = (req, res, next) => {
     const r = resolveRole(req);

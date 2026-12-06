@@ -1,12 +1,16 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Network } from '@capacitor/network';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { throwError } from 'rxjs';
+import { catchError } from 'rxjs/operators';
+import { clearClientAuthState, getStoredSessionToken } from '../auth_security/session-client';
 
 export type SoftCodeRuntimePlatform = 'android' | 'ios' | 'desktop' | 'pwa' | 'web';
 
@@ -14,6 +18,79 @@ const NATIVE_ORIGIN_STORAGE_KEY = 'scs_native_api_origin';
 const DEFAULT_NATIVE_API_ORIGIN = 'https://ais-pre-ij23t4gexgx4vqhbj5wlue-668630991727.asia-northeast1.run.app';
 
 let fetchBridgeInstalled = false;
+let redirectScheduled = false;
+
+const PUBLIC_AUTH_401_EXEMPT = new Set([
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/passkey/login-options',
+  '/api/auth/passkey/login-verify',
+  '/api/auth/challenge',
+  '/api/auth/forgot-password',
+  '/api/auth/vault/vip-unlock'
+]);
+
+const PROTECTED_ROUTE_PREFIXES = [
+  '/dashboard',
+  '/superadmin',
+  '/school',
+  '/checkout',
+  '/licenses',
+  '/security',
+  '/team',
+  '/billing',
+  '/support-desk'
+];
+
+function handleUnauthorizedApiResponse(pathname: string): void {
+  const cleanPath = pathname.split('?')[0];
+  if (PUBLIC_AUTH_401_EXEMPT.has(cleanPath)) return;
+  if (cleanPath.startsWith('/api/school/attendance/hardware-punch')) return;
+
+  const hadToken = Boolean(getStoredSessionToken());
+  clearClientAuthState();
+
+  if (typeof window === 'undefined' || !hadToken || redirectScheduled) return;
+  const currentPath = String(window.location?.pathname || '/').toLowerCase();
+  if (currentPath.startsWith('/login') || currentPath.startsWith('/register') || currentPath === '/') {
+    return;
+  }
+  const onProtectedRoute = PROTECTED_ROUTE_PREFIXES.some((prefix) => currentPath.startsWith(prefix));
+  if (onProtectedRoute) {
+    redirectScheduled = true;
+    setTimeout(() => {
+      redirectScheduled = false;
+      try {
+        window.location.assign('/login');
+      } catch {}
+    }, 50);
+  }
+}
+
+function isApiPath(pathname: string): boolean {
+  return pathname.startsWith('/api/') || pathname === '/api' || pathname.startsWith('/health');
+}
+
+function appendAuthHeaderToInit(init?: RequestInit, requestHeaders?: Headers): RequestInit {
+  const token = getStoredSessionToken();
+  const headers = new Headers(requestHeaders || undefined);
+  if (init?.headers) {
+    new Headers(init.headers).forEach((value, key) => {
+      headers.set(key, value);
+    });
+  }
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  if (token && !headers.has('x-scs-session')) {
+    headers.set('x-scs-session', token);
+  }
+  return {
+    ...(init || {}),
+    credentials: init?.credentials || 'include',
+    headers
+  };
+}
 
 export function isNativeCapacitorRuntime(): boolean {
   try {
@@ -89,46 +166,93 @@ export function resolveNativeWebSocketUrl(wsPath: string, queryToken?: string): 
 
 export function installNativeRuntimeBridge(): void {
   if (typeof window === 'undefined' || fetchBridgeInstalled) return;
-  if (!isNativeCapacitorRuntime()) return;
 
   fetchBridgeInstalled = true;
   const originalFetch = window.fetch.bind(window);
 
-  window.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    let targetInput: RequestInfo | URL = input;
+    let nextInit: RequestInit | undefined = init;
+    let apiPathname = '';
+
     try {
       if (typeof input === 'string') {
-        const target = resolveNativeRequestUrl(input);
-        return originalFetch(target, init);
-      }
-      if (input instanceof URL) {
-        if (input.origin === window.location.origin && (input.pathname.startsWith('/api/') || input.pathname === '/health')) {
-          const target = resolveNativeRequestUrl(`${input.pathname}${input.search}`);
-          return originalFetch(target, init);
+        const parsed = new URL(input, window.location.origin);
+        if (parsed.origin === window.location.origin && isApiPath(parsed.pathname)) {
+          apiPathname = parsed.pathname;
+          targetInput = isNativeCapacitorRuntime() ? resolveNativeRequestUrl(`${parsed.pathname}${parsed.search}`) : input;
+          nextInit = appendAuthHeaderToInit(init);
         }
-        return originalFetch(input, init);
-      }
-      if (typeof Request !== 'undefined' && input instanceof Request) {
+      } else if (input instanceof URL) {
+        if (input.origin === window.location.origin && isApiPath(input.pathname)) {
+          apiPathname = input.pathname;
+          targetInput = isNativeCapacitorRuntime() ? resolveNativeRequestUrl(`${input.pathname}${input.search}`) : input;
+          nextInit = appendAuthHeaderToInit(init);
+        }
+      } else if (typeof Request !== 'undefined' && input instanceof Request) {
         const parsed = new URL(input.url, window.location.origin);
-        if (parsed.origin === window.location.origin && (parsed.pathname.startsWith('/api/') || parsed.pathname === '/health')) {
-          const target = resolveNativeRequestUrl(`${parsed.pathname}${parsed.search}`);
-          const cloned = new Request(target, input);
-          return originalFetch(cloned, init);
+        if (parsed.origin === window.location.origin && isApiPath(parsed.pathname)) {
+          apiPathname = parsed.pathname;
+          const targetUrl = isNativeCapacitorRuntime()
+            ? resolveNativeRequestUrl(`${parsed.pathname}${parsed.search}`)
+            : input.url;
+          const mergedInit = appendAuthHeaderToInit(init, input.headers);
+          targetInput = new Request(targetUrl, input);
+          nextInit = mergedInit;
         }
       }
     } catch {}
-    return originalFetch(input, init);
+
+    const response = await originalFetch(targetInput, nextInit);
+    if (apiPathname && response.status === 401) {
+      handleUnauthorizedApiResponse(apiPathname);
+    }
+    return response;
   };
 }
 
 export const nativeApiInterceptor: HttpInterceptorFn = (req, next) => {
-  if (!isNativeCapacitorRuntime()) {
-    return next(req);
-  }
-  const resolved = resolveNativeRequestUrl(req.url);
-  if (resolved !== req.url) {
-    return next(req.clone({ url: resolved }));
-  }
-  return next(req);
+  const router = inject(Router);
+  let targetReq = req;
+  let apiPathname = '';
+
+  try {
+    const parsed = new URL(req.url, typeof window !== 'undefined' ? window.location.origin : 'http://localhost');
+    if (isApiPath(parsed.pathname)) {
+      apiPathname = parsed.pathname;
+      const resolvedUrl = isNativeCapacitorRuntime()
+        ? resolveNativeRequestUrl(`${parsed.pathname}${parsed.search}`)
+        : req.url;
+
+      const token = getStoredSessionToken();
+      const setHeaders: Record<string, string> = {};
+      if (token && !req.headers.has('Authorization')) {
+        setHeaders['Authorization'] = `Bearer ${token}`;
+      }
+      if (token && !req.headers.has('x-scs-session')) {
+        setHeaders['x-scs-session'] = token;
+      }
+
+      targetReq = req.clone({
+        ...(resolvedUrl !== req.url ? { url: resolvedUrl } : {}),
+        withCredentials: true,
+        ...(Object.keys(setHeaders).length > 0 ? { setHeaders } : {})
+      });
+    }
+  } catch {}
+
+  return next(targetReq).pipe(
+    catchError((err: unknown) => {
+      if (err instanceof HttpErrorResponse && err.status === 401 && apiPathname) {
+        handleUnauthorizedApiResponse(apiPathname);
+        const cur = router.url || '/';
+        if (!cur.startsWith('/login') && !cur.startsWith('/register') && cur !== '/') {
+          void router.navigateByUrl('/login');
+        }
+      }
+      return throwError(() => err);
+    })
+  );
 };
 
 @Injectable({

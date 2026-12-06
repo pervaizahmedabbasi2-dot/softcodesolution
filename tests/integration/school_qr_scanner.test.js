@@ -4,12 +4,14 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { createApp } from '../../server.js';
+import { createTenantScopedFetch } from '../helpers/auth_test_helper.js';
 
 let server;
 let baseUrl;
 let tempDir;
 let sqliteDbPath;
 let runtime;
+const fetch = createTenantScopedFetch(() => runtime);
 
 before(async () => {
   process.env.ARGON2_MEMORY_KB = process.env.ARGON2_MEMORY_KB || '16384';

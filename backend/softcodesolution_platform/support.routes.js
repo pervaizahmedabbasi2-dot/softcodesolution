@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import nodemailer from 'nodemailer';
 import { doc, setDoc } from 'firebase/firestore';
 import { getCryptoVault } from '../auth_security/crypto_vault.js';
+import { createSessionAuth } from '../auth_security/session_auth.js';
 import { NOTIFICATION_LOGS } from './notifications.routes.js';
 import { DEFAULT_TEAM } from './teams.routes.js';
 
@@ -143,9 +144,10 @@ function buildBrandedEmailHtml({
 </html>`;
 }
 
-export function createSupportRouter(sqliteDb, db) {
+export function createSupportRouter(sqliteDb, db, existingSessionAuth = null) {
   const router = express.Router();
   const vault = getCryptoVault(sqliteDb);
+  const { requireAuthSession, requireSuperAdmin, verifySessionRequest } = existingSessionAuth || createSessionAuth(sqliteDb);
 
   function getSmtpConfig() {
     let row = null;
@@ -626,7 +628,10 @@ export function createSupportRouter(sqliteDb, db) {
       const subjectCategory = String(b.subject || b.subjectCategory || 'saas-rental').trim();
       const message = String(b.message || '').trim();
       const sourceChannel = String(b.sourceChannel || 'WEB_FORM').trim().toUpperCase();
-      const tenantId = String(b.tenantId || req.headers['x-tenant-id'] || 'public-visitor').trim();
+      const callerSession = verifySessionRequest(req);
+      const tenantId = callerSession && String(callerSession.role || '').toLowerCase() !== 'super_admin'
+        ? String(callerSession.tid || 'public-visitor')
+        : String(b.tenantId || req.headers['x-tenant-id'] || 'public-visitor').trim();
       const requestedPriority = String(b.priority || '').trim().toUpperCase();
 
       if (name.length < 2 || !email.includes('@') || message.length < 10) {
@@ -1156,10 +1161,15 @@ export function createSupportRouter(sqliteDb, db) {
   // -------------------------------------------------------------------------
   // 4. CLIENT PORTAL SELF-SERVICE TICKETS
   // -------------------------------------------------------------------------
-  router.get('/support/client-tickets', (req, res) => {
+  router.get('/support/client-tickets', requireAuthSession, (req, res) => {
     try {
-      const email = String(req.query?.email || '').trim().toLowerCase();
-      const tenantId = String(req.query?.tenantId || req.headers['x-tenant-id'] || '').trim();
+      const isSuperAdmin = String(req.user?.role || '').toLowerCase() === 'super_admin';
+      const email = isSuperAdmin
+        ? String(req.query?.email || '').trim().toLowerCase()
+        : String(req.user?.email || '').trim().toLowerCase();
+      const tenantId = isSuperAdmin
+        ? String(req.query?.tenantId || req.headers['x-tenant-id'] || '').trim()
+        : String(req.user?.tenant_id || '').trim();
       if (!sqliteDb) return res.json({ ok: true, tickets: [] });
 
       const rows = sqliteDb.prepare('SELECT * FROM platform_support_tickets ORDER BY updated_at DESC LIMIT 200').all();
@@ -1182,7 +1192,7 @@ export function createSupportRouter(sqliteDb, db) {
   // -------------------------------------------------------------------------
   // 5. SUPERADMIN SUPPORT INBOX, THREADS & DIRECT EMAIL REPLIES
   // -------------------------------------------------------------------------
-  router.get('/support/tickets', (req, res) => {
+  router.get('/support/tickets', requireSuperAdmin, (req, res) => {
     try {
       const statusFilter = String(req.query?.status || 'ALL').toUpperCase();
       const channelFilter = String(req.query?.channel || 'ALL').toUpperCase();
@@ -1219,7 +1229,7 @@ export function createSupportRouter(sqliteDb, db) {
     }
   });
 
-  router.get('/support/tickets/:id', (req, res) => {
+  router.get('/support/tickets/:id', requireSuperAdmin, (req, res) => {
     try {
       const id = req.params.id;
       if (!sqliteDb) return res.status(404).json({ ok: false, message: 'Ticket not found' });
@@ -1240,7 +1250,7 @@ export function createSupportRouter(sqliteDb, db) {
     }
   });
 
-  router.post('/support/tickets/:id/reply', async (req, res) => {
+  router.post('/support/tickets/:id/reply', requireSuperAdmin, async (req, res) => {
     try {
       const id = req.params.id;
       if (!sqliteDb) return res.status(500).json({ ok: false, message: 'Database unavailable' });
@@ -1416,7 +1426,7 @@ export function createSupportRouter(sqliteDb, db) {
     }
   });
 
-  router.put('/support/tickets/:id/status', (req, res) => {
+  router.put('/support/tickets/:id/status', requireSuperAdmin, (req, res) => {
     try {
       const id = req.params.id;
       if (!sqliteDb) return res.status(500).json({ ok: false, message: 'Database unavailable' });
@@ -1450,11 +1460,11 @@ export function createSupportRouter(sqliteDb, db) {
   // -------------------------------------------------------------------------
   // 6. AUTO-BOT CONFIGURATION & SMART RULES
   // -------------------------------------------------------------------------
-  router.get('/support/bot-config', (req, res) => {
+  router.get('/support/bot-config', requireSuperAdmin, (req, res) => {
     res.json({ ok: true, config: getBotConfig() });
   });
 
-  router.put('/support/bot-config', async (req, res) => {
+  router.put('/support/bot-config', requireSuperAdmin, async (req, res) => {
     try {
       const b = req.body || {};
       const current = getBotConfig();
@@ -1504,7 +1514,7 @@ export function createSupportRouter(sqliteDb, db) {
   // -------------------------------------------------------------------------
   // 7. PROMOTIONAL & MANUAL DIRECT EMAIL STUDIO
   // -------------------------------------------------------------------------
-  router.get('/support/campaigns', (req, res) => {
+  router.get('/support/campaigns', requireSuperAdmin, (req, res) => {
     try {
       const rows = sqliteDb
         ? sqliteDb.prepare('SELECT * FROM platform_email_campaigns ORDER BY created_at DESC LIMIT 100').all()
@@ -1538,7 +1548,7 @@ export function createSupportRouter(sqliteDb, db) {
     }
   });
 
-  router.post('/support/campaigns/send', async (req, res) => {
+  router.post('/support/campaigns/send', requireSuperAdmin, async (req, res) => {
     try {
       const b = req.body || {};
       const campaignType = String(b.campaignType || 'PROMO_CAMPAIGN').toUpperCase();
@@ -1693,7 +1703,7 @@ export function createSupportRouter(sqliteDb, db) {
   // -------------------------------------------------------------------------
   // 8. PERSISTENT SMTP CONFIGURATION & LIVE TEST DISPATCH
   // -------------------------------------------------------------------------
-  router.get('/support/smtp-settings', (req, res) => {
+  router.get('/support/smtp-settings', requireSuperAdmin, (req, res) => {
     const cfg = getSmtpConfig();
     res.json({
       ok: true,
@@ -1711,7 +1721,7 @@ export function createSupportRouter(sqliteDb, db) {
     });
   });
 
-  router.put('/support/smtp-settings', (req, res) => {
+  router.put('/support/smtp-settings', requireSuperAdmin, (req, res) => {
     try {
       const b = req.body || {};
       const current = getSmtpConfig();
@@ -1758,7 +1768,7 @@ export function createSupportRouter(sqliteDb, db) {
     }
   });
 
-  router.post('/support/smtp-test', async (req, res) => {
+  router.post('/support/smtp-test', requireSuperAdmin, async (req, res) => {
     try {
       const toEmail = String(req.body?.toEmail || getSmtpConfig().supportEmail || 'support@softcodesolution.com').trim();
       const result = await dispatchEmail({

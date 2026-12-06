@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LocalizationService, CountryInfo, LanguageInfo } from '../services/localization.service';
 import { RegionProfileService } from '../services/region-profile.service';
+import { clearClientAuthState } from '../auth_security/session-client';
 import { DashboardAnalyticsComponent } from '../softcodesolution_platform/analytics/analytics.component';
 import { SecurityComponent } from '../auth_security/security/security.component';
 import { FeatureFlagsComponent } from '../softcodesolution_platform/feature-flags/feature-flags.component';
@@ -5665,6 +5666,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       const moduleState = localStorage.getItem('scs.dashboard.module.visibility.v1');
 
       localStorage.clear();
+      clearClientAuthState();
 
       if (moduleState !== null) {
         localStorage.setItem('scs.dashboard.module.visibility.v1', moduleState);

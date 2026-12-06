@@ -4,6 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { createApp } from '../../server.js';
+import { authHeaders } from '../helpers/auth_test_helper.js';
 
 let server;
 let baseUrl;
@@ -52,10 +53,12 @@ after(async () => {
 test('PK Gateways API enforces tenant isolation, encrypts & masks merchant secrets across Coaching, Clinic, and Real Estate', async () => {
   const tenantA = 'tenant-phase2-alpha';
   const tenantB = 'tenant-phase2-beta';
+  const hdrA = authHeaders(runtime, { tenantId: tenantA });
+  const hdrB = authHeaders(runtime, { tenantId: tenantB });
 
   for (const businessKey of ['coaching_academy', 'hospital_clinic', 'real_estate']) {
     const seedRes = await fetch(`${baseUrl}/api/pk-gateways/${businessKey}/gateways`, {
-      headers: { 'x-tenant-id': tenantA }
+      headers: hdrA
     });
     assert.equal(seedRes.status, 200);
     const seedBody = await seedRes.json();
@@ -69,7 +72,7 @@ test('PK Gateways API enforces tenant isolation, encrypts & masks merchant secre
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-tenant-id': tenantA,
+      ...hdrA,
       'x-user-role': 'owner'
     },
     body: JSON.stringify({
@@ -90,7 +93,7 @@ test('PK Gateways API enforces tenant isolation, encrypts & masks merchant secre
 
   // Tenant B must NOT see Tenant A custom gateway
   const tenantBRes = await fetch(`${baseUrl}/api/pk-gateways/coaching_academy/gateways`, {
-    headers: { 'x-tenant-id': tenantB }
+    headers: hdrB
   });
   assert.equal(tenantBRes.status, 200);
   const tenantBList = (await tenantBRes.json()).gateways || [];
@@ -99,10 +102,11 @@ test('PK Gateways API enforces tenant isolation, encrypts & masks merchant secre
 
 test('PK Gateways validates slip screenshots, blocks 409 duplicates, and supports verification', async () => {
   const tenant = 'tenant-gym-slip-01';
+  const hdr = authHeaders(runtime, { tenantId: tenant });
 
   // Ensure gateways exist
   const gwRes = await fetch(`${baseUrl}/api/pk-gateways/gym_fitness/gateways`, {
-    headers: { 'x-tenant-id': tenant }
+    headers: hdr
   });
   assert.equal(gwRes.status, 200);
   const gwList = (await gwRes.json()).gateways || [];
@@ -114,7 +118,7 @@ test('PK Gateways validates slip screenshots, blocks 409 duplicates, and support
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-tenant-id': tenant
+      ...hdr
     },
     body: JSON.stringify({
       gatewayId: raastGw.id,
@@ -132,7 +136,7 @@ test('PK Gateways validates slip screenshots, blocks 409 duplicates, and support
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-tenant-id': tenant
+      ...hdr
     },
     body: JSON.stringify({
       gatewayId: raastGw.id,
@@ -153,7 +157,7 @@ test('PK Gateways validates slip screenshots, blocks 409 duplicates, and support
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-tenant-id': tenant
+      ...hdr
     },
     body: JSON.stringify({
       gatewayId: raastGw.id,
@@ -172,7 +176,7 @@ test('PK Gateways validates slip screenshots, blocks 409 duplicates, and support
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'x-tenant-id': tenant,
+        ...hdr,
         'x-user-role': 'accountant'
       },
       body: JSON.stringify({ status: 'VERIFIED', verifiedBy: 'Gym Accountant' })
@@ -187,7 +191,7 @@ test('PK Gateways validates slip screenshots, blocks 409 duplicates, and support
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-tenant-id': tenant
+      ...hdr
     },
     body: JSON.stringify({
       gatewayId: raastGw.id,
@@ -203,18 +207,20 @@ test('PK Gateways validates slip screenshots, blocks 409 duplicates, and support
 });
 
 test('Retail barcode lookup, Pharmacy FEFO nearest-expiry lookup, and Logistics 4x6 waybill endpoints return accurate hardware payloads', async () => {
+  const hwHeaders = authHeaders(runtime, { tenantId: 'tenant-hw-lookup' });
+
   // 1. Retail Barcode Lookup (seeded SKU ELEC-9021 / EAN 890123456789)
-  const retailOk = await fetch(`${baseUrl}/api/retail/barcode-lookup?code=ELEC-9021`);
+  const retailOk = await fetch(`${baseUrl}/api/retail/barcode-lookup?code=ELEC-9021`, { headers: hwHeaders });
   assert.equal(retailOk.status, 200);
   const retailJson = await retailOk.json();
   assert.equal(retailJson.ok, true);
   assert.ok(retailJson.product?.name);
 
-  const retailMiss = await fetch(`${baseUrl}/api/retail/barcode-lookup?code=NONEXISTENT-9999`);
+  const retailMiss = await fetch(`${baseUrl}/api/retail/barcode-lookup?code=NONEXISTENT-9999`, { headers: hwHeaders });
   assert.equal(retailMiss.status, 404);
 
   // 2. Pharmacy FEFO Lookup (Augmentin 625mg barcode 896400112201 has two batches: med-1b 2026-08-10 and med-1 2027-02-15)
-  const pharmaEarlyRes = await fetch(`${baseUrl}/api/pharmacy/barcode-lookup?code=896400112201&asOfDate=2026-04-01`);
+  const pharmaEarlyRes = await fetch(`${baseUrl}/api/pharmacy/barcode-lookup?code=896400112201&asOfDate=2026-04-01`, { headers: hwHeaders });
   assert.equal(pharmaEarlyRes.status, 200);
   const pharmaEarlyJson = await pharmaEarlyRes.json();
   assert.equal(pharmaEarlyJson.ok, true);
@@ -224,14 +230,14 @@ test('Retail barcode lookup, Pharmacy FEFO nearest-expiry lookup, and Logistics 
   assert.equal(pharmaEarlyJson.batches[0].id, 'med-1b');
 
   // Expired batch guard: on 2026-11-26, med-1b (2026-08-10) is expired so FEFO must skip it and pick med-1 (2027-02-15)
-  const pharmaLateRes = await fetch(`${baseUrl}/api/pharmacy/barcode-lookup?code=896400112201&asOfDate=2026-11-26`);
+  const pharmaLateRes = await fetch(`${baseUrl}/api/pharmacy/barcode-lookup?code=896400112201&asOfDate=2026-11-26`, { headers: hwHeaders });
   assert.equal(pharmaLateRes.status, 200);
   const pharmaLateJson = await pharmaLateRes.json();
   assert.equal(pharmaLateJson.batches[0].isExpired, true);
   assert.equal(pharmaLateJson.recommendedBatch.id, 'med-1');
 
   // 3. Logistics 4x6 Waybill Payload Lookup (seeded EXP-PK-994102)
-  const waybillRes = await fetch(`${baseUrl}/api/logistics/waybill/EXP-PK-994102`);
+  const waybillRes = await fetch(`${baseUrl}/api/logistics/waybill/EXP-PK-994102`, { headers: hwHeaders });
   assert.equal(waybillRes.status, 200);
   const waybillJson = await waybillRes.json();
   assert.equal(waybillJson.ok, true);

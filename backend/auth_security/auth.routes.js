@@ -6,28 +6,24 @@ import { collection, addDoc, getDocs, query, where, doc, setDoc, deleteDoc, upda
 import { getCryptoVault } from './crypto_vault.js';
 import { AuthSurgeShield, BoundedMap, SurgeBusyError, sharedArgon2Guard } from './surge_shield.js';
 import { DistributedSecurityStore } from './distributed_store.js';
+import { createSessionAuth } from './session_auth.js';
 
-export function createAuthRouter(sqliteDb, db) {
+export function createAuthRouter(sqliteDb, db, existingSessionAuth = null) {
   const router = express.Router();
   const vault = getCryptoVault(sqliteDb);
+  const sessionAuth = existingSessionAuth || createSessionAuth(sqliteDb);
+  const {
+    issueSessionToken,
+    verifySessionRequest,
+    requireAuthSession,
+    requireSuperAdmin
+  } = sessionAuth;
 
   if (process.env.SCS_REQUIRE_STRICT_SECRETS === 'true' && !String(process.env.SCS_SESSION_SECRET || '').trim()) {
     throw new Error('SCS_REQUIRE_STRICT_SECRETS=true requires SCS_SESSION_SECRET.');
   }
   const ARGON2_MEM_COST = Number(process.env.ARGON2_MEMORY_KB) || 262144; // 256 MB per password hash
   const BOT_HMAC_SECRET = process.env.SCS_BOT_SECRET || crypto.randomBytes(32).toString('hex');
-  const SESSION_HMAC_KEY = crypto
-    .createHmac('sha3-512', String(process.env.SCS_SESSION_SECRET || vault.blindKey || BOT_HMAC_SECRET))
-    .update('scs-session-v2')
-    .digest();
-  const SESSION_BLAKE2B_KEY = Buffer.from(
-    crypto.hkdfSync('sha3-512', SESSION_HMAC_KEY, Buffer.from('softcode-session-v3'), Buffer.from('hmac-blake2b512'), 64)
-  );
-  const LEGACY_SESSION_HMAC_KEY = crypto
-    .createHmac('sha256', String(process.env.SCS_SESSION_SECRET || vault.blindKey || BOT_HMAC_SECRET))
-    .update('scs-session-v1')
-    .digest();
-  const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
   const POW_DIFFICULTY = 3; // Baseline difficulty for registration slider puzzle ('000')
   const NORMAL_LOGIN_POW_DIFFICULTY = 2; // Fast mobile-friendly PoW ('00', < 5ms) under normal traffic
   const CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -91,57 +87,7 @@ export function createAuthRouter(sqliteDb, db) {
     }
   }
 
-  const issueSessionToken = (user) => {
-    const payload = {
-      uid: String(user?.id || ''),
-      tid: String(user?.tenant_id || 'tenant-root-platform'),
-      email: String(user?.email || '').toLowerCase().trim(),
-      role: String(user?.role || 'client_admin'),
-      portalType: String(user?.portal_type || (user?.role === 'super_admin' ? 'superadmin' : 'platform')),
-      exp: Date.now() + SESSION_TTL_MS
-    };
-    const payloadB64u = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-    const sha3MacB64u = crypto.createHmac('sha3-512', SESSION_HMAC_KEY).update(payloadB64u).digest('base64url');
-    const blake2bMacB64u = crypto.createHmac('blake2b512', SESSION_BLAKE2B_KEY).update(payloadB64u).digest('base64url');
-    return `scs_v3.${payloadB64u}.${sha3MacB64u}.${blake2bMacB64u}`;
-  };
-
-  const verifySessionRequest = (req) => {
-    const authHeader = String(req.headers.authorization || '');
-    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-    const token = bearer || String(req.headers['x-scs-session'] || '').trim();
-    if (!token) return null;
-
-    const parts = token.split('.');
-    try {
-      if (token.startsWith('scs_v3.') && parts.length === 4) {
-        const [, payloadB64u, sha3MacB64u, blake2bMacB64u] = parts;
-        const expectedSha3 = crypto.createHmac('sha3-512', SESSION_HMAC_KEY).update(payloadB64u).digest('base64url');
-        const expectedBlake2b = crypto.createHmac('blake2b512', SESSION_BLAKE2B_KEY).update(payloadB64u).digest('base64url');
-        if (sha3MacB64u.length !== expectedSha3.length || blake2bMacB64u.length !== expectedBlake2b.length) return null;
-        if (!crypto.timingSafeEqual(Buffer.from(sha3MacB64u), Buffer.from(expectedSha3))) return null;
-        if (!crypto.timingSafeEqual(Buffer.from(blake2bMacB64u), Buffer.from(expectedBlake2b))) return null;
-        const decoded = JSON.parse(Buffer.from(payloadB64u, 'base64url').toString('utf8'));
-        if (!decoded || !decoded.email || !decoded.exp || decoded.exp < Date.now()) return null;
-        return decoded;
-      }
-
-      if ((token.startsWith('scs_v2.') || token.startsWith('scs_v1.')) && parts.length === 3) {
-        const [prefix, payloadB64u, sigB64u] = parts;
-        const expectedSig = prefix === 'scs_v2'
-          ? crypto.createHmac('sha3-512', SESSION_HMAC_KEY).update(payloadB64u).digest('base64url')
-          : crypto.createHmac('sha256', LEGACY_SESSION_HMAC_KEY).update(payloadB64u).digest('base64url');
-        if (sigB64u.length !== expectedSig.length) return null;
-        if (!crypto.timingSafeEqual(Buffer.from(sigB64u), Buffer.from(expectedSig))) return null;
-        const decoded = JSON.parse(Buffer.from(payloadB64u, 'base64url').toString('utf8'));
-        if (!decoded || !decoded.email || !decoded.exp || decoded.exp < Date.now()) return null;
-        return decoded;
-      }
-      return null;
-    } catch {
-      return null;
-    }
-  };
+  // Session token issuance & verification provided by shared session_auth module.
 
   const handleFirestoreError = (error, operationType, path) => {
     const errInfo = {
@@ -1116,7 +1062,7 @@ export function createAuthRouter(sqliteDb, db) {
     }
   });
 
-  router.get('/security/intruders', (req, res) => {
+  router.get('/security/intruders', requireSuperAdmin, (req, res) => {
     try {
       let intruders = [];
       if (sqliteDb) {
@@ -1132,7 +1078,7 @@ export function createAuthRouter(sqliteDb, db) {
     }
   });
 
-  router.post('/security/unlock', (req, res) => {
+  router.post('/security/unlock', requireSuperAdmin, (req, res) => {
     try {
       const { email } = req.body || {};
       const emailLower = (email || '').toLowerCase().trim();
@@ -1157,7 +1103,7 @@ export function createAuthRouter(sqliteDb, db) {
     }
   });
 
-  router.post('/security/lock', (req, res) => {
+  router.post('/security/lock', requireSuperAdmin, (req, res) => {
     try {
       const { email } = req.body || {};
       const emailLower = (email || '').toLowerCase().trim();
@@ -1173,7 +1119,7 @@ export function createAuthRouter(sqliteDb, db) {
     }
   });
 
-  router.post('/security/reset-password', async (req, res) => {
+  router.post('/security/reset-password', requireSuperAdmin, async (req, res) => {
     try {
       const { email, newPassword } = req.body || {};
       const emailLower = (email || '').toLowerCase().trim();
@@ -1205,7 +1151,7 @@ export function createAuthRouter(sqliteDb, db) {
   });
 
   // VIP Zero-Knowledge & Per-Tenant Crypto Vault Controls
-  router.get('/vault/status', (req, res) => {
+  router.get('/vault/status', requireSuperAdmin, (req, res) => {
     res.json(vault.getVaultSummary());
   });
 
@@ -1213,23 +1159,31 @@ export function createAuthRouter(sqliteDb, db) {
     res.json(vault.getPqPublicKeys());
   });
 
-  router.post('/vault/vip-enable', async (req, res) => {
+  router.post('/vault/vip-enable', requireAuthSession, async (req, res) => {
     try {
       const { tenantId, vipPassphrase } = req.body || {};
-      if (!tenantId || !vipPassphrase || String(vipPassphrase).length < 8) {
+      const targetTenantId = String(tenantId || req.user.tenant_id || '').trim();
+      if (!targetTenantId || !vipPassphrase || String(vipPassphrase).length < 8) {
         return res.status(400).json({ ok: false, message: 'tenantId and vipPassphrase (min 8 chars) are required.' });
       }
-      const result = await vault.enableVipZeroKnowledge(tenantId, vipPassphrase);
+      if (req.user.role !== 'super_admin' && targetTenantId !== req.user.tenant_id) {
+        return res.status(403).json({ ok: false, code: 'TENANT_FORBIDDEN', message: 'Cannot configure vault keys for another tenant.' });
+      }
+      const result = await vault.enableVipZeroKnowledge(targetTenantId, vipPassphrase);
       res.json(result);
     } catch (err) {
       res.status(400).json({ ok: false, message: err.message });
     }
   });
 
-  router.post('/vault/vip-unlock', async (req, res) => {
+  router.post('/vault/vip-unlock', requireAuthSession, async (req, res) => {
     try {
       const { tenantId, vipPassphrase } = req.body || {};
-      const unlocked = await vault.unlockVipTenantKey(tenantId, vipPassphrase);
+      const targetTenantId = String(tenantId || req.user.tenant_id || '').trim();
+      if (req.user.role !== 'super_admin' && targetTenantId !== req.user.tenant_id) {
+        return res.status(403).json({ ok: false, code: 'TENANT_FORBIDDEN', message: 'Cannot unlock vault for another tenant.' });
+      }
+      const unlocked = await vault.unlockVipTenantKey(targetTenantId, vipPassphrase);
       if (!unlocked) {
         return res.status(401).json({ ok: false, message: 'Invalid VIP Zero-Knowledge passphrase.' });
       }
@@ -1239,13 +1193,17 @@ export function createAuthRouter(sqliteDb, db) {
     }
   });
 
-  router.post('/vault/vip-lock', (req, res) => {
+  router.post('/vault/vip-lock', requireAuthSession, (req, res) => {
     const { tenantId } = req.body || {};
-    vault.lockVipSession(tenantId);
+    const targetTenantId = String(tenantId || req.user.tenant_id || '').trim();
+    if (req.user.role !== 'super_admin' && targetTenantId !== req.user.tenant_id) {
+      return res.status(403).json({ ok: false, code: 'TENANT_FORBIDDEN', message: 'Cannot lock vault for another tenant.' });
+    }
+    vault.lockVipSession(targetTenantId);
     res.json({ ok: true, message: 'VIP Zero-Knowledge vault session locked.' });
   });
 
-  router.post('/vault/crypto-shred', (req, res) => {
+  router.post('/vault/crypto-shred', requireSuperAdmin, (req, res) => {
     const { tenantId } = req.body || {};
     if (!tenantId) return res.status(400).json({ ok: false, message: 'tenantId required.' });
     vault.cryptoShredTenant(tenantId);
@@ -2222,19 +2180,64 @@ export function createAuthRouter(sqliteDb, db) {
     res.json({ ok: true, message: 'Session terminated securely.' });
   });
 
-  router.all('/me', (req, res) => {
+  router.all('/me', requireAuthSession, (req, res) => {
+    const authUser = req.user;
+    let userPayload = {
+      id: authUser.id,
+      tenant_id: authUser.tenant_id,
+      email: authUser.email,
+      role: authUser.role,
+      portal_type: authUser.portalType,
+      status: 'ACTIVE',
+      company_name: authUser.role === 'super_admin' ? 'SoftCode Solution' : 'Enterprise Client'
+    };
+
+    if (sqliteDb && authUser.role !== 'super_admin') {
+      try {
+        const emailBlindIdx = authUser.email ? vault.blindIndex(authUser.email, 'email') : '';
+        const tRow = sqliteDb
+          .prepare('SELECT * FROM local_tenants WHERE id = ? OR email_blind_idx = ? LIMIT 1')
+          .get(authUser.id || '', emailBlindIdx);
+        if (tRow) {
+          const dec = vault.decryptFields(tRow.tenant_id, tRow, ['full_name', 'email', 'phone']);
+          userPayload = {
+            id: tRow.id,
+            tenant_id: tRow.tenant_id,
+            email: dec.email || authUser.email,
+            full_name: dec.full_name || '',
+            company_name: tRow.company_name || userPayload.company_name,
+            business_type: tRow.business_type || '',
+            country: tRow.country || '',
+            country_code: tRow.country_code || '',
+            role: authUser.role,
+            portal_type: authUser.portalType,
+            status: tRow.status || 'ACTIVE'
+          };
+        } else {
+          const uRow = sqliteDb
+            .prepare('SELECT id, tenant_id, email, role, status FROM auth_users WHERE id = ? OR email_blind_idx = ? LIMIT 1')
+            .get(authUser.id || '', emailBlindIdx);
+          if (uRow) {
+            userPayload = {
+              id: uRow.id,
+              tenant_id: uRow.tenant_id,
+              email: vault.decryptField(uRow.tenant_id, uRow.email) || authUser.email,
+              role: uRow.role || authUser.role,
+              portal_type: authUser.portalType,
+              status: uRow.status || 'ACTIVE',
+              company_name: userPayload.company_name
+            };
+          }
+        }
+      } catch {}
+    }
+
     res.json({
       ok: true,
-      user: {
-        id: 'superadmin-root-01',
-        email: 'pervaizahmedabbasi786@gmail.com',
-        role: 'super_admin',
-        status: 'ACTIVE',
-        company_name: 'SoftCode Solution',
-        tenant_id: 'tenant-root-platform'
-      }
+      user: userPayload
     });
   });
 
+  router.sessionAuth = sessionAuth;
   return router;
 }

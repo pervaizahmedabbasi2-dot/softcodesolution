@@ -1,7 +1,15 @@
 import express from 'express';
+import { createSessionAuth } from '../auth_security/session_auth.js';
 
-export function createPlatformRouter(sqliteDb, db, getAllModules, sqliteDbPath = './backend/auth/database/local_softcodesolution.db') {
+export function createPlatformRouter(
+  sqliteDb,
+  db,
+  getAllModules,
+  sqliteDbPath = './backend/auth/database/local_softcodesolution.db',
+  existingSessionAuth = null
+) {
   const router = express.Router();
+  const { requireAuthSession } = existingSessionAuth || createSessionAuth(sqliteDb);
 
   router.get('/health', (req, res) => {
     res.json({
@@ -22,7 +30,7 @@ export function createPlatformRouter(sqliteDb, db, getAllModules, sqliteDbPath =
     });
   });
 
-  router.get('/database/status', (req, res) => {
+  router.get('/database/status', requireAuthSession, (req, res) => {
     let sqliteCount = 0;
     let pendingSyncCount = 0;
     if (sqliteDb) {

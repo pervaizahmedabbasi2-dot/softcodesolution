@@ -4,10 +4,12 @@ import bcrypt from 'bcryptjs';
 import { collection, getDocs, getDoc, doc, setDoc, query, where, limit } from 'firebase/firestore';
 import { getCryptoVault, isEncryptedCiphertext } from '../auth_security/crypto_vault.js';
 import { SurgeBusyError, sharedArgon2Guard } from '../auth_security/surge_shield.js';
+import { createSessionAuth } from '../auth_security/session_auth.js';
 
-export function createSuperAdminRouter(sqliteDb, db) {
+export function createSuperAdminRouter(sqliteDb, db, existingSessionAuth = null) {
   const router = express.Router();
   const vault = getCryptoVault(sqliteDb);
+  const { requireSuperAdmin } = existingSessionAuth || createSessionAuth(sqliteDb);
 
   const syncClientToFirestore = async (clientId, patch) => {
     if (!db || !clientId) return;
@@ -73,7 +75,7 @@ export function createSuperAdminRouter(sqliteDb, db) {
     }
   };
 
-  router.get('/clients', async (req, res) => {
+  router.get('/clients', requireSuperAdmin, async (req, res) => {
     try {
       let clients = [];
 
@@ -194,11 +196,11 @@ export function createSuperAdminRouter(sqliteDb, db) {
     }
   };
 
-  router.post('/clients/status', handleStatusChange);
-  router.post('/clients/:id/status', handleStatusChange);
-  router.put('/clients/:id/status', handleStatusChange);
+  router.post('/clients/status', requireSuperAdmin, handleStatusChange);
+  router.post('/clients/:id/status', requireSuperAdmin, handleStatusChange);
+  router.put('/clients/:id/status', requireSuperAdmin, handleStatusChange);
 
-  router.post('/clients/approve', async (req, res) => {
+  router.post('/clients/approve', requireSuperAdmin, async (req, res) => {
     const id = req.body?.id || req.body?.clientId;
     if (sqliteDb && id) {
       try { sqliteDb.prepare("UPDATE local_tenants SET is_synced = 1, status = 'APPROVED', updated_at = ? WHERE id = ?").run(new Date().toISOString(), id); } catch (e) {}
@@ -207,7 +209,7 @@ export function createSuperAdminRouter(sqliteDb, db) {
     res.json({ ok: true, message: 'Client approved successfully' });
   });
 
-  router.post('/clients/reject', async (req, res) => {
+  router.post('/clients/reject', requireSuperAdmin, async (req, res) => {
     const id = req.body?.id || req.body?.clientId;
     if (sqliteDb && id) {
       try { sqliteDb.prepare("UPDATE local_tenants SET is_synced = 0, status = 'REJECTED', updated_at = ? WHERE id = ?").run(new Date().toISOString(), id); } catch (e) {}
@@ -216,7 +218,7 @@ export function createSuperAdminRouter(sqliteDb, db) {
     res.json({ ok: true, message: 'Client rejected successfully' });
   });
 
-  router.post('/clients/suspend', async (req, res) => {
+  router.post('/clients/suspend', requireSuperAdmin, async (req, res) => {
     const id = req.body?.id || req.body?.clientId;
     if (sqliteDb && id) {
       try { sqliteDb.prepare("UPDATE local_tenants SET status = 'SUSPENDED', updated_at = ? WHERE id = ?").run(new Date().toISOString(), id); } catch (e) {}
@@ -225,7 +227,7 @@ export function createSuperAdminRouter(sqliteDb, db) {
     res.json({ ok: true, message: 'Client account suspended successfully' });
   });
 
-  router.post('/clients/update', async (req, res) => {
+  router.post('/clients/update', requireSuperAdmin, async (req, res) => {
     const b = req.body || {};
     const id = b.id || b.clientId;
     if (!id) return res.status(400).json({ ok: false, message: 'Client ID is required' });
@@ -277,12 +279,12 @@ export function createSuperAdminRouter(sqliteDb, db) {
     res.json({ ok: true, message: 'Client information updated & encrypted successfully' });
   });
 
-  router.post('/clients/force-logout', (req, res) => {
+  router.post('/clients/force-logout', requireSuperAdmin, (req, res) => {
     const { email, id } = req.body || {};
     res.json({ ok: true, message: `All active sessions revoked for ${email || id}.` });
   });
 
-  router.post('/clients/unlock', (req, res) => {
+  router.post('/clients/unlock', requireSuperAdmin, (req, res) => {
     const { id, email } = req.body || {};
     const emailLower = String(email || '').toLowerCase().trim();
     const emailBlindIdx = emailLower ? vault.blindIndex(emailLower, 'email') : '';
@@ -295,7 +297,7 @@ export function createSuperAdminRouter(sqliteDb, db) {
     res.json({ ok: true, message: `Client account ${email || id} unlocked.` });
   });
 
-  router.post('/clients/login/disable', (req, res) => {
+  router.post('/clients/login/disable', requireSuperAdmin, (req, res) => {
     const { id, email } = req.body || {};
     if (sqliteDb && id) {
       try { sqliteDb.prepare("UPDATE local_tenants SET status = 'LOGIN_DISABLED' WHERE id = ?").run(id); } catch (e) {}
@@ -303,7 +305,7 @@ export function createSuperAdminRouter(sqliteDb, db) {
     res.json({ ok: true, message: `Login access disabled for ${email || id}.` });
   });
 
-  router.post('/clients/login/enable', (req, res) => {
+  router.post('/clients/login/enable', requireSuperAdmin, (req, res) => {
     const { id, email } = req.body || {};
     if (sqliteDb && id) {
       try { sqliteDb.prepare("UPDATE local_tenants SET status = 'ACTIVE' WHERE id = ?").run(id); } catch (e) {}
@@ -311,12 +313,12 @@ export function createSuperAdminRouter(sqliteDb, db) {
     res.json({ ok: true, message: `Login access enabled for ${email || id}.` });
   });
 
-  router.post('/clients/password/reset-link', (req, res) => {
+  router.post('/clients/password/reset-link', requireSuperAdmin, (req, res) => {
     const { email, id } = req.body || {};
     res.json({ ok: true, message: `Secure password reset link dispatched to ${email || id}.` });
   });
 
-  router.post('/clients/password/temp', async (req, res) => {
+  router.post('/clients/password/temp', requireSuperAdmin, async (req, res) => {
     const { id, email } = req.body || {};
     const tempPassword = 'SCS-' + Math.floor(100000 + Math.random() * 900000) + '!';
     const hash = await makeHash(tempPassword);
@@ -336,7 +338,7 @@ export function createSuperAdminRouter(sqliteDb, db) {
     res.json({ ok: true, message: 'One-time temporary password generated.', temp_password: tempPassword });
   });
 
-  router.get('/vault/overview', (req, res) => {
+  router.get('/vault/overview', requireSuperAdmin, (req, res) => {
     res.json(vault.getVaultSummary());
   });
 

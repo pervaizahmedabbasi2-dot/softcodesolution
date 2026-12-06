@@ -1,7 +1,7 @@
 import express from 'express';
-
 import fs from 'fs';
 import path from 'path';
+import { createSessionAuth } from '../auth_security/session_auth.js';
 
 const LANG_MAP = {
   en: 'en',
@@ -423,8 +423,9 @@ async function runWithConcurrency(items, limit, worker) {
   await Promise.all(runners);
 }
 
-export function createI18nRouter(sqliteDb) {
+export function createI18nRouter(sqliteDb, existingSessionAuth = null) {
   const router = express.Router();
+  const { requireSuperAdmin } = existingSessionAuth || createSessionAuth(sqliteDb);
   const memoryCache = new Map();
   const baselinePacks = loadBaselineOfflinePacks();
 
@@ -811,7 +812,7 @@ export function createI18nRouter(sqliteDb) {
   });
 
   // Sync locally downloaded translations back into SQLite offline store
-  router.post('/i18n/pack/import', (req, res) => {
+  router.post('/i18n/pack/import', requireSuperAdmin, (req, res) => {
     try {
       const rawLang = String(req.body?.targetLang || '').trim().toLowerCase();
       if (!LANG_MAP[rawLang] || rawLang === 'en') {

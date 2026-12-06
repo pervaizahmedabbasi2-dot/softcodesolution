@@ -8,6 +8,7 @@ import { PwaInstallComponent } from '../../shared/pwa-install/pwa-install.compon
 import { CurrencyLanguageSelectorComponent } from '../../components/currency-language-selector/currency-language-selector.component';
 import { RegionProfileService } from '../../services/region-profile.service';
 import { LocalizationService } from '../../services/localization.service';
+import { invalidateSessionCache } from '../session-client';
 import {
   base64UrlToArrayBuffer,
   bufferToBase64Url,
@@ -964,8 +965,13 @@ export class RegisterComponent implements OnInit {
     const submittedDialCode = String(this.registerForm?.value?.countryCode || result?.data?.user?.country_code || '').trim();
 
     this.showSuccessAlert = true;
-    localStorage.setItem('scs_auth_mock', 'true');
-    localStorage.setItem('scs_auth_session', result?.token || ('scs_token_' + Date.now()));
+    localStorage.removeItem('scs_auth_mock');
+    invalidateSessionCache();
+    if (result?.token) {
+      localStorage.setItem('scs_auth_session', result.token);
+    } else {
+      localStorage.removeItem('scs_auth_session');
+    }
     if (result?.data?.user?.tenant_id) {
       localStorage.setItem('scs_tenant_id', result.data.user.tenant_id);
     }

@@ -23,16 +23,6 @@ const _axisZ = new THREE.Vector3(0, 0, 1);
 const _quat = new THREE.Quaternion();
 const _scale = new THREE.Vector3();
 const _mat4 = new THREE.Matrix4();
-const _riderPos = new THREE.Vector3();
-const _riderTan = new THREE.Vector3();
-const _candPos = new THREE.Vector3();
-const _candTan = new THREE.Vector3();
-const _bestPos = new THREE.Vector3();
-const _bestTan = new THREE.Vector3();
-const _lookMat = new THREE.Matrix4();
-const _targetQuat = new THREE.Quaternion();
-const _tiltQuat = new THREE.Quaternion();
-const _origin = new THREE.Vector3(0, 0, 0);
 
 interface DataPacket {
   curveIndex: number;
@@ -106,19 +96,6 @@ export class ScsBot3dComponent implements OnInit, OnDestroy {
   private helixCurves: THREE.CatmullRomCurve3[] = [];
   private helixPacketsMesh!: THREE.InstancedMesh;
   private helixPackets: DataPacket[] = [];
-
-  // Traveling Header (</>) Logo Medallion & Multi-Track Transfer State
-  private helixRiderGroup = new THREE.Group();
-  private riderTrack = 0;
-  private riderT = 0.04;
-  private riderDir = 1;
-  private riderTimeOnTrack = 0;
-  private riderVisitCounter = 1;
-  private riderLastVisited: number[] = [1, 0, 0, 0, 0];
-  private riderTransitionBlend = 1;
-  private riderFromPos = new THREE.Vector3();
-  private riderFromQuat = new THREE.Quaternion();
-  private riderPulse = 0;
 
   // Shape 2: Vault Cube (Tesseract)
   private tesseractGroup = new THREE.Group();
@@ -442,89 +419,74 @@ export class ScsBot3dComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Central Extruded 3D Metallic SoftCode (</>) Emblem shared across all shapes
+   * Central Circular SoftCode (</>) Logo Medallion shared across all shapes,
+   * matching the orbiting header medallion at a larger focal scale above SCS CORE
    */
   private buildSoftCodeGlyph(): void {
-    const extrudeSettings: THREE.ExtrudeGeometryOptions = {
-      depth: 0.09,
-      bevelEnabled: true,
-      bevelThickness: 0.018,
-      bevelSize: 0.014,
-      bevelSegments: 4
-    };
+    const centerLogoGroup = new THREE.Group();
+    const radius = 0.46;
+    const thickness = 0.064;
 
-    const addExtrudedPart = (shape: THREE.Shape, mat: THREE.Material) => {
-      const geo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
-      geo.translate(0, 0.06, -0.045);
-      geo.computeVertexNormals();
-      this.sharedGlyphGroup.add(new THREE.Mesh(geo, mat));
-    };
+    const discGeo = new THREE.CylinderGeometry(radius, radius, thickness, 72);
+    discGeo.rotateX(Math.PI / 2);
+    const whiteCeramicMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      metalness: 0.02,
+      roughness: 0.24,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.08
+    });
+    centerLogoGroup.add(new THREE.Mesh(discGeo, whiteCeramicMat));
 
-    const leftParen = new THREE.Shape();
-    leftParen.moveTo(-0.34, 0.25);
-    leftParen.quadraticCurveTo(-0.49, 0.0, -0.34, -0.25);
-    leftParen.lineTo(-0.29, -0.22);
-    leftParen.quadraticCurveTo(-0.42, 0.0, -0.29, 0.22);
-    leftParen.closePath();
-    addExtrudedPart(leftParen, this.titaniumMat);
+    const logoTex = this.createHeaderLogoTexture();
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: logoTex,
+      emissive: 0xffffff,
+      emissiveMap: logoTex,
+      emissiveIntensity: 0.26,
+      roughness: 0.22,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1
+    });
 
-    const leftChev = new THREE.Shape();
-    leftChev.moveTo(-0.11, 0.15);
-    leftChev.lineTo(-0.26, 0.0);
-    leftChev.lineTo(-0.11, -0.15);
-    leftChev.lineTo(-0.07, -0.11);
-    leftChev.lineTo(-0.18, 0.0);
-    leftChev.lineTo(-0.07, 0.11);
-    leftChev.closePath();
-    addExtrudedPart(leftChev, this.titaniumMat);
+    const faceGeo = new THREE.CircleGeometry(radius, 72);
+    const frontFace = new THREE.Mesh(faceGeo, faceMat);
+    frontFace.position.z = thickness / 2 + 0.001;
+    centerLogoGroup.add(frontFace);
 
-    const slash = new THREE.Shape();
-    slash.moveTo(0.03, 0.21);
-    slash.lineTo(-0.08, -0.21);
-    slash.lineTo(-0.02, -0.21);
-    slash.lineTo(0.09, 0.21);
-    slash.closePath();
-    addExtrudedPart(slash, this.cobaltMat);
+    const backFace = new THREE.Mesh(faceGeo, faceMat);
+    backFace.position.z = -(thickness / 2 + 0.001);
+    backFace.rotation.y = Math.PI;
+    centerLogoGroup.add(backFace);
 
-    const rightChev = new THREE.Shape();
-    rightChev.moveTo(0.11, 0.15);
-    rightChev.lineTo(0.26, 0.0);
-    rightChev.lineTo(0.11, -0.15);
-    rightChev.lineTo(0.07, -0.11);
-    rightChev.lineTo(0.18, 0.0);
-    rightChev.lineTo(0.07, 0.11);
-    rightChev.closePath();
-    addExtrudedPart(rightChev, this.titaniumMat);
+    centerLogoGroup.position.set(0, 0.18, 0);
+    this.sharedGlyphGroup.add(centerLogoGroup);
 
-    const rightParen = new THREE.Shape();
-    rightParen.moveTo(0.34, 0.25);
-    rightParen.quadraticCurveTo(0.49, 0.0, 0.34, -0.25);
-    rightParen.lineTo(0.29, -0.22);
-    rightParen.quadraticCurveTo(0.42, 0.0, 0.29, 0.22);
-    rightParen.closePath();
-    addExtrudedPart(rightParen, this.titaniumMat);
-
-    // Compact "SCS CORE" nameplate fitted neatly underneath the central (</>) symbol
+    // Compact "SCS CORE" nameplate fitted neatly underneath the central logo medallion
     this.buildInnerCoreTitleMesh();
   }
 
   private createInnerCoreTitleTexture(): THREE.CanvasTexture {
-    const width = 1024;
-    const height = 256;
+    const width = 2048;
+    const height = 512;
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.clearRect(0, 0, width, height);
-      ctx.font = '800 116px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'left';
+
+    const drawHeaderMatchedTitle = (context: CanvasRenderingContext2D) => {
+      context.clearRect(0, 0, width, height);
+      // Match header SoftCodeSolution: font-extrabold (800), Inter sans-serif, tracking-tight (-0.025em)
+      context.font = '800 256px "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif';
+      context.textBaseline = 'middle';
+      context.textAlign = 'left';
 
       const chars = ['S', 'C', 'S', ' ', 'C', 'O', 'R', 'E'];
-      const tracking = 14;
+      const tracking = -6;
+      const charWidths = chars.map((ch) => context.measureText(ch).width);
       let totalWidth = 0;
-      const charWidths = chars.map((ch) => ctx.measureText(ch).width);
       for (let i = 0; i < chars.length; i++) {
         totalWidth += charWidths[i] + (i < chars.length - 1 ? tracking : 0);
       }
@@ -532,48 +494,56 @@ export class ScsBot3dComponent implements OnInit, OnDestroy {
       let cursorX = (width - totalWidth) / 2;
       const centerY = height / 2;
 
-      const darkGrad = ctx.createLinearGradient(0, centerY - 58, 0, centerY + 58);
-      darkGrad.addColorStop(0, '#334155');
-      darkGrad.addColorStop(0.5, '#0f172a');
-      darkGrad.addColorStop(1, '#1e293b');
-
-      const cobaltGrad = ctx.createLinearGradient(0, centerY - 58, 0, centerY + 58);
-      cobaltGrad.addColorStop(0, '#2563eb');
-      cobaltGrad.addColorStop(0.55, '#1e40af');
-      cobaltGrad.addColorStop(1, '#1e3a8a');
-
       for (let i = 0; i < chars.length; i++) {
-        ctx.fillStyle = i < 3 ? darkGrad : cobaltGrad;
-        ctx.fillText(chars[i], cursorX, centerY);
+        // Match SoftCode (text-slate-900: #0f172a) + Solution (text-indigo-600: #4f46e5)
+        context.fillStyle = i < 3 ? '#0f172a' : '#4f46e5';
+        context.fillText(chars[i], cursorX, centerY);
         cursorX += charWidths[i] + tracking;
       }
+    };
+
+    if (ctx) {
+      drawHeaderMatchedTitle(ctx);
     }
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+
+    if (typeof document !== 'undefined' && document.fonts?.ready && ctx) {
+      document.fonts.ready.then(() => {
+        if (this.isDestroyed) return;
+        drawHeaderMatchedTitle(ctx);
+        tex.needsUpdate = true;
+        if (this.prefersReducedMotion && this.renderer && this.scene && this.camera) {
+          this.renderer.render(this.scene, this.camera);
+        }
+      }).catch(() => {});
+    }
+
     return tex;
   }
 
   private buildInnerCoreTitleMesh(): void {
     const tex = this.createInnerCoreTitleTexture();
-    const mat = new THREE.MeshStandardMaterial({
+    const mat = new THREE.MeshBasicMaterial({
       map: tex,
       transparent: true,
-      alphaTest: 0.12,
-      roughness: 0.22,
-      metalness: 0.65,
+      alphaTest: 0.02,
+      toneMapped: false,
       side: THREE.FrontSide
     });
 
-    const planeGeo = new THREE.PlaneGeometry(0.84, 0.21);
+    const planeGeo = new THREE.PlaneGeometry(1.08, 0.27);
 
     const frontText = new THREE.Mesh(planeGeo, mat);
-    frontText.position.set(0, -0.27, 0.01);
+    frontText.position.set(0, -0.40, 0.012);
     this.sharedGlyphGroup.add(frontText);
 
     const backText = new THREE.Mesh(planeGeo, mat);
-    backText.position.set(0, -0.27, -0.01);
+    backText.position.set(0, -0.40, -0.012);
     backText.rotation.y = Math.PI;
     this.sharedGlyphGroup.add(backText);
   }
@@ -616,13 +586,23 @@ export class ScsBot3dComponent implements OnInit, OnDestroy {
     buildTurbineCap(this.helixBaseGroup, -0.98, 0.68);
     this.helixGroup.add(this.helixCrownGroup, this.helixBaseGroup);
 
-    // 2. Equatorial Precision Commerce Ring with 16 Calibration Nodes
-    const eqTorus = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.015, 16, 108), this.silverMat);
+    // 2. Equatorial Precision Commerce Ring (thin & translucent so center logo & SCS CORE remain unobstructed)
+    const eqRingMat = new THREE.MeshBasicMaterial({
+      color: 0x3b82f6,
+      transparent: true,
+      opacity: 0.26
+    });
+    const eqTorus = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.008, 12, 108), eqRingMat);
     eqTorus.rotation.x = Math.PI / 2;
     this.helixEquatorialRing.add(eqTorus);
 
-    const nodeGeo = new THREE.OctahedronGeometry(0.036, 0);
-    const nodeInst = new THREE.InstancedMesh(nodeGeo, this.cobaltMat, 16);
+    const nodeGeo = new THREE.OctahedronGeometry(0.018, 0);
+    const eqNodeMat = new THREE.MeshBasicMaterial({
+      color: 0x2563eb,
+      transparent: true,
+      opacity: 0.42
+    });
+    const nodeInst = new THREE.InstancedMesh(nodeGeo, eqNodeMat, 16);
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
       _vec3.set(Math.cos(a) * 1.22, 0, Math.sin(a) * 1.22);
@@ -634,7 +614,7 @@ export class ScsBot3dComponent implements OnInit, OnDestroy {
     nodeInst.instanceMatrix.needsUpdate = true;
     nodeInst.computeBoundingSphere();
     this.helixEquatorialRing.add(nodeInst);
-    this.helixEquatorialRing.rotation.z = 0.16;
+    this.helixEquatorialRing.rotation.z = 0.36;
     this.helixGroup.add(this.helixEquatorialRing);
 
     // 3. Double-Helix Closed Commerce Data Conduits (Vertical Spiral Loops)
@@ -681,26 +661,32 @@ export class ScsBot3dComponent implements OnInit, OnDestroy {
       });
     }
     this.helixGroup.add(this.helixPacketsMesh);
-
-    // 5. Header-Matched (</>) Circular Logo Medallion that Tours & Hops Between Touching Lines
-    this.buildHeaderLogoMedallion();
-    this.helixGroup.add(this.helixRiderGroup);
-    this.sampleHelixTrack(this.riderTrack, this.riderT, _riderPos, _riderTan);
-    this.helixRiderGroup.position.copy(_riderPos);
   }
 
   private createHeaderLogoTexture(): THREE.CanvasTexture {
-    const size = 512;
+    const size = 1024;
     const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
     const ctx = canvas.getContext('2d');
-    if (ctx) {
-      // Clean pure white circular surface matching header logo container
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, size, size);
 
-      // Dark metallic (</>) emblem matching /logos/logo.png (no circular border lines)
+    const drawBackdropAndRing = (context: CanvasRenderingContext2D) => {
+      context.clearRect(0, 0, size, size);
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, size, size);
+
+      // Subtle circular border ring matching header badge (border-slate-200/80)
+      context.beginPath();
+      context.arc(size / 2, size / 2, size * 0.488, 0, Math.PI * 2);
+      context.lineWidth = 10;
+      context.strokeStyle = 'rgba(226, 232, 240, 0.85)';
+      context.stroke();
+    };
+
+    if (ctx) {
+      drawBackdropAndRing(ctx);
+
+      // Immediate fallback glyph until /logos/logo.png finishes decoding
       const grad = ctx.createLinearGradient(0, size * 0.32, 0, size * 0.68);
       grad.addColorStop(0, '#334155');
       grad.addColorStop(0.5, '#0f172a');
@@ -708,186 +694,46 @@ export class ScsBot3dComponent implements OnInit, OnDestroy {
       ctx.fillStyle = grad;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '800 136px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
-      ctx.fillText('(</>)', size / 2, size / 2 + 4);
+      ctx.font = '800 264px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+      ctx.fillText('(</>)', size / 2, size / 2 + 8);
     }
+
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+
+    if (typeof Image !== 'undefined' && ctx) {
+      const img = new Image();
+      img.onload = () => {
+        if (this.isDestroyed) return;
+        drawBackdropAndRing(ctx);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+
+        const maxDim = size * 0.90;
+        const scale = Math.min(maxDim / (img.naturalWidth || maxDim), maxDim / (img.naturalHeight || maxDim));
+        const drawW = (img.naturalWidth || maxDim) * scale;
+        const drawH = (img.naturalHeight || maxDim) * scale;
+        ctx.drawImage(img, (size - drawW) / 2, (size - drawH) / 2, drawW, drawH);
+
+        // Re-stroke outer ring cleanly on top
+        ctx.beginPath();
+        ctx.arc(size / 2, size / 2, size * 0.488, 0, Math.PI * 2);
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
+        ctx.stroke();
+
+        tex.needsUpdate = true;
+        if (this.prefersReducedMotion && this.renderer && this.scene && this.camera) {
+          this.renderer.render(this.scene, this.camera);
+        }
+      };
+      img.src = '/logos/logo.png';
+    }
+
     return tex;
-  }
-
-  private buildHeaderLogoMedallion(): void {
-    const radius = 0.135;
-    const thickness = 0.022;
-
-    // 1. Clean white circular badge core (zero outer torus border rings)
-    const discGeo = new THREE.CylinderGeometry(radius, radius, thickness, 36);
-    discGeo.rotateX(Math.PI / 2);
-    const whiteCeramicMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      metalness: 0.02,
-      roughness: 0.24,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.08
-    });
-    this.helixRiderGroup.add(new THREE.Mesh(discGeo, whiteCeramicMat));
-
-    // 2. Front & back crisp (</>) logo faces (readable from 360 degrees)
-    const logoTex = this.createHeaderLogoTexture();
-    const faceMat = new THREE.MeshStandardMaterial({
-      map: logoTex,
-      roughness: 0.28,
-      metalness: 0.06,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1
-    });
-
-    const faceGeo = new THREE.CircleGeometry(radius, 36);
-    const frontFace = new THREE.Mesh(faceGeo, faceMat);
-    frontFace.position.z = thickness / 2 + 0.001;
-    this.helixRiderGroup.add(frontFace);
-
-    const backFace = new THREE.Mesh(faceGeo, faceMat);
-    backFace.position.z = -(thickness / 2 + 0.001);
-    backFace.rotation.y = Math.PI;
-    this.helixRiderGroup.add(backFace);
-  }
-
-  private sampleHelixTrack(trackId: number, t: number, outPos: THREE.Vector3, outTan: THREE.Vector3): void {
-    const safeT = ((t % 1) + 1) % 1;
-    if (trackId === 0 || trackId === 1) {
-      const curve = this.helixCurves[trackId];
-      if (curve) {
-        curve.getPointAt(safeT, outPos);
-        curve.getTangentAt(safeT, outTan);
-      }
-      return;
-    }
-
-    const angle = safeT * Math.PI * 2;
-    if (trackId === 2) {
-      // Tilted & rotating Equatorial Commerce Ring
-      outPos.set(Math.cos(angle) * 1.22, 0, Math.sin(angle) * 1.22).applyMatrix4(this.helixEquatorialRing.matrix);
-      outTan.set(-Math.sin(angle), 0, Math.cos(angle)).transformDirection(this.helixEquatorialRing.matrix).normalize();
-      return;
-    }
-
-    if (trackId === 3) {
-      // Top Turbine Crown Ring
-      outPos.set(Math.cos(angle) * 0.62, 0.98, Math.sin(angle) * 0.62);
-      outTan.set(-Math.sin(angle), 0, Math.cos(angle));
-      return;
-    }
-
-    // Track 4: Bottom Turbine Base Ring
-    outPos.set(Math.cos(angle) * 0.68, -0.98, Math.sin(angle) * 0.68);
-    outTan.set(-Math.sin(angle), 0, Math.cos(angle));
-  }
-
-  private updateHelixRider(delta: number, elapsed: number): void {
-    if (this.helixCurves.length < 2) return;
-
-    // Speed normalized by track arc length so travel velocity feels consistent across all 5 lines
-    const trackSpeeds = [0.145, 0.145, 0.175, 0.28, 0.26];
-    const speedT = trackSpeeds[this.riderTrack] ?? 0.15;
-
-    this.riderT = ((this.riderT + speedT * this.riderDir * delta) % 1 + 1) % 1;
-    this.riderTimeOnTrack += delta;
-
-    this.sampleHelixTrack(this.riderTrack, this.riderT, _riderPos, _riderTan);
-    _riderTan.multiplyScalar(this.riderDir);
-
-    // Detect intersecting/touching lines after riding current line briefly, prioritizing least-recently-visited tracks
-    if (this.riderTransitionBlend >= 1 && this.riderTimeOnTrack >= 1.45) {
-      let bestTrack = -1;
-      let bestVisitOrder = Infinity;
-      let bestDist = Infinity;
-      let bestT = 0;
-
-      const touchThreshold = 0.27;
-      const samples = 32;
-
-      for (let candTrack = 0; candTrack < 5; candTrack++) {
-        if (candTrack === this.riderTrack) continue;
-
-        let localMinDist = Infinity;
-        let localBestT = 0;
-
-        for (let s = 0; s < samples; s++) {
-          const u = s / samples;
-          this.sampleHelixTrack(candTrack, u, _candPos, _candTan);
-          const d = _riderPos.distanceTo(_candPos);
-          if (d < localMinDist) {
-            localMinDist = d;
-            localBestT = u;
-          }
-        }
-
-        if (localMinDist < touchThreshold) {
-          const visitRank = this.riderLastVisited[candTrack];
-          if (visitRank < bestVisitOrder || (visitRank === bestVisitOrder && localMinDist < bestDist)) {
-            bestVisitOrder = visitRank;
-            bestDist = localMinDist;
-            bestTrack = candTrack;
-            bestT = localBestT;
-          }
-        }
-      }
-
-      if (bestTrack !== -1) {
-        this.sampleHelixTrack(bestTrack, bestT, _bestPos, _bestTan);
-        this.riderFromPos.copy(this.helixRiderGroup.position);
-        this.riderFromQuat.copy(this.helixRiderGroup.quaternion);
-
-        // Preserve forward flow momentum when attaching to the newly touched line
-        this.riderDir = _riderTan.dot(_bestTan) >= 0 ? 1 : -1;
-        this.riderTrack = bestTrack;
-        this.riderT = bestT;
-        this.riderTimeOnTrack = 0;
-        this.riderTransitionBlend = 0;
-        this.riderPulse = 1.0;
-        this.riderLastVisited[bestTrack] = ++this.riderVisitCounter;
-
-        this.sampleHelixTrack(this.riderTrack, this.riderT, _riderPos, _riderTan);
-        _riderTan.multiplyScalar(this.riderDir);
-      }
-    }
-
-    // Orient medallion radially outward so (</>) logo stays crisp & readable while banking with motion
-    _vec3.set(_riderPos.x, 0, _riderPos.z);
-    if (_vec3.lengthSq() < 0.001) {
-      _vec3.set(0, 0, 1);
-    } else {
-      _vec3.normalize();
-    }
-    _lookMat.lookAt(_vec3, _origin, _up);
-    _targetQuat.setFromRotationMatrix(_lookMat);
-
-    // Subtle dynamic glide bank along travel direction
-    _tiltQuat.setFromAxisAngle(_axisZ, Math.sin(elapsed * 2.2) * 0.08);
-    _targetQuat.multiply(_tiltQuat);
-
-    if (this.riderTransitionBlend < 1) {
-      this.riderTransitionBlend = Math.min(1, this.riderTransitionBlend + delta / 0.28);
-      const t = this.riderTransitionBlend;
-      const smooth = t * t * (3 - 2 * t);
-      this.helixRiderGroup.position.lerpVectors(this.riderFromPos, _riderPos, smooth);
-      this.helixRiderGroup.quaternion.slerpQuaternions(this.riderFromQuat, _targetQuat, smooth);
-    } else {
-      this.helixRiderGroup.position.copy(_riderPos);
-      this.helixRiderGroup.quaternion.slerp(_targetQuat, Math.min(1, (delta || 0.016) * 8));
-    }
-
-    // Magnetic attach pulse when latching onto a touching line
-    if (this.riderPulse > 0) {
-      this.riderPulse = Math.max(0, this.riderPulse - delta * 3.2);
-      const s = 1.0 + Math.sin(this.riderPulse * Math.PI) * 0.16;
-      this.helixRiderGroup.scale.set(s, s, s);
-    } else {
-      this.helixRiderGroup.scale.set(1, 1, 1);
-    }
   }
 
   /**
@@ -1263,7 +1109,6 @@ export class ScsBot3dComponent implements OnInit, OnDestroy {
       this.helixEquatorialRing.rotation.y += delta * 0.28;
       this.helixEquatorialRing.updateMatrix();
       this.updatePacketsAlongCurves(this.helixPacketsMesh, this.helixPackets, this.helixCurves, elapsed);
-      this.updateHelixRider(delta, elapsed);
     } else if (current === 'tesseract') {
       this.tesseractOuterFrame.rotation.y += delta * 0.22;
       this.tesseractOuterFrame.rotation.x += delta * 0.14;

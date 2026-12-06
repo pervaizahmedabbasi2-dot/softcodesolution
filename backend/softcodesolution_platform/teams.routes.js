@@ -2,6 +2,7 @@ import express from 'express';
 import { doc, setDoc, deleteDoc } from 'firebase/firestore';
 
 import { getCryptoVault } from '../auth_security/crypto_vault.js';
+import { createSessionAuth } from '../auth_security/session_auth.js';
 
 export const DEFAULT_TEAM = [
   { id: 'tm-1', name: 'Alexander Wright', email: 'alex.wright@enterprise.softcode.com', role: 'Chief Technology Officer', department: 'Executive', status: 'ACTIVE', mfa: true, lastActive: '2 mins ago', permissions: ['all'] },
@@ -11,10 +12,13 @@ export const DEFAULT_TEAM = [
   { id: 'tm-5', name: 'Darius Thorne', email: 'darius.t@enterprise.softcode.com', role: 'Enterprise Product Lead', department: 'Product', status: 'ACTIVE', mfa: false, lastActive: '5 hours ago', permissions: ['module-catalog', 'saas-control'] }
 ];
 
-export function createTeamsRouter(sqliteDb, db, getCollectionDocs) {
+export function createTeamsRouter(sqliteDb, db, getCollectionDocs, existingSessionAuth = null) {
   const router = express.Router();
   const vault = getCryptoVault(sqliteDb);
+  const { requireSuperAdmin } = existingSessionAuth || createSessionAuth(sqliteDb);
   const rootTid = 'tenant-root-platform';
+
+  router.use(requireSuperAdmin);
 
   router.get('/members', async (req, res) => {
     let members = [];

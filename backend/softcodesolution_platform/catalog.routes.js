@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import express from 'express';
 import { doc, getDoc } from 'firebase/firestore';
+import { createSessionAuth } from '../auth_security/session_auth.js';
 
 export const DEFAULT_BUSINESS_TYPES = [
   { id: 'accounting_tax', name: 'Accounting & Tax Services', module_category: 'PROFESSIONAL', pricing_weight: 1.2, sort_order: 1 },
@@ -218,14 +219,19 @@ export const DEFAULT_PLANS = [
 export const TENANT_MODULE_OVERRIDES = new Map();
 export const TENANT_SUBSCRIPTIONS = new Map();
 
-export function createCatalogRouter(sqliteDb, db) {
+export function createCatalogRouter(sqliteDb, db, existingSessionAuth = null) {
   const router = express.Router();
+  const { requireAuthSession, requireSuperAdmin } = existingSessionAuth || createSessionAuth(sqliteDb);
 
-  router.get(['/business-types', '/public/business-types', '/superadmin/business-types'], (req, res) => {
+  router.get(['/business-types', '/public/business-types'], (req, res) => {
     res.json({ ok: true, business_types: DEFAULT_BUSINESS_TYPES });
   });
 
-  router.get('/superadmin/modules', (req, res) => {
+  router.get('/superadmin/business-types', requireSuperAdmin, (req, res) => {
+    res.json({ ok: true, business_types: DEFAULT_BUSINESS_TYPES });
+  });
+
+  router.get('/superadmin/modules', requireSuperAdmin, (req, res) => {
     res.json({
       ok: true,
       catalog: {
@@ -236,7 +242,7 @@ export function createCatalogRouter(sqliteDb, db) {
     });
   });
 
-  router.post('/superadmin/modules/create', (req, res) => {
+  router.post('/superadmin/modules/create', requireSuperAdmin, (req, res) => {
     const m = req.body || {};
     const id = m.id || 'mod_' + (m.category || 'core') + '_' + Date.now().toString(36);
     const newMod = {
@@ -264,7 +270,7 @@ export function createCatalogRouter(sqliteDb, db) {
     });
   });
 
-  router.post('/superadmin/modules/update', (req, res) => {
+  router.post('/superadmin/modules/update', requireSuperAdmin, (req, res) => {
     const m = req.body || {};
     const existing = ALL_ENTERPRISE_MODULES.find(item => item.id === m.id);
     if (existing) {
@@ -289,7 +295,7 @@ export function createCatalogRouter(sqliteDb, db) {
     res.status(404).json({ ok: false, message: 'Module not found: ' + m.id });
   });
 
-  router.post(['/superadmin/modules/release-all', '/modules/release-all', '/client/modules/release-all'], (req, res) => {
+  router.post(['/superadmin/modules/release-all', '/modules/release-all', '/client/modules/release-all'], requireSuperAdmin, (req, res) => {
     ALL_ENTERPRISE_MODULES.forEach(item => {
       item.enabled = true;
       item.status = 'active';
@@ -306,8 +312,11 @@ export function createCatalogRouter(sqliteDb, db) {
     });
   });
 
-  router.get(['/client/modules', '/client/catalog'], (req, res) => {
-    const clientId = req.query.client_id || 'default';
+  router.get(['/client/modules', '/client/catalog'], requireAuthSession, (req, res) => {
+    const isSuperAdmin = String(req.user?.role || '').toLowerCase() === 'super_admin';
+    const clientId = isSuperAdmin
+      ? String(req.query.client_id || req.user?.tenant_id || 'default')
+      : String(req.user?.tenant_id || 'default');
     const customOverrides = TENANT_MODULE_OVERRIDES.get(clientId);
 
     const modules = ALL_ENTERPRISE_MODULES.map(m => {
@@ -333,7 +342,7 @@ export function createCatalogRouter(sqliteDb, db) {
     });
   });
 
-  router.get('/superadmin/tenant-modules', async (req, res) => {
+  router.get('/superadmin/tenant-modules', requireSuperAdmin, async (req, res) => {
     const clientId = req.query.client_id;
     let bType = req.query.business_type || '';
     if (!bType && clientId && db) {
@@ -349,7 +358,7 @@ export function createCatalogRouter(sqliteDb, db) {
     res.json({ ok: true, modules: preset, clientId, business_type: bType });
   });
 
-  router.post('/superadmin/tenant-modules/update', (req, res) => {
+  router.post('/superadmin/tenant-modules/update', requireSuperAdmin, (req, res) => {
     const { tenant_id, client_id, module_id, enabled } = req.body || {};
     const targetId = tenant_id || client_id || 'default';
     if (!TENANT_MODULE_OVERRIDES.has(targetId)) {
@@ -369,7 +378,7 @@ export function createCatalogRouter(sqliteDb, db) {
     res.json({ ok: true, message: 'Tenant module status updated successfully' });
   });
 
-  router.post('/superadmin/tenant-modules/price/update', (req, res) => {
+  router.post('/superadmin/tenant-modules/price/update', requireSuperAdmin, (req, res) => {
     const { module_id, custom_price_monthly } = req.body || {};
     const mod = ALL_ENTERPRISE_MODULES.find(m => m.id === module_id);
     if (mod && custom_price_monthly !== undefined) {
@@ -378,7 +387,7 @@ export function createCatalogRouter(sqliteDb, db) {
     res.json({ ok: true, message: 'Module pricing updated successfully' });
   });
 
-  router.get('/superadmin/subscriptions/load', (req, res) => {
+  router.get('/superadmin/subscriptions/load', requireSuperAdmin, (req, res) => {
     const targetId = req.query.tenant_id || req.query.client_id || 'default';
     const sub = TENANT_SUBSCRIPTIONS.get(targetId) || {
       plan_id: 'enterprise',
@@ -389,7 +398,7 @@ export function createCatalogRouter(sqliteDb, db) {
     res.json({ ok: true, subscription: sub });
   });
 
-  router.post('/superadmin/subscriptions/save', (req, res) => {
+  router.post('/superadmin/subscriptions/save', requireSuperAdmin, (req, res) => {
     const payload = req.body || {};
     const targetId = payload.tenant_id || payload.client_id || 'default';
     const subObj = {
@@ -412,7 +421,7 @@ export function createCatalogRouter(sqliteDb, db) {
     res.json({ ok: true, message: 'Subscription saved successfully' });
   });
 
-  router.get('/superadmin/business-plan-matrix', (req, res) => {
+  router.get('/superadmin/business-plan-matrix', requireSuperAdmin, (req, res) => {
     res.json({
       ok: true,
       businesses: DEFAULT_BUSINESS_TYPES,
@@ -420,11 +429,11 @@ export function createCatalogRouter(sqliteDb, db) {
     });
   });
 
-  router.post(['/superadmin/business-plan-matrix/save', '/superadmin/plans/save'], (req, res) => {
+  router.post(['/superadmin/business-plan-matrix/save', '/superadmin/plans/save'], requireSuperAdmin, (req, res) => {
     res.json({ ok: true, message: 'Business plan matrix updated successfully' });
   });
 
-  router.get('/superadmin/tenants/summary', (req, res) => {
+  router.get('/superadmin/tenants/summary', requireSuperAdmin, (req, res) => {
     let totalTenants = 120;
     if (sqliteDb) {
       try {

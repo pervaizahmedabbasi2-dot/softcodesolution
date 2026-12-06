@@ -4,6 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { createApp } from '../../server.js';
+import { authHeaders, superAdminHeaders } from '../helpers/auth_test_helper.js';
 
 let server;
 let baseUrl;
@@ -163,7 +164,7 @@ test('Retail POS enforces strict cross-tenant isolation across SQLite and API re
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-tenant-id': tenantA
+      ...authHeaders(runtime, { tenantId: tenantA })
     },
     body: JSON.stringify({
       customerName: 'Tenant A Confidential Buyer',
@@ -178,7 +179,7 @@ test('Retail POS enforces strict cross-tenant isolation across SQLite and API re
   assert.equal(checkoutJson.ok, true);
 
   const ordersARes = await fetch(`${baseUrl}/api/retail/orders`, {
-    headers: { 'x-tenant-id': tenantA }
+    headers: authHeaders(runtime, { tenantId: tenantA })
   });
   assert.equal(ordersARes.status, 200);
   const ordersA = await ordersARes.json();
@@ -188,7 +189,7 @@ test('Retail POS enforces strict cross-tenant isolation across SQLite and API re
   );
 
   const ordersBRes = await fetch(`${baseUrl}/api/retail/orders`, {
-    headers: { 'x-tenant-id': tenantB }
+    headers: authHeaders(runtime, { tenantId: tenantB })
   });
   assert.equal(ordersBRes.status, 200);
   const ordersB = await ordersBRes.json();
@@ -212,7 +213,7 @@ test('Platform catalog exposes 221-module catalog and scrubs prototype pollution
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-tenant-id': 'tenant-sanitize-check'
+      ...authHeaders(runtime, { tenantId: 'tenant-sanitize-check' })
     },
     body: rawPayload
   });
@@ -243,7 +244,7 @@ test('Post-Quantum ML-DSA-87 + SLH-DSA + Ed25519 multi-family layer signs and ve
 
   const genRes = await fetch(`${baseUrl}/api/license/generate`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...superAdminHeaders(runtime) },
     body: JSON.stringify({
       clientName: 'Lahore Quantum Corp',
       companyName: 'Lahore Quantum Corp',
@@ -261,9 +262,10 @@ test('Post-Quantum ML-DSA-87 + SLH-DSA + Ed25519 multi-family layer signs and ve
   assert.ok(genJson.license.ed25519Signature.length > 50);
   assert.ok(genJson.license.slhDsaSignature.length > 10000);
 
+  const clientAuth = authHeaders(runtime, { tenantId: 'tenant-license-verify' });
   const verifyValidRes = await fetch(`${baseUrl}/api/license/verify`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...clientAuth },
     body: JSON.stringify({ license: genJson.license })
   });
   assert.equal(verifyValidRes.status, 200);
@@ -278,7 +280,7 @@ test('Post-Quantum ML-DSA-87 + SLH-DSA + Ed25519 multi-family layer signs and ve
   const tamperedLicense = { ...genJson.license, maxDevices: 99999 };
   const verifyTamperedRes = await fetch(`${baseUrl}/api/license/verify`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...clientAuth },
     body: JSON.stringify({ license: tamperedLicense })
   });
   assert.equal(verifyTamperedRes.status, 200);
@@ -289,7 +291,7 @@ test('Post-Quantum ML-DSA-87 + SLH-DSA + Ed25519 multi-family layer signs and ve
   // Tampering a single fallback layer (Ed25519) must fail composite verification
   const tamperedFallbackRes = await fetch(`${baseUrl}/api/license/verify`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...clientAuth },
     body: JSON.stringify({ license: { ...genJson.license, ed25519Signature: 'AAAA' } })
   });
   assert.equal(tamperedFallbackRes.status, 200);

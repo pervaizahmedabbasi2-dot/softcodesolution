@@ -133,6 +133,35 @@ CREATE TABLE IF NOT EXISTS platform_roles (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS platform_rbac_permissions (
+  module TEXT PRIMARY KEY,
+  can_read INTEGER DEFAULT 1,
+  can_write INTEGER DEFAULT 0,
+  can_delete INTEGER DEFAULT 0,
+  can_export INTEGER DEFAULT 0,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS platform_rbac_users (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT UNIQUE NOT NULL,
+  role_id TEXT DEFAULT 'client_admin',
+  status TEXT DEFAULT 'ACTIVE',
+  assigned_at TEXT,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS platform_audit_logs (
+  id TEXT PRIMARY KEY,
+  event_time TEXT NOT NULL,
+  actor_email TEXT NOT NULL,
+  action TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_platform_audit_time ON platform_audit_logs(event_time DESC);
+
 -- 5. Enterprise License Keys Vault
 CREATE TABLE IF NOT EXISTS platform_licenses (
   id TEXT PRIMARY KEY,

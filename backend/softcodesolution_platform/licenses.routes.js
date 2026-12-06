@@ -2,6 +2,7 @@ import express from 'express';
 import crypto from 'crypto';
 import { doc, setDoc, updateDoc } from 'firebase/firestore';
 import { getCryptoVault } from '../auth_security/crypto_vault.js';
+import { createSessionAuth } from '../auth_security/session_auth.js';
 
 export const DEFAULT_LICENSES = [
   { id: 'lic-101', key: 'SCS-ENTP-9842-8819-4401', clientName: 'Apex Financial Holdings', companyName: 'Apex Financial', tier: 'ENTERPRISE_UNLIMITED', maxDevices: 50, activeDevices: 38, status: 'ACTIVE', issueDate: '2026-01-10', expiryDate: '2027-01-10', hardwareFingerprint: 'hw_99a8b1c4e2' },
@@ -24,9 +25,10 @@ function canonicalLicensePayload(lic) {
   });
 }
 
-export function createLicensesRouter(sqliteDb, db, getCollectionDocs) {
+export function createLicensesRouter(sqliteDb, db, getCollectionDocs, existingSessionAuth = null) {
   const router = express.Router();
   const vault = getCryptoVault(sqliteDb);
+  const { requireAuthSession, requireSuperAdmin } = existingSessionAuth || createSessionAuth(sqliteDb);
 
   if (sqliteDb) {
     for (const colDef of [
@@ -57,7 +59,7 @@ export function createLicensesRouter(sqliteDb, db, getCollectionDocs) {
     });
   });
 
-  router.get(['/license/list', '/licenses'], async (req, res) => {
+  router.get(['/license/list', '/licenses'], requireSuperAdmin, async (req, res) => {
     let dbRows = [];
     if (sqliteDb) {
       try {
@@ -100,7 +102,7 @@ export function createLicensesRouter(sqliteDb, db, getCollectionDocs) {
     res.json({ ok: true, licenses: merged });
   });
 
-  router.post('/license/generate', async (req, res) => {
+  router.post('/license/generate', requireSuperAdmin, async (req, res) => {
     try {
       const { clientName, companyName, tier = 'ENTERPRISE_UNLIMITED', maxDevices = 25, durationDays = 365 } = req.body || {};
 
@@ -167,7 +169,7 @@ export function createLicensesRouter(sqliteDb, db, getCollectionDocs) {
     }
   });
 
-  router.post('/license/verify', (req, res) => {
+  router.post('/license/verify', requireAuthSession, (req, res) => {
     try {
       const { license, key, id, pqSignature, ed25519Signature, slhDsaSignature } = req.body || {};
       let target = license && typeof license === 'object' ? { ...license } : null;
@@ -251,7 +253,7 @@ export function createLicensesRouter(sqliteDb, db, getCollectionDocs) {
     }
   });
 
-  router.post('/license/revoke', async (req, res) => {
+  router.post('/license/revoke', requireSuperAdmin, async (req, res) => {
     const { id } = req.body || {};
     if (sqliteDb && id) {
       try { sqliteDb.prepare("UPDATE platform_licenses SET status = 'REVOKED' WHERE id = ?").run(id); } catch (e) {}

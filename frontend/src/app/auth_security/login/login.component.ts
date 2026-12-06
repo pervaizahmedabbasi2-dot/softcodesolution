@@ -5,6 +5,7 @@ import { Router, RouterModule, ActivatedRoute } from '@angular/router';
 import { NotificationService } from '../../services/notification.service';
 import { BackendService } from '../../services/backend.service';
 import { RegionProfileService } from '../../services/region-profile.service';
+import { clearClientAuthState, invalidateSessionCache } from '../session-client';
 import { PwaInstallComponent } from '../../shared/pwa-install/pwa-install.component';
 import { LegalComponent } from '../../softcodesolution_platform/landing-page/legal/legal.component';
 import { CurrencyLanguageSelectorComponent } from '../../components/currency-language-selector/currency-language-selector.component';
@@ -726,7 +727,15 @@ export class LoginComponent implements OnInit {
         localStorage.removeItem('scs_remembered_email');
       }
       
-      localStorage.setItem('scs_auth_session', result.token || ('scs_token_' + Date.now()));
+      if (!result.token) {
+        this.showLoginError = true;
+        this.loginErrorMessage = 'Server did not return a signed session token. Please try again.';
+        clearClientAuthState();
+        this.cdr.detectChanges();
+        return;
+      }
+      invalidateSessionCache();
+      localStorage.setItem('scs_auth_session', result.token);
       
       if (result.user) {
         localStorage.setItem('user_data', JSON.stringify(result.user));
@@ -933,7 +942,15 @@ export class LoginComponent implements OnInit {
         return;
       }
 
-      localStorage.setItem('scs_auth_session', result.token || ('scs_token_' + Date.now()));
+      if (!result.token) {
+        this.showLoginError = true;
+        this.loginErrorMessage = 'Passkey verified without a signed session token. Please retry.';
+        clearClientAuthState();
+        this.cdr.detectChanges();
+        return;
+      }
+      invalidateSessionCache();
+      localStorage.setItem('scs_auth_session', result.token);
       if (result.user) {
         localStorage.setItem('user_data', JSON.stringify(result.user));
         if (result.user.tenant_id) {

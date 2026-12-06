@@ -4,6 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { createApp } from '../../server.js';
+import { superAdminHeaders } from '../helpers/auth_test_helper.js';
 
 let server;
 let baseUrl;
@@ -124,7 +125,7 @@ test('I18N API exposes hybrid offline pack summary, pack download, and pack impo
   // Import custom offline phrase into SQLite pack
   const importRes = await fetch(`${baseUrl}/api/i18n/pack/import`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...superAdminHeaders(runtime) },
     body: JSON.stringify({
       targetLang: 'ar',
       translations: { 'Offline Sync Verification': 'التحقق من المزامنة دون اتصال' }

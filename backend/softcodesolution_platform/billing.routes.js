@@ -1,6 +1,7 @@
 import express from 'express';
 import { NOTIFICATION_LOGS } from './notifications.routes.js';
 import { getCryptoVault } from '../auth_security/crypto_vault.js';
+import { createSessionAuth } from '../auth_security/session_auth.js';
 
 export const DEFAULT_INVOICES = [
   { id: 'INV-2026-0091', invoiceNo: 'INV-2026-0091', client: 'Apex Financial Holdings', amount: '$12,450.00', currency: 'USD', status: 'PAID', plan: 'Enterprise Unlimited (Annual)', date: '2026-03-01', dueDate: '2026-03-15', pdfUrl: '#' },
@@ -100,17 +101,18 @@ export const PAYMENT_TRANSACTIONS = [
   }
 ];
 
-export function createBillingRouter(sqliteDb, db, getCollectionDocs) {
+export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSessionAuth = null) {
   const router = express.Router();
   const vault = getCryptoVault(sqliteDb);
+  const { requireAuthSession, requireSuperAdmin, verifySessionRequest } = existingSessionAuth || createSessionAuth(sqliteDb);
   const rootTid = 'tenant-root-platform';
 
-  router.get(['/invoices', '/billing/invoices'], async (req, res) => {
+  router.get(['/invoices', '/billing/invoices'], requireAuthSession, async (req, res) => {
     const invoices = getCollectionDocs ? await getCollectionDocs('invoices', DEFAULT_INVOICES) : DEFAULT_INVOICES;
     res.json({ ok: true, invoices, totalPending: '$1,950.00', totalPaid: '$44,150.00' });
   });
 
-  router.get('/payment/pending-approvals', (req, res) => {
+  router.get('/payment/pending-approvals', requireSuperAdmin, (req, res) => {
     res.json({
       ok: true,
       approvals: [
@@ -120,11 +122,11 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs) {
     });
   });
 
-  router.post('/payment/approve', (req, res) => {
+  router.post('/payment/approve', requireSuperAdmin, (req, res) => {
     res.json({ ok: true, message: 'Transaction verified and approved' });
   });
 
-  router.get('/wallet/balance', (req, res) => {
+  router.get('/wallet/balance', requireSuperAdmin, (req, res) => {
     res.json({
       ok: true,
       balance: '$48,500.00',
@@ -134,11 +136,11 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs) {
     });
   });
 
-  router.get('/coupons', (req, res) => {
+  router.get('/coupons', requireAuthSession, (req, res) => {
     res.json({ ok: true, coupons: [{ code: 'ENTERPRISE2026', discount: '20%', validTill: '2026-12-31' }] });
   });
 
-  router.get('/tax/rules', (req, res) => {
+  router.get('/tax/rules', requireAuthSession, (req, res) => {
     res.json({ ok: true, rules: [{ region: 'US', rate: '0.00% (Reverse Charge)' }, { region: 'EU', rate: 'Standard VAT 21%' }] });
   });
 
@@ -146,7 +148,7 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs) {
     res.json({ ok: true, gateways: PAYMENT_GATEWAYS });
   });
 
-  router.put('/payment-gateways/:id/toggle', (req, res) => {
+  router.put('/payment-gateways/:id/toggle', requireSuperAdmin, (req, res) => {
     const { id } = req.params;
     const gw = PAYMENT_GATEWAYS.find(g => g.id === id);
     if (gw) {
@@ -156,7 +158,7 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs) {
     res.status(404).json({ ok: false, message: 'Gateway not found' });
   });
 
-  router.put('/payment-gateways/:id', (req, res) => {
+  router.put('/payment-gateways/:id', requireSuperAdmin, (req, res) => {
     const { id } = req.params;
     const gwIndex = PAYMENT_GATEWAYS.findIndex(g => g.id === id);
     if (gwIndex !== -1) {
@@ -166,7 +168,7 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs) {
     res.status(404).json({ ok: false, message: 'Gateway not found' });
   });
 
-  router.get('/public/checkout/transactions', (req, res) => {
+  router.get('/public/checkout/transactions', requireSuperAdmin, (req, res) => {
     let list = [...PAYMENT_TRANSACTIONS];
     if (sqliteDb) {
       try {
@@ -258,7 +260,14 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs) {
         );
       } catch (e) {}
 
-      if (tenantId) {
+      const callerSession = verifySessionRequest(req);
+      const canModifyTenant = Boolean(
+        tenantId &&
+        callerSession &&
+        (String(callerSession.role || '').toLowerCase() === 'super_admin' || String(callerSession.tid || '') === String(tenantId))
+      );
+
+      if (canModifyTenant) {
         const numericAmount = Number(String(amount || '12000').replace(/[^0-9.]/g, '')) || 12000;
         const planSlug = businessType || softwareTitle || 'enterprise';
         const subStatus = status === 'PAID' ? 'active' : 'pending_approval';

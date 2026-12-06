@@ -1768,7 +1768,8 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     const authBearer = String(req.headers?.authorization || '').startsWith('Bearer ')
       ? String(req.headers.authorization).slice(7).trim()
       : '';
-    const rawSecret = String(req.headers?.['x-device-secret'] || b.deviceSecret || authBearer || '').trim();
+    const nonSessionBearer = authBearer && !authBearer.startsWith('scs_v') ? authBearer : '';
+    const rawSecret = String(req.headers?.['x-device-secret'] || b.deviceSecret || nonSessionBearer || '').trim();
     const rawDeviceId = String(req.headers?.['x-device-id'] || b.deviceId || b.hardwareDeviceId || '').trim();
 
     let tid;
