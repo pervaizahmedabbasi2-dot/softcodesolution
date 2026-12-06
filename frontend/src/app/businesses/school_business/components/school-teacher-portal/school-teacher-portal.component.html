@@ -210,6 +210,14 @@
             </div>
             <span>Library Desk</span>
           </button>
+          <button (click)="vm.setTeacherTab('communication')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+            [class]="vm.teacherTab === 'communication' ? 'bg-gradient-to-r from-emerald-600 via-emerald-600 to-teal-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+            <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                 [class]="vm.teacherTab === 'communication' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 to-teal-600 text-white shadow-2xs'">
+              <lucide-icon [name]="'mail'" class="w-3.5 h-3.5"></lucide-icon>
+            </div>
+            <span>Parent Council Chat</span>
+          </button>
           @if (vm.canTeacherUseQrScanner) {
             <button (click)="vm.setTeacherTab('qr_scanner')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
               [class]="vm.teacherTab === 'qr_scanner' ? 'bg-gradient-to-r from-[#1D8EFF] via-blue-600 to-indigo-600 text-white shadow-md font-black border border-blue-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
@@ -541,35 +549,44 @@
 
             <div [class]="vm.teacherQuickActionsGridClass">
               
-              <!-- Action 1: Timetable -->
+              <!-- Action 1: Lecture Schedule -->
               <button (click)="vm.setTeacherTab('schedule')" 
                 class="h-full rounded-2xl px-3 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start gap-2.5 min-h-[116px] group scs-tile-3d">
                 <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">
                   <lucide-icon [name]="'clock'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                 </div>
-                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Lecture Timetable</span>
+                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Lecture Schedule</span>
               </button>
 
-              <!-- Action 2: Campus Feed -->
+              <!-- Action 2: Live Classes -->
+              <button (click)="vm.setTeacherTab('live_classes')" 
+                class="h-full rounded-2xl px-3 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start gap-2.5 min-h-[116px] group scs-tile-3d">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-md shadow-rose-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">
+                  <mat-icon class="!w-6 !h-6 !text-[24px] leading-none">podcasts</mat-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Live Classes</span>
+              </button>
+
+              <!-- Action 3: Campus Top Feed & Notice -->
               <button (click)="vm.setTeacherTab('feed')" 
                 class="h-full rounded-2xl px-3 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start gap-2.5 min-h-[116px] group scs-tile-3d">
                 <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-600 to-purple-600 text-white shadow-md shadow-indigo-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">
                   <lucide-icon [name]="'message-square'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                 </div>
-                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Campus Top Feed</span>
+                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Campus Top Feed &amp; Notice</span>
               </button>
 
-              <!-- Action 3: Event Management -->
+              <!-- Action 4: Events & Committees -->
               <button (click)="vm.setTeacherTab('events')" 
                 class="h-full rounded-2xl px-3 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start gap-2.5 min-h-[116px] group scs-tile-3d">
                 <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-md shadow-amber-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">
                   <lucide-icon [name]="'trophy'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                 </div>
-                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Event Management</span>
+                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Events &amp; Committees</span>
               </button>
 
               @if (vm.canTeacherUseAttendanceVerification) {
-                <!-- Action 4: Class Attendance -->
+                <!-- Action 5: Class Attendance -->
                 <button (click)="vm.setTeacherTab('attendance')" 
                   class="h-full rounded-2xl px-3 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start gap-2.5 min-h-[116px] group scs-tile-3d">
                   <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-teal-500 via-emerald-600 to-teal-600 text-white shadow-md shadow-teal-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">
@@ -579,44 +596,71 @@
                 </button>
               }
 
-              <!-- Action 5: Marks Grading -->
+              <!-- Action 6: Marks & Grading -->
               <button (click)="vm.setTeacherTab('marks')" 
                 class="h-full rounded-2xl px-3 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start gap-2.5 min-h-[116px] group scs-tile-3d">
                 <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-md shadow-amber-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">
                   <lucide-icon [name]="'award'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                 </div>
-                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Marks Grading</span>
+                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Marks &amp; Grading</span>
               </button>
 
-              <!-- Action 6: Homework Upload -->
+              <!-- Action 7: Homework & Tasks -->
               <button (click)="vm.setTeacherTab('homework')" 
                 class="h-full rounded-2xl px-3 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start gap-2.5 min-h-[116px] group scs-tile-3d">
                 <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 via-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">
                   <lucide-icon [name]="'file-text'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                 </div>
-                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Homework &amp; Notes</span>
+                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Homework &amp; Tasks</span>
               </button>
 
-              <!-- Action 7: Student Roster -->
+              <!-- Action 8: Student Roster -->
               <button (click)="vm.setTeacherTab('students')" 
                 class="h-full rounded-2xl px-3 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start gap-2.5 min-h-[116px] group scs-tile-3d">
                 <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-indigo-700 text-white shadow-md shadow-indigo-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">
                   <lucide-icon [name]="'users'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                 </div>
-                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">{{ vm.currentTeacherProfile.assignedGrade }} Roster</span>
+                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Student Roster</span>
               </button>
 
-              <!-- Action 8: Leaves & Duties -->
+              <!-- Action 9: Lesson Planner -->
+              <button (click)="vm.setTeacherTab('lessons')" 
+                class="h-full rounded-2xl px-3 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start gap-2.5 min-h-[116px] group scs-tile-3d">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-purple-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">
+                  <lucide-icon [name]="'book-open'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Lesson Planner</span>
+              </button>
+
+              <!-- Action 10: Leaves & Duties -->
               <button (click)="vm.setTeacherTab('duties')" 
                 class="h-full rounded-2xl px-3 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start gap-2.5 min-h-[116px] group scs-tile-3d">
                 <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-rose-500 via-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">
                   <lucide-icon [name]="'calendar-check'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                 </div>
-                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Leaves &amp; Sub Duties</span>
+                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Leaves &amp; Duties</span>
+              </button>
+
+              <!-- Action 11: Library Desk -->
+              <button (click)="vm.setTeacherTab('library')" 
+                class="h-full rounded-2xl px-3 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start gap-2.5 min-h-[116px] group scs-tile-3d">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-teal-500 via-emerald-600 to-cyan-600 text-white shadow-md shadow-teal-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">
+                  <lucide-icon [name]="'library'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Library Desk</span>
+              </button>
+
+              <!-- Action 12: Parent Council Chat -->
+              <button (click)="vm.setTeacherTab('communication')" 
+                class="h-full rounded-2xl px-3 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start gap-2.5 min-h-[116px] group scs-tile-3d">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">
+                  <lucide-icon [name]="'mail'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Parent Council Chat</span>
               </button>
 
               @if (vm.canTeacherUseQrScanner) {
-                <!-- Action 9: QR Scanner -->
+                <!-- Action 13: QR Scanner -->
                 <button (click)="vm.setTeacherTab('qr_scanner')"
                   class="h-full rounded-2xl px-3 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start gap-2.5 min-h-[116px] group scs-tile-3d">
                   <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#1D8EFF] via-blue-600 to-slate-900 text-white shadow-md shadow-blue-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">

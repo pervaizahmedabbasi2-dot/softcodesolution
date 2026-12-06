@@ -413,7 +413,7 @@
                 <span class="text-xs text-slate-400 font-medium">Science Stream 10-A Workflows</span>
               </div>
 
-              <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-4">
+              <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
                 
                 <!-- Action 1: Digital ID Card Pass -->
                 <button (click)="vm.setStudentTab('id_card')" 
@@ -424,7 +424,16 @@
                   <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Digital ID Card Pass</span>
                 </button>
 
-                <!-- Action 2: Campus Top Feed & Notice -->
+                <!-- Action 2: My Live Classes -->
+                <button (click)="vm.setStudentTab('live_classes')" 
+                  class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-md shadow-rose-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-rose-500/40 transition-all duration-300 border border-white/30">
+                    <mat-icon class="!w-5 !h-5 !text-[20px] sm:!w-6 sm:!h-6 sm:!text-[24px] leading-none">podcasts</mat-icon>
+                  </div>
+                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">My Live Classes</span>
+                </button>
+
+                <!-- Action 3: Campus Top Feed & Notice -->
                 <button (click)="vm.setStudentTab('feed')" 
                   class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-indigo-700 text-white shadow-md shadow-indigo-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-indigo-500/40 transition-all duration-300 border border-white/30">
@@ -433,7 +442,7 @@
                   <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Campus Top Feed &amp; Notice</span>
                 </button>
 
-                <!-- Action 3: Events & Passes -->
+                <!-- Action 4: Events & Passes -->
                 <button (click)="vm.setStudentTab('events')" 
                   class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-600 to-amber-600 text-white shadow-md shadow-amber-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-amber-500/40 transition-all duration-300 border border-white/30">
@@ -442,7 +451,7 @@
                   <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Events &amp; Passes</span>
                 </button>
 
-                <!-- Action 4: Report Card & Grades -->
+                <!-- Action 5: Report Card & Grades -->
                 <button (click)="vm.setStudentTab('academics')" 
                   class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-purple-600 via-purple-700 to-indigo-800 text-white shadow-md shadow-purple-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-purple-500/40 transition-all duration-300 border border-white/30">
@@ -451,7 +460,7 @@
                   <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Report Card &amp; Grades</span>
                 </button>
 
-                <!-- Action 5: Attendance & Gate Logs -->
+                <!-- Action 6: Attendance & Gate Logs -->
                 <button (click)="vm.setStudentTab('attendance')" 
                   class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-emerald-500/40 transition-all duration-300 border border-white/30">
@@ -460,7 +469,7 @@
                   <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Attendance &amp; Gate Logs</span>
                 </button>
 
-                <!-- Action 6: Fee Status & Challan -->
+                <!-- Action 7: Fee Status & Challan -->
                 <button (click)="vm.setStudentTab('fee')" 
                   class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-teal-500 via-teal-600 to-cyan-600 text-white shadow-md shadow-teal-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-teal-500/40 transition-all duration-300 border border-white/30">
@@ -469,7 +478,7 @@
                   <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Fee Status &amp; Challan</span>
                 </button>
 
-                <!-- Action 7: Weekly Class Timetable -->
+                <!-- Action 8: Weekly Class Timetable -->
                 <button (click)="vm.setStudentTab('routine')" 
                   class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-blue-600 via-blue-600 to-sky-600 text-white shadow-md shadow-blue-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-blue-500/40 transition-all duration-300 border border-white/30">
@@ -478,13 +487,22 @@
                   <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Weekly Class Timetable</span>
                 </button>
 
-                <!-- Action 8: Homework & Tasks -->
+                <!-- Action 9: Homework & Tasks -->
                 <button (click)="vm.setStudentTab('homework')" 
                   class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-md shadow-amber-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-amber-500/40 transition-all duration-300 border border-white/30">
                     <lucide-icon [name]="'file-text'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                   </div>
                   <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Homework &amp; Tasks</span>
+                </button>
+
+                <!-- Action 10: My Library & E-Books -->
+                <button (click)="vm.setStudentTab('library')" 
+                  class="rounded-2xl p-3.5 sm:p-4 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2 min-h-[115px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-sky-600 text-white shadow-md shadow-purple-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-purple-500/40 transition-all duration-300 border border-white/30">
+                    <lucide-icon [name]="'book-open'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <span class="text-[11px] sm:text-xs font-black text-slate-800 leading-tight tracking-tight text-center">My Library &amp; E-Books</span>
                 </button>
 
               </div>

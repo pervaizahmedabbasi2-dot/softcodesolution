@@ -282,6 +282,14 @@
                     <span class="text-xs truncate">TC &amp; Character Certs</span>
                   </div>
                 </button>
+                <button (click)="vm.openStudentDMCForStudent(vm.scopedActiveStudents[0] || vm.activeStudents[0])" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-[#0f2e63] text-amber-300 shadow-2xs">
+                      <lucide-icon [name]="'award'" class="w-4 h-4"></lucide-icon>
+                    </div>
+                    <span class="text-xs truncate">All Certificates &amp; DMC</span>
+                  </div>
+                </button>
                 <button (click)="vm.setPrincipalTab('discipline')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.principalTab === 'discipline' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'discipline' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-orange-500 via-orange-600 to-red-600 text-white shadow-2xs'">
@@ -365,9 +373,8 @@
         <!-- RIGHT PRINCIPAL MAIN CANVAS -->
         <div class="flex-1 min-w-0 space-y-6">
 
-          <!-- MASTER PROMPT EXECUTIVE DIRECTORY SELECTOR (Only on Overview to keep active workflows clutter-free) -->
-          @if (vm.principalTab === 'overview') {
-            <div class="rounded-[28px] p-5 sm:p-6 scs-surface-3d relative overflow-hidden space-y-4 group">
+          <!-- MASTER PROMPT EXECUTIVE DIRECTORY & PERSISTENT HERO STRIP -->
+          <div class="rounded-[28px] p-5 sm:p-6 scs-surface-3d relative overflow-hidden space-y-4 group">
 
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative z-10">
               <div class="flex items-center gap-3">
@@ -381,14 +388,14 @@
                   <p class="text-xs text-slate-600 font-medium mt-0.5">
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/10 text-amber-800 border border-amber-300/60 mr-1">
                       <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                      18 Workflows
+                      26 Workflows
                     </span>
-                    18 Classified Operational Workflows for Nursery through Class 10
+                    26 Classified Operational Workflows for Nursery through Class 10
                   </p>
                 </div>
               </div>
 
-              <!-- Quick Dropdown to jump directly to ANY of the 18 modules on mobile with 1 tap -->
+              <!-- Quick Dropdown to jump directly to ANY module with 1 tap -->
               <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
                 <span class="text-xs font-extrabold text-slate-700 shrink-0 hidden sm:inline">Jump to Module:</span>
                 <select [value]="vm.principalTab" (change)="vm.setPrincipalTab($any($event.target).value)"
@@ -410,6 +417,7 @@
                   <optgroup label="STUDENTS &amp; ADMISSIONS" class="text-slate-900 font-bold">
                     <option value="admissions_review">Admissions Review</option>
                     <option value="student_certificates">TC &amp; Character Certs</option>
+                    <option value="all_certificates">All Certificates &amp; DMC</option>
                     <option value="ptm_interventions">PTM &amp; Remedial</option>
                   </optgroup>
                   <optgroup label="ACADEMICS &amp; CURRICULUM" class="text-slate-900 font-bold">
@@ -686,8 +694,7 @@
                 <lucide-icon [name]="'chevron-right'" class="w-4 h-4"></lucide-icon>
               </button>
             </div>
-            </div>
-          }
+          </div>
 
       <!-- PRINCIPAL TAB 1: EXECUTIVE OVERVIEW (MATCHING SCHOOL OWNER DASHBOARD QUALITY) -->
       @if (vm.principalTab === 'overview') {
@@ -825,7 +832,7 @@
 
           <!-- Master Registries are dedicated in 'master_registries' and Stage-Wise Operations are dedicated in 'stage_wise' -->
 
-          <!-- 3. MASTER PROMPT 10-DOMAIN OPERATIONS MATRIX (18 ENTERPRISE MODULES) -->
+          <!-- 3. MASTER PROMPT 10-DOMAIN OPERATIONS MATRIX (ALL 26 ENTERPRISE MODULES) -->
           <div class="space-y-3.5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
               <div class="flex items-center gap-2">
@@ -834,14 +841,52 @@
                 </div>
                 <div>
                   <h3 class="font-black text-slate-900 text-sm tracking-tight">Master Prompt Academic Leadership & Operations Matrix</h3>
-                  <p class="text-[11px] text-slate-500 font-bold">18 Classified Operational Workflows for Nursery through Class 10</p>
+                  <p class="text-[11px] text-slate-500 font-bold">26 Classified Operational Workflows for Nursery through Class 10</p>
                 </div>
               </div>
-              <span class="text-xs font-black text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200/80">18 Modules Active</span>
+              <span class="text-xs font-black text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200/80">26 Modules Active</span>
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-              <!-- Module 1: Assembly Directives -->
+              @if (vm.canPrincipalUseAttendanceVerification) {
+                <button (click)="vm.setPrincipalTab('biometric_attendance')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                  <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-600 via-indigo-600 to-purple-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <lucide-icon [name]="'fingerprint'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+                  </div>
+                  <span class="text-xs font-black text-slate-800 leading-tight">Biometric Gate Station</span>
+                </button>
+              }
+
+              @if (vm.canPrincipalUseQrScanner) {
+                <button (click)="vm.setPrincipalTab('qr_scanner')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                  <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-[#1D8EFF] via-blue-600 to-slate-900 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <lucide-icon [name]="'qr-code'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+                  </div>
+                  <span class="text-xs font-black text-slate-800 leading-tight">QR Scanner</span>
+                </button>
+              }
+
+              <button (click)="vm.setPrincipalTab('live_classes')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <mat-icon class="!w-6 !h-6 !text-[24px] leading-none">podcasts</mat-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight">Live Classes &amp; Observe</span>
+              </button>
+
+              <button (click)="vm.openStageWiseView('All')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <lucide-icon [name]="'graduation-cap'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight">Stage-Wise Operations</span>
+              </button>
+
+              <button (click)="vm.setPrincipalTab('master_registries')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <lucide-icon [name]="'users'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight">Master Data Tables</span>
+              </button>
+
               <button (click)="vm.setPrincipalTab('directives')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
                 <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-rose-500 to-pink-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                   <lucide-icon [name]="'megaphone'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
@@ -849,39 +894,20 @@
                 <span class="text-xs font-black text-slate-800 leading-tight">Assembly Directives</span>
               </button>
 
-              <!-- Module 2: Academic Audit & JSON -->
               <button (click)="vm.setPrincipalTab('academic_reports')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
                 <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                   <lucide-icon [name]="'download'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
                 </div>
-                <span class="text-xs font-black text-slate-800 leading-tight">Academic Audit & Export</span>
+                <span class="text-xs font-black text-slate-800 leading-tight">Academic Data Export</span>
               </button>
 
-              <!-- Module 3: New Admissions Review -->
-              <button (click)="vm.setPrincipalTab('admissions_review')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
-                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-sky-500 to-blue-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <lucide-icon [name]="'user-plus'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+              <button (click)="vm.setPrincipalTab('timetable')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <mat-icon class="!w-6 !h-6 !text-[24px] leading-none">calendar_month</mat-icon>
                 </div>
-                <span class="text-xs font-black text-slate-800 leading-tight">Admissions Review</span>
+                <span class="text-xs font-black text-slate-800 leading-tight">Timetable &amp; Periods</span>
               </button>
 
-              <!-- Module 4: TC & Character Certs -->
-              <button (click)="vm.setPrincipalTab('student_certificates')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
-                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-purple-600 to-pink-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <lucide-icon [name]="'file-text'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
-                </div>
-                <span class="text-xs font-black text-slate-800 leading-tight">TC & Character Certs</span>
-              </button>
-
-              <!-- Module 5: PTM & Weak Student Care -->
-              <button (click)="vm.setPrincipalTab('ptm_interventions')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
-                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <lucide-icon [name]="'heart'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
-                </div>
-                <span class="text-xs font-black text-slate-800 leading-tight">PTM & Remedial Care</span>
-              </button>
-
-              <!-- Module 6: Lesson Plan Approvals -->
               <button (click)="vm.setPrincipalTab('supervision')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
                 <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                   <lucide-icon [name]="'file-check-2'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
@@ -889,15 +915,48 @@
                 <span class="text-xs font-black text-slate-800 leading-tight">Lesson Plan Approvals</span>
               </button>
 
-              <!-- Module 7: Syllabus Tracker -->
               <button (click)="vm.setPrincipalTab('syllabus')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
                 <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                   <lucide-icon [name]="'book-open-check'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
                 </div>
-                <span class="text-xs font-black text-slate-800 leading-tight">Syllabus Tracker</span>
+                <span class="text-xs font-black text-slate-800 leading-tight">Syllabus Completion</span>
               </button>
 
-              <!-- Module 8: Period Substitutions -->
+              <button (click)="vm.setPrincipalTab('exam_moderation')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <lucide-icon [name]="'trophy'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight">Exam Paper Moderation</span>
+              </button>
+
+              <button (click)="vm.setPrincipalTab('inspections')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-purple-600 to-violet-700 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <lucide-icon [name]="'clipboard-check'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight">Campus Walkthrough Log</span>
+              </button>
+
+              <button (click)="vm.setPrincipalTab('library')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-purple-500 via-purple-600 to-indigo-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <lucide-icon [name]="'book-open'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight">Library Resource Manager</span>
+              </button>
+
+              <button (click)="vm.setPrincipalTab('faculty_tasks')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <lucide-icon [name]="'users-2'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight">Faculty Duty &amp; Tasks</span>
+              </button>
+
+              <button (click)="vm.setPrincipalTab('teacher_leaves')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-teal-500 to-cyan-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <lucide-icon [name]="'user-check'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight">Teacher Leaves &amp; HR</span>
+              </button>
+
               <button (click)="vm.setPrincipalTab('substitutions')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
                 <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-teal-500 to-emerald-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                   <lucide-icon [name]="'clock'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
@@ -905,31 +964,6 @@
                 <span class="text-xs font-black text-slate-800 leading-tight">Period Substitutions</span>
               </button>
 
-              <!-- Module 9: Exam Paper Moderation -->
-              <button (click)="vm.setPrincipalTab('exam_moderation')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
-                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <lucide-icon [name]="'trophy'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
-                </div>
-                <span class="text-xs font-black text-slate-800 leading-tight">Exam Moderation</span>
-              </button>
-
-              <!-- Module 10: Faculty Tasks Roster -->
-              <button (click)="vm.setPrincipalTab('faculty_tasks')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
-                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <lucide-icon [name]="'users-2'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
-                </div>
-                <span class="text-xs font-black text-slate-800 leading-tight">Faculty Duty Tasks</span>
-              </button>
-
-              <!-- Module 11: Teacher Leaves HR -->
-              <button (click)="vm.setPrincipalTab('teacher_leaves')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
-                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-teal-500 to-cyan-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <lucide-icon [name]="'user-check'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
-                </div>
-                <span class="text-xs font-black text-slate-800 leading-tight">Teacher Leaves HR</span>
-              </button>
-
-              <!-- Module 12: Teacher Appraisals -->
               <button (click)="vm.setPrincipalTab('appraisals')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
                 <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                   <lucide-icon [name]="'award'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
@@ -937,52 +971,67 @@
                 <span class="text-xs font-black text-slate-800 leading-tight">Faculty Appraisals</span>
               </button>
 
-              <!-- Module 13: Fee Concession Requests -->
-              <button (click)="vm.setPrincipalTab('fee_oversight')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
-                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-700 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <lucide-icon [name]="'wallet'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+              <button (click)="vm.setPrincipalTab('admissions_review')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-sky-500 to-blue-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <lucide-icon [name]="'user-plus'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
                 </div>
-                <span class="text-xs font-black text-slate-800 leading-tight">Fee Concessions</span>
+                <span class="text-xs font-black text-slate-800 leading-tight">Admissions Review</span>
               </button>
 
-              <!-- Module 14: Discipline Hearings -->
+              <button (click)="vm.setPrincipalTab('student_certificates')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-purple-600 to-pink-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <lucide-icon [name]="'file-text'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight">TC &amp; Character Certs</span>
+              </button>
+
+              <button (click)="vm.openStudentDMCForStudent(vm.scopedActiveStudents[0] || vm.activeStudents[0])" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                <div class="w-12 h-12 rounded-xl bg-[#0f2e63] text-amber-300 shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <lucide-icon [name]="'award'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight">All Certificates &amp; DMC</span>
+              </button>
+
+              <button (click)="vm.setPrincipalTab('ptm_interventions')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <lucide-icon [name]="'heart'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight">PTM &amp; Remedial</span>
+              </button>
+
               <button (click)="vm.setPrincipalTab('discipline')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
                 <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-orange-500 to-red-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                   <lucide-icon [name]="'shield-alert'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
                 </div>
-                <span class="text-xs font-black text-slate-800 leading-tight">Discipline Hearings</span>
+                <span class="text-xs font-black text-slate-800 leading-tight">Discipline &amp; Hearings</span>
               </button>
 
-              <!-- Module 15: Student Safeguarding -->
               <button (click)="vm.setPrincipalTab('safeguarding')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
                 <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-rose-600 to-red-700 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                   <lucide-icon [name]="'shield-check'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
                 </div>
-                <span class="text-xs font-black text-slate-800 leading-tight">Safeguarding & Health</span>
+                <span class="text-xs font-black text-slate-800 leading-tight">Safeguarding &amp; Health</span>
               </button>
 
-              <!-- Module 16: Parent Complaints -->
+              <button (click)="vm.setPrincipalTab('fee_oversight')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-700 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <lucide-icon [name]="'wallet'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+                </div>
+                <span class="text-xs font-black text-slate-800 leading-tight">Fee &amp; Rooznama Oversight</span>
+              </button>
+
               <button (click)="vm.setPrincipalTab('parent_complaints')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
                 <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                   <lucide-icon [name]="'message-square-warning'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
                 </div>
-                <span class="text-xs font-black text-slate-800 leading-tight">Parent Complaints</span>
+                <span class="text-xs font-black text-slate-800 leading-tight">Parent Complaints Log</span>
               </button>
 
-              <!-- Module 17: Campus Walkthrough Rounds -->
-              <button (click)="vm.setPrincipalTab('inspections')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
-                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-purple-600 to-violet-700 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <lucide-icon [name]="'clipboard-check'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
-                </div>
-                <span class="text-xs font-black text-slate-800 leading-tight">Campus Inspections</span>
-              </button>
-
-              <!-- Module 18: Campus Transport & Fleet -->
               <button (click)="vm.setPrincipalTab('facilities_transport')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
                 <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                   <lucide-icon [name]="'truck'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
                 </div>
-                <span class="text-xs font-black text-slate-800 leading-tight">Transport & Facilities</span>
+                <span class="text-xs font-black text-slate-800 leading-tight">Facilities &amp; Transport</span>
               </button>
             </div>
           </div>

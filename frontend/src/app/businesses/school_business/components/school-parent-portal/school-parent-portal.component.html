@@ -384,7 +384,7 @@
                   <span class="text-xs text-slate-400 font-medium">Direct one-click access to child monitoring workspaces</span>
                 </div>
 
-                <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-4 items-stretch">
+                <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
                   
                   <!-- Action 1: Child Live Summary & RFID -->
                   <button (click)="vm.setParentTab('rfid_log')" 
@@ -452,10 +452,28 @@
                   <!-- Action 8: Leave Applications -->
                   <button (click)="vm.setParentTab('leave')" 
                     class="h-full rounded-2xl p-4 sm:p-5 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start pt-5 pb-4 space-y-2.5 min-h-[120px] group scs-tile-3d">
-                    <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-emerald-500/40 transition-all duration-300 border border-white/30">
+                    <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-pink-500 text-white shadow-md shadow-rose-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-rose-500/40 transition-all duration-300 border border-white/30">
                       <lucide-icon [name]="'file-text'" class="w-6 h-6 sm:w-7 sm:h-7 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                     </div>
                     <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Leave Applications</span>
+                  </button>
+
+                  <!-- Action 9: Teacher Messaging -->
+                  <button (click)="vm.setParentTab('communication')" 
+                    class="h-full rounded-2xl p-4 sm:p-5 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start pt-5 pb-4 space-y-2.5 min-h-[120px] group scs-tile-3d">
+                    <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-emerald-500/40 transition-all duration-300 border border-white/30">
+                      <lucide-icon [name]="'message-square'" class="w-6 h-6 sm:w-7 sm:h-7 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                    </div>
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Teacher Messaging</span>
+                  </button>
+
+                  <!-- Action 10: Child Library & Books -->
+                  <button (click)="vm.setParentTab('library')" 
+                    class="h-full rounded-2xl p-4 sm:p-5 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start pt-5 pb-4 space-y-2.5 min-h-[120px] group scs-tile-3d">
+                    <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-sky-600 text-white shadow-md shadow-purple-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-purple-500/40 transition-all duration-300 border border-white/30">
+                      <lucide-icon [name]="'book-open'" class="w-6 h-6 sm:w-7 sm:h-7 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                    </div>
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Child Library &amp; Books</span>
                   </button>
 
                 </div>

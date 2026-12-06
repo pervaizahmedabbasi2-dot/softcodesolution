@@ -2172,7 +2172,11 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     requestAnimationFrame(scrollTopNow);
   }
 
-  setPrincipalTab(tab: 'overview' | 'live_classes' | 'timetable' | 'stage_wise' | 'master_registries' | 'supervision' | 'substitutions' | 'syllabus' | 'inspections' | 'discipline' | 'directives' | 'appraisals' | 'exam_moderation' | 'academic_reports' | 'faculty_tasks' | 'teacher_leaves' | 'student_certificates' | 'ptm_interventions' | 'admissions_review' | 'fee_oversight' | 'parent_complaints' | 'safeguarding' | 'facilities_transport' | 'library' | 'biometric_attendance' | 'qr_scanner'): void {
+  setPrincipalTab(tab: 'overview' | 'live_classes' | 'timetable' | 'stage_wise' | 'master_registries' | 'supervision' | 'substitutions' | 'syllabus' | 'inspections' | 'discipline' | 'directives' | 'appraisals' | 'exam_moderation' | 'academic_reports' | 'faculty_tasks' | 'teacher_leaves' | 'student_certificates' | 'all_certificates' | 'ptm_interventions' | 'admissions_review' | 'fee_oversight' | 'parent_complaints' | 'safeguarding' | 'facilities_transport' | 'library' | 'biometric_attendance' | 'qr_scanner'): void {
+    if (tab === 'all_certificates') {
+      this.openStudentDMCForStudent(this.scopedActiveStudents[0] || this.activeStudents[0]);
+      return;
+    }
     const principalAllowed = this.canPrincipalUseAttendanceVerification || Boolean(this.ownerAttendancePolicy?.roleAccess?.principal?.enabled);
     if (tab === 'biometric_attendance' && !principalAllowed) {
       this.showToast('Attendance Verification access is locked by School Owner Setup.', 'warning');
@@ -3212,6 +3216,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       case 'settings': return 'settings';
       case 'overview': return 'layout-dashboard';
       case 'live_classes': return 'activity';
+      case 'feed': return 'message-square';
+      case 'events': return 'trophy';
       case 'students': return 'users';
       case 'teachers': return 'graduation-cap';
       case 'admissions': return 'book-open';
@@ -3246,6 +3252,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     switch (id) {
       case 'overview': return 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600';
       case 'live_classes': return 'bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500';
+      case 'feed': return 'bg-gradient-to-tr from-purple-500 via-indigo-600 to-blue-600';
+      case 'events': return 'bg-gradient-to-tr from-amber-500 via-orange-600 to-rose-600';
       case 'students': return 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600';
       case 'teachers': return 'bg-gradient-to-tr from-teal-500 via-teal-600 to-emerald-500';
       case 'admissions': return 'bg-gradient-to-tr from-blue-500 via-blue-600 to-cyan-600';
@@ -3278,6 +3286,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   getTabActiveGradient(id: string): string {
     switch (id) {
       case 'live_classes': return 'bg-gradient-to-r from-rose-600 via-rose-600 to-amber-600 border-rose-500/30';
+      case 'feed': return 'bg-gradient-to-r from-purple-600 via-indigo-600 to-blue-600 border-indigo-500/30';
+      case 'events': return 'bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 border-amber-500/30';
       case 'students': return 'bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 border-sky-500/30';
       case 'teachers':
       case 'finance':
@@ -5414,6 +5424,8 @@ INSTRUCTIONS:
   sidebarItems = [
     { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard, badge: 'LIVE' },
     { id: 'live_classes', label: 'Live Classes & Meetings', shortLabel: 'Live Classes & Meetings', icon: Activity, badge: 'LIVE' },
+    { id: 'feed', label: 'Campus Top Feed & Notice', shortLabel: 'Campus Top Feed & Notice', icon: MessageSquare, badge: 'LIVE' },
+    { id: 'events', label: 'School Events Hub', shortLabel: 'School Events Hub', icon: Trophy, badge: 'GALA' },
     { id: 'students', label: 'Students & Parents', shortLabel: 'Students & Parents', icon: Users, count: 'Live' },
     { id: 'result_cards', label: 'All Certificates', shortLabel: 'All Certificates', icon: Award, badge: 'ALL' },
     { id: 'teachers', label: 'Faculty & Staff', shortLabel: 'Faculty & Staff', icon: GraduationCap, count: 'Live' },
@@ -5437,6 +5449,7 @@ INSTRUCTIONS:
     { id: 'portals', label: 'Role Portals & RBAC', shortLabel: 'Role Portals & RBAC', icon: ShieldCheck, count: '5 Portals' },
     { id: 'audit', label: 'Campus Audit Hub', shortLabel: 'Campus Audit Hub', icon: ShieldCheck, badge: '98.4%' },
     { id: 'print_studio', label: 'Print & Hardware Studio', shortLabel: 'Print & Hardware Studio', icon: Printer, badge: 'A4/80mm' },
+    { id: 'qr_scanner', label: 'QR Scanner', shortLabel: 'QR Scanner', icon: QrCode, badge: 'Anti-Fake' },
     { id: 'settings', label: 'School Settings', shortLabel: 'School Settings', icon: Settings }
   ];
 
@@ -9680,12 +9693,7 @@ INSTRUCTIONS:
   }
 
   get teacherQuickActionsGridClass(): string {
-    let count = 7;
-    if (this.canTeacherUseAttendanceVerification) count += 1;
-    if (this.canTeacherUseQrScanner) count += 1;
-    if (count >= 9) return 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9 gap-3 sm:gap-4';
-    if (count === 8) return 'grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 xl:grid-cols-8 gap-3 sm:gap-4';
-    return 'grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-4';
+    return 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4';
   }
 
   get teacherOverviewCharts() {
@@ -11003,6 +11011,12 @@ INSTRUCTIONS:
     }
   }
 
+  triggerSchoolLogout(): void {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('scs-school-logout'));
+    }
+  }
+
   handleSchoolAction(actionId: string): void {
     if (!actionId) return;
     const a = actionId.toLowerCase();
@@ -11072,7 +11086,7 @@ INSTRUCTIONS:
       a === 'principal' ||
       a === 'principal-portal' ||
       a.startsWith('principal-') ||
-      (this.currentPortalRole === 'principal' && (a === 'overview' || a === 'library' || a === 'qr_scanner' || principalSubTabs.has(a)))
+      (this.currentPortalRole === 'principal' && (a === 'overview' || a === 'library' || a === 'qr_scanner' || a === 'all_certificates' || principalSubTabs.has(a)))
     ) {
       if (blockCrossPortalSwitch('principal')) return;
       this.currentPortalRole = 'principal';
@@ -11116,6 +11130,9 @@ INSTRUCTIONS:
         this.setPrincipalTab('faculty_tasks');
       } else if (sub.includes('teacher_leave') || sub.includes('staff_leave')) {
         this.setPrincipalTab('teacher_leaves');
+      } else if (sub === 'all_certificates' || sub === 'all-certificates' || sub.includes('dmc')) {
+        this.setPrincipalTab('overview');
+        this.openStudentDMCForStudent(this.scopedActiveStudents[0] || this.activeStudents[0]);
       } else if (sub.includes('tc') || sub.includes('certificate')) {
         this.setPrincipalTab('student_certificates');
       } else if (sub.includes('ptm') || sub.includes('remedial') || sub.includes('weak_student')) {
@@ -11400,11 +11417,16 @@ INSTRUCTIONS:
       } catch {}
       this.setPrincipalTab(targetPrincipalTab);
     }
+    else if (a === 'financial_monitoring' || a === 'financial-monitoring') this.openFinancialMonitoring();
+    else if (a === 'scan_integrity' || a === 'scan-integrity') this.openRunAuditScanModal();
+    else if (a === 'issue_slc' || a === 'issue-slc') this.openCreateSLCModal();
+    else if (a === 'fee_reconciliation' || a === 'fee-reconciliation') this.openAddReconciliationModal();
+    else if (a === 'result_cards' || a === 'result-cards' || a === 'all_certificates' || a === 'all-certificates') this.setTab('result_cards');
     else if (a === 'audit' || a === 'school_audit' || a === 'school-audit' || a === 'compliance') this.setTab('audit');
     else if (a === 'print_studio' || a === 'print-studio' || a === 'hardware') this.setTab('print_studio');
     else if (a === 'admin_settings' || a === 'admin-settings' || a === 'settings') this.setTab('settings');
     else if (a === 'password_change' || a === 'password-change') this.openPasswordModal();
-    else if (a === 'logout') this.showToast('Super Admin Logged Out Successfully', 'info');
+    else if (a === 'logout') this.triggerSchoolLogout();
     else this.setTab(a);
     this.cdr.detectChanges();
   }

@@ -1994,8 +1994,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
       items: [
         { id: 'overview', label: 'Overview', icon: 'LayoutDashboard', badge: 'LIVE' },
         { id: 'live_classes', label: 'Live Classes & Meetings', icon: 'Video', badge: 'LIVE' },
-        { id: 'principal', label: 'Principal Directorate', icon: 'Award', badge: '18 Live' },
-        { id: 'accountant', label: 'Accountant / Fee Desk', icon: 'Wallet', badge: 'Counter' },
+        { id: 'principal', label: 'Principal Portal', icon: 'Award' },
+        { id: 'accountant', label: 'Accountant Portal', icon: 'Wallet' },
+        { id: 'teacher-portal', label: 'Teacher Portal', icon: 'Users' },
+        { id: 'student-portal', label: 'Student Portal', icon: 'Backpack' },
+        { id: 'parent-portal', label: 'Parent Portal', icon: 'Heart' },
       ]
     },
     {
@@ -2005,10 +2008,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
         { id: 'admissions', label: 'Admissions & Inquiries', icon: 'BookOpen', badge: 'New' },
         { id: 'new_admission', label: 'New Admission', icon: 'UserPlus', badge: 'Form' },
         { id: 'students', label: 'Students & Parents', icon: 'Users', count: '1,240' },
+        { id: 'parents', label: 'Parents & Guardians', icon: 'Heart', badge: 'Family' },
         { id: 'alumni', label: 'Alumni & Graduate Archive', icon: 'Award', count: '450+' },
         { id: 'promotion', label: 'Promotion', icon: 'GraduationCap', badge: 'Promote' },
         { id: 'session_report', label: 'Session Report', icon: 'FileText', badge: '2026-27' },
-        { id: 'reports', label: 'Certificates & Transcripts', icon: 'FileText', badge: 'SLC/PDF' },
+        { id: 'result_cards', label: 'All Certificates', icon: 'Award', badge: 'ALL' },
+        { id: 'reports', label: 'All Reports', icon: 'FileText', badge: 'Charts/PDF' },
       ]
     },
     {
@@ -2016,6 +2021,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       badge: 'PKR',
       items: [
         { id: 'fee_structure', label: 'Fee Structure', icon: 'FileText', badge: 'Slab' },
+        { id: 'financial_monitoring', label: 'Financial Monitoring', icon: 'TrendingUp', badge: 'Live' },
         { id: 'finance', label: 'Fees & Finance Ledger', icon: 'CreditCard', badge: 'PKR' },
         { id: 'quick_fee', label: 'Quick Fee Collect', icon: 'Zap', badge: 'Fast' },
         { id: 'payment_gateway', label: 'Payment Gateway & Online Fees', icon: 'WalletCards', badge: 'Online Pay' },
@@ -2033,10 +2039,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
         { id: 'lesson_plans', label: 'Lesson Plans & Syllabus', icon: 'BookOpen', badge: 'CRUD' },
         { id: 'exams', label: 'Examinations & Grades', icon: 'Trophy', count: 'GPA 3.8' },
         { id: 'marks_entry', label: 'Marks Entry', icon: 'Pencil', badge: 'Entry' },
-        { id: 'class_result', label: 'Class Result', icon: 'FileText', badge: 'Result' },
+        { id: 'class_result', label: 'Merit List & Results', icon: 'FileText', badge: 'Result' },
         { id: 'subjects', label: 'Subjects', icon: 'BookOpen', count: '14' },
         { id: 'class_subject_map', label: 'Class-Subject Map', icon: 'Layers', badge: 'Mapped' },
-        { id: 'exam_schedule', label: 'Exam Schedule', icon: 'Calendar', badge: 'Schedule' },
       ]
     },
     {
@@ -2045,16 +2050,19 @@ export class DashboardComponent implements OnInit, OnDestroy {
       items: [
         { id: 'invoices', label: 'Invoices & Billing Hub', icon: 'Receipt', badge: 'PRO' },
         { id: 'expenses', label: 'School Expenses Ledger', icon: 'Receipt', count: '42 Entries' },
-        { id: 'all_reports', label: 'All Reports (P&L)', icon: 'FileText', badge: 'Reports' },
-        { id: 'income_vs_expense', label: 'Income vs Expense', icon: 'BarChart3', badge: 'Balance' },
+        { id: 'all_reports', label: 'Statements & P&L', icon: 'BarChart3', badge: 'P&L' },
       ]
     },
     {
-      title: 'STAFF / PAYROLL',
+      title: 'STAFF & PAYROLL',
       badge: '86',
       items: [
+        { id: 'all_staff', label: 'All Campus Personnel', icon: 'Users', badge: 'All' },
+        { id: 'principals', label: 'Principals Registry', icon: 'Award', badge: 'Heads' },
+        { id: 'accountants', label: 'Accountants / Fee Clerks', icon: 'Wallet', badge: 'Clerks' },
         { id: 'teachers', label: 'Faculty & Staff', icon: 'Users', count: '86' },
-        { id: 'salary_management', label: 'Salary Management', icon: 'CreditCard', badge: 'Payroll' },
+        { id: 'support_staff', label: 'Support & Admin Staff', icon: 'ShieldCheck', badge: 'Support' },
+        { id: 'salary_management', label: 'Staff Payroll & Bank Advice', icon: 'CreditCard', badge: 'Auto Batch' },
         { id: 'salary_report', label: 'Salary Report', icon: 'FileText', badge: 'Slip' },
       ]
     },
@@ -2069,12 +2077,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
       ]
     },
     {
-      title: 'COMMUNICATION & EVENTS',
+      title: 'FEED & EVENTS',
       badge: 'Live',
       items: [
         { id: 'feed', label: 'Campus Top Feed & Notice', icon: 'Newspaper', badge: 'LIVE' },
         { id: 'events', label: 'School Events Hub', icon: 'Trophy', badge: 'GALA' },
-        { id: 'notices', label: 'Notices & Circulars', icon: 'Bell', count: '5 Active' },
+        { id: 'notices', label: 'Broadcast Alert', icon: 'Bell', count: '5 Active' },
       ]
     },
     {
@@ -2082,10 +2090,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
       badge: 'System',
       items: [
         { id: 'audit', label: 'Campus Audit Hub', icon: 'ShieldCheck', badge: '98.4%' },
+        { id: 'scan_integrity', label: 'Scan Integrity', icon: 'Sparkles', badge: 'Audit' },
+        { id: 'issue_slc', label: 'Issue SLC / TC', icon: 'FileText', badge: 'SLC/TC' },
+        { id: 'fee_reconciliation', label: 'Fee Reconciliation', icon: 'CreditCard', badge: 'Match' },
         { id: 'visitors', label: 'Security & Visitors', icon: 'ShieldCheck', badge: 'Gate' },
         { id: 'assets', label: 'Assets & Inventory', icon: 'Layers', badge: 'Stock' },
         { id: 'print_studio', label: 'Print & Hardware Studio', icon: 'Printer', badge: 'A4/80mm' },
-        { id: 'qr_scanner', label: 'QR Scanner', icon: 'QrCode', badge: 'Verify' },
+        { id: 'qr_scanner', label: 'QR Scanner', icon: 'QrCode', badge: 'Anti-Fake' },
         { id: 'settings', label: 'School Settings', icon: 'Settings', badge: 'Campus' },
       ]
     },
@@ -2120,6 +2131,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       items: [
         { id: 'principal-admissions_review', label: 'Admissions Review', icon: 'BookOpen', badge: 'Nur-10' },
         { id: 'principal-student_certificates', label: 'TC & Character Certs', icon: 'Award', badge: 'Verify' },
+        { id: 'principal-all_certificates', label: 'All Certificates & DMC', icon: 'Award', badge: 'DMC' },
         { id: 'principal-ptm_interventions', label: 'PTM & Remedial', icon: 'Users', badge: 'Remedial' },
       ]
     },
@@ -2194,6 +2206,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     { id: 'feed', label: 'Campus Top Feed & Notice', icon: 'Newspaper', badge: 'LIVE' },
     { id: 'events', label: 'School Events Hub', icon: 'Trophy', badge: 'GALA' },
     { id: 'students', label: 'Students & Parents', icon: 'Users', count: '1,240' },
+    { id: 'result_cards', label: 'All Certificates', icon: 'Award', badge: 'ALL' },
     { id: 'teachers', label: 'Faculty & Staff', icon: 'GraduationCap', count: '86' },
     { id: 'admissions', label: 'Admissions & Inquiries', icon: 'BookOpen', badge: 'New' },
     { id: 'stage_wise', label: 'Stage-Wise Operations', icon: 'Layers', badge: 'Nur-10' },
@@ -2202,20 +2215,20 @@ export class DashboardComponent implements OnInit, OnDestroy {
     { id: 'invoices', label: 'Invoices & Billing Hub', icon: 'Receipt', badge: 'PRO' },
     { id: 'expenses', label: 'School Expenses Ledger', icon: 'Receipt', badge: 'Bills' },
     { id: 'payment_gateway', label: 'Payment Gateway & Online Fees', icon: 'WalletCards', badge: 'Online Pay' },
-    { id: 'transport', label: 'School Bus & Transport', icon: 'Bus', badge: 'GPS' },
-    { id: 'hostel', label: 'Hostel & Boarding', icon: 'Building2', badge: 'Rooms' },
-    { id: 'library', label: 'Library & Book Register', icon: 'Library', count: '4,500' },
+    { id: 'reports', label: 'All Reports', icon: 'FileText', badge: 'Charts/PDF' },
     { id: 'exams', label: 'Examinations & Grades', icon: 'Trophy', count: 'GPA 3.8' },
     { id: 'timetable', label: 'Timetable & Routine', icon: 'Calendar', count: '8 Periods' },
     { id: 'lesson_plans', label: 'Lesson Plans & Syllabus', icon: 'BookOpen', badge: 'CRUD' },
+    { id: 'library', label: 'Library & Book Register', icon: 'Library', count: '4,500' },
+    { id: 'transport', label: 'School Bus & Transport', icon: 'Bus', badge: 'GPS' },
+    { id: 'hostel', label: 'Hostel & Boarding', icon: 'Building2', badge: 'Rooms' },
     { id: 'alumni', label: 'Alumni & Graduate Archive', icon: 'Award', count: '450+' },
     { id: 'visitors', label: 'Security & Visitors', icon: 'ShieldCheck', badge: 'Gate' },
     { id: 'assets', label: 'Assets & Inventory', icon: 'Layers', badge: 'Stock' },
     { id: 'portals', label: 'Role Portals & RBAC', icon: 'ShieldCheck', count: '5 Portals' },
-    { id: 'reports', label: 'Certificates & Transcripts', icon: 'FileText', badge: 'SLC/PDF' },
     { id: 'audit', label: 'Campus Audit Hub', icon: 'ShieldCheck', badge: '98.4%' },
     { id: 'print_studio', label: 'Print & Hardware Studio', icon: 'Printer', badge: 'A4/80mm' },
-    { id: 'qr_scanner', label: 'QR Scanner', icon: 'QrCode', badge: 'Verify' },
+    { id: 'qr_scanner', label: 'QR Scanner', icon: 'QrCode', badge: 'Anti-Fake' },
     { id: 'settings', label: 'School Settings', icon: 'Settings' }
   ];
 
@@ -2261,6 +2274,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         { id: 'principal-faculty_tasks', label: 'Faculty Duty & Tasks', icon: 'Users', count: 'Roster' },
         { id: 'principal-teacher_leaves', label: 'Teacher Leaves & HR', icon: 'FileText', badge: 'HR' },
         { id: 'principal-student_certificates', label: 'TC & Character Certs', icon: 'Award', badge: 'Verify' },
+        { id: 'principal-all_certificates', label: 'All Certificates & DMC', icon: 'Award', badge: 'DMC' },
         { id: 'principal-ptm_interventions', label: 'PTM & Remedial', icon: 'Users', badge: 'Remedial' },
         { id: 'principal-admissions_review', label: 'Admissions Review', icon: 'BookOpen', badge: 'Nur-10' },
         { id: 'principal-fee_oversight', label: 'Fee & Rooznama Oversight', icon: 'CreditCard', badge: 'PKR' },
@@ -3983,6 +3997,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
     } catch {}
     this.scrollMainCanvasToTop();
   };
+  private schoolLogoutHandler = () => {
+    if (this.previewMode) {
+      this.exitClientPreview();
+    } else {
+      void this.logout();
+    }
+  };
   private globalKeydownHandler = (event: KeyboardEvent) => {
     this.handleGlobalKeyboard(event);
   };
@@ -4094,6 +4115,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     window.addEventListener('online', this.onlineHandler);
     window.addEventListener('offline', this.offlineHandler);
     window.addEventListener('school-role-changed', this.schoolRoleChangedHandler);
+    window.addEventListener('scs-school-logout', this.schoolLogoutHandler);
     window.addEventListener('keydown', this.globalKeydownHandler);
     this.updateDateTime();
     this.clockTimer = setInterval(() => {
@@ -4113,6 +4135,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     window.removeEventListener('online', this.onlineHandler);
     window.removeEventListener('offline', this.offlineHandler);
     window.removeEventListener('school-role-changed', this.schoolRoleChangedHandler);
+    window.removeEventListener('scs-school-logout', this.schoolLogoutHandler);
     window.removeEventListener('keydown', this.globalKeydownHandler);
     if (this.countdownTimer) clearInterval(this.countdownTimer);
     if (this.clockTimer) clearInterval(this.clockTimer);
@@ -6790,6 +6813,23 @@ export class DashboardComponent implements OnInit, OnDestroy {
   getSchoolSidebarIconBgClass(modId: string, isActive: boolean): string {
     if (isActive) return 'bg-white/20 text-white';
     const id = String(modId || '').toLowerCase();
+
+    // Quick-Launch Role Portals
+    if (id === 'principal' || id === 'principal-portal') {
+      return 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs group-hover:scale-105';
+    }
+    if (id === 'accountant' || id === 'accountant-portal') {
+      return 'bg-gradient-to-tr from-teal-600 via-emerald-600 to-cyan-600 text-white shadow-2xs group-hover:scale-105';
+    }
+    if (id === 'teacher-portal') {
+      return 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white shadow-2xs group-hover:scale-105';
+    }
+    if (id === 'student-portal') {
+      return 'bg-gradient-to-tr from-sky-500 via-blue-600 to-indigo-600 text-white shadow-2xs group-hover:scale-105';
+    }
+    if (id === 'parent-portal') {
+      return 'bg-gradient-to-tr from-purple-600 via-purple-600 to-indigo-600 text-white shadow-2xs group-hover:scale-105';
+    }
 
     // Principal Module Specific Color Matching
     if (id.includes('substitut')) {
