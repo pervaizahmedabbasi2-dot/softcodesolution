@@ -86,7 +86,8 @@ export class FirebaseDbService {
       const schoolDocRef = doc(this.db, 'school_workspaces', resolvedTenant);
       const now = new Date().toISOString();
       if (data && typeof data === 'object' && 'tableSchemas' in data) {
-        try {
+        const existingSnap = await getDoc(schoolDocRef);
+        if (existingSnap.exists()) {
           await updateDoc(schoolDocRef, {
             ...data,
             tableSchemas: data.tableSchemas || {},
@@ -94,8 +95,6 @@ export class FirebaseDbService {
             updatedAt: now
           });
           return true;
-        } catch {
-          // Document might not exist yet; create it cleanly
         }
       }
       await setDoc(schoolDocRef, {

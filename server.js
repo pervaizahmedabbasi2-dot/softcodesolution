@@ -175,7 +175,7 @@ async function runBackgroundAutoSync() {
     const pendingTenants = sqliteDb.prepare('SELECT * FROM local_tenants WHERE is_synced = 0 LIMIT 25').all();
     for (const t of pendingTenants) {
       try {
-        await addDoc(collection(db, 'clients'), {
+        await setDoc(doc(db, 'clients', t.id), {
           id: t.id,
           tenant_id: t.tenant_id,
           idempotency_key: t.idempotency_key,
@@ -189,11 +189,11 @@ async function runBackgroundAutoSync() {
           city: t.city,
           address: t.address,
           vault_encrypted: isEncryptedCiphertext(t.email),
-          status: 'PENDING',
+          status: t.status || 'PENDING',
           is_synced: 1,
           created_at: t.created_at,
           synced_at: new Date().toISOString()
-        });
+        }, { merge: true });
         sqliteDb.prepare('UPDATE local_tenants SET is_synced = 1 WHERE id = ?').run(t.id);
         syncedThisRun += 1;
       } catch {

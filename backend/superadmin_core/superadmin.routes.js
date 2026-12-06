@@ -1,13 +1,62 @@
 import express from 'express';
 import argon2 from 'argon2';
 import bcrypt from 'bcryptjs';
-import { collection, getDocs, doc, updateDoc } from 'firebase/firestore';
+import { collection, getDocs, getDoc, doc, setDoc, query, where, limit } from 'firebase/firestore';
 import { getCryptoVault, isEncryptedCiphertext } from '../auth_security/crypto_vault.js';
 import { SurgeBusyError, sharedArgon2Guard } from '../auth_security/surge_shield.js';
 
 export function createSuperAdminRouter(sqliteDb, db) {
   const router = express.Router();
   const vault = getCryptoVault(sqliteDb);
+
+  const syncClientToFirestore = async (clientId, patch) => {
+    if (!db || !clientId) return;
+    try {
+      const directRef = doc(db, 'clients', clientId);
+      const directSnap = await getDoc(directRef);
+      if (directSnap.exists()) {
+        await setDoc(directRef, patch, { merge: true });
+        return;
+      }
+
+      const legacySnap = await getDocs(
+        query(collection(db, 'clients'), where('id', '==', clientId), limit(1))
+      );
+      if (!legacySnap.empty) {
+        await setDoc(legacySnap.docs[0].ref, patch, { merge: true });
+        return;
+      }
+
+      let baseDoc = { id: clientId };
+      if (sqliteDb) {
+        try {
+          const row = sqliteDb.prepare('SELECT * FROM local_tenants WHERE id = ? LIMIT 1').get(clientId);
+          if (row) {
+            baseDoc = {
+              id: row.id,
+              tenant_id: row.tenant_id || 'tenant-root-platform',
+              email: row.email || '',
+              email_blind_idx: row.email_blind_idx || '',
+              full_name: row.full_name || '',
+              company_name: row.company_name || '',
+              country_code: row.country_code || '',
+              phone: row.phone || '',
+              business_type: row.business_type || '',
+              business_size: row.business_size || '',
+              country: row.country || '',
+              city: row.city || '',
+              state: row.state || '',
+              address: row.address || '',
+              custom_domain: row.custom_domain || '',
+              created_at: row.created_at || new Date().toISOString()
+            };
+          }
+        } catch {}
+      }
+
+      await setDoc(directRef, { ...baseDoc, ...patch }, { merge: true });
+    } catch {}
+  };
 
   const makeHash = async (password) => {
     try {
@@ -128,16 +177,11 @@ export function createSuperAdminRouter(sqliteDb, db) {
         } catch (e) {}
       }
 
-      if (db) {
-        try {
-          const clientRef = doc(db, 'clients', clientId);
-          await updateDoc(clientRef, {
-            status: status.toLowerCase(),
-            status_reason: reason,
-            status_updated_at: new Date().toISOString()
-          });
-        } catch (err) {}
-      }
+      await syncClientToFirestore(clientId, {
+        status: status.toLowerCase(),
+        status_reason: reason,
+        status_updated_at: new Date().toISOString()
+      });
 
       res.json({
         ok: true,
@@ -159,9 +203,7 @@ export function createSuperAdminRouter(sqliteDb, db) {
     if (sqliteDb && id) {
       try { sqliteDb.prepare("UPDATE local_tenants SET is_synced = 1, status = 'APPROVED', updated_at = ? WHERE id = ?").run(new Date().toISOString(), id); } catch (e) {}
     }
-    if (db && id) {
-      try { await updateDoc(doc(db, 'clients', id), { status: 'approved', approved_at: new Date().toISOString() }); } catch (e) {}
-    }
+    await syncClientToFirestore(id, { status: 'approved', approved_at: new Date().toISOString() });
     res.json({ ok: true, message: 'Client approved successfully' });
   });
 
@@ -170,9 +212,7 @@ export function createSuperAdminRouter(sqliteDb, db) {
     if (sqliteDb && id) {
       try { sqliteDb.prepare("UPDATE local_tenants SET is_synced = 0, status = 'REJECTED', updated_at = ? WHERE id = ?").run(new Date().toISOString(), id); } catch (e) {}
     }
-    if (db && id) {
-      try { await updateDoc(doc(db, 'clients', id), { status: 'rejected', rejected_at: new Date().toISOString() }); } catch (e) {}
-    }
+    await syncClientToFirestore(id, { status: 'rejected', rejected_at: new Date().toISOString() });
     res.json({ ok: true, message: 'Client rejected successfully' });
   });
 
@@ -181,9 +221,7 @@ export function createSuperAdminRouter(sqliteDb, db) {
     if (sqliteDb && id) {
       try { sqliteDb.prepare("UPDATE local_tenants SET status = 'SUSPENDED', updated_at = ? WHERE id = ?").run(new Date().toISOString(), id); } catch (e) {}
     }
-    if (db && id) {
-      try { await updateDoc(doc(db, 'clients', id), { status: 'suspended', suspended_at: new Date().toISOString() }); } catch (e) {}
-    }
+    await syncClientToFirestore(id, { status: 'suspended', suspended_at: new Date().toISOString() });
     res.json({ ok: true, message: 'Client account suspended successfully' });
   });
 
@@ -229,13 +267,11 @@ export function createSuperAdminRouter(sqliteDb, db) {
     }
 
     if (db) {
-      try {
-        const cloudUpdate = { ...b, updated_at: new Date().toISOString() };
-        if (encFullName) cloudUpdate.full_name = encFullName;
-        if (encPhone) cloudUpdate.phone = encPhone;
-        if (encAddress) cloudUpdate.address = encAddress;
-        await updateDoc(doc(db, 'clients', id), cloudUpdate);
-      } catch (e) {}
+      const cloudUpdate = { ...b, updated_at: new Date().toISOString() };
+      if (encFullName) cloudUpdate.full_name = encFullName;
+      if (encPhone) cloudUpdate.phone = encPhone;
+      if (encAddress) cloudUpdate.address = encAddress;
+      await syncClientToFirestore(id, cloudUpdate);
     }
 
     res.json({ ok: true, message: 'Client information updated & encrypted successfully' });

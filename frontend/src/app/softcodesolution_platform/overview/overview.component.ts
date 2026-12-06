@@ -99,24 +99,288 @@ export class DashboardOverviewComponent {
 
   moduleSearch = '';
 
-  // Executive Charts Data (Matching User Dashboard Quality)
+  // Executive Charts Data & Interactive State (Billion-Dollar SaaS + School ERP Analytics Fusion)
+  mrrChartMode: 'mrr' | 'cashflow' = 'mrr';
+  mrrChartRange: '3M' | '6M' = '6M';
+  selectedMrrMonthIndex: number | null = null;
+  verticalChartViewMode: 'mix' | 'health' = 'mix';
+  hoveredVerticalClusterIndex: number | null = null;
+  selectedVerticalKey: string | null = null;
+  tenantQueueFilter: 'ALL' | 'PENDING' | 'APPROVED' = 'ALL';
+  activityFilter: 'ALL' | 'ALERTS' = 'ALL';
+
   monthlyMrrChartData = [
-    { month: 'May', amount: 24000, heightPct: 52, label: '$24k' },
-    { month: 'Jun', amount: 29000, heightPct: 62, label: '$29k' },
-    { month: 'Jul', amount: 33500, heightPct: 72, label: '$33.5k' },
-    { month: 'Aug', amount: 38200, heightPct: 82, label: '$38.2k' },
-    { month: 'Sep', amount: 44600, heightPct: 92, label: '$44.6k' },
-    { month: 'Oct', amount: 52400, heightPct: 100, label: '$52.4k' }
+    { key: '2026-05', month: 'May', fullLabel: 'May 2026', amount: 24000, target: 28000, cost: 8200, activeTenants: 34, heightPct: 52, label: '$24k' },
+    { key: '2026-06', month: 'Jun', fullLabel: 'June 2026', amount: 29000, target: 31000, cost: 9100, activeTenants: 39, heightPct: 62, label: '$29k' },
+    { key: '2026-07', month: 'Jul', fullLabel: 'July 2026', amount: 33500, target: 35000, cost: 9800, activeTenants: 43, heightPct: 72, label: '$33.5k' },
+    { key: '2026-08', month: 'Aug', fullLabel: 'August 2026', amount: 38200, target: 40000, cost: 10900, activeTenants: 47, heightPct: 82, label: '$38.2k' },
+    { key: '2026-09', month: 'Sep', fullLabel: 'September 2026', amount: 44600, target: 46000, cost: 11800, activeTenants: 51, heightPct: 92, label: '$44.6k' },
+    { key: '2026-10', month: 'Oct', fullLabel: 'October 2026', amount: 52400, target: 50000, cost: 12600, activeTenants: 54, heightPct: 100, label: '$52.4k' }
   ];
 
   tenantsByVerticalDistribution = [
-    { vertical: 'School & College LMS', count: 14, color: 'bg-indigo-600', pct: 85 },
-    { vertical: 'Retail POS & Store', count: 11, color: 'bg-emerald-500', pct: 70 },
-    { vertical: 'Clinic & Healthcare', count: 9, color: 'bg-rose-500', pct: 58 },
-    { vertical: 'Restaurant & Cafe', count: 8, color: 'bg-amber-500', pct: 52 },
-    { vertical: 'Property & Real Estate', count: 7, color: 'bg-blue-500', pct: 45 },
-    { vertical: 'Travel & Tourism Hub', count: 5, color: 'bg-purple-500', pct: 35 }
+    { vertical: 'School & College LMS', cluster: 'Education & EdTech', count: 14, activeCount: 13, pendingCount: 1, healthPct: 99.4, mrrLabel: '$18.2k', color: 'bg-indigo-600', pct: 85 },
+    { vertical: 'Retail POS & Store', cluster: 'Commerce & Retail', count: 11, activeCount: 10, pendingCount: 1, healthPct: 98.8, mrrLabel: '$11.4k', color: 'bg-emerald-500', pct: 70 },
+    { vertical: 'Clinic & Healthcare', cluster: 'Healthcare & Labs', count: 9, activeCount: 8, pendingCount: 1, healthPct: 99.1, mrrLabel: '$9.6k', color: 'bg-rose-500', pct: 58 },
+    { vertical: 'Restaurant & Cafe', cluster: 'Commerce & Retail', count: 8, activeCount: 7, pendingCount: 1, healthPct: 97.9, mrrLabel: '$6.1k', color: 'bg-amber-500', pct: 52 },
+    { vertical: 'Property & Real Estate', cluster: 'Enterprise & Ops', count: 7, activeCount: 7, pendingCount: 0, healthPct: 99.6, mrrLabel: '$4.5k', color: 'bg-blue-500', pct: 45 },
+    { vertical: 'Travel & Tourism Hub', cluster: 'Enterprise & Ops', count: 5, activeCount: 4, pendingCount: 1, healthPct: 98.2, mrrLabel: '$2.6k', color: 'bg-purple-500', pct: 35 }
   ];
+
+  private formatCompactUsd(val: number): string {
+    if (val >= 1000000) return `$${(val / 1000000).toFixed(2)}M`;
+    if (val >= 1000) return `$${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}k`;
+    return `$${val}`;
+  }
+
+  private buildSmoothSvgPath(pts: Array<{ x: number; y: number }>, minY: number, maxY: number): string {
+    if (!pts || pts.length === 0) return '';
+    if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
+    const clampY = (y: number) => Math.max(minY, Math.min(maxY, Math.round(y * 10) / 10));
+    let d = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const cp1x = Math.round((p1.x + (p2.x - p0.x) / 6) * 10) / 10;
+      const cp1y = clampY(p1.y + (p2.y - p0.y) / 6);
+      const cp2x = Math.round((p2.x - (p3.x - p1.x) / 6) * 10) / 10;
+      const cp2y = clampY(p2.y - (p3.y - p1.y) / 6);
+      d += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+    }
+    return d;
+  }
+
+  get monthlyMrrExecutiveChart() {
+    const windowMonths = this.mrrChartRange === '3M' ? this.monthlyMrrChartData.slice(-3) : this.monthlyMrrChartData;
+    const rows = windowMonths.map((m, i, arr) => {
+      const prev = i > 0 ? arr[i - 1].amount : 0;
+      const momDeltaPct = prev > 0 ? Math.round(((m.amount - prev) / prev) * 1000) / 10 : 0;
+      const gap = Math.max(0, m.target - m.amount);
+      const netSurplus = m.amount - m.cost;
+      const attainmentPct = m.target > 0 ? Math.min(115, Math.round((m.amount / m.target) * 1000) / 10) : 100;
+      return {
+        ...m,
+        gap,
+        netSurplus,
+        momDeltaPct,
+        attainmentPct,
+        amountFormatted: m.amount.toLocaleString('en-US'),
+        targetFormatted: m.target.toLocaleString('en-US'),
+        costFormatted: m.cost.toLocaleString('en-US'),
+        netSurplusFormatted: netSurplus.toLocaleString('en-US'),
+        gapFormatted: gap.toLocaleString('en-US'),
+        compactAmount: this.formatCompactUsd(m.amount)
+      };
+    });
+
+    const W = 620;
+    const H = 216;
+    const padL = 48;
+    const padR = 16;
+    const padT = 18;
+    const padB = 30;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const baselineY = padT + plotH;
+
+    const rawMax = Math.max(
+      10000,
+      ...rows.map(m => this.mrrChartMode === 'mrr' ? Math.max(m.amount + m.gap * 0.85, m.target, m.amount) : Math.max(m.amount, m.cost))
+    );
+    const niceMax = Math.ceil((rawMax * 1.12) / 10000) * 10000;
+    const colSlot = plotW / Math.max(1, rows.length);
+    const barW = Math.min(44, Math.max(24, Math.round(colSlot * 0.42)));
+
+    const bars = rows.map((m, idx) => {
+      const cx = Math.round((padL + colSlot * idx + colSlot / 2) * 10) / 10;
+      const primaryH = Math.max(4, Math.round((m.amount / niceMax) * plotH));
+      const primaryY = Math.round((baselineY - primaryH) * 10) / 10;
+      const secVal = this.mrrChartMode === 'mrr' ? m.gap : m.cost;
+      const secH = secVal > 0 ? Math.max(3, Math.round((secVal / niceMax) * plotH)) : 0;
+      const secY = this.mrrChartMode === 'mrr'
+        ? Math.max(padT, Math.round((primaryY - secH) * 10) / 10)
+        : Math.round((baselineY - secH) * 10) / 10;
+      const targetY = Math.max(padT, Math.round((baselineY - (m.target / niceMax) * plotH) * 10) / 10);
+      const topBarY = this.mrrChartMode === 'mrr' ? (secH > 0 ? secY : primaryY) : Math.min(primaryY, secH > 0 ? secY : primaryY);
+      const valueLabelY = Math.max(12, Math.round((topBarY - 6) * 10) / 10);
+
+      return {
+        ...m,
+        idx,
+        cx,
+        slotX: Math.round((padL + colSlot * idx + 4) * 10) / 10,
+        slotW: Math.round((colSlot - 8) * 10) / 10,
+        barX: this.mrrChartMode === 'mrr' ? Math.round(cx - barW / 2) : Math.round(cx - barW * 0.56),
+        barW: this.mrrChartMode === 'mrr' ? barW : Math.round(barW * 0.52),
+        secBarX: this.mrrChartMode === 'mrr' ? Math.round(cx - barW / 2) : Math.round(cx + barW * 0.04),
+        secBarW: this.mrrChartMode === 'mrr' ? barW : Math.round(barW * 0.52),
+        primaryY,
+        primaryH,
+        secY,
+        secH,
+        targetY,
+        valueLabelY
+      };
+    });
+
+    const targetLinePath = this.buildSmoothSvgPath(bars.map(b => ({ x: b.cx, y: b.targetY })), padT, baselineY);
+    const mrrLinePath = this.buildSmoothSvgPath(bars.map(b => ({ x: b.cx, y: b.primaryY })), padT, baselineY);
+    const yTicks = [0, 0.333, 0.666, 1].map(ratio => {
+      const val = Math.round(niceMax * ratio);
+      const y = Math.round((baselineY - ratio * plotH) * 10) / 10;
+      return { y, label: val === 0 ? '$0' : this.formatCompactUsd(val) };
+    });
+
+    return {
+      viewBox: `0 0 ${W} ${H}`,
+      padL,
+      padT,
+      baselineY,
+      plotH,
+      bars,
+      yTicks,
+      targetLinePath,
+      mrrLinePath
+    };
+  }
+
+  get selectedMrrMonthDetail() {
+    const bars = this.monthlyMrrExecutiveChart?.bars || [];
+    if (bars.length === 0) return null;
+    if (this.selectedMrrMonthIndex !== null && bars[this.selectedMrrMonthIndex]) {
+      return bars[this.selectedMrrMonthIndex];
+    }
+    return bars[bars.length - 1];
+  }
+
+  get verticalDistributionAnalytics() {
+    const items = this.tenantsByVerticalDistribution;
+    const totalCount = Math.max(1, items.reduce((s, v) => s + v.count, 0));
+    const maxCount = Math.max(1, ...items.map(v => v.count));
+    const activeTotal = items.reduce((s, v) => s + v.activeCount, 0);
+    const pendingTotal = items.reduce((s, v) => s + v.pendingCount, 0);
+    const activeClearancePct = Math.round((activeTotal / totalCount) * 1000) / 10;
+
+    const clusterDefs = [
+      { key: 'Education & EdTech', label: 'Education & LMS', range: 'Schools & Coaching', color: '#4f46e5', dotClass: 'bg-indigo-600' },
+      { key: 'Commerce & Retail', label: 'Commerce & POS', range: 'Retail & Hospitality', color: '#059669', dotClass: 'bg-emerald-600' },
+      { key: 'Healthcare & Labs', label: 'Healthcare Suite', range: 'Clinics & Labs', color: '#e11d48', dotClass: 'bg-rose-600' },
+      { key: 'Enterprise & Ops', label: 'Enterprise Ops', range: 'Property & Travel', color: '#0284c7', dotClass: 'bg-sky-600' }
+    ];
+
+    const circumference = 2 * Math.PI * 54;
+    let offset = 0;
+    const clusters = clusterDefs.map((cd, idx) => {
+      const matched = items.filter(v => v.cluster === cd.key);
+      const count = matched.reduce((s, v) => s + v.count, 0);
+      const pct = Math.round((count / totalCount) * 1000) / 10;
+      const dashLen = (count / totalCount) * circumference;
+      const seg = {
+        ...cd,
+        idx,
+        count,
+        pct,
+        strokeDasharray: `${Math.max(0, dashLen - (dashLen > 3 ? 2 : 0)).toFixed(2)} ${circumference.toFixed(2)}`,
+        strokeDashoffset: `${(-offset).toFixed(2)}`
+      };
+      offset += dashLen;
+      return seg;
+    });
+
+    const innerCirc = 2 * Math.PI * 38;
+    const innerActiveDash = `${((activeClearancePct / 100) * innerCirc).toFixed(2)} ${innerCirc.toFixed(2)}`;
+
+    const verticals = items.map(v => {
+      const relBarPct = Math.max(18, Math.round((v.count / maxCount) * 100));
+      const activeWidthPct = v.count > 0 ? Math.round((v.activeCount / v.count) * relBarPct) : relBarPct;
+      const pendingWidthPct = Math.max(0, relBarPct - activeWidthPct);
+      const sharePct = Math.round((v.count / totalCount) * 1000) / 10;
+      return {
+        ...v,
+        sharePct,
+        activeWidthPct,
+        pendingWidthPct
+      };
+    });
+
+    return {
+      totalCount,
+      verticalCount: items.length,
+      activeTotal,
+      pendingTotal,
+      activeClearancePct,
+      innerActiveDash,
+      clusters,
+      verticals
+    };
+  }
+
+  get filteredOverviewTenants(): any[] {
+    const list = this.allSuperadminClients || [];
+    if (this.tenantQueueFilter === 'PENDING') {
+      return list.filter(c => c.status === 'pending' || c.status === 'pending_verification').slice(0, 5);
+    }
+    if (this.tenantQueueFilter === 'APPROVED') {
+      return list.filter(c => c.status === 'approved').slice(0, 5);
+    }
+    return list.slice(0, 5);
+  }
+
+  get filteredActivityFeed(): DashboardActivity[] {
+    const feed = this.getActivityFeed();
+    if (this.activityFilter === 'ALERTS') {
+      return feed.filter(a => a.level !== 'success');
+    }
+    return feed;
+  }
+
+  get clientRevenueChart() {
+    const raw = [
+      { month: 'Mar', amount: 16200 },
+      { month: 'Apr', amount: 18900 },
+      { month: 'May', amount: 21400 },
+      { month: 'Jun', amount: 24850 },
+      { month: 'Jul', amount: 28400 },
+      { month: 'Aug', amount: 34200 }
+    ];
+    const W = 560;
+    const H = 180;
+    const padL = 44;
+    const padT = 18;
+    const padB = 26;
+    const plotW = W - padL - 16;
+    const plotH = H - padT - padB;
+    const baselineY = padT + plotH;
+    const niceMax = 40000;
+    const colSlot = plotW / raw.length;
+    const barW = 34;
+
+    const bars = raw.map((r, idx) => {
+      const cx = Math.round((padL + colSlot * idx + colSlot / 2) * 10) / 10;
+      const h = Math.max(4, Math.round((r.amount / niceMax) * plotH));
+      const y = Math.round((baselineY - h) * 10) / 10;
+      return {
+        ...r,
+        cx,
+        barX: Math.round(cx - barW / 2),
+        barW,
+        y,
+        h,
+        labelY: Math.max(12, y - 6),
+        compact: this.formatCompactUsd(r.amount)
+      };
+    });
+
+    const linePath = this.buildSmoothSvgPath(bars.map(b => ({ x: b.cx, y: b.y })), padT, baselineY);
+    const yTicks = [0, 0.5, 1].map(ratio => ({
+      y: Math.round((baselineY - ratio * plotH) * 10) / 10,
+      label: ratio === 0 ? '$0' : this.formatCompactUsd(Math.round(niceMax * ratio))
+    }));
+
+    return { viewBox: `0 0 ${W} ${H}`, padL, baselineY, bars, linePath, yTicks };
+  }
 
   // SCS_PHASE655_SINGLE_MANAGER
   // Dashboard owns the single Module Manager instance.

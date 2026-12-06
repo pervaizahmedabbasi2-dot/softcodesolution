@@ -243,7 +243,7 @@ export function registerStudentsAdmissionsRoutes(router, ctx) {
       if (encName) cloudUpdates.fullName = encName;
       if (encGuardian) cloudUpdates.guardianName = encGuardian;
       if (encPhone) cloudUpdates.phone = encPhone;
-      try { await updateDoc(doc(db, 'school_students', id), cloudUpdates); } catch {}
+      try { await setDoc(doc(db, 'school_students', id), { id, ...cloudUpdates }, { merge: true }); } catch {}
     }
 
     res.json({ ok: true, message: 'Student record updated', student: updated });
@@ -344,7 +344,7 @@ export function registerStudentsAdmissionsRoutes(router, ctx) {
       severity: 'Normal Audit'
     });
     if (db) {
-      try { await updateDoc(doc(db, 'school_students', studentId), { status: newStatus, slcSerial, slcDate }); } catch {}
+      try { await setDoc(doc(db, 'school_students', studentId), { id: studentId, status: newStatus, slcSerial, slcDate }, { merge: true }); } catch {}
     }
     res.json({ ok: true, message: `School Leaving Certificate generated for ${updated.fullName}`, student: updated });
   });

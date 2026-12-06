@@ -272,20 +272,21 @@ export function registerTableWorkspaceRoutes(router, ctx) {
     const ref = doc(db, 'school_workspaces', tid);
     const now = new Date().toISOString();
     try {
-      await updateDoc(ref, {
-        tableSchemas: schemasMap,
-        tenant_id: tid,
-        updatedAt: now
-      });
-    } catch {
-      try {
+      const existingSnap = await getDoc(ref);
+      if (existingSnap.exists()) {
+        await updateDoc(ref, {
+          tableSchemas: schemasMap,
+          tenant_id: tid,
+          updatedAt: now
+        });
+      } else {
         await setDoc(ref, {
           tableSchemas: schemasMap,
           tenant_id: tid,
           updatedAt: now
         }, { merge: true });
-      } catch {}
-    }
+      }
+    } catch {}
   };
 
   const ensureSchemaRowExists = (tid, canonicalTableId, actorName = 'School Owner') => {
@@ -1088,14 +1089,15 @@ export function registerTableWorkspaceRoutes(router, ctx) {
         const ref = doc(db, 'school_workspaces', tid);
         const now = new Date().toISOString();
         if (isOwner && incomingSchemas && typeof incomingSchemas === 'object') {
-          try {
+          const existingSnap = await getDoc(ref);
+          if (existingSnap.exists()) {
             await updateDoc(ref, {
               ...workspacePayload,
               tableSchemas: incomingSchemas,
               tenant_id: tid,
               updatedAt: now
             });
-          } catch {
+          } else {
             await setDoc(ref, {
               ...workspacePayload,
               tenant_id: tid,

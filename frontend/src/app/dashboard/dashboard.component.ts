@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectorRef, ViewChild, ViewContainerRef, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LocalizationService, CountryInfo, LanguageInfo } from '../services/localization.service';
@@ -4010,24 +4010,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private countdownTimer: any = null;
   private clockTimer: any = null;
 
-  // SCS_PHASE677D4_LAZY_BACKUP_MANAGER
-  // Backup Manager is loaded only when the backup-manager view opens.
-  @ViewChild('backupManagerHost', {
-    read: ViewContainerRef
-  })
-  private backupManagerHost?: ViewContainerRef;
-
-  /* SCS_PHASE753E2_CORRECTED_DATA_PROTECTION */
-  @ViewChild('dataProtectionHost', {
-    read: ViewContainerRef
-  })
-  private dataProtectionHost?: ViewContainerRef;
-
-  private dataProtectionRef: any = null;
-
-
-  private backupManagerRef: any = null;
-
   constructor(
     public readonly moduleRegistry: ModuleRegistryService,
     private router: Router,
@@ -5718,118 +5700,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.cdr.detectChanges();
   }
 
-  // SCS_PHASE677D4_DYNAMIC_BACKUP_MANAGER
-  private async loadBackupManager(): Promise<void> {
-    // SCS_PHASE697_BACKUP_MANAGER_HOST_WAIT_FIX
-
-    for (let attempt = 0; attempt < 20; attempt++) {
-      this.cdr.detectChanges();
-
-      if (this.backupManagerHost) {
-        break;
-      }
-
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 100);
-      });
-    }
-
-    if (!this.backupManagerHost) {
-      console.error(
-        '❌ Backup Manager host was not created after waiting for the backup-manager view.'
-      );
-      return;
-    }
-
-    if (this.backupManagerRef) {
-      this.backupManagerRef.destroy();
-      this.backupManagerRef = null;
-    }
-
-    const module =
-      /* SCS_PHASE753C2_DATA_PROTECTION_WIRING */
-      await import('../softcodesolution_platform/backup-manager/backup-manager.component');
-
-    this.backupManagerHost.clear();
-
-    this.backupManagerRef =
-      this.backupManagerHost.createComponent(
-        module.BackupManagerComponent
-      );
-
-    this.cdr.detectChanges();
-  }
-
-  /*
-   * SCS_PHASE753E2_CORRECTED_DATA_PROTECTION
-   *
-   * Completely independent from Backup Manager.
-   */
-  private async loadDataProtection(): Promise<void> {
-
-    for (
-      let attempt = 0;
-      attempt < 20;
-      attempt++
-    ) {
-
-      this.cdr.detectChanges();
-
-      if (
-        this.dataProtectionHost
-      ) {
-        break;
-      }
-
-      await new Promise<void>(
-        resolve => {
-          setTimeout(
-            resolve,
-            100
-          );
-        }
-      );
-
-    }
-
-    if (
-      !this.dataProtectionHost
-    ) {
-
-      console.error(
-        '❌ Data Protection host was not created after waiting for the data-protection view.'
-      );
-
-      return;
-    }
-
-    if (
-      this.dataProtectionRef
-    ) {
-
-      this.dataProtectionRef.destroy();
-
-      this.dataProtectionRef =
-        null;
-
-    }
-
-    const module =
-      await import(
-        '../softcodesolution_platform/data-protection/data-protection.component'
-      );
-
-    this.dataProtectionHost.clear();
-
-    this.dataProtectionRef =
-      this.dataProtectionHost.createComponent(
-        module.DashboardDataProtectionComponent
-      );
-
-    this.cdr.detectChanges();
-
-  }
-
 
   async navigateTo(view: string): Promise<void> {
     this.closeSidebarOnMobile();
@@ -5890,14 +5760,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
       void this.loadSupportUnreadCount();
     }
 
-    if (target === 'backup-manager') {
-      await this.loadBackupManager();
-    }
-
-    if (target === 'data-protection') {
-      await this.loadDataProtection();
-    }
-
     this.isThemeMenuOpen = false;
     this.cdr.detectChanges(); // 🚀 FIX
     if (target === 'all-tenants' && this.backendRole === 'super_admin')
@@ -5908,11 +5770,22 @@ export class DashboardComponent implements OnInit, OnDestroy {
     }
   }
 
-  getInitials(name: string): string {
-    if (!name) return 'CL';
-    const parts = name.trim().split(' ');
+  getInitials(nameOrClient: unknown): string {
+    const rawValue =
+      typeof nameOrClient === 'string'
+        ? nameOrClient
+        : nameOrClient && typeof nameOrClient === 'object'
+          ? (nameOrClient as Record<string, unknown>)['company_name'] ??
+            (nameOrClient as Record<string, unknown>)['full_name'] ??
+            (nameOrClient as Record<string, unknown>)['name'] ??
+            (nameOrClient as Record<string, unknown>)['email'] ??
+            ''
+          : nameOrClient ?? '';
+    const trimmed = String(rawValue || '').trim();
+    if (!trimmed) return 'CL';
+    const parts = trimmed.split(/\s+/).filter(Boolean);
     if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-    return name.substring(0, 2).toUpperCase();
+    return trimmed.substring(0, 2).toUpperCase();
   }
 
   setDetailTab(tab: string): void {

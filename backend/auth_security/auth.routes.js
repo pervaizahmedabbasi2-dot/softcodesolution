@@ -688,7 +688,7 @@ export function createAuthRouter(sqliteDb, db) {
 
       if (db) {
         try {
-          await addDoc(collection(db, 'clients'), {
+          await setDoc(doc(db, 'clients', docId), {
             id: docId,
             tenant_id: tenantId,
             idempotency_key: idempotencyKey,
@@ -714,7 +714,7 @@ export function createAuthRouter(sqliteDb, db) {
             encryption_mode: 'SERVER_MANAGED_ENVELOPE',
             is_synced: 1,
             created_at: nowIso
-          });
+          }, { merge: true });
           cloudSynced = true;
 
           if (sqliteDb) {
@@ -2201,7 +2201,7 @@ export function createAuthRouter(sqliteDb, db) {
         } catch {}
       }
       if (db && passkeyRow.id) {
-        updateDoc(doc(db, 'passkeys', passkeyRow.id), { last_used_at: usedAtIso }).catch(() => {});
+        setDoc(doc(db, 'passkeys', passkeyRow.id), { id: passkeyRow.id, last_used_at: usedAtIso }, { merge: true }).catch(() => {});
       }
 
       res.json({

@@ -137,7 +137,7 @@ export class ModuleRegistryService{
 
     {
       code:'rbac',
-      label:'RBAC',
+      label:'Access Control',
       route:'rbac',
       icon:'Shield',
       category:'security',
@@ -157,7 +157,7 @@ export class ModuleRegistryService{
 
     {
       code:'api',
-      label:'API',
+      label:'API Gateway',
       route:'api-gate-list',
       icon:'Network',
       category:'integration',
@@ -176,26 +176,6 @@ export class ModuleRegistryService{
     },
 
   // SCS_PHASE646_COMPLETE_PLATFORM_REGISTRY
-
-  {
-    code:'tenants',
-    label:'Tenants',
-    route:'tenants-list',
-    icon:'Building2',
-    category:'core',
-    pinned:true,
-    hidden:false
-  },
-
-  {
-    code:'analytics',
-    label:'Analytics',
-    route:'analytics-list',
-    icon:'BarChart3',
-    category:'system',
-    pinned:true,
-    hidden:false
-  },
 
   {
     code:'updater',
@@ -238,16 +218,6 @@ export class ModuleRegistryService{
   },
 
   {
-    code:'business-suites',
-    label:'Business Suites',
-    route:'business-suites',
-    icon:'Briefcase',
-    category:'core',
-    pinned:true,
-    hidden:false
-  },
-
-  {
     code:'module-catalog',
     label:'Module Catalog',
     route:'module-catalog',
@@ -263,16 +233,6 @@ export class ModuleRegistryService{
     route:'plans-pricing',
     icon:'CreditCard',
     category:'finance',
-    pinned:true,
-    hidden:false
-  },
-
-  {
-    code:'system-health',
-    label:'System Health',
-    route:'system-health',
-    icon:'Server',
-    category:'system',
     pinned:true,
     hidden:false
   },

@@ -258,7 +258,7 @@ export function createLicensesRouter(sqliteDb, db, getCollectionDocs) {
     }
     if (db && id) {
       try {
-        await updateDoc(doc(db, 'licenses', id), { status: 'REVOKED', revoked_at: new Date().toISOString() });
+        await setDoc(doc(db, 'licenses', id), { id, status: 'REVOKED', revoked_at: new Date().toISOString() }, { merge: true });
       } catch (e) {}
     }
     res.json({ ok: true, message: `License ${id} revoked` });
