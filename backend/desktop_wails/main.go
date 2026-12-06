@@ -58,6 +58,11 @@ func main() {
 		log.Fatal("License check failed. Set SOFTCODE_LICENSE_KEY or disable SOFTCODE_LICENSE_REQUIRED.")
 	}
 
+	if err := validateStrictSecretsGo(); err != nil {
+		audit("strict_secrets_blocked", err.Error())
+		log.Fatal(err)
+	}
+
 	startPostgresSafe()
 
 	// SCS_PHASE_LAYER5_APPLICATION_BACKUP_DB

@@ -1,4 +1,4 @@
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc } from '../../auth_security/firebase_admin_db.js';
 
 export function registerComplianceRoutes(router, ctx) {
   const {

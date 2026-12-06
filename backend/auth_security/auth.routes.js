@@ -2,8 +2,8 @@ import express from 'express';
 import crypto from 'crypto';
 import argon2 from 'argon2';
 import bcrypt from 'bcryptjs';
-import { collection, addDoc, getDocs, query, where, doc, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
-import { getCryptoVault } from './crypto_vault.js';
+import { collection, addDoc, getDocs, query, where, doc, setDoc, deleteDoc, updateDoc } from './firebase_admin_db.js';
+import { getCryptoVault, isStrictSecretsRequired } from './crypto_vault.js';
 import { AuthSurgeShield, BoundedMap, SurgeBusyError, sharedArgon2Guard } from './surge_shield.js';
 import { DistributedSecurityStore } from './distributed_store.js';
 import { createSessionAuth } from './session_auth.js';
@@ -19,8 +19,8 @@ export function createAuthRouter(sqliteDb, db, existingSessionAuth = null) {
     requireSuperAdmin
   } = sessionAuth;
 
-  if (process.env.SCS_REQUIRE_STRICT_SECRETS === 'true' && !String(process.env.SCS_SESSION_SECRET || '').trim()) {
-    throw new Error('SCS_REQUIRE_STRICT_SECRETS=true requires SCS_SESSION_SECRET.');
+  if (isStrictSecretsRequired() && String(process.env.SCS_SESSION_SECRET || '').trim().length < 32) {
+    throw new Error('Strict secrets mode requires SCS_SESSION_SECRET (>= 32 characters).');
   }
   const ARGON2_MEM_COST = Number(process.env.ARGON2_MEMORY_KB) || 262144; // 256 MB per password hash
   const BOT_HMAC_SECRET = process.env.SCS_BOT_SECRET || crypto.randomBytes(32).toString('hex');

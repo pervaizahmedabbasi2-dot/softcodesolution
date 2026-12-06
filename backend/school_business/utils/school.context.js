@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc } from '../../auth_security/firebase_admin_db.js';
 import { getCryptoVault } from '../../auth_security/crypto_vault.js';
 import {
   SCHOOL_STUDENTS,

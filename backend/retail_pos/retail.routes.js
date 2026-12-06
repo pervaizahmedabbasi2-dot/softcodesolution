@@ -1,6 +1,6 @@
 import express from 'express';
 import crypto from 'crypto';
-import { collection, addDoc } from 'firebase/firestore';
+import { collection, addDoc } from '../auth_security/firebase_admin_db.js';
 import { getCryptoVault } from '../auth_security/crypto_vault.js';
 
 export const DEFAULT_RETAIL_PRODUCTS = [

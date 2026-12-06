@@ -239,17 +239,39 @@ CREATE TABLE IF NOT EXISTS platform_payment_gateways (
 CREATE TABLE IF NOT EXISTS platform_transactions (
   id TEXT PRIMARY KEY,
   invoice_number TEXT UNIQUE NOT NULL,
+  tenant_id TEXT,
+  business_type TEXT,
   customer_name TEXT NOT NULL,
   customer_email TEXT,
   customer_phone TEXT,
   software_title TEXT NOT NULL,
   billing_cycle TEXT DEFAULT 'monthly',
+  currency TEXT DEFAULT 'PKR',
   amount TEXT NOT NULL,
+  amount_numeric REAL DEFAULT 0,
   gateway_id TEXT NOT NULL,
   payment_method TEXT NOT NULL,
-  status TEXT DEFAULT 'PAID',
+  status TEXT DEFAULT 'PENDING_PAYMENT',
   slip_reference TEXT,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  gateway_session_id TEXT,
+  gateway_payment_intent TEXT,
+  paid_at TEXT,
+  metadata_json TEXT,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_platform_tx_invoice ON platform_transactions(invoice_number);
+CREATE INDEX IF NOT EXISTS idx_platform_tx_session ON platform_transactions(gateway_session_id);
+CREATE INDEX IF NOT EXISTS idx_platform_tx_tenant ON platform_transactions(tenant_id);
+
+CREATE TABLE IF NOT EXISTS platform_webhook_events (
+  event_id TEXT PRIMARY KEY,
+  provider TEXT NOT NULL,
+  txn_id TEXT,
+  status TEXT NOT NULL,
+  payload_hash TEXT,
+  processed_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 10. Multi-Channel Notification Dispatch Logs (WhatsApp / SMS / Email)

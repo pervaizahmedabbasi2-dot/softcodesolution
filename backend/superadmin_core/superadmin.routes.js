@@ -1,7 +1,7 @@
 import express from 'express';
 import argon2 from 'argon2';
 import bcrypt from 'bcryptjs';
-import { collection, getDocs, getDoc, doc, setDoc, query, where, limit } from 'firebase/firestore';
+import { collection, getDocs, getDoc, doc, setDoc, query, where, limit } from '../auth_security/firebase_admin_db.js';
 import { getCryptoVault, isEncryptedCiphertext } from '../auth_security/crypto_vault.js';
 import { SurgeBusyError, sharedArgon2Guard } from '../auth_security/surge_shield.js';
 import { createSessionAuth } from '../auth_security/session_auth.js';

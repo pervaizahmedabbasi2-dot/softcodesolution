@@ -19,6 +19,29 @@
       </div>
     </div>
 
+    @if (checkoutBannerMessage) {
+      <div
+        class="max-w-3xl mx-auto mb-8 p-4 rounded-2xl border flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold"
+        [class.bg-rose-50]="checkoutBannerTone === 'error'"
+        [class.border-rose-200]="checkoutBannerTone === 'error'"
+        [class.text-rose-800]="checkoutBannerTone === 'error'"
+        [class.bg-amber-50]="checkoutBannerTone === 'info'"
+        [class.border-amber-200]="checkoutBannerTone === 'info'"
+        [class.text-amber-800]="checkoutBannerTone === 'info'">
+        <div class="flex items-center gap-2.5">
+          <mat-icon class="!w-5 !h-5 !text-[20px] shrink-0">{{ checkoutBannerTone === 'error' ? 'error_outline' : 'schedule' }}</mat-icon>
+          <span>{{ checkoutBannerMessage }}</span>
+        </div>
+        <button
+          type="button"
+          (click)="checkoutBannerMessage = ''"
+          aria-label="Dismiss checkout alert"
+          class="p-1 rounded-lg hover:bg-black/5 cursor-pointer">
+          <mat-icon class="!w-4 !h-4 !text-[16px]">close</mat-icon>
+        </button>
+      </div>
+    }
+
     <!-- Search Bar & Category Filter Controls -->
     <div class="max-w-4xl mx-auto mb-12 space-y-6">
       <div class="relative max-w-xl mx-auto group">
@@ -340,35 +363,47 @@
             <!-- Payment Method Selection -->
             <div>
               <label class="block font-bold text-slate-900 text-xs uppercase tracking-wider mb-3">Choose Payment Method</label>
-              <div class="grid grid-cols-3 gap-2 sm:gap-3">
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
                 <button
                   type="button"
-                  (click)="setGateway('stripe', 'Credit / Debit Card (Stripe)')"
-                  class="p-3 sm:p-3.5 rounded-2xl border transition-all text-center flex flex-col items-center gap-1.5 cursor-pointer"
+                  (click)="setGateway('stripe', 'Stripe Hosted Checkout (Cards / Apple Pay)')"
+                  class="p-3 rounded-2xl border transition-all text-center flex flex-col items-center gap-1.5 cursor-pointer"
                   [class.border-indigo-600]="gatewayId === 'stripe'"
                   [class.bg-indigo-50/50]="gatewayId === 'stripe'"
                   [class.border-slate-200]="gatewayId !== 'stripe'"
                   [class.bg-white]="gatewayId !== 'stripe'">
                   <mat-icon class="!w-5 !h-5 !text-[20px]" [class.text-indigo-600]="gatewayId === 'stripe'" [class.text-slate-400]="gatewayId !== 'stripe'">credit_card</mat-icon>
-                  <span class="text-[11px] sm:text-xs font-bold text-slate-900">Card / Visa</span>
+                  <span class="text-[11px] sm:text-xs font-bold text-slate-900">Card (Stripe)</span>
                 </button>
 
                 <button
                   type="button"
-                  (click)="setGateway('jazzcash', 'JazzCash / EasyPaisa Mobile Wallet')"
-                  class="p-3 sm:p-3.5 rounded-2xl border transition-all text-center flex flex-col items-center gap-1.5 cursor-pointer"
+                  (click)="setGateway('jazzcash', 'JazzCash Mobile Wallet')"
+                  class="p-3 rounded-2xl border transition-all text-center flex flex-col items-center gap-1.5 cursor-pointer"
                   [class.border-indigo-600]="gatewayId === 'jazzcash'"
                   [class.bg-indigo-50/50]="gatewayId === 'jazzcash'"
                   [class.border-slate-200]="gatewayId !== 'jazzcash'"
                   [class.bg-white]="gatewayId !== 'jazzcash'">
                   <mat-icon class="!w-5 !h-5 !text-[20px]" [class.text-indigo-600]="gatewayId === 'jazzcash'" [class.text-slate-400]="gatewayId !== 'jazzcash'">account_balance_wallet</mat-icon>
-                  <span class="text-[11px] sm:text-xs font-bold text-slate-900">Mobile Wallet</span>
+                  <span class="text-[11px] sm:text-xs font-bold text-slate-900">JazzCash</span>
+                </button>
+
+                <button
+                  type="button"
+                  (click)="setGateway('easypaisa', 'EasyPaisa Merchant Wallet')"
+                  class="p-3 rounded-2xl border transition-all text-center flex flex-col items-center gap-1.5 cursor-pointer"
+                  [class.border-indigo-600]="gatewayId === 'easypaisa'"
+                  [class.bg-indigo-50/50]="gatewayId === 'easypaisa'"
+                  [class.border-slate-200]="gatewayId !== 'easypaisa'"
+                  [class.bg-white]="gatewayId !== 'easypaisa'">
+                  <mat-icon class="!w-5 !h-5 !text-[20px]" [class.text-indigo-600]="gatewayId === 'easypaisa'" [class.text-slate-400]="gatewayId !== 'easypaisa'">smartphone</mat-icon>
+                  <span class="text-[11px] sm:text-xs font-bold text-slate-900">EasyPaisa</span>
                 </button>
 
                 <button
                   type="button"
                   (click)="setGateway('bank_transfer', 'Direct Bank Wire (Meezan / Raast)')"
-                  class="p-3 sm:p-3.5 rounded-2xl border transition-all text-center flex flex-col items-center gap-1.5 cursor-pointer"
+                  class="p-3 rounded-2xl border transition-all text-center flex flex-col items-center gap-1.5 cursor-pointer"
                   [class.border-indigo-600]="gatewayId === 'bank_transfer'"
                   [class.bg-indigo-50/50]="gatewayId === 'bank_transfer'"
                   [class.border-slate-200]="gatewayId !== 'bank_transfer'"
@@ -381,68 +416,52 @@
 
             <!-- Payment Method Fields -->
             @if (gatewayId === 'stripe') {
-              <div class="bg-slate-50/70 p-4 sm:p-5 rounded-2xl border border-slate-200/80 space-y-3.5">
+              <div class="bg-slate-50/70 p-4 sm:p-5 rounded-2xl border border-slate-200/80 space-y-3">
                 <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold text-slate-700">Card Authorization (256-Bit TLS)</span>
+                  <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <mat-icon class="!w-4 !h-4 !text-[16px] text-indigo-600">verified_user</mat-icon>
+                    <span>Stripe Hosted Checkout</span>
+                  </span>
                   <div class="flex items-center gap-1.5">
                     <span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-blue-600 text-white">VISA</span>
                     <span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-orange-600 text-white">MC</span>
-                    <span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-slate-900 text-white">AMEX</span>
+                    <span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-slate-900 text-white">APPLE PAY</span>
                   </div>
                 </div>
-
-                <!-- Virtual Card Preview -->
-                <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-4 rounded-xl shadow-sm space-y-3 font-mono text-xs">
-                  <div class="flex justify-between items-center text-[10px] text-slate-400">
-                    <span>SOFTCODE ENTERPRISE PAY</span>
-                    <mat-icon class="!text-[16px] !w-4 !h-4 text-emerald-400">verified_user</mat-icon>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                  Card details are never entered on this site. Clicking <strong>Continue to Stripe Checkout</strong> redirects you to Stripe&apos;s encrypted hosted payment page, and your workspace activates automatically once Stripe confirms settlement.
+                </p>
+                @if (!isGatewayConfigured('stripe')) {
+                  <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold flex items-center gap-2">
+                    <mat-icon class="!w-4 !h-4 !text-[16px] shrink-0 text-amber-600">info</mat-icon>
+                    <span>Stripe credentials are not yet configured on this server. Select Bank Wire or configure STRIPE_SECRET_KEY.</span>
                   </div>
-                  <div class="tracking-widest text-sm font-bold text-slate-100">
-                    {{ getMaskedCardPreview() }}
-                  </div>
-                  <div class="flex justify-between text-[10px] text-slate-300">
-                    <span>{{ checkoutForm.controls.name.value || 'CARDHOLDER NAME' }}</span>
-                    <span>{{ checkoutForm.controls.cardExpiry.value || 'MM/YY' }}</span>
-                  </div>
-                </div>
-
-                <div class="space-y-2.5">
-                  <input
-                    type="text"
-                    inputmode="numeric"
-                    maxlength="23"
-                    placeholder="Card Number (0000 0000 0000 0000) *"
-                    formControlName="cardNumber"
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-mono text-xs sm:text-sm focus:border-indigo-600 focus:outline-none">
-                  <div class="grid grid-cols-2 gap-2.5">
-                    <input
-                      type="text"
-                      maxlength="5"
-                      placeholder="MM/YY *"
-                      formControlName="cardExpiry"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-mono text-xs sm:text-sm focus:border-indigo-600 focus:outline-none">
-                    <input
-                      type="password"
-                      inputmode="numeric"
-                      maxlength="4"
-                      placeholder="CVV / CVC *"
-                      formControlName="cardCvc"
-                      class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-mono text-xs sm:text-sm focus:border-indigo-600 focus:outline-none">
-                  </div>
-                </div>
+                }
               </div>
-            } @else if (gatewayId === 'jazzcash') {
+            } @else if (gatewayId === 'jazzcash' || gatewayId === 'easypaisa') {
               <div class="bg-slate-50/70 p-4 sm:p-5 rounded-2xl border border-slate-200/80 space-y-3">
                 <div class="flex items-center justify-between">
-                  <span class="text-xs font-bold text-slate-700">Mobile Wallet Account</span>
-                  <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-100">JazzCash / EasyPaisa / Raast</span>
+                  <span class="text-xs font-bold text-slate-700">
+                    {{ gatewayId === 'jazzcash' ? 'JazzCash Mobile Account' : 'EasyPaisa Mobile Account' }}
+                  </span>
+                  <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-100">
+                    Signed Hosted Checkout
+                  </span>
                 </div>
                 <input
                   type="tel"
                   placeholder="Mobile Account Number (e.g. 03001234567) *"
                   formControlName="walletNumber"
                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white font-mono text-xs sm:text-sm focus:border-indigo-600 focus:outline-none">
-                <p class="text-[11px] text-slate-500 font-medium">Enter your registered wallet number to initiate checkout verification.</p>
+                <p class="text-[11px] text-slate-500 font-medium">
+                  You will be redirected to the official {{ gatewayId === 'jazzcash' ? 'JazzCash' : 'EasyPaisa' }} portal to authorize payment via MPIN/OTP.
+                </p>
+                @if (!isGatewayConfigured(gatewayId)) {
+                  <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold flex items-center gap-2">
+                    <mat-icon class="!w-4 !h-4 !text-[16px] shrink-0 text-amber-600">info</mat-icon>
+                    <span>{{ gatewayId === 'jazzcash' ? 'JazzCash' : 'EasyPaisa' }} merchant credentials are not yet configured on this server. Select Bank Wire or configure merchant env vars.</span>
+                  </div>
+                }
               </div>
             } @else if (gatewayId === 'bank_transfer') {
               <div class="bg-indigo-50/40 p-4 sm:p-5 rounded-2xl border border-indigo-100 space-y-3">
@@ -528,32 +547,42 @@
                 } @else {
                   <span class="inline-block w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
                 }
-                <span>{{ isSubmittingCheckout ? 'Processing Order...' : 'Confirm & Pay' }}</span>
+                <span>{{ isSubmittingCheckout ? 'Initializing Gateway...' : (gatewayId === 'bank_transfer' ? 'Submit Deposit Slip' : gatewayId === 'stripe' ? 'Continue to Stripe Checkout' : 'Continue to Mobile Checkout') }}</span>
               </button>
             </div>
           </div>
         </form>
       } @else {
-        <!-- Success / Pending Approval Screen -->
+        <!-- Verified Settlement / Pending Status Screen -->
         <div class="p-6 sm:p-8 text-center space-y-5 flex-grow flex flex-col items-center justify-center">
-          @if (checkoutSuccessData.status === 'PENDING_APPROVAL') {
-            <div class="w-16 h-16 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shadow-sm">
-              <mat-icon class="!w-8 !h-8 !text-[32px]">hourglass_top</mat-icon>
-            </div>
-            <div>
-              <h3 class="text-2xl font-extrabold text-slate-900 tracking-tight">Order Submitted for Verification</h3>
-              <p class="text-slate-500 font-medium text-xs sm:text-sm mt-1">
-                Your bank slip for <strong>{{ checkoutSuccessData.softwareTitle }}</strong> is queued for approval.
-              </p>
-            </div>
-          } @else {
+          @if (checkoutSuccessData.status === 'PAID') {
             <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shadow-sm">
               <mat-icon class="!w-8 !h-8 !text-[32px]">check_circle</mat-icon>
             </div>
             <div>
               <h3 class="text-2xl font-extrabold text-slate-900 tracking-tight">Activation Confirmed!</h3>
               <p class="text-slate-500 font-medium text-xs sm:text-sm mt-1">
-                Your license for <strong>{{ checkoutSuccessData.softwareTitle }}</strong> has been registered.
+                Payment verified for <strong>{{ checkoutSuccessData.softwareTitle }}</strong>. Your workspace is active.
+              </p>
+            </div>
+          } @else if (checkoutSuccessData.status === 'PENDING_APPROVAL') {
+            <div class="w-16 h-16 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shadow-sm">
+              <mat-icon class="!w-8 !h-8 !text-[32px]">hourglass_top</mat-icon>
+            </div>
+            <div>
+              <h3 class="text-2xl font-extrabold text-slate-900 tracking-tight">Order Submitted for Verification</h3>
+              <p class="text-slate-500 font-medium text-xs sm:text-sm mt-1">
+                Your bank slip for <strong>{{ checkoutSuccessData.softwareTitle }}</strong> is queued for SuperAdmin approval.
+              </p>
+            </div>
+          } @else {
+            <div class="w-16 h-16 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shadow-sm">
+              <mat-icon class="!w-8 !h-8 !text-[32px]">schedule</mat-icon>
+            </div>
+            <div>
+              <h3 class="text-2xl font-extrabold text-slate-900 tracking-tight">Payment Pending Confirmation</h3>
+              <p class="text-slate-500 font-medium text-xs sm:text-sm mt-1">
+                Order <strong>{{ checkoutSuccessData.invoiceNumber }}</strong> is awaiting verified confirmation from the payment gateway.
               </p>
             </div>
           }
@@ -567,30 +596,21 @@
               <span class="text-slate-500">Amount:</span>
               <span class="font-extrabold text-indigo-700">{{ checkoutSuccessData.amount }}</span>
             </div>
-            <div class="flex justify-between border-b border-slate-200/60 pb-2">
+            <div class="flex justify-between pb-1">
               <span class="text-slate-500">Status:</span>
               <span
                 class="px-2 py-0.5 rounded-md font-bold text-[10px] uppercase tracking-wider"
-                [class.bg-amber-100]="checkoutSuccessData.status === 'PENDING_APPROVAL'"
-                [class.text-amber-800]="checkoutSuccessData.status === 'PENDING_APPROVAL'"
-                [class.bg-emerald-100]="checkoutSuccessData.status !== 'PENDING_APPROVAL'"
-                [class.text-emerald-800]="checkoutSuccessData.status !== 'PENDING_APPROVAL'">
+                [class.bg-emerald-100]="checkoutSuccessData.status === 'PAID'"
+                [class.text-emerald-800]="checkoutSuccessData.status === 'PAID'"
+                [class.bg-amber-100]="checkoutSuccessData.status !== 'PAID'"
+                [class.text-amber-800]="checkoutSuccessData.status !== 'PAID'">
                 {{ checkoutSuccessData.status }}
-              </span>
-            </div>
-            <div class="flex justify-between pt-1">
-              <span class="text-slate-500">Receipt Logged:</span>
-              <span class="font-bold text-emerald-700">
-                <span>Email ✓</span>
-                @if (checkoutSuccessData.hasPhone) {
-                  <span> · WhatsApp &amp; SMS ✓</span>
-                }
               </span>
             </div>
           </div>
 
           <div class="flex flex-col sm:flex-row items-center gap-3">
-            @if (checkoutSuccessData.status !== 'PENDING_APPROVAL') {
+            @if (checkoutSuccessData.status === 'PAID') {
               <button
                 type="button"
                 (click)="goToDashboard()"

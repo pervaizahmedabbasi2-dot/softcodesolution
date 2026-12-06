@@ -6,7 +6,7 @@ import http from 'node:http';
 import https from 'node:https';
 import dns from 'node:dns/promises';
 import net from 'node:net';
-import { doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, deleteDoc } from '../../auth_security/firebase_admin_db.js';
 import { DEFAULT_BRANCH_ID, DEFAULT_WING_ID } from '../models/school.seed.js';
 import {
   signLiveKitAccessToken,

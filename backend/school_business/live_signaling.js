@@ -1,11 +1,15 @@
 import crypto from 'crypto';
 import { WebSocketServer } from 'ws';
+import { isStrictSecretsRequired } from '../auth_security/crypto_vault.js';
 
 let fallbackEphemeralSecret = '';
 
 export function getLiveTokenSecret() {
   const fromEnv = String(process.env.SCS_LIVE_ROOM_SECRET || process.env.SCS_SESSION_SECRET || '').trim();
   if (fromEnv) return fromEnv;
+  if (isStrictSecretsRequired()) {
+    throw new Error('Strict secrets mode requires SCS_LIVE_ROOM_SECRET or SCS_SESSION_SECRET.');
+  }
   if (!fallbackEphemeralSecret) {
     fallbackEphemeralSecret = crypto.randomBytes(32).toString('hex');
   }

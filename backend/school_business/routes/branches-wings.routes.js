@@ -1,4 +1,4 @@
-import { doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, deleteDoc } from '../../auth_security/firebase_admin_db.js';
 import { SCHOOL_BRANCHES, SCHOOL_WINGS } from '../models/school.seed.js';
 
 export function registerBranchesWingsRoutes(router, ctx) {

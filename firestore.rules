@@ -2,190 +2,126 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Default deny catch-all
+    // Global Safety Net: Default deny catch-all
     match /{document=**} {
       allow read, write: if false;
     }
 
-    function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_.@\\-]+$');
-    }
-
-    function isValidDocData(data) {
-      return data is map && data.keys().size() <= 200;
-    }
-
-    function hasValidTenantField(data) {
-      return !('tenant_id' in data) || (data.tenant_id is string && data.tenant_id.size() >= 1 && data.tenant_id.size() <= 128);
-    }
-
-    function isValidLiveRoom(data) {
-      return isValidDocData(data)
-        && hasValidTenantField(data)
-        && (!('title' in data) || (data.title is string && data.title.size() <= 200))
-        && (!('status' in data) || data.status in ['scheduled', 'live', 'ended', 'cancelled']);
-    }
-
-    function isValidLivePolicy(data) {
-      return isValidDocData(data)
-        && hasValidTenantField(data)
-        && (!('campusOperatingMode' in data) || data.campusOperatingMode in ['on_campus', 'hybrid', 'full_remote']);
-    }
-
-    function isValidLiveRecording(data) {
-      return isValidDocData(data)
-        && hasValidTenantField(data)
-        && (!('title' in data) || (data.title is string && data.title.size() <= 200))
-        && (!('approvalStatus' in data) || data.approvalStatus in ['pending', 'approved', 'archived']);
-    }
-
-    // Connectivity health probe used by FirebaseDbService
+    // Connectivity health probe used by FirebaseDbService.testConnection()
     match /test/connection {
       allow get: if true;
+      allow list, create, update, delete: if false;
     }
 
-    // School Live Classes & Workspace Sync Collections
-    match /school_workspaces/{tenantId} {
-      allow get: if isValidId(tenantId);
-      allow create, update: if isValidId(tenantId) && isValidDocData(request.resource.data) && hasValidTenantField(request.resource.data);
-    }
-
-    match /school_live_rooms/{roomId} {
-      allow get, list: if true;
-      allow create, update: if isValidId(roomId) && isValidLiveRoom(request.resource.data);
-      allow delete: if isValidId(roomId);
-    }
-
-    match /school_live_policies/{tenantId} {
-      allow get, list: if true;
-      allow create, update: if isValidId(tenantId) && isValidLivePolicy(request.resource.data);
-    }
-
-    match /school_live_recordings/{recordingId} {
-      allow get, list: if true;
-      allow create, update: if isValidId(recordingId) && isValidLiveRecording(request.resource.data);
-      allow delete: if isValidId(recordingId);
-    }
-
-    // Existing School ERP & Platform Sync Collections (bounded ID & map validation)
-    match /school_students/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /school_fees/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /school_attendance/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /school_staff/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /school_principals/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /school_attendance_policies/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /school_face_profiles/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /school_fingerprint_profiles/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /school_reconciliations/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /school_payment_gateways/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /school_gateway_settings/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /school_payment_transactions/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /school_qr_scanner_access/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /school_print_verifications/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /school_qr_scan_logs/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
+    // Server-only collections (accessed exclusively via authenticated Express backend + firebase-admin)
+    // All direct client SDK reads and writes are strictly denied.
     match /clients/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
+      allow get, list, create, update, delete: if false;
     }
     match /passkeys/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-      allow delete: if isValidId(docId);
+      allow get, list, create, update, delete: if false;
     }
     match /encrypted_domain_records/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
+      allow get, list, create, update, delete: if false;
     }
     match /licenses/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
+      allow get, list, create, update, delete: if false;
     }
     match /roles/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-      allow delete: if isValidId(docId);
+      allow get, list, create, update, delete: if false;
     }
     match /team_members/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-      allow delete: if isValidId(docId);
+      allow get, list, create, update, delete: if false;
     }
-    match /support_tickets/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
+    match /invoices/{docId} {
+      allow get, list, create, update, delete: if false;
     }
-    match /support_messages/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /support_bot_config/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
-    }
-    match /support_campaigns/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
+    match /services_catalog/{docId} {
+      allow get, list, create, update, delete: if false;
     }
     match /business_payment_transactions/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
+      allow get, list, create, update, delete: if false;
     }
     match /whatsapp_reminders/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
+      allow get, list, create, update, delete: if false;
+    }
+    match /support_tickets/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /support_messages/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /support_bot_config/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /support_campaigns/{docId} {
+      allow get, list, create, update, delete: if false;
     }
     match /retail_orders/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
+      allow get, list, create, update, delete: if false;
     }
     match /pharmacy_sales/{docId} {
-      allow read: if true;
-      allow create, update: if isValidId(docId) && isValidDocData(request.resource.data);
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_workspaces/{tenantId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_live_rooms/{roomId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_live_policies/{tenantId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_live_recordings/{recordingId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_students/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_fees/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_attendance/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_teachers/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_staff/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_principals/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_attendance_policies/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_face_profiles/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_fingerprint_profiles/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_reconciliations/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_payment_gateways/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_gateway_settings/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_payment_transactions/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_qr_scanner_access/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_print_verifications/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_qr_scan_logs/{docId} {
+      allow get, list, create, update, delete: if false;
     }
   }
 }

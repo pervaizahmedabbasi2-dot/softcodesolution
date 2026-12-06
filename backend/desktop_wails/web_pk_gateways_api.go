@@ -41,7 +41,7 @@ func md5Prefix(input string, length int) string {
 }
 
 func requirePKManageRole(w http.ResponseWriter, r *http.Request, bodyRole string) bool {
-	role := resolveRoleFromReq(r, bodyRole, "owner")
+	role := resolveRoleFromReq(r, bodyRole, "")
 	if !pkManageRoles[role] {
 		writePhase3Error(w, http.StatusForbidden, "ROLE_FORBIDDEN", "Gateway management requires Owner, Manager, Accountant, or Cashier role.")
 		return false
@@ -279,6 +279,9 @@ func scanAndMapPKTxn(db *sql.DB, scanner interface{ Scan(...interface{}) error }
 
 func handlePKGatewaysRouter(w http.ResponseWriter, r *http.Request) {
 	if phase3Begin(w, r) {
+		return
+	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
 		return
 	}
 

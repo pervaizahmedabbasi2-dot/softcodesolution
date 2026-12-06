@@ -141,9 +141,11 @@ func handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 	setAuthCookie(w, sessionToken, expiresAt)
 
 	writeAPIJSON(w, http.StatusOK, map[string]interface{}{
-		"ok":       true,
-		"message":  "Login successful",
-		"redirect": redirectForRole(user.Role),
+		"ok":           true,
+		"message":      "Login successful",
+		"token":        sessionToken,
+		"sessionToken": sessionToken,
+		"redirect":     redirectForRole(user.Role),
 		"user": map[string]interface{}{
 			"id":        user.ID,
 			"tenant_id": nullStringValue(user.TenantID),
@@ -227,11 +229,11 @@ func handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		defer db.Close()
 
-		if cookie, cookieErr := r.Cookie(authSessionCookieName); cookieErr == nil {
+		if rawToken := extractRequestSessionToken(r); rawToken != "" {
 			_, _ = db.ExecContext(
 				ctx,
 				`UPDATE auth_sessions SET revoked_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE session_hash = $1 AND revoked_at IS NULL`,
-				hashSessionToken(cookie.Value),
+				hashSessionToken(rawToken),
 			)
 		}
 	}
@@ -373,17 +375,18 @@ LIMIT 1;
 }
 
 func registerFailedLogin(ctx context.Context, db *sql.DB, userID string) error {
+	lockUntil := time.Now().UTC().Add(15 * time.Minute).Format(time.RFC3339)
 	_, err := db.ExecContext(ctx, `
 UPDATE auth_users
 SET
 	failed_login_count = failed_login_count + 1,
 	locked_until = CASE
-		WHEN failed_login_count + 1 >= 5 THEN datetime('now', '+15 minutes')
+		WHEN failed_login_count + 1 >= 5 THEN $2
 		ELSE locked_until
 	END,
 	updated_at = CURRENT_TIMESTAMP
 WHERE id = $1;
-`, userID)
+`, userID, lockUntil)
 
 	return err
 }
@@ -441,17 +444,33 @@ VALUES ($1, $2, $3, $4, $5, $6);
 	return token, expiresAt, nil
 }
 
+func extractRequestSessionToken(r *http.Request) string {
+	authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
+	if strings.HasPrefix(strings.ToLower(authHeader), "bearer ") {
+		if token := strings.TrimSpace(authHeader[7:]); token != "" {
+			return token
+		}
+	}
+	if headerToken := strings.TrimSpace(r.Header.Get("X-SCS-Session")); headerToken != "" {
+		return headerToken
+	}
+	if cookie, err := r.Cookie(authSessionCookieName); err == nil {
+		return strings.TrimSpace(cookie.Value)
+	}
+	return ""
+}
+
 func userFromRequestSession(ctx context.Context, db *sql.DB, r *http.Request) (authUser, error) {
-	cookie, err := r.Cookie(authSessionCookieName)
-	if err != nil {
-		return authUser{}, err
+	rawToken := extractRequestSessionToken(r)
+	if rawToken == "" {
+		return authUser{}, http.ErrNoCookie
 	}
 
-	sessionHash := hashSessionToken(cookie.Value)
+	sessionHash := hashSessionToken(rawToken)
 
 	var user authUser
 
-	err = db.QueryRowContext(ctx, `
+	err := db.QueryRowContext(ctx, `
 SELECT
 	u.id,
 	u.tenant_id,
@@ -479,8 +498,14 @@ LIMIT 1;
 		&user.FailedLoginCount,
 		&user.LockedUntil,
 	)
+	if err != nil {
+		return user, err
+	}
+	if user.LockedUntil.Valid && user.LockedUntil.Time.After(time.Now().UTC()) {
+		return authUser{}, fmt.Errorf("account locked")
+	}
 
-	return user, err
+	return user, nil
 }
 
 func randomSessionToken() (string, error) {

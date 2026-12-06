@@ -2711,12 +2711,28 @@ export class BackendService {
 
   async submitPublicCheckout(payload: any) {
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (typeof localStorage !== 'undefined') {
+        const token = localStorage.getItem('scs_auth_session');
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+      }
       const res = await fetch('/api/public/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
+        credentials: 'include',
         body: JSON.stringify(payload)
       });
       return await res.json();
+    } catch { return { ok: false }; }
+  }
+
+  async getCheckoutStatus(invoice?: string, sessionId?: string) {
+    try {
+      const qs = new URLSearchParams();
+      if (invoice) qs.set('invoice', invoice);
+      if (sessionId) qs.set('session_id', sessionId);
+      const res = await fetch(`/api/public/checkout/status?${qs.toString()}`, { credentials: 'include' });
+      return await res.json().catch(() => ({ ok: false }));
     } catch { return { ok: false }; }
   }
 

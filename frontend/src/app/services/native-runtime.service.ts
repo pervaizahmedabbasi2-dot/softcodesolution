@@ -166,11 +166,12 @@ export function resolveNativeWebSocketUrl(wsPath: string, queryToken?: string): 
 
 export function installNativeRuntimeBridge(): void {
   if (typeof window === 'undefined' || fetchBridgeInstalled) return;
+  if (typeof window.fetch !== 'function') return;
 
   fetchBridgeInstalled = true;
   const originalFetch = window.fetch.bind(window);
 
-  window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const bridgedFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     let targetInput: RequestInfo | URL = input;
     let nextInit: RequestInit | undefined = init;
     let apiPathname = '';
@@ -209,6 +210,29 @@ export function installNativeRuntimeBridge(): void {
     }
     return response;
   };
+
+  try {
+    const ownDesc = Object.getOwnPropertyDescriptor(window, 'fetch');
+    if (ownDesc && ownDesc.configurable === false) {
+      if (ownDesc.writable) {
+        window.fetch = bridgedFetch;
+      }
+      return;
+    }
+    Object.defineProperty(window, 'fetch', {
+      value: bridgedFetch,
+      writable: true,
+      enumerable: ownDesc ? ownDesc.enumerable : true,
+      configurable: true
+    });
+  } catch {
+    try {
+      const desc = Object.getOwnPropertyDescriptor(window, 'fetch');
+      if (!desc || desc.writable) {
+        window.fetch = bridgedFetch;
+      }
+    } catch {}
+  }
 }
 
 export const nativeApiInterceptor: HttpInterceptorFn = (req, next) => {

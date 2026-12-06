@@ -1,6 +1,6 @@
 import express from 'express';
 import crypto from 'crypto';
-import { collection, doc, setDoc } from 'firebase/firestore';
+import { collection, doc, setDoc } from '../auth_security/firebase_admin_db.js';
 import { getCryptoVault } from '../auth_security/crypto_vault.js';
 
 const SUPPORTED_BUSINESSES = new Map([

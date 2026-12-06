@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, deleteDoc } from '../../auth_security/firebase_admin_db.js';
 import {
   DEFAULT_BRANCH_ID,
   DEFAULT_WING_ID,

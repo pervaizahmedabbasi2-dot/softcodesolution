@@ -1,17 +1,72 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import crypto from 'crypto';
 import argon2 from 'argon2';
 import { ml_kem1024 } from '@noble/post-quantum/ml-kem.js';
 import { ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
 import { slh_dsa_sha2_128f } from '@noble/post-quantum/slh-dsa.js';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc } from './firebase_admin_db.js';
 import { sharedArgon2Guard } from './surge_shield.js';
 
 export const CIPHER_PREFIX_V1 = 'enc:v1:';
 export const CIPHER_PREFIX_V2 = 'enc:v2:';
 const CIPHER_PREFIX = CIPHER_PREFIX_V2;
-const VAULT_KEY_FILE = path.resolve('./backend/auth_security/.vault_master.key');
+const REPO_SECURITY_DIR = path.resolve('./backend/auth_security');
+const MIN_SECRET_LENGTH = 32;
+const DISALLOWED_WEAK_SECRETS = new Set([
+  'softcode-ephemeral-master-fallback',
+  'softcodesolution-qr-signing-fallback-key',
+  'changeme',
+  'change-me',
+  'secret',
+  'default-secret',
+  'dev-secret'
+]);
+
+export function isStrictSecretsRequired() {
+  const explicit = String(process.env.SCS_REQUIRE_STRICT_SECRETS || '').trim().toLowerCase();
+  if (explicit === 'true' || explicit === '1') return true;
+  if (explicit === 'false' || explicit === '0') return false;
+  return String(process.env.NODE_ENV || '').trim().toLowerCase() === 'production';
+}
+
+function isInsideRepoSecurityDir(targetPath) {
+  const resolved = path.resolve(targetPath);
+  const rel = path.relative(REPO_SECURITY_DIR, resolved);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+export function resolveVaultKeyFilePath() {
+  const configured = String(process.env.SCS_VAULT_KEY_FILE || '').trim();
+  if (configured) {
+    const resolved = path.resolve(configured);
+    if (!isInsideRepoSecurityDir(resolved)) {
+      return resolved;
+    }
+    console.warn('[CryptoVault] Ignoring SCS_VAULT_KEY_FILE inside repository directory; storing keyfile outside repo.');
+  }
+  const runtimeDir = String(process.env.SCS_RUNTIME_DATA_DIR || '').trim() || os.tmpdir();
+  return path.join(path.resolve(runtimeDir), 'softcodesolution-dev-vault.key');
+}
+
+function assertStrongEnvSecret(name, value) {
+  const trimmed = String(value || '').trim();
+  if (!trimmed || trimmed.length < MIN_SECRET_LENGTH || DISALLOWED_WEAK_SECRETS.has(trimmed.toLowerCase())) {
+    throw new Error(
+      `Strict KMS/env secrets required (${name} must be at least ${MIN_SECRET_LENGTH} characters and not a fallback literal).`
+    );
+  }
+  return trimmed;
+}
+
+export function validateStrictSecrets() {
+  if (!isStrictSecretsRequired()) return true;
+  assertStrongEnvSecret('SCS_VAULT_MASTER_KEY', process.env.SCS_VAULT_MASTER_KEY);
+  assertStrongEnvSecret('SCS_BLIND_INDEX_KEY', process.env.SCS_BLIND_INDEX_KEY);
+  assertStrongEnvSecret('SCS_SESSION_SECRET', process.env.SCS_SESSION_SECRET);
+  return true;
+}
 
 export function isEncryptedCiphertext(value) {
   if (value === null || value === undefined) return false;
@@ -117,29 +172,33 @@ export class SoftCodeCryptoVault {
   }
 
   _loadOrCreateMasterKeys() {
-    let rawMaster = process.env.SCS_VAULT_MASTER_KEY;
-    let rawBlind = process.env.SCS_BLIND_INDEX_KEY;
-    const strictSecrets = process.env.SCS_REQUIRE_STRICT_SECRETS === 'true';
-    if (strictSecrets && (!rawMaster || !rawBlind)) {
-      throw new Error('SCS_REQUIRE_STRICT_SECRETS=true requires SCS_VAULT_MASTER_KEY and SCS_BLIND_INDEX_KEY environment secrets.');
+    let rawMaster = String(process.env.SCS_VAULT_MASTER_KEY || '').trim();
+    let rawBlind = String(process.env.SCS_BLIND_INDEX_KEY || '').trim();
+    const strictSecrets = isStrictSecretsRequired();
+    if (strictSecrets) {
+      rawMaster = assertStrongEnvSecret('SCS_VAULT_MASTER_KEY', rawMaster);
+      rawBlind = assertStrongEnvSecret('SCS_BLIND_INDEX_KEY', rawBlind);
     }
+
+    const vaultKeyFile = resolveVaultKeyFilePath();
+    this.vaultKeyFilePath = rawMaster ? null : vaultKeyFile;
     this.masterKeySource = rawMaster
       ? 'Environment Secret (KMS)'
-      : 'Isolated External Keyfile (Outside SQLite DB)';
+      : 'Isolated Runtime Keyfile (Outside Repo & DB)';
 
     if (!rawMaster || !rawBlind) {
       try {
-        const dir = path.dirname(VAULT_KEY_FILE);
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        if (fs.existsSync(VAULT_KEY_FILE)) {
-          const parsed = JSON.parse(fs.readFileSync(VAULT_KEY_FILE, 'utf8'));
+        const dir = path.dirname(vaultKeyFile);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+        if (fs.existsSync(vaultKeyFile)) {
+          const parsed = JSON.parse(fs.readFileSync(vaultKeyFile, 'utf8'));
           rawMaster = rawMaster || parsed.masterKey;
           rawBlind = rawBlind || parsed.blindKey;
         } else {
           rawMaster = rawMaster || crypto.randomBytes(32).toString('hex');
           rawBlind = rawBlind || crypto.randomBytes(32).toString('hex');
           fs.writeFileSync(
-            VAULT_KEY_FILE,
+            vaultKeyFile,
             JSON.stringify({ masterKey: rawMaster, blindKey: rawBlind, createdAt: new Date().toISOString() }, null, 2),
             { mode: 0o600 }
           );
@@ -1246,10 +1305,11 @@ export class SoftCodeCryptoVault {
       mldsaFingerprint: this.mldsaFingerprint,
       slhdsaFingerprint: this.slhdsaFingerprint,
       ed25519Fingerprint: this.ed25519Fingerprint,
-      masterKeyLocation: this.masterKeySource || (process.env.SCS_VAULT_MASTER_KEY ? 'Environment Secret (KMS)' : (fs.existsSync(VAULT_KEY_FILE) ? 'Isolated External Keyfile (Outside SQLite DB)' : 'Environment KMS')),
+      masterKeyLocation: this.masterKeySource || (process.env.SCS_VAULT_MASTER_KEY ? 'Environment Secret (KMS)' : 'Isolated Runtime Keyfile (Outside Repo & DB)'),
       productionHardening: {
         masterKeyIsolatedFromDb: true,
-        strictSecretsRequired: process.env.SCS_REQUIRE_STRICT_SECRETS === 'true',
+        masterKeyIsolatedFromRepo: true,
+        strictSecretsRequired: isStrictSecretsRequired(),
         httpsEnforcementEnabled: process.env.SCS_FORCE_HTTPS === 'true',
         hstsHeaderEnabled: true,
         noStoreAuthHeaders: true
@@ -1282,4 +1342,8 @@ export function getCryptoVault(sqliteDb) {
     sharedVault = new SoftCodeCryptoVault(sqliteDb);
   }
   return sharedVault;
+}
+
+export function resetCryptoVaultForTesting() {
+  sharedVault = null;
 }

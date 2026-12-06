@@ -1,32 +1,200 @@
 {
   "entities": {
+    "TestConnection": {
+      "title": "TestConnection",
+      "description": "Read-only Firestore client connectivity probe document.",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "Health probe status flag"
+        }
+      }
+    },
+    "TenantClient": {
+      "title": "TenantClient",
+      "description": "Registered enterprise tenant organization with encrypted PII and approval status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenant_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email_blind_idx": { "type": "string", "maxLength": 128 },
+        "company_name": { "type": "string", "maxLength": 200 },
+        "business_type": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "suspended", "active"] }
+      },
+      "required": ["id", "tenant_id"]
+    },
+    "PasskeyCredential": {
+      "title": "PasskeyCredential",
+      "description": "WebAuthn passkey public key credential synced from server SQLite.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "credential_id": { "type": "string", "maxLength": 512 },
+        "tenant_id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email_blind_idx": { "type": "string", "maxLength": 128 },
+        "public_key_spki": { "type": "string", "maxLength": 2048 },
+        "role": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "credential_id", "tenant_id"]
+    },
+    "EncryptedDomainRecord": {
+      "title": "EncryptedDomainRecord",
+      "description": "Domain-isolated AES-256-GCM / ChaCha20-Poly1305 encrypted record mirror.",
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "maxLength": 128 },
+        "domain_key": { "type": "string", "maxLength": 128 },
+        "ciphertext": { "type": "string", "maxLength": 65536 }
+      },
+      "required": ["tenant_id", "domain_key"]
+    },
+    "PlatformLicense": {
+      "title": "PlatformLicense",
+      "description": "Post-quantum signed tenant software license record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "tenant_id": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["ACTIVE", "REVOKED", "EXPIRED"] }
+      },
+      "required": ["id", "status"]
+    },
+    "PlatformRole": {
+      "title": "PlatformRole",
+      "description": "Platform RBAC role definition managed by SuperAdmin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["ACTIVE", "DISABLED"] }
+      },
+      "required": ["id", "name", "status"]
+    },
+    "PlatformTeamMember": {
+      "title": "PlatformTeamMember",
+      "description": "Internal SoftCodeSolution platform operator record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "maxLength": 32 }
+      },
+      "required": ["id", "role"]
+    },
+    "PlatformInvoice": {
+      "title": "PlatformInvoice",
+      "description": "Tenant subscription billing invoice record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "tenant_id": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "maxLength": 32 }
+      },
+      "required": ["id"]
+    },
+    "ServiceCatalogItem": {
+      "title": "ServiceCatalogItem",
+      "description": "Platform microservice feature toggle configuration.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "enabled": { "type": "boolean" }
+      },
+      "required": ["id"]
+    },
+    "BusinessPaymentTransaction": {
+      "title": "BusinessPaymentTransaction",
+      "description": "Multi-business payment gateway transaction record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "tenant_id": { "type": "string", "maxLength": 128 },
+        "businessKey": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "tenant_id", "businessKey", "status"]
+    },
+    "WhatsAppReminderLog": {
+      "title": "WhatsAppReminderLog",
+      "description": "Tenant notification dispatch log.",
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "maxLength": 32 }
+      },
+      "required": ["tenant_id", "status"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Client support desk ticket record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "tenant_id": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "maxLength": 32 }
+      },
+      "required": ["id"]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Support ticket message thread item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ticket_id": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "ticket_id"]
+    },
+    "SupportBotConfig": {
+      "title": "SupportBotConfig",
+      "description": "SuperAdmin support auto-bot triage configuration.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" }
+      }
+    },
+    "SupportCampaign": {
+      "title": "SupportCampaign",
+      "description": "SuperAdmin promotional/announcement email campaign record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "subject": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["id", "subject"]
+    },
+    "RetailOrder": {
+      "title": "RetailOrder",
+      "description": "Tenant Retail POS order record.",
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "maxLength": 128 },
+        "total": { "type": "number" }
+      },
+      "required": ["tenant_id"]
+    },
+    "PharmacySale": {
+      "title": "PharmacySale",
+      "description": "Tenant Pharmacy POS sale record.",
+      "type": "object",
+      "properties": {
+        "tenant_id": { "type": "string", "maxLength": 128 },
+        "total": { "type": "number" }
+      },
+      "required": ["tenant_id"]
+    },
     "SchoolWorkspace": {
       "title": "SchoolWorkspace",
       "description": "Tenant-scoped School ERP workspace state including live rooms, live policy, and live recordings metadata.",
       "type": "object",
       "properties": {
-        "tenant_id": {
-          "type": "string",
-          "maxLength": 128,
-          "description": "Unique tenant identifier"
-        },
-        "liveRooms": {
-          "type": "array",
-          "description": "Cached live classroom and executive meeting metadata"
-        },
-        "livePolicy": {
-          "type": "object",
-          "description": "Owner live classroom and remote campus governance policy"
-        },
-        "liveRecordings": {
-          "type": "array",
-          "description": "Lecture recordings vault metadata"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "ISO timestamp of last workspace cloud sync"
-        }
+        "tenant_id": { "type": "string", "maxLength": 128 },
+        "liveRooms": { "type": "array" },
+        "livePolicy": { "type": "object" },
+        "liveRecordings": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["tenant_id"]
     },
@@ -35,43 +203,15 @@
       "description": "A scheduled or ad-hoc live classroom, PTM, assembly, or Owner/Principal meeting room.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "tenant_id": {
-          "type": "string",
-          "maxLength": 128
-        },
-        "title": {
-          "type": "string",
-          "maxLength": 160
-        },
-        "roomType": {
-          "type": "string",
-          "enum": ["scheduled_class", "extra_class", "owner_meeting", "ptm", "assembly"]
-        },
-        "status": {
-          "type": "string",
-          "enum": ["scheduled", "live", "ended", "cancelled"]
-        },
-        "targetRole": {
-          "type": "string",
-          "maxLength": 40
-        },
-        "targetGrade": {
-          "type": "string",
-          "maxLength": 64
-        },
-        "hostName": {
-          "type": "string",
-          "maxLength": 120
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenant_id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "roomType": { "type": "string", "enum": ["scheduled_class", "extra_class", "owner_meeting", "ptm", "assembly"] },
+        "status": { "type": "string", "enum": ["scheduled", "live", "ended", "cancelled"] },
+        "targetRole": { "type": "string", "maxLength": 40 },
+        "targetGrade": { "type": "string", "maxLength": 64 },
+        "hostName": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "tenant_id", "title", "status"]
     },
@@ -80,43 +220,17 @@
       "description": "Owner-governed Remote School operating mode, Filhal temporary grants, and role permission matrix.",
       "type": "object",
       "properties": {
-        "tenant_id": {
-          "type": "string",
-          "maxLength": 128
-        },
-        "campusOperatingMode": {
-          "type": "string",
-          "enum": ["on_campus", "hybrid", "full_remote"]
-        },
-        "autoMarkAttendanceMinPct": {
-          "type": "number"
-        },
-        "requireFaceCheckOnJoin": {
-          "type": "boolean"
-        },
-        "allowOwnerStealthObserve": {
-          "type": "boolean"
-        },
-        "allowPrincipalStealthObserve": {
-          "type": "boolean"
-        },
-        "feeDefaulterLivePolicy": {
-          "type": "string",
-          "enum": ["allow", "banner_warn", "block_require_grace"]
-        },
-        "teacherLateAlertMinutes": {
-          "type": "number"
-        },
-        "roleAccess": {
-          "type": "object"
-        },
-        "operatorOverrides": {
-          "type": "object"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "tenant_id": { "type": "string", "maxLength": 128 },
+        "campusOperatingMode": { "type": "string", "enum": ["on_campus", "hybrid", "full_remote"] },
+        "autoMarkAttendanceMinPct": { "type": "number" },
+        "requireFaceCheckOnJoin": { "type": "boolean" },
+        "allowOwnerStealthObserve": { "type": "boolean" },
+        "allowPrincipalStealthObserve": { "type": "boolean" },
+        "feeDefaulterLivePolicy": { "type": "string", "enum": ["allow", "banner_warn", "block_require_grace"] },
+        "teacherLateAlertMinutes": { "type": "number" },
+        "roleAccess": { "type": "object" },
+        "operatorOverrides": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["tenant_id", "campusOperatingMode"]
     },
@@ -125,63 +239,178 @@
       "description": "Recorded live classroom metadata with Principal/Owner publish approval state.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "tenant_id": {
-          "type": "string",
-          "maxLength": 128
-        },
-        "roomId": {
-          "type": "string",
-          "maxLength": 128
-        },
-        "title": {
-          "type": "string",
-          "maxLength": 160
-        },
-        "grade": {
-          "type": "string",
-          "maxLength": 64
-        },
-        "subject": {
-          "type": "string",
-          "maxLength": 100
-        },
-        "approvalStatus": {
-          "type": "string",
-          "enum": ["pending", "approved", "archived"]
-        },
-        "approvedBy": {
-          "type": "string",
-          "maxLength": 120
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenant_id": { "type": "string", "maxLength": 128 },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "grade": { "type": "string", "maxLength": 64 },
+        "subject": { "type": "string", "maxLength": 100 },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "archived"] },
+        "approvedBy": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "tenant_id", "title", "approvalStatus"]
+    },
+    "SchoolTenantRecord": {
+      "title": "SchoolTenantRecord",
+      "description": "Tenant-isolated School ERP operational record (students, fees, attendance, staff, teachers, principals, biometrics, gateways, QR compliance).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "tenant_id": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["tenant_id"]
     }
   },
   "firestore": {
+    "/test/connection": {
+      "schema": { "$ref": "#/entities/TestConnection" },
+      "description": "Read-only connectivity probe used on frontend startup."
+    },
+    "/clients/{docId}": {
+      "schema": { "$ref": "#/entities/TenantClient" },
+      "description": "Enterprise client tenant registry (server-only via firebase-admin)."
+    },
+    "/passkeys/{docId}": {
+      "schema": { "$ref": "#/entities/PasskeyCredential" },
+      "description": "WebAuthn passkey credentials (server-only via firebase-admin)."
+    },
+    "/encrypted_domain_records/{docId}": {
+      "schema": { "$ref": "#/entities/EncryptedDomainRecord" },
+      "description": "Encrypted domain vault records (server-only via firebase-admin)."
+    },
+    "/licenses/{docId}": {
+      "schema": { "$ref": "#/entities/PlatformLicense" },
+      "description": "Signed enterprise license keys (server-only via firebase-admin)."
+    },
+    "/roles/{docId}": {
+      "schema": { "$ref": "#/entities/PlatformRole" },
+      "description": "SuperAdmin RBAC roles (server-only via firebase-admin)."
+    },
+    "/team_members/{docId}": {
+      "schema": { "$ref": "#/entities/PlatformTeamMember" },
+      "description": "Platform internal team directory (server-only via firebase-admin)."
+    },
+    "/invoices/{docId}": {
+      "schema": { "$ref": "#/entities/PlatformInvoice" },
+      "description": "Platform billing invoices (server-only via firebase-admin)."
+    },
+    "/services_catalog/{docId}": {
+      "schema": { "$ref": "#/entities/ServiceCatalogItem" },
+      "description": "Microservices toggle state (server-only via firebase-admin)."
+    },
+    "/business_payment_transactions/{docId}": {
+      "schema": { "$ref": "#/entities/BusinessPaymentTransaction" },
+      "description": "Multi-business payment transactions (server-only via firebase-admin)."
+    },
+    "/whatsapp_reminders/{docId}": {
+      "schema": { "$ref": "#/entities/WhatsAppReminderLog" },
+      "description": "WhatsApp/SMS reminder logs (server-only via firebase-admin)."
+    },
+    "/support_tickets/{docId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Support tickets (server-only via firebase-admin)."
+    },
+    "/support_messages/{docId}": {
+      "schema": { "$ref": "#/entities/SupportMessage" },
+      "description": "Support ticket messages (server-only via firebase-admin)."
+    },
+    "/support_bot_config/{docId}": {
+      "schema": { "$ref": "#/entities/SupportBotConfig" },
+      "description": "Support auto-bot configuration (server-only via firebase-admin)."
+    },
+    "/support_campaigns/{docId}": {
+      "schema": { "$ref": "#/entities/SupportCampaign" },
+      "description": "Support email campaigns (server-only via firebase-admin)."
+    },
+    "/retail_orders/{docId}": {
+      "schema": { "$ref": "#/entities/RetailOrder" },
+      "description": "Retail POS orders (server-only via firebase-admin)."
+    },
+    "/pharmacy_sales/{docId}": {
+      "schema": { "$ref": "#/entities/PharmacySale" },
+      "description": "Pharmacy POS sales (server-only via firebase-admin)."
+    },
     "/school_workspaces/{tenantId}": {
       "schema": { "$ref": "#/entities/SchoolWorkspace" },
-      "description": "Full School ERP tenant workspace document including liveRooms, livePolicy, and liveRecordings."
+      "description": "School ERP tenant workspace document (server-only via firebase-admin)."
     },
     "/school_live_rooms/{roomId}": {
       "schema": { "$ref": "#/entities/LiveRoom" },
-      "description": "Live classroom and executive meeting room records synced from local SQLite."
+      "description": "Live classroom and executive meeting rooms (server-only via firebase-admin)."
     },
     "/school_live_policies/{tenantId}": {
       "schema": { "$ref": "#/entities/LivePolicy" },
-      "description": "Owner-controlled live class access policy, operating mode, and Filhal overrides per tenant."
+      "description": "Owner-controlled live class policies (server-only via firebase-admin)."
     },
     "/school_live_recordings/{recordingId}": {
       "schema": { "$ref": "#/entities/LiveRecording" },
-      "description": "Live class lecture recording metadata and approval status."
+      "description": "Live class recording metadata (server-only via firebase-admin)."
+    },
+    "/school_students/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School students registry (server-only via firebase-admin)."
+    },
+    "/school_fees/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School fee challans (server-only via firebase-admin)."
+    },
+    "/school_attendance/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School attendance logs (server-only via firebase-admin)."
+    },
+    "/school_teachers/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School teachers directory (server-only via firebase-admin)."
+    },
+    "/school_staff/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School staff directory (server-only via firebase-admin)."
+    },
+    "/school_principals/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School principals directory (server-only via firebase-admin)."
+    },
+    "/school_attendance_policies/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School attendance policies (server-only via firebase-admin)."
+    },
+    "/school_face_profiles/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School face biometric descriptors (server-only via firebase-admin)."
+    },
+    "/school_fingerprint_profiles/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School fingerprint biometric profiles (server-only via firebase-admin)."
+    },
+    "/school_reconciliations/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School fee reconciliation records (server-only via firebase-admin)."
+    },
+    "/school_payment_gateways/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School payment gateway configs (server-only via firebase-admin)."
+    },
+    "/school_gateway_settings/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School payment gateway settings (server-only via firebase-admin)."
+    },
+    "/school_payment_transactions/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School fee payment transactions (server-only via firebase-admin)."
+    },
+    "/school_qr_scanner_access/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School QR scanner RBAC delegations (server-only via firebase-admin)."
+    },
+    "/school_print_verifications/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "Signed school print document verifications (server-only via firebase-admin)."
+    },
+    "/school_qr_scan_logs/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School QR verification scan logs (server-only via firebase-admin)."
     }
   }
 }

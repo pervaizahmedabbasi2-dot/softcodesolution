@@ -41,6 +41,8 @@ spec:
           env:
             - name: NODE_ENV
               value: "production"
+            - name: SCS_REQUIRE_STRICT_SECRETS
+              value: "true"
             - name: SCS_TRUST_PROXY_HOPS
               value: "2"
             - name: SCS_AUTH_SURGE_THRESHOLD

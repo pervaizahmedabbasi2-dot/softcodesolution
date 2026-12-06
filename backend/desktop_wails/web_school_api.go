@@ -715,6 +715,9 @@ func handleSchoolPaymentGatewaysCollection(w http.ResponseWriter, r *http.Reques
 	if phase3Begin(w, r) {
 		return
 	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
+		return
+	}
 	switch r.Method {
 	case http.MethodGet:
 		handleSchoolGetGateways(w, r)
@@ -974,6 +977,9 @@ func handleSchoolCreateGateway(w http.ResponseWriter, r *http.Request) {
 
 func handleSchoolPaymentGatewayItem(w http.ResponseWriter, r *http.Request) {
 	if phase3Begin(w, r) {
+		return
+	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
 		return
 	}
 	rel := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/school/payment-gateways/"), "/")
@@ -1363,6 +1369,9 @@ func handleSchoolPaymentGatewaySettings(w http.ResponseWriter, r *http.Request) 
 	if phase3Begin(w, r) {
 		return
 	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
+		return
+	}
 	if r.Method != http.MethodPut {
 		writePhase3Error(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Only PUT is allowed.")
 		return
@@ -1482,6 +1491,9 @@ func handleSchoolPaymentGatewaySettings(w http.ResponseWriter, r *http.Request) 
 // --- /api/school/payment-transactions ---
 func handleSchoolPaymentTransactionsCollection(w http.ResponseWriter, r *http.Request) {
 	if phase3Begin(w, r) {
+		return
+	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
 		return
 	}
 	switch r.Method {
@@ -1909,6 +1921,9 @@ func handleSchoolPaymentTransactionItem(w http.ResponseWriter, r *http.Request) 
 	if phase3Begin(w, r) {
 		return
 	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
+		return
+	}
 	rel := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/school/payment-transactions/"), "/")
 	if rel == "" {
 		writePhase3Error(w, http.StatusNotFound, "NOT_FOUND", "Transaction ID required.")
@@ -2228,6 +2243,9 @@ func handleSchoolDeleteTransaction(w http.ResponseWriter, r *http.Request, id st
 // --- /api/school/barcode-lookup ---
 func handleSchoolBarcodeLookup(w http.ResponseWriter, r *http.Request) {
 	if phase3Begin(w, r) {
+		return
+	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
 		return
 	}
 	if r.Method != http.MethodGet {

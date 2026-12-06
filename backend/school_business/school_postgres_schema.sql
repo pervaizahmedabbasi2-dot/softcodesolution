@@ -161,3 +161,113 @@ ALTER TABLE local_school_hardware_devices ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS isolate_tenant_hw_devices ON local_school_hardware_devices;
 CREATE POLICY isolate_tenant_hw_devices ON local_school_hardware_devices
     USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+CREATE TABLE IF NOT EXISTS local_school_workspaces (
+    tenant_id VARCHAR(128) PRIMARY KEY,
+    school_name TEXT DEFAULT '',
+    payload_json TEXT NOT NULL,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_payment_gateways (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'ALL',
+    wing_id VARCHAR(128) DEFAULT 'ALL',
+    provider_key VARCHAR(128) NOT NULL,
+    display_name TEXT NOT NULL,
+    category VARCHAR(64) DEFAULT 'mobile_wallet',
+    account_title TEXT,
+    account_number TEXT,
+    iban TEXT,
+    raast_id TEXT,
+    bank_name TEXT,
+    branch_code TEXT,
+    till_id TEXT,
+    biller_code TEXT,
+    merchant_id TEXT,
+    merchant_secret_enc TEXT,
+    integrity_salt_enc TEXT,
+    webhook_url TEXT,
+    fee_type VARCHAR(64) DEFAULT 'none',
+    fee_value DOUBLE PRECISION DEFAULT 0,
+    verification_mode VARCHAR(64) DEFAULT 'slip_review',
+    instructions TEXT,
+    allowed_portals_json TEXT DEFAULT '["owner","principal","accountant","student","parent"]',
+    custom_fields_json TEXT DEFAULT '[]',
+    is_enabled INTEGER DEFAULT 1,
+    is_default INTEGER DEFAULT 0,
+    sort_order INTEGER DEFAULT 10,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_gateway_settings (
+    tenant_id VARCHAR(128) PRIMARY KEY,
+    settings_json TEXT NOT NULL,
+    is_synced INTEGER DEFAULT 1,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_payment_transactions (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    txn_ref VARCHAR(128) NOT NULL,
+    challan_no VARCHAR(128),
+    gateway_id VARCHAR(128) NOT NULL,
+    gateway_name TEXT NOT NULL,
+    provider_key VARCHAR(128) NOT NULL,
+    student_id VARCHAR(128),
+    student_name TEXT NOT NULL,
+    roll_no VARCHAR(128),
+    grade VARCHAR(128),
+    guardian_name TEXT,
+    payer_phone TEXT,
+    payer_account_title TEXT,
+    month VARCHAR(64),
+    base_amount DOUBLE PRECISION NOT NULL,
+    gateway_fee DOUBLE PRECISION DEFAULT 0,
+    total_amount DOUBLE PRECISION NOT NULL,
+    currency VARCHAR(16) DEFAULT 'PKR',
+    status VARCHAR(64) DEFAULT 'PENDING_VERIFICATION',
+    verification_mode VARCHAR(64) DEFAULT 'slip_review',
+    proof_reference TEXT,
+    proof_notes TEXT,
+    proof_screenshot TEXT DEFAULT '',
+    submitted_by_name TEXT,
+    submitted_by_role VARCHAR(64) DEFAULT 'parent',
+    verified_by TEXT,
+    verified_at TEXT,
+    rejection_reason TEXT,
+    linked_fee_id VARCHAR(128),
+    custom_fields_json TEXT DEFAULT '{}',
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE local_school_workspaces ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_workspaces ON local_school_workspaces;
+CREATE POLICY isolate_tenant_school_workspaces ON local_school_workspaces
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_payment_gateways ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_pgw ON local_school_payment_gateways;
+CREATE POLICY isolate_tenant_school_pgw ON local_school_payment_gateways
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_gateway_settings ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_gw_settings ON local_school_gateway_settings;
+CREATE POLICY isolate_tenant_school_gw_settings ON local_school_gateway_settings
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_payment_transactions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_ptx ON local_school_payment_transactions;
+CREATE POLICY isolate_tenant_school_ptx ON local_school_payment_transactions
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+

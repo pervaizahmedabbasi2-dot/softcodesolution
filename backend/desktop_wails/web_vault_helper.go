@@ -10,6 +10,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -25,6 +27,7 @@ import (
 const (
 	vaultCipherPrefixV1 = "enc:v1:"
 	vaultCipherPrefixV2 = "enc:v2:"
+	minStrictSecretLen  = 32
 )
 
 var (
@@ -40,11 +43,71 @@ type vaultMasterKeyFile struct {
 	BlindKey  string `json:"blindKey"`
 }
 
+func isStrictSecretsRequiredGo() bool {
+	explicit := strings.ToLower(strings.TrimSpace(os.Getenv("SCS_REQUIRE_STRICT_SECRETS")))
+	if explicit == "true" || explicit == "1" {
+		return true
+	}
+	if explicit == "false" || explicit == "0" {
+		return false
+	}
+	envMode := strings.ToLower(strings.TrimSpace(getenvDefault("GO_ENV", os.Getenv("NODE_ENV"))))
+	return envMode == "production"
+}
+
+func isWeakSecretValueGo(val string) bool {
+	lower := strings.ToLower(strings.TrimSpace(val))
+	if len(lower) < minStrictSecretLen {
+		return true
+	}
+	switch lower {
+	case "softcode-ephemeral-master-fallback", "softcodesolution-qr-signing-fallback-key", "changeme", "change-me", "secret", "default-secret", "dev-secret":
+		return true
+	default:
+		return false
+	}
+}
+
+func validateStrictSecretsGo() error {
+	if !isStrictSecretsRequiredGo() {
+		return nil
+	}
+	for _, keyName := range []string{"SCS_VAULT_MASTER_KEY", "SCS_BLIND_INDEX_KEY", "SCS_SESSION_SECRET"} {
+		val := strings.TrimSpace(os.Getenv(keyName))
+		if isWeakSecretValueGo(val) {
+			return fmt.Errorf("strict secrets mode requires %s (>= %d characters, injected via KMS/env)", keyName, minStrictSecretLen)
+		}
+	}
+	return nil
+}
+
+func resolveVaultKeyFilePathGo() string {
+	configured := strings.TrimSpace(os.Getenv("SCS_VAULT_KEY_FILE"))
+	if configured != "" {
+		normalized := filepath.ToSlash(filepath.Clean(configured))
+		if !strings.Contains(normalized, "backend/auth_security") {
+			return configured
+		}
+	}
+	runtimeDir := strings.TrimSpace(os.Getenv("SCS_RUNTIME_DATA_DIR"))
+	if runtimeDir == "" {
+		runtimeDir = os.TempDir()
+	}
+	return filepath.Join(runtimeDir, "softcodesolution-dev-vault.key")
+}
+
 func loadVaultMasterKeys() ([]byte, *mlkem.DecapsulationKey1024) {
 	vaultKeyOnce.Do(func() {
 		rawMaster := strings.TrimSpace(os.Getenv("SCS_VAULT_MASTER_KEY"))
+		rawBlind := strings.TrimSpace(os.Getenv("SCS_BLIND_INDEX_KEY"))
+		if isStrictSecretsRequiredGo() {
+			if isWeakSecretValueGo(rawMaster) || isWeakSecretValueGo(rawBlind) {
+				panic(errors.New("strict secrets mode requires SCS_VAULT_MASTER_KEY and SCS_BLIND_INDEX_KEY (>= 32 chars)"))
+			}
+		}
+
 		if rawMaster == "" {
-			keyFile := getenvDefault("SCS_VAULT_KEY_FILE", filepath.Join("backend", "auth_security", ".vault_master.key"))
+			keyFile := resolveVaultKeyFilePathGo()
 			if data, err := os.ReadFile(keyFile); err == nil {
 				var parsed vaultMasterKeyFile
 				if jsonErr := json.Unmarshal(data, &parsed); jsonErr == nil && strings.TrimSpace(parsed.MasterKey) != "" {
@@ -54,11 +117,10 @@ func loadVaultMasterKeys() ([]byte, *mlkem.DecapsulationKey1024) {
 		}
 		if rawMaster == "" {
 			buf := make([]byte, 32)
-			if _, err := rand.Read(buf); err == nil {
-				rawMaster = hex.EncodeToString(buf)
-			} else {
-				rawMaster = "softcode-ephemeral-master-fallback"
+			if _, err := rand.Read(buf); err != nil {
+				panic(fmt.Errorf("crypto/rand failed while generating ephemeral dev vault key: %w", err))
 			}
+			rawMaster = hex.EncodeToString(buf)
 		}
 
 		// Classical KEK (HKDF-SHA256) preserved for enc:v1 backward compatibility

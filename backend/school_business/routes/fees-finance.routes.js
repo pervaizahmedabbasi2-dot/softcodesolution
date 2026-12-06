@@ -1,4 +1,4 @@
-import { doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, deleteDoc } from '../../auth_security/firebase_admin_db.js';
 import { ROOT_TENANT_ID, DEFAULT_BRANCH_ID, DEFAULT_WING_ID, SCHOOL_FEE_RECONCILIATION } from '../models/school.seed.js';
 
 export function registerFeesFinanceRoutes(router, ctx) {

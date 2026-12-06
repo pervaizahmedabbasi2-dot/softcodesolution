@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import express from 'express';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc } from '../auth_security/firebase_admin_db.js';
 import { createSessionAuth } from '../auth_security/session_auth.js';
 
 export const DEFAULT_BUSINESS_TYPES = [

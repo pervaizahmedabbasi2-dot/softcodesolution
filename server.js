@@ -8,15 +8,13 @@ import path from 'path';
 import { exec } from 'child_process';
 import { fileURLToPath } from 'url';
 import { DatabaseSync } from 'node:sqlite';
-import { initializeApp } from 'firebase/app';
-import { getFirestore, collection, getDocs, addDoc, setDoc, doc } from 'firebase/firestore';
-import { getAuth } from 'firebase/auth';
+import { initAdminFirebase, collection, getDocs, addDoc, setDoc, doc } from './backend/auth_security/firebase_admin_db.js';
 
 // SoftCodeSolution Company & Platform Core Modules
 import { mountSoftCodePlatform } from './backend/softcodesolution_platform/index.js';
 import { createAuthRouter } from './backend/auth_security/auth.routes.js';
 import { createSuperAdminRouter } from './backend/superadmin_core/superadmin.routes.js';
-import { getCryptoVault, isEncryptedCiphertext } from './backend/auth_security/crypto_vault.js';
+import { getCryptoVault, isEncryptedCiphertext, validateStrictSecrets } from './backend/auth_security/crypto_vault.js';
 import { createSessionAuth } from './backend/auth_security/session_auth.js';
 import { BoundedMap } from './backend/auth_security/surge_shield.js';
 import { ObservabilityEngine, authorizeMetricsRequest } from './backend/ops/observability.js';
@@ -63,6 +61,7 @@ import { createWholesaleRouter } from './backend/wholesale_distribution/wholesal
 dotenv.config();
 
 export function createApp(options = {}) {
+  validateStrictSecrets();
   const observability = options.observability || new ObservabilityEngine();
   const quiet = Boolean(options.quiet);
 
@@ -134,20 +133,14 @@ let db = null;
 let auth = null;
 if (!options.disableFirebase) {
   try {
-    const configPath = path.resolve('./firebase-applet-config.json');
-    if (fs.existsSync(configPath)) {
-      const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      const firebaseApp = initializeApp(config);
-      db = config.firestoreDatabaseId
-        ? getFirestore(firebaseApp, config.firestoreDatabaseId)
-        : getFirestore(firebaseApp);
-      if (config.apiKey) {
-        auth = getAuth(firebaseApp);
-      }
-      if (!quiet) console.log('Firebase Client Initialized Successfully with db:', config.firestoreDatabaseId || 'default');
+    const adminFirebase = initAdminFirebase(path.resolve('./firebase-applet-config.json'));
+    db = adminFirebase.db;
+    auth = adminFirebase.auth;
+    if (db && !quiet) {
+      console.log('Firebase Admin SDK Initialized Successfully with db:', adminFirebase.config?.firestoreDatabaseId || 'default');
     }
   } catch (error) {
-    console.error('Failed to initialize Firebase:', error?.message || error);
+    console.error('Failed to initialize Firebase Admin SDK:', error?.message || error);
   }
 }
 
@@ -629,7 +622,21 @@ app.use((req, res, next) => {
     credentials: true
   })(req, res, next);
 });
-app.use(express.json({ limit: '8mb' }));
+app.use(express.json({
+  limit: '8mb',
+  verify: (req, _res, buf) => {
+    req.rawBody = buf;
+  }
+}));
+app.use(express.urlencoded({
+  extended: true,
+  limit: '2mb',
+  verify: (req, _res, buf) => {
+    if (!req.rawBody) {
+      req.rawBody = buf;
+    }
+  }
+}));
 
 // Prototype-Pollution & Null-Byte Payload Sanitizer
 function scrubDangerousKeys(obj, depth = 0) {

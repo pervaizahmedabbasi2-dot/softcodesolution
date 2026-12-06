@@ -98,8 +98,21 @@ export class StoreComponent implements OnInit {
   currentPage = 1;
   itemsPerPage = 6;
 
+  gatewayStatuses: Record<string, { configured?: boolean; enabled?: boolean }> = {};
+  checkoutBannerMessage = '';
+  checkoutBannerTone: 'error' | 'info' = 'info';
+
   ngOnInit(): void {
+    void this.loadGatewayStatuses();
     this.route.queryParams.subscribe(params => {
+      const checkoutStatus = String(params['checkout_status'] || '').trim().toLowerCase();
+      const returnedInvoice = String(params['invoice'] || '').trim();
+      const returnedSessionId = String(params['session_id'] || '').trim();
+      if (checkoutStatus) {
+        void this.handleGatewayReturn(checkoutStatus, returnedInvoice, returnedSessionId);
+        return;
+      }
+
       const requestedSuite = String(params['checkoutSuite'] || '').trim();
       if (!requestedSuite || !this.isUserAuthenticated()) return;
 
@@ -122,6 +135,81 @@ export class StoreComponent implements OnInit {
         }, 120);
       }
     });
+  }
+
+  private async loadGatewayStatuses(): Promise<void> {
+    try {
+      const res = await fetch('/api/payment-gateways');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.ok && Array.isArray(data.gateways)) {
+        const nextMap: Record<string, { configured?: boolean; enabled?: boolean }> = {};
+        for (const gw of data.gateways) {
+          if (gw?.id) {
+            nextMap[gw.id] = { configured: Boolean(gw.configured), enabled: Boolean(gw.enabled) };
+          }
+        }
+        this.gatewayStatuses = nextMap;
+        this.cdr.detectChanges();
+      }
+    } catch {}
+  }
+
+  private async handleGatewayReturn(status: string, invoice: string, sessionId: string): Promise<void> {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {},
+      fragment: 'store',
+      replaceUrl: true
+    });
+
+    if (status === 'cancelled' || status === 'failed') {
+      this.checkoutBannerTone = 'error';
+      this.checkoutBannerMessage =
+        status === 'cancelled'
+          ? 'Checkout was cancelled before payment completed. No workspace license was activated.'
+          : 'Gateway could not confirm your payment. Please try again or use Bank Wire.';
+      this.cdr.detectChanges();
+      return;
+    }
+
+    if (status === 'success' && (invoice || sessionId)) {
+      try {
+        const qs = new URLSearchParams();
+        if (invoice) qs.set('invoice', invoice);
+        if (sessionId) qs.set('session_id', sessionId);
+        const res = await fetch(`/api/public/checkout/status?${qs.toString()}`, { credentials: 'include' });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.ok && data?.transaction) {
+          const matchedProduct =
+            this.findProductBySuiteOrTitle(data.transaction.softwareTitle || '') ||
+            this.products[0];
+          this.checkoutProduct = matchedProduct;
+          this.checkoutSuccessData = {
+            ...data.transaction,
+            hasPhone: false,
+            notificationsDispatched: []
+          };
+          const authUser = this.getAuthenticatedUser();
+          if (data.status === 'PAID' && data.tenantActivated && authUser && typeof localStorage !== 'undefined') {
+            localStorage.setItem(
+              'user_data',
+              JSON.stringify({
+                ...authUser,
+                status: 'ACTIVE',
+                business_type: matchedProduct ? this.getBusinessTypeSlug(matchedProduct) : authUser.business_type
+              })
+            );
+          }
+          this.cdr.detectChanges();
+          return;
+        }
+      } catch {}
+
+      this.checkoutBannerTone = 'info';
+      this.checkoutBannerMessage = 'Order status could not be verified yet. Please check your dashboard or contact billing.';
+      this.cdr.detectChanges();
+    }
   }
 
   // 30 Enterprise Verticals
@@ -791,18 +879,15 @@ export class StoreComponent implements OnInit {
   validationError = '';
   copiedIban = false;
   billingCycle: 'monthly' | 'yearly' = 'monthly';
-  gatewayId: 'stripe' | 'jazzcash' | 'bank_transfer' = 'stripe';
-  paymentMethod = 'Credit / Debit Card (Stripe)';
+  gatewayId: 'stripe' | 'jazzcash' | 'easypaisa' | 'bank_transfer' = 'stripe';
+  paymentMethod = 'Stripe Hosted Checkout (Cards / Apple Pay)';
 
   checkoutForm = new FormGroup({
     name: new FormControl('', { nonNullable: true }),
     email: new FormControl('', { nonNullable: true }),
     phone: new FormControl('', { nonNullable: true }),
     walletNumber: new FormControl('', { nonNullable: true }),
-    slipRef: new FormControl('', { nonNullable: true }),
-    cardNumber: new FormControl('', { nonNullable: true }),
-    cardExpiry: new FormControl('', { nonNullable: true }),
-    cardCvc: new FormControl('', { nonNullable: true })
+    slipRef: new FormControl('', { nonNullable: true })
   });
 
   getBusinessTypeSlug(p: StoreProduct): string {
@@ -925,7 +1010,8 @@ export class StoreComponent implements OnInit {
     this.validationError = '';
     this.billingCycle = 'monthly';
     this.gatewayId = 'stripe';
-    this.paymentMethod = 'Credit / Debit Card (Stripe)';
+    this.paymentMethod = 'Stripe Hosted Checkout (Cards / Apple Pay)';
+    void this.loadGatewayStatuses();
 
     if (typeof localStorage !== 'undefined') {
       const savedName =
@@ -954,9 +1040,6 @@ export class StoreComponent implements OnInit {
     this.validationError = '';
     this.isSubmittingCheckout = false;
     this.checkoutForm.patchValue({
-      cardNumber: '',
-      cardExpiry: '',
-      cardCvc: '',
       slipRef: ''
     });
     this.cdr.detectChanges();
@@ -967,19 +1050,16 @@ export class StoreComponent implements OnInit {
     this.cdr.detectChanges();
   }
 
-  setGateway(id: 'stripe' | 'jazzcash' | 'bank_transfer', name: string) {
+  setGateway(id: 'stripe' | 'jazzcash' | 'easypaisa' | 'bank_transfer', name: string) {
     this.gatewayId = id;
     this.paymentMethod = name;
     this.validationError = '';
     this.cdr.detectChanges();
   }
 
-  getMaskedCardPreview(): string {
-    const digits = this.checkoutForm.controls.cardNumber.value.replace(/\D/g, '');
-    if (!digits) return '•••• •••• •••• ••••';
-    const padded = digits.slice(0, 16);
-    const groups = padded.match(/.{1,4}/g) || [];
-    return groups.join(' ');
+  isGatewayConfigured(id: string): boolean {
+    const entry = this.gatewayStatuses[id];
+    return entry ? Boolean(entry.configured) : true;
   }
 
   copyIban() {
@@ -1017,21 +1097,7 @@ export class StoreComponent implements OnInit {
       return 'Please enter a valid Email Address (e.g. name@company.com).';
     }
 
-    if (this.gatewayId === 'stripe') {
-      const cardDigits = this.checkoutForm.controls.cardNumber.value.replace(/\D/g, '');
-      const expiryRaw = this.checkoutForm.controls.cardExpiry.value.replace(/\s+/g, '');
-      const cvcDigits = this.checkoutForm.controls.cardCvc.value.replace(/\D/g, '');
-
-      if (cardDigits.length < 13 || cardDigits.length > 19) {
-        return 'Please enter a valid 13–19 digit card number.';
-      }
-      if (!/^(0[1-9]|1[0-2])\/?\d{2}$/.test(expiryRaw)) {
-        return 'Please enter a valid card expiry date (MM/YY).';
-      }
-      if (cvcDigits.length < 3 || cvcDigits.length > 4) {
-        return 'Please enter a valid 3 or 4 digit security code (CVV/CVC).';
-      }
-    } else if (this.gatewayId === 'jazzcash') {
+    if (this.gatewayId === 'jazzcash' || this.gatewayId === 'easypaisa') {
       const walletDigits = this.checkoutForm.controls.walletNumber.value.replace(/[\s\-()]/g, '');
       if (!/^\+?\d{10,15}$/.test(walletDigits)) {
         return 'Please enter a valid Mobile Wallet account number (e.g. 03001234567).';
@@ -1044,6 +1110,33 @@ export class StoreComponent implements OnInit {
     }
 
     return null;
+  }
+
+  private submitSafeRedirectForm(redirectForm: { actionUrl: string; method?: string; fields?: Record<string, string> }): boolean {
+    if (typeof document === 'undefined') return false;
+    try {
+      const parsed = new URL(redirectForm.actionUrl);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        return false;
+      }
+      const form = document.createElement('form');
+      form.method = String(redirectForm.method || 'POST').toUpperCase();
+      form.action = parsed.toString();
+      form.style.display = 'none';
+      const fields = redirectForm.fields || {};
+      for (const [key, val] of Object.entries(fields)) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = key;
+        input.value = String(val ?? '');
+        form.appendChild(input);
+      }
+      document.body.appendChild(form);
+      form.submit();
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async processCustomerPayment() {
@@ -1064,10 +1157,12 @@ export class StoreComponent implements OnInit {
     const email = this.checkoutForm.controls.email.value.trim();
     const whatsappPhone = this.checkoutForm.controls.phone.value.trim();
     const walletPhone = this.checkoutForm.controls.walletNumber.value.trim();
-    const effectivePhone = whatsappPhone || (this.gatewayId === 'jazzcash' ? walletPhone : '');
+    const isMobileWallet = this.gatewayId === 'jazzcash' || this.gatewayId === 'easypaisa';
+    const effectivePhone = whatsappPhone || (isMobileWallet ? walletPhone : '');
     const amountVal = this.getCalculatedAmount();
 
     const authUser = this.getAuthenticatedUser();
+    const authToken = typeof localStorage !== 'undefined' ? localStorage.getItem('scs_auth_session') : '';
     const tenantId =
       authUser?.tenant_id ||
       (typeof localStorage !== 'undefined' ? localStorage.getItem('scs_tenant_id') : '') ||
@@ -1090,11 +1185,16 @@ export class StoreComponent implements OnInit {
 
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`;
+      }
 
       const res = await fetch('/api/public/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
+        credentials: 'include',
         body: JSON.stringify(payload),
         signal: controller.signal
       });
@@ -1109,7 +1209,21 @@ export class StoreComponent implements OnInit {
 
       if (!res.ok || !data?.ok || !data?.transaction) {
         this.validationError =
-          data?.message || 'Payment gateway could not confirm your order. Please verify your details and try again.';
+          data?.message || 'Payment gateway could not initialize checkout. Please verify your details and try again.';
+        return;
+      }
+
+      if (data.checkoutUrl && typeof window !== 'undefined') {
+        try {
+          const targetUrl = new URL(String(data.checkoutUrl));
+          if (targetUrl.protocol === 'https:' || targetUrl.protocol === 'http:') {
+            window.location.assign(targetUrl.toString());
+            return;
+          }
+        } catch {}
+      }
+
+      if (data.redirectForm && this.submitSafeRedirectForm(data.redirectForm)) {
         return;
       }
 
@@ -1118,10 +1232,10 @@ export class StoreComponent implements OnInit {
         hasPhone: Boolean(effectivePhone),
         notificationsDispatched: Array.isArray(data.notificationsDispatched)
           ? data.notificationsDispatched
-          : ['EMAIL']
+          : []
       };
 
-      if (data.transaction.status === 'PAID' && authUser && typeof localStorage !== 'undefined') {
+      if (data.transaction.status === 'PAID' && data.tenantActivated && authUser && typeof localStorage !== 'undefined') {
         const updatedUser = {
           ...authUser,
           status: 'ACTIVE',
@@ -1130,7 +1244,7 @@ export class StoreComponent implements OnInit {
         localStorage.setItem('user_data', JSON.stringify(updatedUser));
       }
 
-      this.checkoutForm.patchValue({ cardNumber: '', cardExpiry: '', cardCvc: '', slipRef: '' });
+      this.checkoutForm.patchValue({ slipRef: '' });
     } catch {
       this.validationError = 'Unable to reach checkout server right now. Please check your connection and try again.';
     } finally {

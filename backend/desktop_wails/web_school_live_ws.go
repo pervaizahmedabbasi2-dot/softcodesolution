@@ -49,6 +49,9 @@ func getLiveTokenSecret() string {
 			return v
 		}
 	}
+	if isStrictSecretsRequiredGo() {
+		panic("strict secrets mode requires SCS_LIVE_ROOM_SECRET or SCS_SESSION_SECRET")
+	}
 	liveSecretMu.Lock()
 	defer liveSecretMu.Unlock()
 	if ephemeralLiveKey == "" {

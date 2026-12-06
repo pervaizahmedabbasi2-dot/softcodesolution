@@ -264,3 +264,415 @@ ALTER TABLE local_school_audit_logs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS isolate_tenant_school_audit ON local_school_audit_logs;
 CREATE POLICY isolate_tenant_school_audit ON local_school_audit_logs
     USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+-- ===========================================================================
+-- ZERO-TRUST AUTH, SESSIONS & RBAC (CLOUD POSTGRESQL PARITY WITH GO & NODE)
+-- ===========================================================================
+
+CREATE TABLE IF NOT EXISTS auth_users (
+    id TEXT PRIMARY KEY,
+    tenant_id TEXT,
+    email TEXT NOT NULL UNIQUE,
+    email_blind_idx TEXT,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('super_admin', 'client_admin', 'client_user', 'support', 'owner', 'principal', 'teacher', 'accountant', 'student', 'parent')),
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'pending', 'suspended', 'deleted', 'locked')),
+    failed_login_count INTEGER NOT NULL DEFAULT 0,
+    locked_until TEXT,
+    must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
+    last_login_at TEXT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_auth_users_role ON auth_users(role);
+CREATE INDEX IF NOT EXISTS idx_pg_auth_users_tenant_id ON auth_users(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_pg_auth_users_status ON auth_users(status);
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+    session_hash TEXT NOT NULL UNIQUE,
+    ip_address TEXT,
+    user_agent TEXT,
+    expires_at TEXT NOT NULL,
+    revoked_at TEXT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_auth_sessions_user_id ON auth_sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_pg_auth_sessions_expires_at ON auth_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_pg_auth_sessions_revoked_at ON auth_sessions(revoked_at);
+
+CREATE TABLE IF NOT EXISTS auth_audit_logs (
+    id TEXT PRIMARY KEY,
+    user_id TEXT,
+    tenant_id TEXT,
+    email TEXT,
+    action TEXT NOT NULL,
+    details TEXT,
+    ip_address TEXT,
+    user_agent TEXT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_auth_audit_logs_user_id ON auth_audit_logs(user_id);
+CREATE INDEX IF NOT EXISTS idx_pg_auth_audit_logs_tenant_id ON auth_audit_logs(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_pg_auth_audit_logs_created_at ON auth_audit_logs(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS auth_password_reset_requests (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+    tenant_id TEXT,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    used_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS rbac_roles (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    is_system BOOLEAN NOT NULL DEFAULT FALSE,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
+    scope TEXT NOT NULL DEFAULT 'tenant',
+    inherits_from TEXT REFERENCES rbac_roles(id) ON DELETE SET NULL,
+    created_by TEXT NOT NULL DEFAULT '',
+    updated_by TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS rbac_role_permissions (
+    role_id TEXT NOT NULL REFERENCES rbac_roles(id) ON DELETE CASCADE,
+    module_code TEXT NOT NULL,
+    action_key TEXT NOT NULL CHECK (action_key IN ('view', 'create', 'edit', 'delete', 'approve', 'export', 'manage')),
+    enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (role_id, module_code, action_key)
+);
+
+CREATE TABLE IF NOT EXISTS rbac_user_roles (
+    user_id TEXT NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+    role_id TEXT NOT NULL REFERENCES rbac_roles(id) ON DELETE CASCADE,
+    scope TEXT NOT NULL DEFAULT 'tenant',
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, role_id)
+);
+
+CREATE TABLE IF NOT EXISTS rbac_audit_logs (
+    id BIGSERIAL PRIMARY KEY,
+    actor_user_id TEXT REFERENCES auth_users(id) ON DELETE SET NULL,
+    role_id TEXT REFERENCES rbac_roles(id) ON DELETE SET NULL,
+    tenant_id TEXT,
+    action TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    ip_address TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_rbac_roles_status ON rbac_roles(status, is_system, name);
+CREATE INDEX IF NOT EXISTS idx_pg_rbac_permissions_role ON rbac_role_permissions(role_id, module_code);
+CREATE INDEX IF NOT EXISTS idx_pg_rbac_user_roles_user ON rbac_user_roles(user_id);
+CREATE INDEX IF NOT EXISTS idx_pg_rbac_audit_created ON rbac_audit_logs(created_at DESC);
+
+-- Node/Platform RBAC Mirror Tables
+CREATE TABLE IF NOT EXISTS platform_rbac_permissions (
+    module TEXT PRIMARY KEY,
+    can_read INTEGER DEFAULT 1,
+    can_write INTEGER DEFAULT 0,
+    can_delete INTEGER DEFAULT 0,
+    can_export INTEGER DEFAULT 0,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS platform_rbac_users (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    role_id TEXT DEFAULT 'client_admin',
+    status TEXT DEFAULT 'ACTIVE',
+    assigned_at TEXT,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS platform_audit_logs (
+    id TEXT PRIMARY KEY,
+    event_time TEXT NOT NULL,
+    actor_email TEXT NOT NULL,
+    action TEXT NOT NULL,
+    detail TEXT NOT NULL,
+    tenant_id TEXT DEFAULT 'tenant-root-platform',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ===========================================================================
+-- SCHOOL ERP CORE & MULTI-TENANT RLS TABLES (CLOUD POSTGRESQL)
+-- ===========================================================================
+
+CREATE TABLE IF NOT EXISTS local_school_workspaces (
+    tenant_id VARCHAR(128) PRIMARY KEY,
+    school_name TEXT DEFAULT '',
+    payload_json TEXT NOT NULL,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_students (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    roll_no VARCHAR(128) NOT NULL,
+    full_name TEXT NOT NULL,
+    grade VARCHAR(128) NOT NULL,
+    section VARCHAR(64) DEFAULT 'A',
+    gender VARCHAR(32) DEFAULT 'Male',
+    dob TEXT,
+    student_bform TEXT,
+    passport_no TEXT,
+    nationality VARCHAR(128) DEFAULT 'Pakistani',
+    blood_group VARCHAR(16) DEFAULT 'B+',
+    guardian_name TEXT,
+    guardian_relation VARCHAR(64) DEFAULT 'Father',
+    guardian_cnic TEXT,
+    guardian_occupation TEXT,
+    guardian_email TEXT,
+    phone TEXT,
+    emergency_contact TEXT,
+    address TEXT,
+    previous_school TEXT,
+    medical_conditions TEXT,
+    fee_amount DOUBLE PRECISION DEFAULT 18000,
+    due_bakaya DOUBLE PRECISION DEFAULT 0,
+    fee_status VARCHAR(64) DEFAULT 'PENDING',
+    attendance_rate VARCHAR(32) DEFAULT '96%',
+    admission_date TEXT,
+    status VARCHAR(64) DEFAULT 'ACTIVE',
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_fees (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    challan_no VARCHAR(128) NOT NULL,
+    student_id VARCHAR(128),
+    student_name TEXT NOT NULL,
+    roll_no VARCHAR(128) NOT NULL,
+    grade VARCHAR(128) NOT NULL,
+    month VARCHAR(64) NOT NULL,
+    tuition DOUBLE PRECISION DEFAULT 0,
+    lab_fee DOUBLE PRECISION DEFAULT 0,
+    discount DOUBLE PRECISION DEFAULT 0,
+    total DOUBLE PRECISION NOT NULL,
+    status VARCHAR(64) DEFAULT 'PENDING',
+    payment_mode VARCHAR(64),
+    resource_reference TEXT,
+    collected_by TEXT,
+    collector_role VARCHAR(64) DEFAULT 'owner',
+    due_date TEXT,
+    paid_date TEXT,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_payment_gateways (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'ALL',
+    wing_id VARCHAR(128) DEFAULT 'ALL',
+    provider_key VARCHAR(128) NOT NULL,
+    display_name TEXT NOT NULL,
+    category VARCHAR(64) DEFAULT 'mobile_wallet',
+    account_title TEXT,
+    account_number TEXT,
+    iban TEXT,
+    raast_id TEXT,
+    bank_name TEXT,
+    branch_code TEXT,
+    till_id TEXT,
+    biller_code TEXT,
+    merchant_id TEXT,
+    merchant_secret_enc TEXT,
+    integrity_salt_enc TEXT,
+    webhook_url TEXT,
+    fee_type VARCHAR(64) DEFAULT 'none',
+    fee_value DOUBLE PRECISION DEFAULT 0,
+    verification_mode VARCHAR(64) DEFAULT 'slip_review',
+    instructions TEXT,
+    allowed_portals_json TEXT DEFAULT '["owner","principal","accountant","student","parent"]',
+    custom_fields_json TEXT DEFAULT '[]',
+    is_enabled INTEGER DEFAULT 1,
+    is_default INTEGER DEFAULT 0,
+    sort_order INTEGER DEFAULT 10,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_gateway_settings (
+    tenant_id VARCHAR(128) PRIMARY KEY,
+    settings_json TEXT NOT NULL,
+    is_synced INTEGER DEFAULT 1,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_payment_transactions (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    txn_ref VARCHAR(128) NOT NULL,
+    challan_no VARCHAR(128),
+    gateway_id VARCHAR(128) NOT NULL,
+    gateway_name TEXT NOT NULL,
+    provider_key VARCHAR(128) NOT NULL,
+    student_id VARCHAR(128),
+    student_name TEXT NOT NULL,
+    roll_no VARCHAR(128),
+    grade VARCHAR(128),
+    guardian_name TEXT,
+    payer_phone TEXT,
+    payer_account_title TEXT,
+    month VARCHAR(64),
+    base_amount DOUBLE PRECISION NOT NULL,
+    gateway_fee DOUBLE PRECISION DEFAULT 0,
+    total_amount DOUBLE PRECISION NOT NULL,
+    currency VARCHAR(16) DEFAULT 'PKR',
+    status VARCHAR(64) DEFAULT 'PENDING_VERIFICATION',
+    verification_mode VARCHAR(64) DEFAULT 'slip_review',
+    proof_reference TEXT,
+    proof_notes TEXT,
+    proof_screenshot TEXT DEFAULT '',
+    submitted_by_name TEXT,
+    submitted_by_role VARCHAR(64) DEFAULT 'parent',
+    verified_by TEXT,
+    verified_at TEXT,
+    rejection_reason TEXT,
+    linked_fee_id VARCHAR(128),
+    custom_fields_json TEXT DEFAULT '{}',
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_school_students_tenant ON local_school_students(tenant_id, branch_id, wing_id);
+CREATE INDEX IF NOT EXISTS idx_pg_school_fees_tenant ON local_school_fees(tenant_id, branch_id, wing_id, status);
+CREATE INDEX IF NOT EXISTS idx_pg_school_pgw_tenant ON local_school_payment_gateways(tenant_id, provider_key);
+CREATE INDEX IF NOT EXISTS idx_pg_school_ptx_tenant ON local_school_payment_transactions(tenant_id, status, created_at DESC);
+
+ALTER TABLE local_school_workspaces ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_workspaces ON local_school_workspaces;
+CREATE POLICY isolate_tenant_school_workspaces ON local_school_workspaces
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_students ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_students ON local_school_students;
+CREATE POLICY isolate_tenant_school_students ON local_school_students
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_fees ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_fees ON local_school_fees;
+CREATE POLICY isolate_tenant_school_fees ON local_school_fees
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_payment_gateways ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_pgw ON local_school_payment_gateways;
+CREATE POLICY isolate_tenant_school_pgw ON local_school_payment_gateways
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_gateway_settings ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_gw_settings ON local_school_gateway_settings;
+CREATE POLICY isolate_tenant_school_gw_settings ON local_school_gateway_settings
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_payment_transactions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_ptx ON local_school_payment_transactions;
+CREATE POLICY isolate_tenant_school_ptx ON local_school_payment_transactions
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+-- ---------------------------------------------------------------------------
+-- 10. SoftCodeSolution Platform Billing, Gateways, Checkout & Webhook Ledger
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS platform_invoices (
+    id VARCHAR(128) PRIMARY KEY,
+    invoice_no VARCHAR(128) UNIQUE NOT NULL,
+    client_name TEXT NOT NULL,
+    amount TEXT NOT NULL,
+    currency VARCHAR(16) DEFAULT 'USD',
+    status VARCHAR(64) DEFAULT 'PENDING',
+    plan_name TEXT,
+    issued_date TEXT,
+    due_date TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS platform_payment_gateways (
+    id VARCHAR(64) PRIMARY KEY,
+    name TEXT NOT NULL,
+    gateway_type VARCHAR(64) NOT NULL,
+    currency VARCHAR(64) NOT NULL,
+    enabled INTEGER DEFAULT 1,
+    test_mode INTEGER DEFAULT 1,
+    config_json TEXT,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS platform_transactions (
+    id VARCHAR(128) PRIMARY KEY,
+    invoice_number VARCHAR(128) UNIQUE NOT NULL,
+    tenant_id VARCHAR(128),
+    business_type VARCHAR(128),
+    customer_name TEXT NOT NULL,
+    customer_email TEXT,
+    customer_phone TEXT,
+    software_title TEXT NOT NULL,
+    billing_cycle VARCHAR(32) DEFAULT 'monthly',
+    currency VARCHAR(16) DEFAULT 'PKR',
+    amount TEXT NOT NULL,
+    amount_numeric DOUBLE PRECISION DEFAULT 0,
+    gateway_id VARCHAR(64) NOT NULL,
+    payment_method TEXT NOT NULL,
+    status VARCHAR(64) DEFAULT 'PENDING_PAYMENT',
+    slip_reference TEXT,
+    gateway_session_id TEXT,
+    gateway_payment_intent TEXT,
+    paid_at TEXT,
+    metadata_json TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_platform_tx_invoice ON platform_transactions(invoice_number);
+CREATE INDEX IF NOT EXISTS idx_pg_platform_tx_session ON platform_transactions(gateway_session_id);
+CREATE INDEX IF NOT EXISTS idx_pg_platform_tx_tenant ON platform_transactions(tenant_id);
+
+CREATE TABLE IF NOT EXISTS platform_subscriptions (
+    tenant_id VARCHAR(128) PRIMARY KEY,
+    plan_id VARCHAR(128) DEFAULT 'enterprise',
+    status VARCHAR(64) DEFAULT 'pending_payment',
+    billing_cycle VARCHAR(32) DEFAULT 'yearly',
+    amount DOUBLE PRECISION DEFAULT 0,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS platform_webhook_events (
+    event_id VARCHAR(255) PRIMARY KEY,
+    provider VARCHAR(64) NOT NULL,
+    txn_id VARCHAR(128),
+    status VARCHAR(64) NOT NULL,
+    payload_hash TEXT,
+    processed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);

@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { getCryptoVault } from './crypto_vault.js';
+import { getCryptoVault, isStrictSecretsRequired } from './crypto_vault.js';
 
 export const SCHOOL_OWNER_ROLES = new Set([
   'owner',
@@ -14,12 +14,13 @@ const PROCESS_FALLBACK_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 
 export function createSessionAuth(sqliteDb) {
   const vault = getCryptoVault(sqliteDb);
+  const envSessionSecret = String(process.env.SCS_SESSION_SECRET || '').trim();
 
-  if (process.env.SCS_REQUIRE_STRICT_SECRETS === 'true' && !String(process.env.SCS_SESSION_SECRET || '').trim()) {
-    throw new Error('SCS_REQUIRE_STRICT_SECRETS=true requires SCS_SESSION_SECRET.');
+  if (isStrictSecretsRequired() && envSessionSecret.length < 32) {
+    throw new Error('Strict secrets mode requires SCS_SESSION_SECRET (>= 32 characters).');
   }
 
-  const secretSeed = String(process.env.SCS_SESSION_SECRET || vault.blindKey || PROCESS_FALLBACK_SESSION_SECRET);
+  const secretSeed = String(envSessionSecret || vault.blindKey || PROCESS_FALLBACK_SESSION_SECRET);
   const SESSION_HMAC_KEY = crypto
     .createHmac('sha3-512', secretSeed)
     .update('scs-session-v2')

@@ -1,6 +1,6 @@
 import express from 'express';
 import crypto from 'crypto';
-import { doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, deleteDoc } from '../auth_security/firebase_admin_db.js';
 import { createSessionAuth } from '../auth_security/session_auth.js';
 
 export const DEFAULT_ROLES = [

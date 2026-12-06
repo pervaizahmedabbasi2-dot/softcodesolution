@@ -31,6 +31,9 @@ func handleRetailBarcodeLookup(w http.ResponseWriter, r *http.Request) {
 	if phase3Begin(w, r) {
 		return
 	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
+		return
+	}
 	if r.Method != http.MethodGet {
 		writePhase3Error(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Only GET is allowed.")
 		return
@@ -67,6 +70,9 @@ func handleRetailBarcodeLookup(w http.ResponseWriter, r *http.Request) {
 
 func handlePharmacyBarcodeLookup(w http.ResponseWriter, r *http.Request) {
 	if phase3Begin(w, r) {
+		return
+	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
 		return
 	}
 	if r.Method != http.MethodGet {
@@ -108,6 +114,9 @@ func handlePharmacyBarcodeLookup(w http.ResponseWriter, r *http.Request) {
 
 func handleLogisticsWaybillLookup(w http.ResponseWriter, r *http.Request) {
 	if phase3Begin(w, r) {
+		return
+	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
 		return
 	}
 	if r.Method != http.MethodGet {

@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc } from '../../auth_security/firebase_admin_db.js';
 import {
   ROOT_TENANT_ID,
   DEFAULT_BRANCH_ID,

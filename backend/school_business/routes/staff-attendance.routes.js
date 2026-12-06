@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, deleteDoc } from '../../auth_security/firebase_admin_db.js';
 import {
   SCHOOL_STAFF,
   SCHOOL_PRINCIPALS,

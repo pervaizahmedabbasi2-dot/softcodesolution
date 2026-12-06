@@ -427,6 +427,9 @@ func handleSchoolLivePolicy(w http.ResponseWriter, r *http.Request) {
 	if phase3Begin(w, r) {
 		return
 	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
+		return
+	}
 	tid := resolveSchoolTenantID(r, "")
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
@@ -502,6 +505,9 @@ func handleSchoolLivePolicy(w http.ResponseWriter, r *http.Request) {
 
 func handleSchoolLiveAccessControl(w http.ResponseWriter, r *http.Request) {
 	if phase3Begin(w, r) {
+		return
+	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
 		return
 	}
 	if r.Method != http.MethodPut {
@@ -653,6 +659,9 @@ func handleSchoolLiveAccessControl(w http.ResponseWriter, r *http.Request) {
 
 func handleSchoolLiveRoomsCollection(w http.ResponseWriter, r *http.Request) {
 	if phase3Begin(w, r) {
+		return
+	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
 		return
 	}
 	tid := resolveSchoolTenantID(r, "")
@@ -994,6 +1003,9 @@ func handleSchoolLiveSyncTimetable(w http.ResponseWriter, r *http.Request) {
 	if phase3Begin(w, r) {
 		return
 	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
+		return
+	}
 	if r.Method != http.MethodPost {
 		writePhase3Error(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Only POST supported.")
 		return
@@ -1109,6 +1121,9 @@ func handleSchoolLiveSyncTimetable(w http.ResponseWriter, r *http.Request) {
 
 func handleSchoolLiveRoomAction(w http.ResponseWriter, r *http.Request) {
 	if phase3Begin(w, r) {
+		return
+	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -1503,6 +1518,9 @@ func handleSchoolLiveRecordingsCollection(w http.ResponseWriter, r *http.Request
 	if phase3Begin(w, r) {
 		return
 	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
+		return
+	}
 	tid := resolveSchoolTenantID(r, "")
 	scope := resolveSchoolScope(r, "", "")
 	if scope.ErrorStatus != 0 {
@@ -1652,6 +1670,9 @@ func handleSchoolLiveRecordingPatch(w http.ResponseWriter, r *http.Request) {
 	if phase3Begin(w, r) {
 		return
 	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
+		return
+	}
 	if r.Method != http.MethodPatch {
 		writePhase3Error(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Only PATCH supported.")
 		return
@@ -1794,6 +1815,9 @@ func handleSchoolLiveStreamDownload(w http.ResponseWriter, r *http.Request) {
 	if phase3Begin(w, r) {
 		return
 	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
+		return
+	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		writePhase3Error(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Only GET/HEAD supported.")
 		return
@@ -1826,7 +1850,7 @@ func handleSchoolLiveStreamDownload(w http.ResponseWriter, r *http.Request) {
 					writePhase3Error(w, codeNum, codeStr, msgStr)
 					return
 				}
-				role := firstNonEmpty(resolveSchoolUserRole(r), "owner")
+				role := firstNonEmpty(resolveSchoolUserRole(r), "student")
 				if (role == "student" || role == "parent") && nullStrVal(approval) != "approved" {
 					writePhase3Error(w, http.StatusForbidden, "RECORDING_NOT_APPROVED", "Recording requires approval first.")
 					return

@@ -1,6 +1,6 @@
 import express from 'express';
 import crypto from 'crypto';
-import { doc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, setDoc, updateDoc } from '../auth_security/firebase_admin_db.js';
 import { getCryptoVault } from '../auth_security/crypto_vault.js';
 import { createSessionAuth } from '../auth_security/session_auth.js';
 

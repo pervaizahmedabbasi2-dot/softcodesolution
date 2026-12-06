@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc } from '../../auth_security/firebase_admin_db.js';
 import { DEFAULT_BRANCH_ID, DEFAULT_WING_ID } from '../models/school.seed.js';
 
 export function registerQrScannerRoutes(router, ctx) {
@@ -14,11 +14,12 @@ export function registerQrScannerRoutes(router, ctx) {
     sanitizeLivePolicyForClient, readLiveClassPolicy, saveLiveClassPolicy
   } = ctx;
 
+  const ephemeralQrSigningKey = crypto.randomBytes(32);
   const getQrSigningKey = () => {
     const envSecret = String(process.env.SCS_QR_SIGNING_SECRET || '').trim();
     if (envSecret) return Buffer.from(envSecret, 'utf8');
     if (vault?.blindKey) return Buffer.from(vault.blindKey);
-    return crypto.createHash('sha256').update('softcodesolution-qr-signing-fallback-key').digest();
+    return ephemeralQrSigningKey;
   };
 
   const computeCanonicalPayloadHash = (payloadObj) => {

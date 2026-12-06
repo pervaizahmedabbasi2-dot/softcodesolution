@@ -782,7 +782,23 @@ RETURNING id, status, created_at;
 	return result, nil
 }
 
+func isPostgresDriverConfigured() bool {
+	if strings.TrimSpace(os.Getenv("DATABASE_URL")) != "" {
+		return true
+	}
+	driver := strings.ToLower(strings.TrimSpace(os.Getenv("SCS_DB_DRIVER")))
+	return driver == "postgres" || driver == "postgresql"
+}
+
 func openRegisterDB(ctx context.Context) (*sql.DB, error) {
+	if isPostgresDriverConfigured() {
+		if pgDB, err := openSoftCodeBackupDB(ctx); err == nil && pgDB != nil {
+			return pgDB, nil
+		} else if strings.EqualFold(strings.TrimSpace(os.Getenv("SCS_REQUIRE_POSTGRES")), "true") {
+			return nil, err
+		}
+	}
+
 	sqlitePath := getenvDefault("SOFTCODE_SQLITE_DB", "backend/auth/database/local_softcodesolution.db")
 	db, err := sql.Open("sqlite3", sqlitePath)
 	if err != nil {
