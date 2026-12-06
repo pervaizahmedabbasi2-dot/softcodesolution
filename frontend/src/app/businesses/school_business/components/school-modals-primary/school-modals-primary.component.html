@@ -3167,13 +3167,34 @@
           </button>
         </div>
 
-        <div class="space-y-3 text-xs">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Student Name</label>
-            <input type="text" [(ngModel)]="vm.paymentForm.studentName" placeholder="e.g. Zayan Ahmed Khan" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold focus:bg-white focus:outline-indigo-600">
-          </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', '__first__')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'__first__'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['payment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+          }
 
-          <div class="grid grid-cols-2 gap-3">
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_student')) {
+            <div class="sm:col-span-2">
+              <label class="block font-bold text-slate-700 mb-1">Student Name</label>
+              <input type="text" [(ngModel)]="vm.paymentForm.studentName" placeholder="e.g. Zayan Ahmed Khan" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold focus:bg-white focus:outline-indigo-600">
+            </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_student')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_student'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['payment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_grade')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Class / Section</label>
               <select [(ngModel)]="vm.paymentForm.grade" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold focus:bg-white focus:outline-indigo-600">
@@ -3184,13 +3205,44 @@
                 <option value="Class Nursery-A">Class Nursery-A</option>
               </select>
             </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_grade')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_grade'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['payment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_amount')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Amount (PKR)</label>
               <input type="number" [(ngModel)]="vm.paymentForm.amount" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold focus:bg-white focus:outline-indigo-600">
             </div>
-          </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_amount')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_amount'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['payment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+          }
 
-          <div class="grid grid-cols-2 gap-3">
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_surcharge')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_surcharge'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['payment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_gateway')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Payment Method / Gateway</label>
               <select [(ngModel)]="vm.paymentForm.gatewayId" (ngModelChange)="vm.onPaymentFormGatewayChange($event)" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold focus:bg-white focus:outline-indigo-600">
@@ -3199,6 +3251,18 @@
                 }
               </select>
             </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_gateway')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_gateway'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['payment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_status')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Status</label>
               <select [(ngModel)]="vm.paymentForm.status" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold focus:bg-white focus:outline-indigo-600">
@@ -3206,41 +3270,103 @@
                 <option value="Pending">Pending</option>
               </select>
             </div>
-          </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_status')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_status'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['payment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+          }
 
-          <div class="grid grid-cols-2 gap-3">
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_challan')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Challan / Voucher #</label>
               <input type="text" [(ngModel)]="vm.paymentForm.challanNo" placeholder="PAY-ONLINE-XXXX" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold focus:bg-white focus:outline-indigo-600">
             </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_challan')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_challan'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['payment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_proof_ref')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Slip / Wallet TID #</label>
               <input type="text" [(ngModel)]="vm.paymentForm.proofReference" placeholder="e.g. JC-9921041" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold focus:bg-white focus:outline-indigo-600">
             </div>
-          </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_proof_ref')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_proof_ref'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['payment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+          }
 
-          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <label class="font-bold text-slate-700">Upload Payment Slip Screenshot (Optional)</label>
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_phone')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_phone'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['payment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_notes')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_notes'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['payment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_screenshot')) {
+            <div class="sm:col-span-2 p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label class="font-bold text-slate-700">Upload Payment Slip Screenshot (Optional)</label>
+                @if (vm.paymentForm.proofScreenshot) {
+                  <button type="button" (click)="vm.removeCheckoutScreenshot('ownerPayment')" class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">Remove</button>
+                }
+              </div>
+              <input type="file" accept="image/*" (change)="vm.onCheckoutScreenshotSelected($event, 'ownerPayment')" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-bold cursor-pointer">
               @if (vm.paymentForm.proofScreenshot) {
-                <button type="button" (click)="vm.removeCheckoutScreenshot('ownerPayment')" class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">Remove</button>
+                <div class="flex items-center gap-3 pt-1">
+                  <img [src]="vm.paymentForm.proofScreenshot" alt="Payment slip preview" referrerpolicy="no-referrer" class="w-14 h-14 rounded-xl object-cover border border-slate-200 bg-white">
+                  <span class="text-[11px] font-bold text-emerald-700">{{ vm.paymentForm.proofScreenshotName || 'Slip screenshot attached' }}</span>
+                </div>
               }
             </div>
-            <input type="file" accept="image/*" (change)="vm.onCheckoutScreenshotSelected($event, 'ownerPayment')" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-bold cursor-pointer">
-            @if (vm.paymentForm.proofScreenshot) {
-              <div class="flex items-center gap-3 pt-1">
-                <img [src]="vm.paymentForm.proofScreenshot" alt="Payment slip preview" referrerpolicy="no-referrer" class="w-14 h-14 rounded-xl object-cover border border-slate-200 bg-white">
-                <span class="text-[11px] font-bold text-emerald-700">{{ vm.paymentForm.proofScreenshotName || 'Slip screenshot attached' }}</span>
-              </div>
-            }
-          </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_screenshot')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_screenshot'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['payment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+          }
 
-          <app-school-custom-form-fields
-            [tableId]="'owner_payment_gateway'"
-            [values]="vm.formCustomValues['payment']"
-            [allowSchemaEdit]="vm.isOwnerPortal"
-            [defaultTitle]="'Online Fee Payment Form'"
-            (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+          <div class="sm:col-span-2">
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [values]="vm.formCustomValues['payment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              [defaultTitle]="'Online Fee Payment Form'"
+              (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+          </div>
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
@@ -3757,7 +3883,7 @@
   <!-- 8D. OWNER ONLY: EDIT GATEWAY TRANSACTION MODAL -->
   @if (vm.isGatewayTxnEditModalOpen && vm.isOwnerPortal) {
     <div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
-      <div class="apple-card rounded-3xl max-w-lg w-full p-6 space-y-4 bg-white shadow-2xl">
+      <div class="apple-card rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto custom-scrollbar p-6 space-y-4 bg-white shadow-2xl">
         <div class="flex items-center justify-between pb-3 border-b border-slate-200">
           <div>
             <h3 class="font-black text-slate-900 text-base">Edit Gateway Transaction ({{ vm.editingGatewayTxn?.txnRef }})</h3>
@@ -3768,28 +3894,118 @@
           </button>
         </div>
 
-        <div class="space-y-3 text-xs">
-          <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', '__first__')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'__first__'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['editPayment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('editPayment', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_student')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Student Name</label>
               <input type="text" [(ngModel)]="vm.gatewayTxnEditForm.studentName" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
             </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_student')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_student'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['editPayment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('editPayment', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_grade')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Class / Grade</label>
               <input type="text" [(ngModel)]="vm.gatewayTxnEditForm.grade" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
             </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_grade')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_grade'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['editPayment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('editPayment', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_challan')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Challan #</label>
               <input type="text" [(ngModel)]="vm.gatewayTxnEditForm.challanNo" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
             </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_challan')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_challan'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['editPayment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('editPayment', $event)" />
+          }
+
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_gateway')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_gateway'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['editPayment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('editPayment', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_amount')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Base Amount (PKR)</label>
               <input type="number" [(ngModel)]="vm.gatewayTxnEditForm.baseAmount" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
             </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_amount')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_amount'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['editPayment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('editPayment', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_surcharge')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Gateway Surcharge (PKR)</label>
               <input type="number" [(ngModel)]="vm.gatewayTxnEditForm.gatewayFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
             </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_surcharge')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_surcharge'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['editPayment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('editPayment', $event)" />
+          }
+
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_phone')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_phone'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['editPayment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('editPayment', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_status')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Status</label>
               <select [(ngModel)]="vm.gatewayTxnEditForm.status" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
@@ -3799,26 +4015,80 @@
                 <option value="REJECTED">REJECTED</option>
               </select>
             </div>
-          </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Proof / TID Reference</label>
-            <input type="text" [(ngModel)]="vm.gatewayTxnEditForm.proofReference" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-          </div>
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Notes</label>
-            <input type="text" [(ngModel)]="vm.gatewayTxnEditForm.proofNotes" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-medium">
-          </div>
-          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-            <div class="flex items-center justify-between">
-              <label class="font-bold text-slate-700">Deposit Slip Screenshot</label>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_status')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_status'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['editPayment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('editPayment', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_proof_ref')) {
+            <div class="sm:col-span-2">
+              <label class="block font-bold text-slate-700 mb-1">Proof / TID Reference</label>
+              <input type="text" [(ngModel)]="vm.gatewayTxnEditForm.proofReference" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+            </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_proof_ref')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_proof_ref'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['editPayment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('editPayment', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_notes')) {
+            <div class="sm:col-span-2">
+              <label class="block font-bold text-slate-700 mb-1">Notes</label>
+              <input type="text" [(ngModel)]="vm.gatewayTxnEditForm.proofNotes" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-medium">
+            </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_notes')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_notes'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['editPayment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('editPayment', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_screenshot')) {
+            <div class="sm:col-span-2 p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="font-bold text-slate-700">Deposit Slip Screenshot</label>
+                @if (vm.gatewayTxnEditForm.proofScreenshot) {
+                  <button type="button" (click)="vm.removeCheckoutScreenshot('txnEdit')" class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">Remove Image</button>
+                }
+              </div>
+              <input type="file" accept="image/*" (change)="vm.onCheckoutScreenshotSelected($event, 'txnEdit')" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-bold cursor-pointer">
               @if (vm.gatewayTxnEditForm.proofScreenshot) {
-                <button type="button" (click)="vm.removeCheckoutScreenshot('txnEdit')" class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">Remove Image</button>
+                <img [src]="vm.gatewayTxnEditForm.proofScreenshot" alt="Deposit slip preview" referrerpolicy="no-referrer" class="w-24 h-24 rounded-xl object-cover border border-slate-200 bg-white">
               }
             </div>
-            <input type="file" accept="image/*" (change)="vm.onCheckoutScreenshotSelected($event, 'txnEdit')" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-bold cursor-pointer">
-            @if (vm.gatewayTxnEditForm.proofScreenshot) {
-              <img [src]="vm.gatewayTxnEditForm.proofScreenshot" alt="Deposit slip preview" referrerpolicy="no-referrer" class="w-24 h-24 rounded-xl object-cover border border-slate-200 bg-white">
-            }
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_screenshot')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [slotAnchor]="'pg_screenshot'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['editPayment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('editPayment', $event)" />
+          }
+
+          <div class="sm:col-span-2">
+            <app-school-custom-form-fields
+              [tableId]="'owner_payment_gateway'"
+              [values]="vm.formCustomValues['editPayment']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              [defaultTitle]="'Gateway Transaction Custom Fields'"
+              (valuesChange)="vm.updateFormCustomValues('editPayment', $event)" />
           </div>
         </div>
 
@@ -3860,23 +4130,77 @@
           }
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Student Name</label>
-              <input type="text" [(ngModel)]="vm.portalCheckoutForm.studentName" [readonly]="vm.portalCheckoutContext !== 'owner'" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">{{ vm.regionTerms.challanShortLabel }}</label>
-              <input type="text" [(ngModel)]="vm.portalCheckoutForm.challanNo" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-          </div>
+            @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', '__first__')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_payment_gateway'"
+                [slotAnchor]="'__first__'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['payment']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+            }
 
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Choose Payment Gateway ({{ vm.regionProfile.country().name }}) *</label>
-            <select [(ngModel)]="vm.portalCheckoutForm.gatewayId" class="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 font-black text-slate-900">
-              @for (gw of vm.getEnabledGatewaysForPortal(vm.portalCheckoutContext); track gw.id) {
-                <option [value]="gw.id">{{ gw.displayName }} ({{ gw.feeType === 'none' || !gw.feeValue ? '0 Fee' : (gw.feeType === 'percent' ? '+' + gw.feeValue + '%' : '+' + (gw.currency || vm.activeCurrencyCode) + ' ' + gw.feeValue) }})</option>
-              }
-            </select>
+            @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_student')) {
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Student Name</label>
+                <input type="text" [(ngModel)]="vm.portalCheckoutForm.studentName" [readonly]="vm.portalCheckoutContext !== 'owner'" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_student')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_payment_gateway'"
+                [slotAnchor]="'pg_student'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['payment']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+            }
+
+            @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_grade')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_payment_gateway'"
+                [slotAnchor]="'pg_grade'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['payment']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+            }
+
+            @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_challan')) {
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">{{ vm.regionTerms.challanShortLabel }}</label>
+                <input type="text" [(ngModel)]="vm.portalCheckoutForm.challanNo" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_challan')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_payment_gateway'"
+                [slotAnchor]="'pg_challan'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['payment']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+            }
+
+            @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_gateway')) {
+              <div class="sm:col-span-2">
+                <label class="block font-bold text-slate-700 mb-1">Choose Payment Gateway ({{ vm.regionProfile.country().name }}) *</label>
+                <select [(ngModel)]="vm.portalCheckoutForm.gatewayId" class="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 font-black text-slate-900">
+                  @for (gw of vm.getEnabledGatewaysForPortal(vm.portalCheckoutContext); track gw.id) {
+                    <option [value]="gw.id">{{ gw.displayName }} ({{ gw.feeType === 'none' || !gw.feeValue ? '0 Fee' : (gw.feeType === 'percent' ? '+' + gw.feeValue + '%' : '+' + (gw.currency || vm.activeCurrencyCode) + ' ' + gw.feeValue) }})</option>
+                  }
+                </select>
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_gateway')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_payment_gateway'"
+                [slotAnchor]="'pg_gateway'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['payment']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+            }
           </div>
 
           @if (vm.selectedPortalCheckoutGateway; as activeGw) {
@@ -3913,10 +4237,22 @@
           }
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Fee Amount (Base PKR)</label>
-              <input type="number" [(ngModel)]="vm.portalCheckoutForm.baseAmount" [readonly]="!vm.schoolGatewaySettings.allowPartialOnlinePayment && vm.portalCheckoutContext !== 'owner'" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-black text-emerald-700">
-            </div>
+            @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_amount')) {
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Fee Amount (Base PKR)</label>
+                <input type="number" [(ngModel)]="vm.portalCheckoutForm.baseAmount" [readonly]="!vm.schoolGatewaySettings.allowPartialOnlinePayment && vm.portalCheckoutContext !== 'owner'" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-black text-emerald-700">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_amount')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_payment_gateway'"
+                [slotAnchor]="'pg_amount'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['payment']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+            }
+
             <div>
               <label class="block font-bold text-slate-700 mb-1">Total Payable Preview</label>
               <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 font-mono font-black text-slate-900">
@@ -3926,24 +4262,79 @@
                 }
               </div>
             </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Sender Mobile / Account Phone</label>
-              <input type="text" [(ngModel)]="vm.portalCheckoutForm.payerPhone" placeholder="03XX-XXXXXXX" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">
-                Transaction / Slip TID #
-                @if (vm.selectedPortalCheckoutGateway?.verificationMode === 'slip_review' && vm.schoolGatewaySettings.requireProofReference) {
-                  <span class="text-rose-600">*</span>
-                }
-              </label>
-              <input type="text" [(ngModel)]="vm.portalCheckoutForm.proofReference" placeholder="e.g. RAAST-8829104 / JC-TID" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-            </div>
-          </div>
 
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Payment Note / Deposit Details</label>
-            <input type="text" [(ngModel)]="vm.portalCheckoutForm.proofNotes" placeholder="Optional sender name or branch note" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-medium">
+            @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_surcharge')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_payment_gateway'"
+                [slotAnchor]="'pg_surcharge'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['payment']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+            }
+
+            @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_phone')) {
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Sender Mobile / Account Phone</label>
+                <input type="text" [(ngModel)]="vm.portalCheckoutForm.payerPhone" placeholder="03XX-XXXXXXX" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_phone')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_payment_gateway'"
+                [slotAnchor]="'pg_phone'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['payment']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+            }
+
+            @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_proof_ref')) {
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">
+                  Transaction / Slip TID #
+                  @if (vm.selectedPortalCheckoutGateway?.verificationMode === 'slip_review' && vm.schoolGatewaySettings.requireProofReference) {
+                    <span class="text-rose-600">*</span>
+                  }
+                </label>
+                <input type="text" [(ngModel)]="vm.portalCheckoutForm.proofReference" placeholder="e.g. RAAST-8829104 / JC-TID" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_proof_ref')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_payment_gateway'"
+                [slotAnchor]="'pg_proof_ref'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['payment']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+            }
+
+            @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_status')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_payment_gateway'"
+                [slotAnchor]="'pg_status'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['payment']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+            }
+
+            @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_notes')) {
+              <div class="sm:col-span-2">
+                <label class="block font-bold text-slate-700 mb-1">Payment Note / Deposit Details</label>
+                <input type="text" [(ngModel)]="vm.portalCheckoutForm.proofNotes" placeholder="Optional sender name or branch note" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-medium">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_notes')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_payment_gateway'"
+                [slotAnchor]="'pg_notes'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['payment']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+            }
           </div>
 
           @if (vm.portalCheckoutContext !== 'owner' && (vm.checkoutTargetClearance.isPaid || vm.checkoutTargetClearance.hasPendingSlip)) {
@@ -3957,33 +4348,46 @@
           }
 
           <!-- Payment Slip Screenshot Upload -->
-          <div class="rounded-2xl p-3.5 bg-slate-50 border border-dashed border-slate-300 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <span class="font-black text-slate-800 block">Upload Payment Slip Screenshot</span>
-                <span class="text-[11px] text-slate-500">Attach JazzCash, Easypaisa, Raast, SadaPay or Bank Deposit Slip photo (PNG/JPG/WEBP)</span>
+          @if (!vm.isFormFieldHidden('owner_payment_gateway', 'pg_screenshot')) {
+            <div class="rounded-2xl p-3.5 bg-slate-50 border border-dashed border-slate-300 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <span class="font-black text-slate-800 block">Upload Payment Slip Screenshot</span>
+                  <span class="text-[11px] text-slate-500">Attach JazzCash, Easypaisa, Raast, SadaPay or Bank Deposit Slip photo (PNG/JPG/WEBP)</span>
+                </div>
+                @if (vm.portalCheckoutForm.proofScreenshot) {
+                  <button type="button" (click)="vm.removeCheckoutScreenshot('portal')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold text-[10px] cursor-pointer">
+                    Remove
+                  </button>
+                }
               </div>
+              <label class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-400 text-slate-700 font-bold cursor-pointer transition-colors">
+                <lucide-icon [name]="'upload'" class="w-4 h-4 text-emerald-600"></lucide-icon>
+                <span>{{ vm.checkoutScreenshotUploading ? 'Compressing Screenshot...' : (vm.portalCheckoutForm.proofScreenshotName ? ('Selected: ' + vm.portalCheckoutForm.proofScreenshotName) : 'Choose Slip Screenshot Photo') }}</span>
+                <input type="file" accept="image/*" (change)="vm.onCheckoutScreenshotSelected($event, 'portal')" class="hidden">
+              </label>
               @if (vm.portalCheckoutForm.proofScreenshot) {
-                <button type="button" (click)="vm.removeCheckoutScreenshot('portal')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold text-[10px] cursor-pointer">
-                  Remove
-                </button>
+                <div class="flex items-center gap-3 p-2 rounded-xl bg-white border border-emerald-200">
+                  <img [src]="vm.portalCheckoutForm.proofScreenshot" alt="Uploaded payment slip preview" referrerpolicy="no-referrer" class="w-16 h-16 rounded-lg object-cover border border-slate-200 shrink-0">
+                  <div class="text-[11px] space-y-0.5 min-w-0">
+                    <p class="font-black text-emerald-800 truncate">{{ vm.portalCheckoutForm.proofScreenshotName || 'Deposit Slip Attached' }}</p>
+                    <p class="text-slate-500">Ready to attach to student deposit ledger &amp; verification desk</p>
+                  </div>
+                </div>
               }
             </div>
-            <label class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-400 text-slate-700 font-bold cursor-pointer transition-colors">
-              <lucide-icon [name]="'upload'" class="w-4 h-4 text-emerald-600"></lucide-icon>
-              <span>{{ vm.checkoutScreenshotUploading ? 'Compressing Screenshot...' : (vm.portalCheckoutForm.proofScreenshotName ? ('Selected: ' + vm.portalCheckoutForm.proofScreenshotName) : 'Choose Slip Screenshot Photo') }}</span>
-              <input type="file" accept="image/*" (change)="vm.onCheckoutScreenshotSelected($event, 'portal')" class="hidden">
-            </label>
-            @if (vm.portalCheckoutForm.proofScreenshot) {
-              <div class="flex items-center gap-3 p-2 rounded-xl bg-white border border-emerald-200">
-                <img [src]="vm.portalCheckoutForm.proofScreenshot" alt="Uploaded payment slip preview" referrerpolicy="no-referrer" class="w-16 h-16 rounded-lg object-cover border border-slate-200 shrink-0">
-                <div class="text-[11px] space-y-0.5 min-w-0">
-                  <p class="font-black text-emerald-800 truncate">{{ vm.portalCheckoutForm.proofScreenshotName || 'Deposit Slip Attached' }}</p>
-                  <p class="text-slate-500">Ready to attach to student deposit ledger &amp; verification desk</p>
-                </div>
-              </div>
-            }
-          </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_payment_gateway', 'pg_screenshot')) {
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <app-school-custom-form-fields
+                [tableId]="'owner_payment_gateway'"
+                [slotAnchor]="'pg_screenshot'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['payment']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('payment', $event)" />
+            </div>
+          }
 
           <app-school-custom-form-fields
             [tableId]="'owner_payment_gateway'"

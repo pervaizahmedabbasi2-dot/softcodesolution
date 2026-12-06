@@ -646,7 +646,7 @@
               <span class="text-xs font-bold text-slate-600 bg-white border border-slate-200 px-2.5 py-1 rounded-lg">RFID Card: {{ vm.selectedParentChild?.rfidCard }}</span>
             </div>
             <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl">
-              <table appSchoolTable="parent_gate_logs" tableTitle="Parent Child Gate Logs" class="w-full text-left border-collapse text-xs">
+              <table appSchoolTable="parent_gate_logs" tableTitle="Parent Child Gate Logs" [hideToolbar]="true" class="w-full text-left border-collapse text-xs">
                 <thead class="bg-white text-slate-600 uppercase font-black text-[10px] border-b border-slate-200">
                   <tr>
                     <th class="px-4 py-3">Date</th>
@@ -1110,7 +1110,7 @@
 
           @if (vm.leaveViewMode === 'table') {
             <div class="overflow-x-auto custom-scrollbar rounded-2xl scs-surface-3d">
-              <table appSchoolTable="owner_student_leaves" tableTitle="Online Student Leave Applications" class="w-full text-left border-collapse text-xs tabular-nums">
+              <table appSchoolTable="owner_student_leaves" tableTitle="Online Student Leave Applications" [hideToolbar]="true" class="w-full text-left border-collapse text-xs tabular-nums">
                 <thead class="bg-white text-slate-600 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
                   <tr>
                     <th class="px-4 py-3 whitespace-nowrap">Child</th>
@@ -1220,7 +1220,7 @@
           <!-- TABLE VIEW MODE -->
           @if (vm.feedViewMode === 'table') {
             <div class="overflow-x-auto custom-scrollbar rounded-[20px] scs-surface-3d">
-              <table appSchoolTable="parent_feed_table" tableTitle="Parent Notice Board" class="w-full text-left border-collapse text-xs tabular-nums">
+              <table appSchoolTable="parent_feed_table" tableTitle="Parent Notice Board" [hideToolbar]="true" class="w-full text-left border-collapse text-xs tabular-nums">
                 <thead class="bg-white text-slate-600 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
                   <tr>
                     <th class="px-4 py-3.5">REF # & DATE</th>
@@ -1517,7 +1517,7 @@
           @if (vm.eventsViewMode === 'table') {
             <div class="rounded-[20px] scs-surface-3d overflow-hidden">
               <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
-                <table appSchoolTable="parent_events" tableTitle="Events & Campus Calendar" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
+                <table appSchoolTable="parent_events" tableTitle="Events & Campus Calendar" [hideToolbar]="true" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
                   <thead class="bg-white text-slate-600 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
                     <tr>
                       <th class="px-4 py-3.5 whitespace-nowrap">Event Title</th>
@@ -1525,11 +1525,7 @@
                       <th class="px-3.5 py-3.5 whitespace-nowrap">Date</th>
                       <th class="px-3.5 py-3.5 whitespace-nowrap">Time</th>
                       <th class="px-3.5 py-3.5 whitespace-nowrap">Venue</th>
-                      <th class="px-3.5 py-3.5 whitespace-nowrap">Chief Guest</th>
-                      <th class="px-3.5 py-3.5 whitespace-nowrap">Organizer</th>
-                      <th class="px-3.5 py-3.5 whitespace-nowrap">Coordinator</th>
                       <th class="px-3.5 py-3.5 text-center whitespace-nowrap">Status</th>
-                      <th class="px-4 py-3.5 whitespace-nowrap">Description</th>
                       <th class="px-4 py-3.5 text-right whitespace-nowrap">Actions</th>
                     </tr>
                   </thead>
@@ -1543,13 +1539,9 @@
                         <td class="px-3.5 py-3.5 font-mono text-slate-700 whitespace-nowrap">{{ evt.eventDate }}</td>
                         <td class="px-3.5 py-3.5 font-mono text-slate-600 whitespace-nowrap">{{ evt.eventTime }}</td>
                         <td class="px-3.5 py-3.5 text-slate-800 font-bold whitespace-nowrap">{{ evt.venue }}</td>
-                        <td class="px-3.5 py-3.5 text-purple-700 font-semibold whitespace-nowrap">{{ evt.chiefGuest || '—' }}</td>
-                        <td class="px-3.5 py-3.5 text-slate-700 whitespace-nowrap">{{ evt.organizerName || 'Campus Committee' }}</td>
-                        <td class="px-3.5 py-3.5 font-bold text-slate-900 whitespace-nowrap">{{ evt.coordinatorTeacher }}</td>
                         <td class="px-3.5 py-3.5 text-center whitespace-nowrap">
                           <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">{{ evt.status }}</span>
                         </td>
-                        <td class="px-4 py-3.5 text-slate-600 max-w-[260px] truncate">{{ evt.description }}</td>
                         <td class="px-4 py-3.5 text-right whitespace-nowrap">
                           <div class="inline-flex items-center gap-1.5">
                             <button type="button" (click)="vm.rsvpEvent(evt, 'parent')" class="px-2.5 py-1 rounded-lg font-bold text-[11px] cursor-pointer"

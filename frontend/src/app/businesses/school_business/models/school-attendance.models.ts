@@ -357,23 +357,9 @@ export interface AttendanceColumnDefinition {
 
 export const ATTENDANCE_COLUMN_DEFINITIONS: AttendanceColumnDefinition[] = [
   { key: 'code', label: 'Roll / Emp ID', shortLabel: 'ID / Roll', group: 'Identity', description: 'Unique roll number or employee code' },
-  { key: 'member', label: 'Full Name & Avatar', shortLabel: 'Member Details', group: 'Identity', description: 'Candidate full name and contact subtitle' },
+  { key: 'member', label: 'Full Name & Avatar', shortLabel: 'Member Details', group: 'Identity', description: 'Candidate full name and class/dept subtitle' },
   { key: 'category', label: 'Role Category', shortLabel: 'Category', group: 'Identity', description: 'Student, Teacher, Staff, or Principal' },
   { key: 'classDept', label: 'Class / Role & Dept', shortLabel: 'Class / Dept', group: 'Identity', description: 'Class/Section or Designation & Department' },
-
-  { key: 'fatherName', label: 'Father / Guardian Name', shortLabel: 'Father / Guardian', group: 'Local & Int\'l IDs', description: 'Father or legal guardian name & relation' },
-  { key: 'cnicBForm', label: 'CNIC / NADRA B-Form', shortLabel: 'CNIC / B-Form', group: 'Local & Int\'l IDs', description: '13-digit national ID or student B-Form number' },
-  { key: 'guardianCnic', label: 'Guardian CNIC', shortLabel: 'Guardian CNIC', group: 'Local & Int\'l IDs', description: 'Parent / guardian CNIC for student verification' },
-  { key: 'passportNo', label: 'Passport / Int\'l ID', shortLabel: 'Passport / Int\'l', group: 'Local & Int\'l IDs', description: 'International passport or MOE registration ID' },
-  { key: 'nationality', label: 'Nationality', shortLabel: 'Nationality', group: 'Local & Int\'l IDs', description: 'Citizenship / country for MOE compliance' },
-
-  { key: 'gender', label: 'Gender', shortLabel: 'Gender', group: 'Personal & Contact', description: 'Male / Female demographic classification' },
-  { key: 'dob', label: 'Date of Birth (DOB)', shortLabel: 'DOB', group: 'Personal & Contact', description: 'Official date of birth (YYYY-MM-DD)' },
-  { key: 'bloodGroup', label: 'Blood Group', shortLabel: 'Blood', group: 'Personal & Contact', description: 'Emergency medical blood group' },
-  { key: 'phone', label: 'Mobile / Phone', shortLabel: 'Phone', group: 'Personal & Contact', description: 'Primary mobile or guardian phone' },
-  { key: 'emergencyContact', label: 'Emergency Contact', shortLabel: 'Emergency', group: 'Personal & Contact', description: 'Secondary emergency helpline number' },
-  { key: 'email', label: 'Email Address', shortLabel: 'Email', group: 'Personal & Contact', description: 'Official or guardian email address' },
-  { key: 'address', label: 'Residential Address', shortLabel: 'Address', group: 'Personal & Contact', description: 'Verified home or residential address' },
 
   { key: 'scheduledStartTime', label: 'Scheduled / Start Time', shortLabel: 'Start Time', group: 'Timing & Late Audit', description: 'Scheduled campus reporting start time' },
   { key: 'checkInTime', label: 'Check-In (IN)', shortLabel: 'Check-In (IN)', group: 'Timing & Late Audit', description: 'Exact arrival punch timestamp' },
@@ -407,30 +393,6 @@ const PRESET_KEY_SETS: Record<AttendanceColumnPresetKey, AttendanceColumnKey[]> 
     'code',
     'member',
     'classDept',
-    'fatherName',
-    'cnicBForm',
-    'scheduledStartTime',
-    'checkInTime',
-    'lateByLabel',
-    'checkOutTime',
-    'durationLabel',
-    'verifyFace',
-    'phone',
-    'status'
-  ],
-  international: [
-    'code',
-    'member',
-    'category',
-    'classDept',
-    'fatherName',
-    'cnicBForm',
-    'passportNo',
-    'nationality',
-    'gender',
-    'dob',
-    'phone',
-    'email',
     'scheduledStartTime',
     'checkInTime',
     'lateByLabel',
@@ -440,11 +402,27 @@ const PRESET_KEY_SETS: Record<AttendanceColumnPresetKey, AttendanceColumnKey[]> 
     'gateOrLocation',
     'status'
   ],
+  international: [
+    'code',
+    'member',
+    'category',
+    'classDept',
+    'scheduledStartTime',
+    'checkInTime',
+    'lateByLabel',
+    'checkOutTime',
+    'durationLabel',
+    'verifyFace',
+    'verifiedMethod',
+    'overallRate',
+    'gateOrLocation',
+    'status'
+  ],
   all: ATTENDANCE_COLUMN_DEFINITIONS.map((c) => c.key)
 };
 
-export function createDefaultColumnSelection(preset: AttendanceColumnPresetKey = 'local_official'): Record<AttendanceColumnKey, boolean> {
-  const activeSet = new Set(PRESET_KEY_SETS[preset] || PRESET_KEY_SETS.local_official);
+export function createDefaultColumnSelection(preset: AttendanceColumnPresetKey = 'essential'): Record<AttendanceColumnKey, boolean> {
+  const activeSet = new Set(PRESET_KEY_SETS[preset] || PRESET_KEY_SETS.essential);
   const record = {} as Record<AttendanceColumnKey, boolean>;
   for (const col of ATTENDANCE_COLUMN_DEFINITIONS) {
     record[col.key] = activeSet.has(col.key);

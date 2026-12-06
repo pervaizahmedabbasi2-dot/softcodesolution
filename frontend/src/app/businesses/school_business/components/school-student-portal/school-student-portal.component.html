@@ -1577,7 +1577,7 @@
           <!-- TABLE VIEW MODE -->
           @if (vm.feedViewMode === 'table') {
             <div class="overflow-x-auto custom-scrollbar rounded-[20px] scs-surface-3d">
-              <table appSchoolTable="student_feed_table" tableTitle="Student Campus Feed" class="w-full text-left border-collapse text-xs tabular-nums">
+              <table appSchoolTable="student_feed_table" tableTitle="Student Campus Feed" [hideToolbar]="true" class="w-full text-left border-collapse text-xs tabular-nums">
                 <thead class="bg-white text-slate-600 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
                   <tr>
                     <th class="px-4 py-3.5">REF # & DATE</th>
@@ -1827,7 +1827,7 @@
           @if (vm.eventsViewMode === 'table') {
             <div class="rounded-[20px] scs-surface-3d overflow-hidden">
               <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
-                <table appSchoolTable="student_events" tableTitle="Events & Campus Calendar" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
+                <table appSchoolTable="student_events" tableTitle="Events & Campus Calendar" [hideToolbar]="true" class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
                   <thead class="bg-white text-slate-600 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 select-none">
                     <tr>
                       <th class="px-4 py-3.5 whitespace-nowrap">Event Title</th>
@@ -1835,11 +1835,7 @@
                       <th class="px-3.5 py-3.5 whitespace-nowrap">Date</th>
                       <th class="px-3.5 py-3.5 whitespace-nowrap">Time</th>
                       <th class="px-3.5 py-3.5 whitespace-nowrap">Venue</th>
-                      <th class="px-3.5 py-3.5 whitespace-nowrap">Chief Guest</th>
-                      <th class="px-3.5 py-3.5 whitespace-nowrap">Organizer</th>
-                      <th class="px-3.5 py-3.5 whitespace-nowrap">Coordinator</th>
                       <th class="px-3.5 py-3.5 text-center whitespace-nowrap">Status</th>
-                      <th class="px-4 py-3.5 whitespace-nowrap">Description</th>
                       <th class="px-4 py-3.5 text-right whitespace-nowrap">Actions</th>
                     </tr>
                   </thead>
@@ -1853,13 +1849,9 @@
                         <td class="px-3.5 py-3.5 font-mono text-slate-700 whitespace-nowrap">{{ evt.eventDate }}</td>
                         <td class="px-3.5 py-3.5 font-mono text-slate-600 whitespace-nowrap">{{ evt.eventTime }}</td>
                         <td class="px-3.5 py-3.5 text-slate-800 font-bold whitespace-nowrap">{{ evt.venue }}</td>
-                        <td class="px-3.5 py-3.5 text-purple-700 font-semibold whitespace-nowrap">{{ evt.chiefGuest || '—' }}</td>
-                        <td class="px-3.5 py-3.5 text-slate-700 whitespace-nowrap">{{ evt.organizerName || 'Campus Committee' }}</td>
-                        <td class="px-3.5 py-3.5 font-bold text-slate-900 whitespace-nowrap">{{ evt.coordinatorTeacher }}</td>
                         <td class="px-3.5 py-3.5 text-center whitespace-nowrap">
                           <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">{{ evt.status }}</span>
                         </td>
-                        <td class="px-4 py-3.5 text-slate-600 max-w-[260px] truncate">{{ evt.description }}</td>
                         <td class="px-4 py-3.5 text-right whitespace-nowrap">
                           <div class="inline-flex items-center gap-1.5">
                             <button type="button" (click)="vm.rsvpEvent(evt, 'student')" class="px-2.5 py-1 rounded-lg font-bold text-[11px] cursor-pointer"

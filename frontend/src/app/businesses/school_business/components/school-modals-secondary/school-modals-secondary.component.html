@@ -1231,34 +1231,98 @@
           </button>
         </div>
 
-        <div class="space-y-3 text-xs">
-          <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          @if (vm.hasCustomFieldsAtSlot('owner_finance_ledger', '__first__')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_finance_ledger'"
+              [slotAnchor]="'__first__'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['quickFee']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('quickFee', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_finance_ledger', 'studentName')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Student Full Name *</label>
               <input type="text" [(ngModel)]="vm.quickFeeForm.studentName" placeholder="e.g. Ramesh Kumar" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:bg-white focus:outline-indigo-600">
             </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_finance_ledger', 'studentName')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_finance_ledger'"
+              [slotAnchor]="'studentName'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['quickFee']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('quickFee', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_finance_ledger', 'grade')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Class / Grade *</label>
               <input type="text" [(ngModel)]="vm.quickFeeForm.grade" placeholder="Class 10" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:bg-white">
             </div>
-          </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_finance_ledger', 'grade')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_finance_ledger'"
+              [slotAnchor]="'grade'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['quickFee']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('quickFee', $event)" />
+          }
 
-          <div class="grid grid-cols-2 gap-3">
+          @if (!vm.isFormFieldHidden('owner_finance_ledger', 'challanNo')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Roll Number / Student ID</label>
               <input type="text" [(ngModel)]="vm.quickFeeForm.rollNo" placeholder="1001" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:bg-white">
             </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_finance_ledger', 'challanNo')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_finance_ledger'"
+              [slotAnchor]="'challanNo'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['quickFee']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('quickFee', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_finance_ledger', 'category')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Billing Month</label>
               <input type="text" [(ngModel)]="vm.quickFeeForm.month" placeholder="October 2026" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:bg-white">
             </div>
-          </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_finance_ledger', 'category')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_finance_ledger'"
+              [slotAnchor]="'category'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['quickFee']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('quickFee', $event)" />
+          }
 
-          <div class="grid grid-cols-2 gap-3">
+          @if (!vm.isFormFieldHidden('owner_finance_ledger', 'amount')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Amount to Collect (PKR) *</label>
               <input type="number" [(ngModel)]="vm.quickFeeForm.amount" class="w-full px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-300 font-black text-emerald-800 text-base focus:bg-white focus:outline-emerald-600">
             </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_finance_ledger', 'amount')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_finance_ledger'"
+              [slotAnchor]="'amount'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['quickFee']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('quickFee', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_finance_ledger', 'paymentMethod')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Payment Mode</label>
               <select [(ngModel)]="vm.quickFeeForm.paymentMode" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:bg-white">
@@ -1269,14 +1333,25 @@
                 <option value="JazzCash">JazzCash</option>
               </select>
             </div>
-          </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_finance_ledger', 'paymentMethod')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_finance_ledger'"
+              [slotAnchor]="'paymentMethod'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['quickFee']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('quickFee', $event)" />
+          }
 
-          <app-school-custom-form-fields
-            [tableId]="'owner_finance_ledger'"
-            [values]="vm.formCustomValues['quickFee']"
-            [allowSchemaEdit]="vm.isOwnerPortal"
-            [defaultTitle]="'Quick Fee Collection Form'"
-            (valuesChange)="vm.updateFormCustomValues('quickFee', $event)" />
+          <div class="sm:col-span-2">
+            <app-school-custom-form-fields
+              [tableId]="'owner_finance_ledger'"
+              [values]="vm.formCustomValues['quickFee']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              [defaultTitle]="'Quick Fee Collection Form'"
+              (valuesChange)="vm.updateFormCustomValues('quickFee', $event)" />
+          </div>
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
@@ -1391,7 +1466,7 @@
         </div>
 
         <div data-scs-table-scroll="1" class="overflow-x-auto text-xs border border-slate-200 rounded-2xl">
-          <table appSchoolTable="owner_fee_structure_catalog" tableTitle="Campus &amp; Wing Fee Structure Catalog" class="w-full text-left">
+          <table appSchoolTable="owner_fee_structure_catalog" tableTitle="Campus &amp; Wing Fee Structure Catalog" [hideToolbar]="false" class="w-full text-left">
             <thead>
               <tr class="text-[10px] font-black uppercase text-slate-500 border-b border-slate-200 bg-slate-50">
                 <th class="py-2.5 px-3">CAMPUS &amp; WING</th>
@@ -1456,6 +1531,16 @@
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              @if (vm.hasCustomFieldsAtSlot('owner_fee_structure_catalog', '__first__')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_fee_structure_catalog'"
+                  [slotAnchor]="'__first__'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['feePlan']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('feePlan', $event)" />
+              }
+
               <div>
                 <label class="block font-bold text-slate-700 mb-1">Campus Branch</label>
                 <select [(ngModel)]="vm.feePlanForm.branchId" (ngModelChange)="vm.onFeePlanBranchChange()"
@@ -1475,35 +1560,113 @@
                   }
                 </select>
               </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Class / Grade Tier *</label>
-                <input type="text" [(ngModel)]="vm.feePlanForm.grade" placeholder="e.g. Cambridge & Senior (Class 9 - 10)"
-                  class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
-              </div>
+
+              @if (!vm.isFormFieldHidden('owner_fee_structure_catalog', 'fp_grade')) {
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Class / Grade Tier *</label>
+                  <input type="text" [(ngModel)]="vm.feePlanForm.grade" placeholder="e.g. Cambridge & Senior (Class 9 - 10)"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
+                </div>
+              }
+              @if (vm.hasCustomFieldsAtSlot('owner_fee_structure_catalog', 'fp_grade')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_fee_structure_catalog'"
+                  [slotAnchor]="'fp_grade'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['feePlan']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('feePlan', $event)" />
+              }
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Admission (PKR)</label>
-                <input type="number" [(ngModel)]="vm.feePlanForm.admissionFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Tuition / Mo</label>
-                <input type="number" [(ngModel)]="vm.feePlanForm.tuitionFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-emerald-700">
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Lab Fee</label>
-                <input type="number" [(ngModel)]="vm.feePlanForm.labFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Exam Fee</label>
-                <input type="number" [(ngModel)]="vm.feePlanForm.examFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Sports / Misc</label>
-                <input type="number" [(ngModel)]="vm.feePlanForm.sportsFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
-              </div>
+              @if (!vm.isFormFieldHidden('owner_fee_structure_catalog', 'fp_admission')) {
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Admission (PKR)</label>
+                  <input type="number" [(ngModel)]="vm.feePlanForm.admissionFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                </div>
+              }
+              @if (vm.hasCustomFieldsAtSlot('owner_fee_structure_catalog', 'fp_admission')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_fee_structure_catalog'"
+                  [slotAnchor]="'fp_admission'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['feePlan']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('feePlan', $event)" />
+              }
+
+              @if (!vm.isFormFieldHidden('owner_fee_structure_catalog', 'fp_tuition')) {
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Tuition / Mo</label>
+                  <input type="number" [(ngModel)]="vm.feePlanForm.tuitionFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-emerald-700">
+                </div>
+              }
+              @if (vm.hasCustomFieldsAtSlot('owner_fee_structure_catalog', 'fp_tuition')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_fee_structure_catalog'"
+                  [slotAnchor]="'fp_tuition'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['feePlan']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('feePlan', $event)" />
+              }
+
+              @if (!vm.isFormFieldHidden('owner_fee_structure_catalog', 'fp_lab')) {
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Lab Fee</label>
+                  <input type="number" [(ngModel)]="vm.feePlanForm.labFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                </div>
+              }
+              @if (vm.hasCustomFieldsAtSlot('owner_fee_structure_catalog', 'fp_lab')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_fee_structure_catalog'"
+                  [slotAnchor]="'fp_lab'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['feePlan']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('feePlan', $event)" />
+              }
+
+              @if (!vm.isFormFieldHidden('owner_fee_structure_catalog', 'fp_exam')) {
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Exam Fee</label>
+                  <input type="number" [(ngModel)]="vm.feePlanForm.examFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                </div>
+              }
+              @if (vm.hasCustomFieldsAtSlot('owner_fee_structure_catalog', 'fp_exam')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_fee_structure_catalog'"
+                  [slotAnchor]="'fp_exam'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['feePlan']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('feePlan', $event)" />
+              }
+
+              @if (!vm.isFormFieldHidden('owner_fee_structure_catalog', 'fp_sports')) {
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Sports / Misc</label>
+                  <input type="number" [(ngModel)]="vm.feePlanForm.sportsFee" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold">
+                </div>
+              }
+              @if (vm.hasCustomFieldsAtSlot('owner_fee_structure_catalog', 'fp_sports')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_fee_structure_catalog'"
+                  [slotAnchor]="'fp_sports'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['feePlan']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('feePlan', $event)" />
+              }
             </div>
+
+            <app-school-custom-form-fields
+              [tableId]="'owner_fee_structure_catalog'"
+              [values]="vm.formCustomValues['feePlan']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              [defaultTitle]="'Fee Structure Catalog Custom Fields'"
+              (valuesChange)="vm.updateFormCustomValues('feePlan', $event)" />
 
             <div class="flex items-center justify-end gap-2 pt-1">
               <button type="button" (click)="vm.saveFeePlanTemplate()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs cursor-pointer shadow-xs">
@@ -1543,13 +1706,34 @@
           </button>
         </div>
 
-        <div class="space-y-3 text-xs">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Expense Title / Description *</label>
-            <input type="text" [(ngModel)]="vm.expenseForm.title" placeholder="e.g. WAPDA Commercial Electricity Bill" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:bg-white focus:outline-indigo-600">
-          </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          @if (vm.hasCustomFieldsAtSlot('owner_expenses', '__first__')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_expenses'"
+              [slotAnchor]="'__first__'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['expense']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('expense', $event)" />
+          }
 
-          <div class="grid grid-cols-2 gap-3">
+          @if (!vm.isFormFieldHidden('owner_expenses', 'exp_title')) {
+            <div class="sm:col-span-2">
+              <label class="block font-bold text-slate-700 mb-1">Expense Title / Description *</label>
+              <input type="text" [(ngModel)]="vm.expenseForm.title" placeholder="e.g. WAPDA Commercial Electricity Bill" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:bg-white focus:outline-indigo-600">
+            </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_expenses', 'exp_title')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_expenses'"
+              [slotAnchor]="'exp_title'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['expense']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('expense', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_expenses', 'exp_category')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Expense Category *</label>
               <select [(ngModel)]="vm.expenseForm.category" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
@@ -1562,17 +1746,50 @@
                 <option value="Events">Sports &amp; Annual Functions</option>
               </select>
             </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_expenses', 'exp_category')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_expenses'"
+              [slotAnchor]="'exp_category'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['expense']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('expense', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_expenses', 'exp_amount')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Amount (PKR) *</label>
               <input type="number" [(ngModel)]="vm.expenseForm.amount" placeholder="45000" class="w-full px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 font-black text-rose-700 text-sm focus:bg-white focus:outline-rose-600">
             </div>
-          </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_expenses', 'exp_amount')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_expenses'"
+              [slotAnchor]="'exp_amount'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['expense']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('expense', $event)" />
+          }
 
-          <div class="grid grid-cols-2 gap-3">
+          @if (!vm.isFormFieldHidden('owner_expenses', 'exp_vendor')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Vendor / Payee Name</label>
               <input type="text" [(ngModel)]="vm.expenseForm.vendor" placeholder="e.g. IESCO Power Supply" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
             </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_expenses', 'exp_vendor')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_expenses'"
+              [slotAnchor]="'exp_vendor'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['expense']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('expense', $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden('owner_expenses', 'exp_method')) {
             <div>
               <label class="block font-bold text-slate-700 mb-1">Payment Mode</label>
               <select [(ngModel)]="vm.expenseForm.paymentMode" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
@@ -1582,14 +1799,35 @@
                 <option value="Online">Online / Card</option>
               </select>
             </div>
-          </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_expenses', 'exp_method')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_expenses'"
+              [slotAnchor]="'exp_method'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['expense']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('expense', $event)" />
+          }
 
-          <app-school-custom-form-fields
-            [tableId]="'owner_expenses'"
-            [values]="vm.formCustomValues['expense']"
-            [allowSchemaEdit]="vm.isOwnerPortal"
-            [defaultTitle]="'School Expense Voucher Form'"
-            (valuesChange)="vm.updateFormCustomValues('expense', $event)" />
+          @if (vm.hasCustomFieldsAtSlot('owner_expenses', 'exp_date')) {
+            <app-school-custom-form-fields
+              [tableId]="'owner_expenses'"
+              [slotAnchor]="'exp_date'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues['expense']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues('expense', $event)" />
+          }
+
+          <div class="sm:col-span-2">
+            <app-school-custom-form-fields
+              [tableId]="'owner_expenses'"
+              [values]="vm.formCustomValues['expense']"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              [defaultTitle]="'School Expense Voucher Form'"
+              (valuesChange)="vm.updateFormCustomValues('expense', $event)" />
+          </div>
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
@@ -1625,7 +1863,7 @@
         </div>
 
         <div data-scs-table-scroll="1" class="overflow-x-auto text-xs">
-          <table appSchoolTable="owner_fee_deletion_audit" tableTitle="Fee Deletion &amp; Void Receipts Register" class="w-full text-left">
+          <table appSchoolTable="owner_fee_deletion_audit" tableTitle="Fee Deletion &amp; Void Receipts Register" [hideToolbar]="true" class="w-full text-left">
             <thead>
               <tr class="text-[10px] font-black uppercase text-slate-400 border-b border-slate-200 bg-white">
                 <th class="py-2.5 px-3">RECEIPT #</th>
@@ -2186,7 +2424,7 @@
 
         <!-- Reader Audit Table -->
         <div data-scs-table-scroll="1" class="overflow-x-auto custom-scrollbar border border-slate-200/90 rounded-2xl bg-white shadow-2xs">
-          <table appSchoolTable="owner_notice_read_receipts" tableTitle="Circular &amp; Notice Reader Audit" class="w-full text-left border-collapse text-xs tabular-nums">
+          <table appSchoolTable="owner_notice_read_receipts" tableTitle="Circular &amp; Notice Reader Audit" [hideToolbar]="true" class="w-full text-left border-collapse text-xs tabular-nums">
             <thead class="bg-white text-slate-700 uppercase font-black text-[10px] border-b border-slate-200 select-none">
               <tr>
                 <th class="px-4 py-3">Reader Identity</th>
@@ -3498,126 +3736,232 @@
 
         <!-- FORM BODY -->
         <div class="p-5 sm:p-6 space-y-4 overflow-y-auto custom-scrollbar flex-1 text-xs text-slate-800">
-          <!-- Row 1: Invoice Category & Role -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div class="space-y-1">
-              <label class="font-extrabold text-slate-700 block">Invoice Category</label>
-              <select [(ngModel)]="vm.newInvoiceForm.type"
-                      class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
-                <option value="Student Fee">Student Fee & Tuition</option>
-                <option value="Staff Payroll">Staff Payroll & Remuneration</option>
-                <option value="Vendor Expense">Vendor Expense & Procurement</option>
-                <option value="Transcript/Certificate">Transcript & Certificate Fee</option>
-                <option value="Custom Billing">Custom Billing Item</option>
-              </select>
-            </div>
+          <!-- Invoice Metadata Fields -->
+          <div class="grid grid-cols-1 sm:grid-cols-6 gap-3">
+            @if (vm.hasCustomFieldsAtSlot('owner_invoices', '__first__')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_invoices'"
+                [slotAnchor]="'__first__'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['invoice']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('invoice', $event)" />
+            }
 
-            <div class="space-y-1">
-              <label class="font-extrabold text-slate-700 block">Recipient Role</label>
-              <select [(ngModel)]="vm.newInvoiceForm.recipientRole"
-                      class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
-                <option value="Student">Student</option>
-                <option value="Parent">Parent / Guardian</option>
-                <option value="Teacher/Staff">Faculty / Staff Member</option>
-                <option value="Vendor">Vendor / External Supplier</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Row 2: Recipient Name & Subtext -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div class="space-y-1">
-              <label class="font-extrabold text-slate-700 block">Recipient Name *</label>
-              <input type="text"
-                     [(ngModel)]="vm.newInvoiceForm.recipientName"
-                     placeholder="e.g. Zayan Ahmed Khan or National Science Supplies"
-                     class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
-            </div>
-
-            <div class="space-y-1">
-              <label class="font-extrabold text-slate-700 block">Recipient Subtext / Class / ID</label>
-              <input type="text"
-                     [(ngModel)]="vm.newInvoiceForm.recipientSubtext"
-                     placeholder="e.g. Roll #1001 • Class 10-A"
-                     class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
-            </div>
-          </div>
-
-          <!-- Row 3: Invoice Title & Due Date -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div class="sm:col-span-2 space-y-1">
-              <label class="font-extrabold text-slate-700 block">Invoice Title / Purpose *</label>
-              <input type="text"
-                     [(ngModel)]="vm.newInvoiceForm.title"
-                     placeholder="e.g. Term-1 Official Fee & Academic Tuition Challan"
-                     class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
-            </div>
-
-            <div class="space-y-1">
-              <label class="font-extrabold text-slate-700 block">Payment Due Date</label>
-              <input type="date"
-                     [(ngModel)]="vm.newInvoiceForm.dueDate"
-                     class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
-            </div>
-          </div>
-
-          <!-- Dynamic Line Items -->
-          <div class="space-y-3 pt-2">
-            <div class="flex items-center justify-between">
-              <label class="font-extrabold text-slate-900 block text-xs">Itemized Particular Line Items</label>
-              <button (click)="vm.addInvoiceLineItem()"
-                      class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold text-[11px] cursor-pointer flex items-center gap-1">
-                <lucide-icon [name]="'plus'" class="w-3.5 h-3.5"></lucide-icon>
-                <span>Add Item</span>
-              </button>
-            </div>
-
-            @for (item of vm.newInvoiceForm.lineItems; track $index) {
-              <div class="p-3 rounded-xl bg-white border border-slate-200/90 grid grid-cols-12 gap-2 items-center">
-                <div class="col-span-6 space-y-1">
-                  <input type="text"
-                         [(ngModel)]="item.description"
-                         placeholder="Particular description..."
-                         class="w-full p-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-900">
-                </div>
-                <div class="col-span-2 space-y-1">
-                  <input type="number"
-                         [(ngModel)]="item.qty"
-                         min="1"
-                         placeholder="Qty"
-                         class="w-full p-2 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-900 text-center">
-                </div>
-                <div class="col-span-3 space-y-1">
-                  <input type="number"
-                         [(ngModel)]="item.unitPrice"
-                         placeholder="Rate"
-                         class="w-full p-2 rounded-lg bg-white border border-slate-200 text-xs font-mono font-bold text-slate-900 text-right">
-                </div>
-                <div class="col-span-1 text-center">
-                  <button (click)="vm.removeInvoiceLineItem($index)" class="text-rose-600 hover:text-rose-800 p-1 cursor-pointer" title="Remove line item">
-                    <lucide-icon [name]="'trash-2'" class="w-4 h-4"></lucide-icon>
-                  </button>
-                </div>
+            @if (!vm.isFormFieldHidden('owner_invoices', 'inv_type')) {
+              <div class="sm:col-span-3 space-y-1">
+                <label class="font-extrabold text-slate-700 block">Invoice Category</label>
+                <select [(ngModel)]="vm.newInvoiceForm.type"
+                        class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                  <option value="Student Fee">Student Fee & Tuition</option>
+                  <option value="Staff Payroll">Staff Payroll & Remuneration</option>
+                  <option value="Vendor Expense">Vendor Expense & Procurement</option>
+                  <option value="Transcript/Certificate">Transcript & Certificate Fee</option>
+                  <option value="Custom Billing">Custom Billing Item</option>
+                </select>
               </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_invoices', 'inv_type')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_invoices'"
+                [slotAnchor]="'inv_type'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['invoice']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('invoice', $event)" />
+            }
+
+            @if (!vm.isFormFieldHidden('owner_invoices', 'inv_role')) {
+              <div class="sm:col-span-3 space-y-1">
+                <label class="font-extrabold text-slate-700 block">Recipient Role</label>
+                <select [(ngModel)]="vm.newInvoiceForm.recipientRole"
+                        class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+                  <option value="Student">Student</option>
+                  <option value="Parent">Parent / Guardian</option>
+                  <option value="Teacher/Staff">Faculty / Staff Member</option>
+                  <option value="Vendor">Vendor / External Supplier</option>
+                </select>
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_invoices', 'inv_role')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_invoices'"
+                [slotAnchor]="'inv_role'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['invoice']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('invoice', $event)" />
+            }
+
+            @if (!vm.isFormFieldHidden('owner_invoices', 'inv_recipient')) {
+              <div class="sm:col-span-3 space-y-1">
+                <label class="font-extrabold text-slate-700 block">Recipient Name *</label>
+                <input type="text"
+                       [(ngModel)]="vm.newInvoiceForm.recipientName"
+                       placeholder="e.g. Zayan Ahmed Khan or National Science Supplies"
+                       class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_invoices', 'inv_recipient')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_invoices'"
+                [slotAnchor]="'inv_recipient'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['invoice']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('invoice', $event)" />
+            }
+
+            @if (!vm.isFormFieldHidden('owner_invoices', 'inv_subtext')) {
+              <div class="sm:col-span-3 space-y-1">
+                <label class="font-extrabold text-slate-700 block">Recipient Subtext / Class / ID</label>
+                <input type="text"
+                       [(ngModel)]="vm.newInvoiceForm.recipientSubtext"
+                       placeholder="e.g. Roll #1001 • Class 10-A"
+                       class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_invoices', 'inv_subtext')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_invoices'"
+                [slotAnchor]="'inv_subtext'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['invoice']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('invoice', $event)" />
+            }
+
+            @if (!vm.isFormFieldHidden('owner_invoices', 'inv_title')) {
+              <div class="sm:col-span-4 space-y-1">
+                <label class="font-extrabold text-slate-700 block">Invoice Title / Purpose *</label>
+                <input type="text"
+                       [(ngModel)]="vm.newInvoiceForm.title"
+                       placeholder="e.g. Term-1 Official Fee & Academic Tuition Challan"
+                       class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_invoices', 'inv_title')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_invoices'"
+                [slotAnchor]="'inv_title'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['invoice']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('invoice', $event)" />
+            }
+
+            @if (!vm.isFormFieldHidden('owner_invoices', 'inv_due')) {
+              <div class="sm:col-span-2 space-y-1">
+                <label class="font-extrabold text-slate-700 block">Payment Due Date</label>
+                <input type="date"
+                       [(ngModel)]="vm.newInvoiceForm.dueDate"
+                       class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_invoices', 'inv_due')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_invoices'"
+                [slotAnchor]="'inv_due'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['invoice']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('invoice', $event)" />
             }
           </div>
 
+          <!-- Dynamic Line Items -->
+          @if (!vm.isFormFieldHidden('owner_invoices', 'inv_items')) {
+            <div class="space-y-3 pt-2">
+              <div class="flex items-center justify-between">
+                <label class="font-extrabold text-slate-900 block text-xs">Itemized Particular Line Items</label>
+                <button (click)="vm.addInvoiceLineItem()"
+                        class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold text-[11px] cursor-pointer flex items-center gap-1">
+                  <lucide-icon [name]="'plus'" class="w-3.5 h-3.5"></lucide-icon>
+                  <span>Add Item</span>
+                </button>
+              </div>
+
+              @for (item of vm.newInvoiceForm.lineItems; track $index) {
+                <div class="p-3 rounded-xl bg-white border border-slate-200/90 grid grid-cols-12 gap-2 items-center">
+                  <div class="col-span-6 space-y-1">
+                    <input type="text"
+                           [(ngModel)]="item.description"
+                           placeholder="Particular description..."
+                           class="w-full p-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-900">
+                  </div>
+                  <div class="col-span-2 space-y-1">
+                    <input type="number"
+                           [(ngModel)]="item.qty"
+                           min="1"
+                           placeholder="Qty"
+                           class="w-full p-2 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-900 text-center">
+                  </div>
+                  <div class="col-span-3 space-y-1">
+                    <input type="number"
+                           [(ngModel)]="item.unitPrice"
+                           placeholder="Rate"
+                           class="w-full p-2 rounded-lg bg-white border border-slate-200 text-xs font-mono font-bold text-slate-900 text-right">
+                  </div>
+                  <div class="col-span-1 text-center">
+                    <button (click)="vm.removeInvoiceLineItem($index)" class="text-rose-600 hover:text-rose-800 p-1 cursor-pointer" title="Remove line item">
+                      <lucide-icon [name]="'trash-2'" class="w-4 h-4"></lucide-icon>
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot('owner_invoices', 'inv_items')) {
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <app-school-custom-form-fields
+                [tableId]="'owner_invoices'"
+                [slotAnchor]="'inv_items'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['invoice']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('invoice', $event)" />
+            </div>
+          }
+
           <!-- Discount, Tax & Summary Calculations -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-            <div class="space-y-2">
-              <div>
-                <label class="font-extrabold text-slate-700 block">Concession / Discount (PKR)</label>
-                <input type="number"
-                       [(ngModel)]="vm.newInvoiceForm.discount"
-                       placeholder="0"
-                       class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-mono font-bold text-slate-900">
-              </div>
-              <div>
-                <label class="font-extrabold text-slate-700 block">Notes & Payment Instructions</label>
-                <textarea [(ngModel)]="vm.newInvoiceForm.notes"
-                          rows="2"
-                          class="w-full p-2.5 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"></textarea>
-              </div>
+            <div class="grid grid-cols-1 gap-2">
+              @if (!vm.isFormFieldHidden('owner_invoices', 'inv_discount')) {
+                <div>
+                  <label class="font-extrabold text-slate-700 block">Concession / Discount (PKR)</label>
+                  <input type="number"
+                         [(ngModel)]="vm.newInvoiceForm.discount"
+                         placeholder="0"
+                         class="w-full p-2.5 rounded-xl bg-white border border-slate-200 font-mono font-bold text-slate-900">
+                </div>
+              }
+              @if (vm.hasCustomFieldsAtSlot('owner_invoices', 'inv_discount')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_invoices'"
+                  [slotAnchor]="'inv_discount'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['invoice']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('invoice', $event)" />
+              }
+
+              @if (!vm.isFormFieldHidden('owner_invoices', 'inv_notes')) {
+                <div>
+                  <label class="font-extrabold text-slate-700 block">Notes & Payment Instructions</label>
+                  <textarea [(ngModel)]="vm.newInvoiceForm.notes"
+                            rows="2"
+                            class="w-full p-2.5 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"></textarea>
+                </div>
+              }
+              @if (vm.hasCustomFieldsAtSlot('owner_invoices', 'inv_notes')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_invoices'"
+                  [slotAnchor]="'inv_notes'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['invoice']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('invoice', $event)" />
+              }
             </div>
 
             <!-- Net Calculation Card -->
@@ -4272,53 +4616,142 @@
 
         <!-- Body -->
         <div class="p-6 space-y-4 text-xs overflow-y-auto custom-scrollbar flex-1">
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Closing Date</label>
-              <input type="date"
-                     [(ngModel)]="vm.reconciliationForm.date"
-                     class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-slate-900 focus:bg-white focus:outline-emerald-600">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Cashier / Bursar Name</label>
-              <input type="text"
-                     [(ngModel)]="vm.reconciliationForm.cashierName"
-                     class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:bg-white focus:outline-emerald-600">
-            </div>
-          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            @if (vm.hasCustomFieldsAtSlot('owner_audit_reconciliation', '__first__')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_audit_reconciliation'"
+                [slotAnchor]="'__first__'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['reconciliation']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('reconciliation', $event)" />
+            }
 
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Counter Cash Collected (PKR)</label>
-              <input type="number"
-                     [(ngModel)]="vm.reconciliationForm.counterCashReceived"
-                     class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-slate-900 focus:bg-white focus:outline-emerald-600">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">Meezan Bank Deposit (PKR)</label>
-              <input type="number"
-                     [(ngModel)]="vm.reconciliationForm.bankDepositedMeezan"
-                     class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-emerald-700 focus:bg-white focus:outline-emerald-600">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">HBL Bank Deposit (PKR)</label>
-              <input type="number"
-                     [(ngModel)]="vm.reconciliationForm.bankDepositedHBL"
-                     class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-blue-700 focus:bg-white focus:outline-emerald-600">
-            </div>
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">KuickPay / 1Link Digital (PKR)</label>
-              <input type="number"
-                     [(ngModel)]="vm.reconciliationForm.onlineDigitalKuickPay"
-                     class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-purple-700 focus:bg-white focus:outline-emerald-600">
-            </div>
-          </div>
+            @if (!vm.isFormFieldHidden('owner_audit_reconciliation', 'rec_date')) {
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Closing Date</label>
+                <input type="date"
+                       [(ngModel)]="vm.reconciliationForm.date"
+                       class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-slate-900 focus:bg-white focus:outline-emerald-600">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_audit_reconciliation', 'rec_date')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_audit_reconciliation'"
+                [slotAnchor]="'rec_date'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['reconciliation']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('reconciliation', $event)" />
+            }
 
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Total System Billed Amount (PKR)</label>
-            <input type="number"
-                   [(ngModel)]="vm.reconciliationForm.totalSystemBilled"
-                   class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-slate-900 focus:bg-white focus:outline-emerald-600">
+            @if (!vm.isFormFieldHidden('owner_audit_reconciliation', 'rec_cashier')) {
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Cashier / Bursar Name</label>
+                <input type="text"
+                       [(ngModel)]="vm.reconciliationForm.cashierName"
+                       class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900 focus:bg-white focus:outline-emerald-600">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_audit_reconciliation', 'rec_cashier')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_audit_reconciliation'"
+                [slotAnchor]="'rec_cashier'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['reconciliation']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('reconciliation', $event)" />
+            }
+
+            @if (!vm.isFormFieldHidden('owner_audit_reconciliation', 'rec_cash')) {
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Counter Cash Collected (PKR)</label>
+                <input type="number"
+                       [(ngModel)]="vm.reconciliationForm.counterCashReceived"
+                       class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-slate-900 focus:bg-white focus:outline-emerald-600">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_audit_reconciliation', 'rec_cash')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_audit_reconciliation'"
+                [slotAnchor]="'rec_cash'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['reconciliation']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('reconciliation', $event)" />
+            }
+
+            @if (!vm.isFormFieldHidden('owner_audit_reconciliation', 'rec_meezan')) {
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Meezan Bank Deposit (PKR)</label>
+                <input type="number"
+                       [(ngModel)]="vm.reconciliationForm.bankDepositedMeezan"
+                       class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-emerald-700 focus:bg-white focus:outline-emerald-600">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_audit_reconciliation', 'rec_meezan')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_audit_reconciliation'"
+                [slotAnchor]="'rec_meezan'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['reconciliation']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('reconciliation', $event)" />
+            }
+
+            @if (!vm.isFormFieldHidden('owner_audit_reconciliation', 'rec_hbl')) {
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">HBL Bank Deposit (PKR)</label>
+                <input type="number"
+                       [(ngModel)]="vm.reconciliationForm.bankDepositedHBL"
+                       class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-blue-700 focus:bg-white focus:outline-emerald-600">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_audit_reconciliation', 'rec_hbl')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_audit_reconciliation'"
+                [slotAnchor]="'rec_hbl'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['reconciliation']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('reconciliation', $event)" />
+            }
+
+            @if (!vm.isFormFieldHidden('owner_audit_reconciliation', 'rec_kuickpay')) {
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">KuickPay / 1Link Digital (PKR)</label>
+                <input type="number"
+                       [(ngModel)]="vm.reconciliationForm.onlineDigitalKuickPay"
+                       class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-purple-700 focus:bg-white focus:outline-emerald-600">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_audit_reconciliation', 'rec_kuickpay')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_audit_reconciliation'"
+                [slotAnchor]="'rec_kuickpay'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['reconciliation']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('reconciliation', $event)" />
+            }
+
+            @if (!vm.isFormFieldHidden('owner_audit_reconciliation', 'rec_billed')) {
+              <div class="sm:col-span-2">
+                <label class="block font-bold text-slate-700 mb-1">Total System Billed Amount (PKR)</label>
+                <input type="number"
+                       [(ngModel)]="vm.reconciliationForm.totalSystemBilled"
+                       class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-slate-900 focus:bg-white focus:outline-emerald-600">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_audit_reconciliation', 'rec_billed')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_audit_reconciliation'"
+                [slotAnchor]="'rec_billed'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['reconciliation']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('reconciliation', $event)" />
+            }
           </div>
 
           <!-- Dynamic Calculations Preview -->
@@ -4337,18 +4770,31 @@
             </div>
           </div>
 
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Auditor Verification & Notes</label>
-            <textarea [(ngModel)]="vm.reconciliationForm.notes"
-                      rows="2"
-                      class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 font-medium focus:bg-white focus:outline-emerald-600"></textarea>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            @if (!vm.isFormFieldHidden('owner_audit_reconciliation', 'rec_notes')) {
+              <div class="sm:col-span-2">
+                <label class="block font-bold text-slate-700 mb-1">Auditor Verification & Notes</label>
+                <textarea [(ngModel)]="vm.reconciliationForm.notes"
+                          rows="2"
+                          class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 font-medium focus:bg-white focus:outline-emerald-600"></textarea>
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot('owner_audit_reconciliation', 'rec_notes')) {
+              <app-school-custom-form-fields
+                [tableId]="'owner_audit_reconciliation'"
+                [slotAnchor]="'rec_notes'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues['reconciliation']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues('reconciliation', $event)" />
+            }
           </div>
 
           <app-school-custom-form-fields
-            [tableId]="'owner_daily_closing'"
+            [tableId]="'owner_audit_reconciliation'"
             [values]="vm.formCustomValues['reconciliation']"
             [allowSchemaEdit]="vm.isOwnerPortal"
-            [defaultTitle]="'Daily Closing & Reconciliation Form'"
+            [defaultTitle]="'Cash & Bank Reconciliation Custom Fields'"
             (valuesChange)="vm.updateFormCustomValues('reconciliation', $event)" />
         </div>
 
@@ -6275,73 +6721,227 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div>
-            <label class="block font-bold text-slate-600 mb-1">Employee Code</label>
-            <input type="text" [(ngModel)]="vm.executiveStaffForm.empCode"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold text-slate-900 focus:outline-indigo-600">
-          </div>
-          <div>
-            <label class="block font-bold text-slate-600 mb-1">Full Name *</label>
-            <input type="text" [(ngModel)]="vm.executiveStaffForm.name" placeholder="e.g. Tariq Mahmood"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-900 focus:outline-indigo-600">
-          </div>
-          <div>
-            <label class="block font-bold text-slate-600 mb-1">Father / Guardian Name</label>
-            <input type="text" [(ngModel)]="vm.executiveStaffForm.fatherName" placeholder="e.g. Mahmood Ahmed"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold text-slate-900 focus:outline-indigo-600">
-          </div>
-          <div>
-            <label class="block font-bold text-slate-600 mb-1">Designation / Role Title</label>
-            <input type="text" [(ngModel)]="vm.executiveStaffForm.roleTitle"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-900 focus:outline-indigo-600">
-          </div>
-          <div>
-            <label class="block font-bold text-slate-600 mb-1">Department</label>
-            <input type="text" [(ngModel)]="vm.executiveStaffForm.department"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold text-slate-900 focus:outline-indigo-600">
-          </div>
-          <div>
-            <label class="block font-bold text-slate-600 mb-1">Contact Phone *</label>
-            <input type="text" [(ngModel)]="vm.executiveStaffForm.phone" placeholder="+92 300 0000000"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold text-slate-900 focus:outline-indigo-600">
-          </div>
-          <div>
-            <label class="block font-bold text-slate-600 mb-1">Email Address</label>
-            <input type="email" [(ngModel)]="vm.executiveStaffForm.email" placeholder="name@campus.edu.pk"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold text-slate-900 focus:outline-indigo-600">
-          </div>
-          <div>
-            <label class="block font-bold text-slate-600 mb-1">CNIC Number</label>
-            <input type="text" [(ngModel)]="vm.executiveStaffForm.cnic" placeholder="35202-0000000-1"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-slate-900 focus:outline-indigo-600">
-          </div>
-          <div>
-            <label class="block font-bold text-slate-600 mb-1">Duty Shift</label>
-            <input type="text" [(ngModel)]="vm.executiveStaffForm.shift"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold text-slate-900 focus:outline-indigo-600">
-          </div>
-          <div>
-            <label class="block font-bold text-slate-600 mb-1">Monthly Salary (PKR)</label>
-            <input type="number" [(ngModel)]="vm.executiveStaffForm.monthlySalary"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold text-emerald-700 focus:outline-indigo-600">
-          </div>
-          <div>
-            <label class="block font-bold text-slate-600 mb-1">Attendance / Duty Status</label>
-            <select [(ngModel)]="vm.executiveStaffForm.attendanceStatus"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-900 focus:outline-indigo-600 cursor-pointer">
-              <option value="Present">Present / On Duty</option>
-              <option value="Late">Late</option>
-              <option value="Absent">Absent</option>
-              <option value="On Leave">On Leave</option>
-            </select>
-          </div>
-          @if (vm.executiveStaffModalRole !== 'support_staff') {
+          @if (vm.hasCustomFieldsAtSlot(vm.executiveStaffTableId, '__first__')) {
+            <app-school-custom-form-fields
+              [tableId]="vm.executiveStaffTableId"
+              [slotAnchor]="'__first__'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues[vm.executiveStaffFormKey]"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues(vm.executiveStaffFormKey, $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden(vm.executiveStaffTableId, 'ex_emp_code')) {
             <div>
-              <label class="block font-bold text-slate-600 mb-1">Portal Security PIN</label>
-              <input type="text" [(ngModel)]="vm.executiveStaffForm.pin"
-                class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold text-indigo-700 focus:outline-indigo-600">
+              <label class="block font-bold text-slate-600 mb-1">Employee Code</label>
+              <input type="text" [(ngModel)]="vm.executiveStaffForm.empCode"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold text-slate-900 focus:outline-indigo-600">
             </div>
           }
+          @if (vm.hasCustomFieldsAtSlot(vm.executiveStaffTableId, 'ex_emp_code')) {
+            <app-school-custom-form-fields
+              [tableId]="vm.executiveStaffTableId"
+              [slotAnchor]="'ex_emp_code'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues[vm.executiveStaffFormKey]"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues(vm.executiveStaffFormKey, $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden(vm.executiveStaffTableId, 'ex_name')) {
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Full Name *</label>
+              <input type="text" [(ngModel)]="vm.executiveStaffForm.name" placeholder="e.g. Tariq Mahmood"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-900 focus:outline-indigo-600">
+            </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot(vm.executiveStaffTableId, 'ex_name')) {
+            <app-school-custom-form-fields
+              [tableId]="vm.executiveStaffTableId"
+              [slotAnchor]="'ex_name'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues[vm.executiveStaffFormKey]"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues(vm.executiveStaffFormKey, $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden(vm.executiveStaffTableId, 'ex_father')) {
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Father / Guardian Name</label>
+              <input type="text" [(ngModel)]="vm.executiveStaffForm.fatherName" placeholder="e.g. Mahmood Ahmed"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold text-slate-900 focus:outline-indigo-600">
+            </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot(vm.executiveStaffTableId, 'ex_father')) {
+            <app-school-custom-form-fields
+              [tableId]="vm.executiveStaffTableId"
+              [slotAnchor]="'ex_father'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues[vm.executiveStaffFormKey]"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues(vm.executiveStaffFormKey, $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden(vm.executiveStaffTableId, 'ex_role')) {
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Designation / Role Title</label>
+              <input type="text" [(ngModel)]="vm.executiveStaffForm.roleTitle"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-900 focus:outline-indigo-600">
+            </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot(vm.executiveStaffTableId, 'ex_role')) {
+            <app-school-custom-form-fields
+              [tableId]="vm.executiveStaffTableId"
+              [slotAnchor]="'ex_role'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues[vm.executiveStaffFormKey]"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues(vm.executiveStaffFormKey, $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden(vm.executiveStaffTableId, 'ex_dept')) {
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Department</label>
+              <input type="text" [(ngModel)]="vm.executiveStaffForm.department"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold text-slate-900 focus:outline-indigo-600">
+            </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot(vm.executiveStaffTableId, 'ex_dept')) {
+            <app-school-custom-form-fields
+              [tableId]="vm.executiveStaffTableId"
+              [slotAnchor]="'ex_dept'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues[vm.executiveStaffFormKey]"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues(vm.executiveStaffFormKey, $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden(vm.executiveStaffTableId, 'ex_phone')) {
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Contact Phone *</label>
+              <input type="text" [(ngModel)]="vm.executiveStaffForm.phone" placeholder="+92 300 0000000"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold text-slate-900 focus:outline-indigo-600">
+            </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot(vm.executiveStaffTableId, 'ex_phone')) {
+            <app-school-custom-form-fields
+              [tableId]="vm.executiveStaffTableId"
+              [slotAnchor]="'ex_phone'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues[vm.executiveStaffFormKey]"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues(vm.executiveStaffFormKey, $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden(vm.executiveStaffTableId, 'ex_email')) {
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Email Address</label>
+              <input type="email" [(ngModel)]="vm.executiveStaffForm.email" placeholder="name@campus.edu.pk"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold text-slate-900 focus:outline-indigo-600">
+            </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot(vm.executiveStaffTableId, 'ex_email')) {
+            <app-school-custom-form-fields
+              [tableId]="vm.executiveStaffTableId"
+              [slotAnchor]="'ex_email'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues[vm.executiveStaffFormKey]"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues(vm.executiveStaffFormKey, $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden(vm.executiveStaffTableId, 'ex_cnic')) {
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">CNIC Number</label>
+              <input type="text" [(ngModel)]="vm.executiveStaffForm.cnic" placeholder="35202-0000000-1"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono text-slate-900 focus:outline-indigo-600">
+            </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot(vm.executiveStaffTableId, 'ex_cnic')) {
+            <app-school-custom-form-fields
+              [tableId]="vm.executiveStaffTableId"
+              [slotAnchor]="'ex_cnic'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues[vm.executiveStaffFormKey]"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues(vm.executiveStaffFormKey, $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden(vm.executiveStaffTableId, 'ex_shift')) {
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Duty Shift</label>
+              <input type="text" [(ngModel)]="vm.executiveStaffForm.shift"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold text-slate-900 focus:outline-indigo-600">
+            </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot(vm.executiveStaffTableId, 'ex_shift')) {
+            <app-school-custom-form-fields
+              [tableId]="vm.executiveStaffTableId"
+              [slotAnchor]="'ex_shift'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues[vm.executiveStaffFormKey]"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues(vm.executiveStaffFormKey, $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden(vm.executiveStaffTableId, 'ex_salary')) {
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Monthly Salary (PKR)</label>
+              <input type="number" [(ngModel)]="vm.executiveStaffForm.monthlySalary"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold text-emerald-700 focus:outline-indigo-600">
+            </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot(vm.executiveStaffTableId, 'ex_salary')) {
+            <app-school-custom-form-fields
+              [tableId]="vm.executiveStaffTableId"
+              [slotAnchor]="'ex_salary'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues[vm.executiveStaffFormKey]"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues(vm.executiveStaffFormKey, $event)" />
+          }
+
+          @if (!vm.isFormFieldHidden(vm.executiveStaffTableId, 'ex_status')) {
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Attendance / Duty Status</label>
+              <select [(ngModel)]="vm.executiveStaffForm.attendanceStatus"
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-900 focus:outline-indigo-600 cursor-pointer">
+                <option value="Present">Present / On Duty</option>
+                <option value="Late">Late</option>
+                <option value="Absent">Absent</option>
+                <option value="On Leave">On Leave</option>
+              </select>
+            </div>
+          }
+          @if (vm.hasCustomFieldsAtSlot(vm.executiveStaffTableId, 'ex_status')) {
+            <app-school-custom-form-fields
+              [tableId]="vm.executiveStaffTableId"
+              [slotAnchor]="'ex_status'"
+              [inlineGrid]="true"
+              [values]="vm.formCustomValues[vm.executiveStaffFormKey]"
+              [allowSchemaEdit]="vm.isOwnerPortal"
+              (valuesChange)="vm.updateFormCustomValues(vm.executiveStaffFormKey, $event)" />
+          }
+
+          @if (vm.executiveStaffModalRole !== 'support_staff') {
+            @if (!vm.isFormFieldHidden(vm.executiveStaffTableId, 'ex_pin')) {
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Portal Security PIN</label>
+                <input type="text" [(ngModel)]="vm.executiveStaffForm.pin"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono font-bold text-indigo-700 focus:outline-indigo-600">
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot(vm.executiveStaffTableId, 'ex_pin')) {
+              <app-school-custom-form-fields
+                [tableId]="vm.executiveStaffTableId"
+                [slotAnchor]="'ex_pin'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues[vm.executiveStaffFormKey]"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues(vm.executiveStaffFormKey, $event)" />
+            }
+          }
+
           <div>
             <label class="block font-bold text-slate-600 mb-1">Campus Branch *</label>
             <select [(ngModel)]="vm.executiveStaffForm.branchId" (ngModelChange)="vm.onExecutiveStaffBranchChange()"
@@ -6362,16 +6962,35 @@
               }
             </select>
           </div>
+
           @if (vm.executiveStaffModalRole !== 'support_staff') {
-            <div class="sm:col-span-2 flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-              <input id="execWingScopeLocked" type="checkbox" [(ngModel)]="vm.executiveStaffForm.wingScopeLocked"
-                class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
-              <label for="execWingScopeLocked" class="text-[11px] font-bold text-slate-700 cursor-pointer">
-                Lock Portal strictly to Selected Wing (leave unchecked for Campus-Wide access across all wings of this branch)
-              </label>
-            </div>
+            @if (!vm.isFormFieldHidden(vm.executiveStaffTableId, 'ex_wing_lock')) {
+              <div class="sm:col-span-2 flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <input id="execWingScopeLocked" type="checkbox" [(ngModel)]="vm.executiveStaffForm.wingScopeLocked"
+                  class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                <label for="execWingScopeLocked" class="text-[11px] font-bold text-slate-700 cursor-pointer">
+                  Lock Portal strictly to Selected Wing (leave unchecked for Campus-Wide access across all wings of this branch)
+                </label>
+              </div>
+            }
+            @if (vm.hasCustomFieldsAtSlot(vm.executiveStaffTableId, 'ex_wing_lock')) {
+              <app-school-custom-form-fields
+                [tableId]="vm.executiveStaffTableId"
+                [slotAnchor]="'ex_wing_lock'"
+                [inlineGrid]="true"
+                [values]="vm.formCustomValues[vm.executiveStaffFormKey]"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                (valuesChange)="vm.updateFormCustomValues(vm.executiveStaffFormKey, $event)" />
+            }
           }
         </div>
+
+        <app-school-custom-form-fields
+          [tableId]="vm.executiveStaffTableId"
+          [values]="vm.formCustomValues[vm.executiveStaffFormKey]"
+          [allowSchemaEdit]="vm.isOwnerPortal"
+          [defaultTitle]="'Faculty & Staff Custom Form Fields'"
+          (valuesChange)="vm.updateFormCustomValues(vm.executiveStaffFormKey, $event)" />
 
         <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
           <button type="button" (click)="vm.closeExecutiveStaffModal()"
@@ -6426,40 +7045,129 @@
             <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3 text-xs">
               <h4 class="font-black text-slate-800">{{ vm.editingBranchId ? 'Edit Campus Branch' : 'Add New Campus Branch' }}</h4>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">Branch Code</label>
-                  <input type="text" [(ngModel)]="vm.branchForm.code" placeholder="e.g. RWP-04"
-                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-slate-900">
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">Campus Branch Name *</label>
-                  <input type="text" [(ngModel)]="vm.branchForm.name" placeholder="e.g. Rawalpindi Saddar Campus"
-                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">City</label>
-                  <input type="text" [(ngModel)]="vm.branchForm.city" placeholder="e.g. Rawalpindi"
-                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">Campus Principal</label>
-                  <input type="text" [(ngModel)]="vm.branchForm.principalName" placeholder="Assigned Principal Name"
-                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-semibold text-slate-900">
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">Phone</label>
-                  <input type="text" [(ngModel)]="vm.branchForm.phone" placeholder="+92 51 0000000"
-                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-slate-900">
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">Campus Address</label>
-                  <input type="text" [(ngModel)]="vm.branchForm.address" placeholder="Full street / sector address"
-                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-semibold text-slate-900">
-                </div>
+                @if (vm.hasCustomFieldsAtSlot('owner_overview_branch_comparison', '__first__')) {
+                  <app-school-custom-form-fields
+                    [tableId]="'owner_overview_branch_comparison'"
+                    [slotAnchor]="'__first__'"
+                    [inlineGrid]="true"
+                    [values]="vm.formCustomValues['branch']"
+                    [allowSchemaEdit]="vm.isOwnerPortal"
+                    (valuesChange)="vm.updateFormCustomValues('branch', $event)" />
+                }
+
+                @if (!vm.isFormFieldHidden('owner_overview_branch_comparison', 'br_code')) {
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">Branch Code</label>
+                    <input type="text" [(ngModel)]="vm.branchForm.code" placeholder="e.g. RWP-04"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-slate-900">
+                  </div>
+                }
+                @if (vm.hasCustomFieldsAtSlot('owner_overview_branch_comparison', 'br_code')) {
+                  <app-school-custom-form-fields
+                    [tableId]="'owner_overview_branch_comparison'"
+                    [slotAnchor]="'br_code'"
+                    [inlineGrid]="true"
+                    [values]="vm.formCustomValues['branch']"
+                    [allowSchemaEdit]="vm.isOwnerPortal"
+                    (valuesChange)="vm.updateFormCustomValues('branch', $event)" />
+                }
+
+                @if (!vm.isFormFieldHidden('owner_overview_branch_comparison', 'br_name')) {
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">Campus Branch Name *</label>
+                    <input type="text" [(ngModel)]="vm.branchForm.name" placeholder="e.g. Rawalpindi Saddar Campus"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
+                  </div>
+                }
+                @if (vm.hasCustomFieldsAtSlot('owner_overview_branch_comparison', 'br_name')) {
+                  <app-school-custom-form-fields
+                    [tableId]="'owner_overview_branch_comparison'"
+                    [slotAnchor]="'br_name'"
+                    [inlineGrid]="true"
+                    [values]="vm.formCustomValues['branch']"
+                    [allowSchemaEdit]="vm.isOwnerPortal"
+                    (valuesChange)="vm.updateFormCustomValues('branch', $event)" />
+                }
+
+                @if (!vm.isFormFieldHidden('owner_overview_branch_comparison', 'br_city')) {
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">City</label>
+                    <input type="text" [(ngModel)]="vm.branchForm.city" placeholder="e.g. Rawalpindi"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
+                  </div>
+                }
+                @if (vm.hasCustomFieldsAtSlot('owner_overview_branch_comparison', 'br_city')) {
+                  <app-school-custom-form-fields
+                    [tableId]="'owner_overview_branch_comparison'"
+                    [slotAnchor]="'br_city'"
+                    [inlineGrid]="true"
+                    [values]="vm.formCustomValues['branch']"
+                    [allowSchemaEdit]="vm.isOwnerPortal"
+                    (valuesChange)="vm.updateFormCustomValues('branch', $event)" />
+                }
+
+                @if (!vm.isFormFieldHidden('owner_overview_branch_comparison', 'br_principal')) {
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">Campus Principal</label>
+                    <input type="text" [(ngModel)]="vm.branchForm.principalName" placeholder="Assigned Principal Name"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-semibold text-slate-900">
+                  </div>
+                }
+                @if (vm.hasCustomFieldsAtSlot('owner_overview_branch_comparison', 'br_principal')) {
+                  <app-school-custom-form-fields
+                    [tableId]="'owner_overview_branch_comparison'"
+                    [slotAnchor]="'br_principal'"
+                    [inlineGrid]="true"
+                    [values]="vm.formCustomValues['branch']"
+                    [allowSchemaEdit]="vm.isOwnerPortal"
+                    (valuesChange)="vm.updateFormCustomValues('branch', $event)" />
+                }
+
+                @if (!vm.isFormFieldHidden('owner_overview_branch_comparison', 'br_phone')) {
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">Phone</label>
+                    <input type="text" [(ngModel)]="vm.branchForm.phone" placeholder="+92 51 0000000"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-mono font-bold text-slate-900">
+                  </div>
+                }
+                @if (vm.hasCustomFieldsAtSlot('owner_overview_branch_comparison', 'br_phone')) {
+                  <app-school-custom-form-fields
+                    [tableId]="'owner_overview_branch_comparison'"
+                    [slotAnchor]="'br_phone'"
+                    [inlineGrid]="true"
+                    [values]="vm.formCustomValues['branch']"
+                    [allowSchemaEdit]="vm.isOwnerPortal"
+                    (valuesChange)="vm.updateFormCustomValues('branch', $event)" />
+                }
+
+                @if (!vm.isFormFieldHidden('owner_overview_branch_comparison', 'br_address')) {
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">Campus Address</label>
+                    <input type="text" [(ngModel)]="vm.branchForm.address" placeholder="Full street / sector address"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-semibold text-slate-900">
+                  </div>
+                }
+                @if (vm.hasCustomFieldsAtSlot('owner_overview_branch_comparison', 'br_address')) {
+                  <app-school-custom-form-fields
+                    [tableId]="'owner_overview_branch_comparison'"
+                    [slotAnchor]="'br_address'"
+                    [inlineGrid]="true"
+                    [values]="vm.formCustomValues['branch']"
+                    [allowSchemaEdit]="vm.isOwnerPortal"
+                    (valuesChange)="vm.updateFormCustomValues('branch', $event)" />
+                }
               </div>
+
+              <app-school-custom-form-fields
+                [tableId]="'owner_overview_branch_comparison'"
+                [values]="vm.formCustomValues['branch']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                [defaultTitle]="'Campus Branch Custom Fields'"
+                (valuesChange)="vm.updateFormCustomValues('branch', $event)" />
+
               <div class="flex items-center justify-end gap-2 pt-1">
                 @if (vm.editingBranchId) {
-                  <button type="button" (click)="vm.editingBranchId = null" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold cursor-pointer">
+                  <button type="button" (click)="vm.cancelBranchEdit()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold cursor-pointer">
                     Cancel Edit
                   </button>
                 }
@@ -6497,6 +7205,16 @@
             <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3 text-xs">
               <h4 class="font-black text-slate-800">{{ vm.editingWingId ? 'Edit Academic Wing' : 'Add New Academic Wing' }}</h4>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                @if (vm.hasCustomFieldsAtSlot('owner_wing_breakdown', '__first__')) {
+                  <app-school-custom-form-fields
+                    [tableId]="'owner_wing_breakdown'"
+                    [slotAnchor]="'__first__'"
+                    [inlineGrid]="true"
+                    [values]="vm.formCustomValues['wing']"
+                    [allowSchemaEdit]="vm.isOwnerPortal"
+                    (valuesChange)="vm.updateFormCustomValues('wing', $event)" />
+                }
+
                 <div>
                   <label class="block font-bold text-slate-600 mb-1">Campus Branch *</label>
                   <select [(ngModel)]="vm.wingForm.branchId" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
@@ -6505,35 +7223,91 @@
                     }
                   </select>
                 </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">Wing Name *</label>
-                  <input type="text" [(ngModel)]="vm.wingForm.name" placeholder="e.g. Girls Executive Wing"
-                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">Wing Category</label>
-                  <select [(ngModel)]="vm.wingForm.type" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
-                    <option value="Montessori">Montessori / Early Years</option>
-                    <option value="Junior">Junior Primary</option>
-                    <option value="Middle">Middle School</option>
-                    <option value="Senior">Senior / O-Level</option>
-                    <option value="Girls">Girls Section</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">Grade Range</label>
-                  <input type="text" [(ngModel)]="vm.wingForm.gradeRange" placeholder="e.g. Class 6 - Class 10"
-                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-semibold text-slate-900">
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">Wing Coordinator / Head</label>
-                  <input type="text" [(ngModel)]="vm.wingForm.headName" placeholder="Coordinator Name"
-                    class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-semibold text-slate-900">
-                </div>
+
+                @if (!vm.isFormFieldHidden('owner_wing_breakdown', 'wg_name')) {
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">Wing Name *</label>
+                    <input type="text" [(ngModel)]="vm.wingForm.name" placeholder="e.g. Girls Executive Wing"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
+                  </div>
+                }
+                @if (vm.hasCustomFieldsAtSlot('owner_wing_breakdown', 'wg_name')) {
+                  <app-school-custom-form-fields
+                    [tableId]="'owner_wing_breakdown'"
+                    [slotAnchor]="'wg_name'"
+                    [inlineGrid]="true"
+                    [values]="vm.formCustomValues['wing']"
+                    [allowSchemaEdit]="vm.isOwnerPortal"
+                    (valuesChange)="vm.updateFormCustomValues('wing', $event)" />
+                }
+
+                @if (!vm.isFormFieldHidden('owner_wing_breakdown', 'wg_type')) {
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">Wing Category</label>
+                    <select [(ngModel)]="vm.wingForm.type" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-900">
+                      <option value="Montessori">Montessori / Early Years</option>
+                      <option value="Junior">Junior Primary</option>
+                      <option value="Middle">Middle School</option>
+                      <option value="Senior">Senior / O-Level</option>
+                      <option value="Girls">Girls Section</option>
+                    </select>
+                  </div>
+                }
+                @if (vm.hasCustomFieldsAtSlot('owner_wing_breakdown', 'wg_type')) {
+                  <app-school-custom-form-fields
+                    [tableId]="'owner_wing_breakdown'"
+                    [slotAnchor]="'wg_type'"
+                    [inlineGrid]="true"
+                    [values]="vm.formCustomValues['wing']"
+                    [allowSchemaEdit]="vm.isOwnerPortal"
+                    (valuesChange)="vm.updateFormCustomValues('wing', $event)" />
+                }
+
+                @if (!vm.isFormFieldHidden('owner_wing_breakdown', 'wg_grades')) {
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">Grade Range</label>
+                    <input type="text" [(ngModel)]="vm.wingForm.gradeRange" placeholder="e.g. Class 6 - Class 10"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-semibold text-slate-900">
+                  </div>
+                }
+                @if (vm.hasCustomFieldsAtSlot('owner_wing_breakdown', 'wg_grades')) {
+                  <app-school-custom-form-fields
+                    [tableId]="'owner_wing_breakdown'"
+                    [slotAnchor]="'wg_grades'"
+                    [inlineGrid]="true"
+                    [values]="vm.formCustomValues['wing']"
+                    [allowSchemaEdit]="vm.isOwnerPortal"
+                    (valuesChange)="vm.updateFormCustomValues('wing', $event)" />
+                }
+
+                @if (!vm.isFormFieldHidden('owner_wing_breakdown', 'wg_head')) {
+                  <div>
+                    <label class="block font-bold text-slate-600 mb-1">Wing Coordinator / Head</label>
+                    <input type="text" [(ngModel)]="vm.wingForm.headName" placeholder="Coordinator Name"
+                      class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 font-semibold text-slate-900">
+                  </div>
+                }
+                @if (vm.hasCustomFieldsAtSlot('owner_wing_breakdown', 'wg_head')) {
+                  <app-school-custom-form-fields
+                    [tableId]="'owner_wing_breakdown'"
+                    [slotAnchor]="'wg_head'"
+                    [inlineGrid]="true"
+                    [values]="vm.formCustomValues['wing']"
+                    [allowSchemaEdit]="vm.isOwnerPortal"
+                    (valuesChange)="vm.updateFormCustomValues('wing', $event)" />
+                }
               </div>
+
+              <app-school-custom-form-fields
+                [tableId]="'owner_wing_breakdown'"
+                [values]="vm.formCustomValues['wing']"
+                [allowSchemaEdit]="vm.isOwnerPortal"
+                [defaultTitle]="'Academic Wing Custom Fields'"
+                (valuesChange)="vm.updateFormCustomValues('wing', $event)" />
+
               <div class="flex items-center justify-end gap-2 pt-1">
                 @if (vm.editingWingId) {
-                  <button type="button" (click)="vm.editingWingId = null" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold cursor-pointer">
+                  <button type="button" (click)="vm.cancelWingEdit()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold cursor-pointer">
                     Cancel Edit
                   </button>
                 }

@@ -173,11 +173,11 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
 
   // Dynamic Roster & Export Column Selector State (Shared across View, CSV & PDF)
   columnPickerOpen = signal<boolean>(false);
-  activeColumnPreset = signal<AttendanceColumnPresetKey | 'custom'>('local_official');
+  activeColumnPreset = signal<AttendanceColumnPresetKey | 'custom'>('essential');
   selectedColumns = signal<Record<AttendanceColumnKey, boolean>>(this.loadInitialColumnSelection());
   readonly columnDefinitions: AttendanceColumnDefinition[] = ATTENDANCE_COLUMN_DEFINITIONS;
   readonly columnGroups: Array<{ group: AttendanceColumnGroup; items: AttendanceColumnDefinition[] }> = (
-    ['Identity', "Local & Int'l IDs", 'Personal & Contact', 'Timing & Late Audit', 'Verification & Summary'] as AttendanceColumnGroup[]
+    ['Identity', 'Timing & Late Audit', 'Verification & Summary'] as AttendanceColumnGroup[]
   ).map((group) => ({
     group,
     items: ATTENDANCE_COLUMN_DEFINITIONS.filter((c) => c.group === group)
@@ -4104,13 +4104,29 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  hasCustomFieldsAtSlot(tableId: string, slotAnchor: string): boolean {
+    if (!tableId) return false;
+    this.tableSchemaService.schemaRevision();
+    return this.tableSchemaService.hasCustomColumnsAtSlot(tableId, slotAnchor);
+  }
+
+  isFormFieldHidden(tableId: string, fieldKey: string): boolean {
+    if (!tableId || !fieldKey) return false;
+    this.tableSchemaService.schemaRevision();
+    return this.tableSchemaService.isFormFieldHidden(tableId, fieldKey);
+  }
+
   submitNewStaff(): void {
-    const name = this.newStaffName().trim();
-    const roleTitle = this.newStaffRole().trim();
-    if (!name || !roleTitle) {
+    const rawName = this.newStaffName().trim();
+    const rawRole = this.newStaffRole().trim();
+    const nameHidden = this.isFormFieldHidden('attendance_roster_staff', 'st_name');
+    const roleHidden = this.isFormFieldHidden('attendance_roster_staff', 'st_role');
+    if ((!nameHidden && !rawName) || (!roleHidden && !rawRole)) {
       this.emitToast('Enter staff member full name and role/designation.', 'warning');
       return;
     }
+    const name = rawName || 'Staff Member';
+    const roleTitle = rawRole || 'Campus Staff';
     this.staffCreated.emit({
       name,
       fatherName: this.newStaffFatherName().trim() || undefined,
@@ -4132,12 +4148,16 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   }
 
   submitNewPrincipal(): void {
-    const name = this.newPrincipalName().trim();
-    const roleTitle = this.newPrincipalRole().trim();
-    if (!name || !roleTitle) {
+    const rawName = this.newPrincipalName().trim();
+    const rawRole = this.newPrincipalRole().trim();
+    const nameHidden = this.isFormFieldHidden('attendance_roster_principals', 'pr_name');
+    const roleHidden = this.isFormFieldHidden('attendance_roster_principals', 'pr_role');
+    if ((!nameHidden && !rawName) || (!roleHidden && !rawRole)) {
       this.emitToast('Enter principal / vice principal full name and title.', 'warning');
       return;
     }
+    const name = rawName || 'Principal Officer';
+    const roleTitle = rawRole || 'Principal / Vice Principal';
     this.principalCreated.emit({
       name,
       fatherName: this.newPrincipalFatherName().trim() || undefined,
@@ -4352,10 +4372,10 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
 
   // Customizable Columns & Dynamic PDF / CSV Export Engine
   private loadInitialColumnSelection(): Record<AttendanceColumnKey, boolean> {
-    const defaults = createDefaultColumnSelection('local_official');
+    const defaults = createDefaultColumnSelection('essential');
     try {
       if (typeof localStorage !== 'undefined') {
-        const raw = localStorage.getItem('scs_att_visible_columns_v1');
+        const raw = localStorage.getItem('scs_att_visible_columns_v2');
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<Record<AttendanceColumnKey, boolean>>;
           const merged = { ...defaults };
@@ -4376,7 +4396,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   private persistColumnSelection(next: Record<AttendanceColumnKey, boolean>): void {
     try {
       if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('scs_att_visible_columns_v1', JSON.stringify(next));
+        localStorage.setItem('scs_att_visible_columns_v2', JSON.stringify(next));
       }
     } catch {}
   }

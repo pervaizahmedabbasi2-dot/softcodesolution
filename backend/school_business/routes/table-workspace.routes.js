@@ -94,6 +94,7 @@ export function registerTableWorkspaceRoutes(router, ctx) {
     principal_master_teachers: 'teachers_master',
     // Parents directory
     owner_overview_parents: 'parents_master',
+    owner_parents_directory: 'parents_master',
     principal_master_parents: 'parents_master',
     // Fee receipts & cashiering
     owner_overview_fee_cashiering: 'fee_receipts_cashiering',
@@ -102,6 +103,10 @@ export function registerTableWorkspaceRoutes(router, ctx) {
     principal_master_cashiering: 'fee_receipts_cashiering',
     accountant_recent_receipts: 'fee_receipts_cashiering',
     accountant_posted_receipts: 'fee_receipts_cashiering',
+    // Online payment verification & student/parent payment history
+    owner_gateway_pending_slips: 'online_payment_slips',
+    accountant_pending_slips: 'online_payment_slips',
+    parent_payment_history: 'student_payment_history',
     // Fee defaulters
     owner_fee_defaulters: 'fee_defaulters',
     owner_overview_defaulters: 'fee_defaulters',
@@ -124,6 +129,12 @@ export function registerTableWorkspaceRoutes(router, ctx) {
     // Events calendar
     owner_events: 'events_calendar',
     teacher_events: 'events_calendar',
+    student_events: 'events_calendar',
+    parent_events: 'events_calendar',
+    // Homework
+    teacher_homework: 'owner_homework_log',
+    student_homework: 'owner_homework_log',
+    parent_homework: 'owner_homework_log',
     // SLC
     owner_audit_slc: 'slc_certificates',
     principal_slc: 'slc_certificates',
@@ -140,7 +151,11 @@ export function registerTableWorkspaceRoutes(router, ctx) {
     parent_academics: 'academics_gradebook_results',
     // Attendance & gate logs
     student_attendance_log: 'attendance_gate_logs',
-    parent_gate_logs: 'attendance_gate_logs'
+    parent_gate_logs: 'attendance_gate_logs',
+    attendance_history_daily_log: 'attendance_gate_logs',
+    attendance_history_monthly: 'attendance_period_summary',
+    attendance_history_yearly: 'attendance_yearly_summary',
+    attendance_history_members: 'attendance_member_matrix'
   };
 
   const resolveCanonicalTableId = (tableId) => {
@@ -570,11 +585,28 @@ export function registerTableWorkspaceRoutes(router, ctx) {
     res.json({ ok: true, tenantId: tid, resetTableId: canonical, schemas: allSchemas });
   });
 
-  router.post('/table-schemas/:tableId/rows', rejectRestrictedRole(['student', 'parent']), async (req, res) => {
+  const SELF_SERVICE_FORM_TABLES = new Set([
+    'owner_student_leaves',
+    'fee_receipts_cashiering',
+    'online_payment_slips',
+    'student_payment_history'
+  ]);
+
+  router.post('/table-schemas/:tableId/rows', async (req, res) => {
     const tid = resolveTenantId(req);
     const canonical = resolveCanonicalTableId(req.params.tableId);
     const body = req.body || {};
     const callerRole = resolveUserRole(req) || String(body.submittedByRole || 'owner').toLowerCase();
+    if (
+      (callerRole === 'student' || callerRole === 'parent') &&
+      (!body.cellsOnly || !SELF_SERVICE_FORM_TABLES.has(canonical))
+    ) {
+      return res.status(403).json({
+        ok: false,
+        error: 'ROLE_RESTRICTED',
+        message: 'Role is restricted from adding custom rows to this table.'
+      });
+    }
     const callerName = String(req.headers['x-user-name'] || body.submittedByName || callerRole || 'Portal User').trim();
     const now = new Date().toISOString();
 

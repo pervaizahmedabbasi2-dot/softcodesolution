@@ -1513,17 +1513,12 @@
                 <button type="button" (click)="applyColumnPreset('local_official')"
                   class="px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer border transition-all"
                   [class]="activeColumnPreset() === 'local_official' ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'">
-                  Local Official (CNIC + Father)
-                </button>
-                <button type="button" (click)="applyColumnPreset('international')"
-                  class="px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer border transition-all"
-                  [class]="activeColumnPreset() === 'international' ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'">
-                  International MOE Audit
+                  Standard Gate Audit
                 </button>
                 <button type="button" (click)="applyColumnPreset('all')"
                   class="px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer border transition-all"
                   [class]="activeColumnPreset() === 'all' ? 'bg-violet-600 text-white border-violet-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'">
-                  All 28 Fields (Full Details)
+                  All Attendance Fields
                 </button>
                 <button type="button" (click)="columnPickerOpen.set(false)"
                   class="p-1.5 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 cursor-pointer">
@@ -1533,7 +1528,7 @@
             </div>
 
             <!-- Grouped Column Checkboxes -->
-            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3.5 text-xs">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
               @for (grp of columnGroups; track grp.group) {
                 <div class="p-3 rounded-2xl scs-tile-3d space-y-2">
                   <p class="text-[10px] font-black uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-1.5">
@@ -1594,48 +1589,141 @@
               </button>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-              <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Full Name *</label>
-                <input type="text" [value]="newPrincipalName()" (input)="newPrincipalName.set($any($event.target).value)"
-                  placeholder="e.g. Dr. Tahir Malik"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-violet-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Father / Husband Name</label>
-                <input type="text" [value]="newPrincipalFatherName()" (input)="newPrincipalFatherName.set($any($event.target).value)"
-                  placeholder="e.g. Malik Sher Muhammad"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-violet-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1.5">CNIC / National ID</label>
-                <input type="text" [value]="newPrincipalCnic()" (input)="newPrincipalCnic.set($any($event.target).value)"
-                  placeholder="e.g. 61101-1234567-1"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-mono font-semibold focus:border-violet-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Designation *</label>
-                <input type="text" [value]="newPrincipalRole()" (input)="newPrincipalRole.set($any($event.target).value)"
-                  placeholder="e.g. Principal / Vice Principal"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-violet-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Directorate / Dept</label>
-                <input type="text" [value]="newPrincipalDepartment()" (input)="newPrincipalDepartment.set($any($event.target).value)"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-violet-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Phone</label>
-                <input type="text" [value]="newPrincipalPhone()" (input)="newPrincipalPhone.set($any($event.target).value)"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-violet-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Gender</label>
-                <select [value]="newPrincipalGender()" (change)="newPrincipalGender.set($any($event.target).value)"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-violet-500 focus:outline-none">
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                </select>
-              </div>
+              @if (hasCustomFieldsAtSlot('attendance_roster_principals', '__first__')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_principals'"
+                  [slotAnchor]="'__first__'"
+                  [inlineGrid]="true"
+                  [values]="principalCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="principalCustomValues.set($event)" />
+              }
+
+              @if (!isFormFieldHidden('attendance_roster_principals', 'pr_name')) {
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Full Name *</label>
+                  <input type="text" [value]="newPrincipalName()" (input)="newPrincipalName.set($any($event.target).value)"
+                    placeholder="e.g. Dr. Tahir Malik"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-violet-500 focus:outline-none" />
+                </div>
+              }
+              @if (hasCustomFieldsAtSlot('attendance_roster_principals', 'pr_name')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_principals'"
+                  [slotAnchor]="'pr_name'"
+                  [inlineGrid]="true"
+                  [values]="principalCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="principalCustomValues.set($event)" />
+              }
+
+              @if (!isFormFieldHidden('attendance_roster_principals', 'pr_father')) {
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Father / Husband Name</label>
+                  <input type="text" [value]="newPrincipalFatherName()" (input)="newPrincipalFatherName.set($any($event.target).value)"
+                    placeholder="e.g. Malik Sher Muhammad"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-violet-500 focus:outline-none" />
+                </div>
+              }
+              @if (hasCustomFieldsAtSlot('attendance_roster_principals', 'pr_father')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_principals'"
+                  [slotAnchor]="'pr_father'"
+                  [inlineGrid]="true"
+                  [values]="principalCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="principalCustomValues.set($event)" />
+              }
+
+              @if (!isFormFieldHidden('attendance_roster_principals', 'pr_cnic')) {
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1.5">CNIC / National ID</label>
+                  <input type="text" [value]="newPrincipalCnic()" (input)="newPrincipalCnic.set($any($event.target).value)"
+                    placeholder="e.g. 61101-1234567-1"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-mono font-semibold focus:border-violet-500 focus:outline-none" />
+                </div>
+              }
+              @if (hasCustomFieldsAtSlot('attendance_roster_principals', 'pr_cnic')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_principals'"
+                  [slotAnchor]="'pr_cnic'"
+                  [inlineGrid]="true"
+                  [values]="principalCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="principalCustomValues.set($event)" />
+              }
+
+              @if (!isFormFieldHidden('attendance_roster_principals', 'pr_role')) {
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Designation *</label>
+                  <input type="text" [value]="newPrincipalRole()" (input)="newPrincipalRole.set($any($event.target).value)"
+                    placeholder="e.g. Principal / Vice Principal"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-violet-500 focus:outline-none" />
+                </div>
+              }
+              @if (hasCustomFieldsAtSlot('attendance_roster_principals', 'pr_role')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_principals'"
+                  [slotAnchor]="'pr_role'"
+                  [inlineGrid]="true"
+                  [values]="principalCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="principalCustomValues.set($event)" />
+              }
+
+              @if (!isFormFieldHidden('attendance_roster_principals', 'pr_dept')) {
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Directorate / Dept</label>
+                  <input type="text" [value]="newPrincipalDepartment()" (input)="newPrincipalDepartment.set($any($event.target).value)"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-violet-500 focus:outline-none" />
+                </div>
+              }
+              @if (hasCustomFieldsAtSlot('attendance_roster_principals', 'pr_dept')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_principals'"
+                  [slotAnchor]="'pr_dept'"
+                  [inlineGrid]="true"
+                  [values]="principalCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="principalCustomValues.set($event)" />
+              }
+
+              @if (!isFormFieldHidden('attendance_roster_principals', 'pr_phone')) {
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Phone</label>
+                  <input type="text" [value]="newPrincipalPhone()" (input)="newPrincipalPhone.set($any($event.target).value)"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-violet-500 focus:outline-none" />
+                </div>
+              }
+              @if (hasCustomFieldsAtSlot('attendance_roster_principals', 'pr_phone')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_principals'"
+                  [slotAnchor]="'pr_phone'"
+                  [inlineGrid]="true"
+                  [values]="principalCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="principalCustomValues.set($event)" />
+              }
+
+              @if (!isFormFieldHidden('attendance_roster_principals', 'pr_gender')) {
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Gender</label>
+                  <select [value]="newPrincipalGender()" (change)="newPrincipalGender.set($any($event.target).value)"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-violet-500 focus:outline-none">
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                  </select>
+                </div>
+              }
+              @if (hasCustomFieldsAtSlot('attendance_roster_principals', 'pr_gender')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_principals'"
+                  [slotAnchor]="'pr_gender'"
+                  [inlineGrid]="true"
+                  [values]="principalCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="principalCustomValues.set($event)" />
+              }
             </div>
             <app-school-custom-form-fields
               [tableId]="'attendance_roster_principals'"
@@ -1682,48 +1770,141 @@
               </button>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-              <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Full Name *</label>
-                <input type="text" [value]="newStaffName()" (input)="newStaffName.set($any($event.target).value)"
-                  placeholder="e.g. Imran Qureshi"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-amber-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Father Name</label>
-                <input type="text" [value]="newStaffFatherName()" (input)="newStaffFatherName.set($any($event.target).value)"
-                  placeholder="e.g. Abdul Qureshi"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-amber-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1.5">CNIC Number</label>
-                <input type="text" [value]="newStaffCnic()" (input)="newStaffCnic.set($any($event.target).value)"
-                  placeholder="e.g. 35202-1234567-1"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-mono font-semibold focus:border-amber-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Role / Designation *</label>
-                <input type="text" [value]="newStaffRole()" (input)="newStaffRole.set($any($event.target).value)"
-                  placeholder="e.g. Gatekeeper / Lab Asst"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-amber-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Department</label>
-                <input type="text" [value]="newStaffDepartment()" (input)="newStaffDepartment.set($any($event.target).value)"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-amber-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Phone</label>
-                <input type="text" [value]="newStaffPhone()" (input)="newStaffPhone.set($any($event.target).value)"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-amber-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Gender</label>
-                <select [value]="newStaffGender()" (change)="newStaffGender.set($any($event.target).value)"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-amber-500 focus:outline-none">
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                </select>
-              </div>
+              @if (hasCustomFieldsAtSlot('attendance_roster_staff', '__first__')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_staff'"
+                  [slotAnchor]="'__first__'"
+                  [inlineGrid]="true"
+                  [values]="staffCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="staffCustomValues.set($event)" />
+              }
+
+              @if (!isFormFieldHidden('attendance_roster_staff', 'st_name')) {
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Full Name *</label>
+                  <input type="text" [value]="newStaffName()" (input)="newStaffName.set($any($event.target).value)"
+                    placeholder="e.g. Imran Qureshi"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-amber-500 focus:outline-none" />
+                </div>
+              }
+              @if (hasCustomFieldsAtSlot('attendance_roster_staff', 'st_name')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_staff'"
+                  [slotAnchor]="'st_name'"
+                  [inlineGrid]="true"
+                  [values]="staffCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="staffCustomValues.set($event)" />
+              }
+
+              @if (!isFormFieldHidden('attendance_roster_staff', 'st_father')) {
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Father Name</label>
+                  <input type="text" [value]="newStaffFatherName()" (input)="newStaffFatherName.set($any($event.target).value)"
+                    placeholder="e.g. Abdul Qureshi"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-amber-500 focus:outline-none" />
+                </div>
+              }
+              @if (hasCustomFieldsAtSlot('attendance_roster_staff', 'st_father')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_staff'"
+                  [slotAnchor]="'st_father'"
+                  [inlineGrid]="true"
+                  [values]="staffCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="staffCustomValues.set($event)" />
+              }
+
+              @if (!isFormFieldHidden('attendance_roster_staff', 'st_cnic')) {
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1.5">CNIC Number</label>
+                  <input type="text" [value]="newStaffCnic()" (input)="newStaffCnic.set($any($event.target).value)"
+                    placeholder="e.g. 35202-1234567-1"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-mono font-semibold focus:border-amber-500 focus:outline-none" />
+                </div>
+              }
+              @if (hasCustomFieldsAtSlot('attendance_roster_staff', 'st_cnic')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_staff'"
+                  [slotAnchor]="'st_cnic'"
+                  [inlineGrid]="true"
+                  [values]="staffCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="staffCustomValues.set($event)" />
+              }
+
+              @if (!isFormFieldHidden('attendance_roster_staff', 'st_role')) {
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Role / Designation *</label>
+                  <input type="text" [value]="newStaffRole()" (input)="newStaffRole.set($any($event.target).value)"
+                    placeholder="e.g. Gatekeeper / Lab Asst"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-amber-500 focus:outline-none" />
+                </div>
+              }
+              @if (hasCustomFieldsAtSlot('attendance_roster_staff', 'st_role')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_staff'"
+                  [slotAnchor]="'st_role'"
+                  [inlineGrid]="true"
+                  [values]="staffCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="staffCustomValues.set($event)" />
+              }
+
+              @if (!isFormFieldHidden('attendance_roster_staff', 'st_dept')) {
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Department</label>
+                  <input type="text" [value]="newStaffDepartment()" (input)="newStaffDepartment.set($any($event.target).value)"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-amber-500 focus:outline-none" />
+                </div>
+              }
+              @if (hasCustomFieldsAtSlot('attendance_roster_staff', 'st_dept')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_staff'"
+                  [slotAnchor]="'st_dept'"
+                  [inlineGrid]="true"
+                  [values]="staffCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="staffCustomValues.set($event)" />
+              }
+
+              @if (!isFormFieldHidden('attendance_roster_staff', 'st_phone')) {
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Phone</label>
+                  <input type="text" [value]="newStaffPhone()" (input)="newStaffPhone.set($any($event.target).value)"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-amber-500 focus:outline-none" />
+                </div>
+              }
+              @if (hasCustomFieldsAtSlot('attendance_roster_staff', 'st_phone')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_staff'"
+                  [slotAnchor]="'st_phone'"
+                  [inlineGrid]="true"
+                  [values]="staffCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="staffCustomValues.set($event)" />
+              }
+
+              @if (!isFormFieldHidden('attendance_roster_staff', 'st_gender')) {
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1.5">Gender</label>
+                  <select [value]="newStaffGender()" (change)="newStaffGender.set($any($event.target).value)"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-900 font-semibold focus:border-amber-500 focus:outline-none">
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                  </select>
+                </div>
+              }
+              @if (hasCustomFieldsAtSlot('attendance_roster_staff', 'st_gender')) {
+                <app-school-custom-form-fields
+                  [tableId]="'attendance_roster_staff'"
+                  [slotAnchor]="'st_gender'"
+                  [inlineGrid]="true"
+                  [values]="staffCustomValues()"
+                  [allowSchemaEdit]="isOwner()"
+                  (valuesChange)="staffCustomValues.set($event)" />
+              }
             </div>
             <app-school-custom-form-fields
               [tableId]="'attendance_roster_staff'"
@@ -1818,18 +1999,6 @@
                 @if (isColVisible('member')) { <th class="px-3.5 py-3.5 whitespace-nowrap">Member Details</th> }
                 @if (isColVisible('category')) { <th class="px-3.5 py-3.5 whitespace-nowrap">Category</th> }
                 @if (isColVisible('classDept')) { <th class="px-3.5 py-3.5 whitespace-nowrap">{{ activeSubTab() === 'students' ? 'Class / Section' : 'Role / Dept' }}</th> }
-                @if (isColVisible('fatherName')) { <th class="px-3.5 py-3.5 whitespace-nowrap">Father / Guardian</th> }
-                @if (isColVisible('cnicBForm')) { <th class="px-3.5 py-3.5 whitespace-nowrap">CNIC / B-Form</th> }
-                @if (isColVisible('guardianCnic')) { <th class="px-3.5 py-3.5 whitespace-nowrap">Guardian CNIC</th> }
-                @if (isColVisible('passportNo')) { <th class="px-3.5 py-3.5 whitespace-nowrap">Passport / Int'l ID</th> }
-                @if (isColVisible('nationality')) { <th class="px-3.5 py-3.5 whitespace-nowrap">Nationality</th> }
-                @if (isColVisible('gender')) { <th class="px-3.5 py-3.5 whitespace-nowrap">Gender</th> }
-                @if (isColVisible('dob')) { <th class="px-3.5 py-3.5 whitespace-nowrap">DOB</th> }
-                @if (isColVisible('bloodGroup')) { <th class="px-3.5 py-3.5 whitespace-nowrap">Blood</th> }
-                @if (isColVisible('phone')) { <th class="px-3.5 py-3.5 whitespace-nowrap">Mobile / Phone</th> }
-                @if (isColVisible('emergencyContact')) { <th class="px-3.5 py-3.5 whitespace-nowrap">Emergency</th> }
-                @if (isColVisible('email')) { <th class="px-3.5 py-3.5 whitespace-nowrap">Email</th> }
-                @if (isColVisible('address')) { <th class="px-3.5 py-3.5 whitespace-nowrap">Address</th> }
                 @if (isColVisible('scheduledStartTime')) { <th class="px-3.5 py-3.5 whitespace-nowrap">Start Time</th> }
                 @if (isColVisible('checkInTime')) { <th class="px-3.5 py-3.5 whitespace-nowrap">Check-In (IN)</th> }
                 @if (isColVisible('lateByLabel')) { <th class="px-3.5 py-3.5 whitespace-nowrap">Late / Punctuality</th> }
@@ -1885,65 +2054,6 @@
                       <p class="font-bold text-slate-800">{{ m.subLabel }}</p>
                       <p class="text-[10px] font-medium text-slate-500">{{ m.sectionOrDept }}</p>
                     </td>
-                  }
-
-                  @if (isColVisible('fatherName')) {
-                    <td class="px-3.5 py-3 whitespace-nowrap">
-                      <p class="font-semibold text-slate-800">{{ m.fatherName }}</p>
-                      @if (m.fatherName !== '—') {
-                        <p class="text-[10px] font-medium text-slate-400">{{ m.guardianRelation }}</p>
-                      }
-                    </td>
-                  }
-
-                  @if (isColVisible('cnicBForm')) {
-                    <td class="px-3.5 py-3 font-mono text-[11px] font-semibold text-slate-700 whitespace-nowrap">{{ m.cnicBForm }}</td>
-                  }
-
-                  @if (isColVisible('guardianCnic')) {
-                    <td class="px-3.5 py-3 font-mono text-[11px] font-medium text-slate-600 whitespace-nowrap">{{ m.guardianCnic }}</td>
-                  }
-
-                  @if (isColVisible('passportNo')) {
-                    <td class="px-3.5 py-3 font-mono text-[11px] font-medium text-slate-700 whitespace-nowrap">{{ m.passportNo }}</td>
-                  }
-
-                  @if (isColVisible('nationality')) {
-                    <td class="px-3.5 py-3 text-[11px] font-semibold text-slate-700 whitespace-nowrap">{{ m.nationality }}</td>
-                  }
-
-                  @if (isColVisible('gender')) {
-                    <td class="px-3.5 py-3 text-[11px] font-semibold text-slate-700 whitespace-nowrap">{{ m.gender }}</td>
-                  }
-
-                  @if (isColVisible('dob')) {
-                    <td class="px-3.5 py-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">{{ m.dob }}</td>
-                  }
-
-                  @if (isColVisible('bloodGroup')) {
-                    <td class="px-3.5 py-3 whitespace-nowrap">
-                      @if (m.bloodGroup !== '—') {
-                        <span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200/70 font-mono text-[10px] font-bold">{{ m.bloodGroup }}</span>
-                      } @else {
-                        <span class="text-slate-300 font-mono">—</span>
-                      }
-                    </td>
-                  }
-
-                  @if (isColVisible('phone')) {
-                    <td class="px-3.5 py-3 font-mono text-[11px] text-slate-700 whitespace-nowrap">{{ m.phone || '—' }}</td>
-                  }
-
-                  @if (isColVisible('emergencyContact')) {
-                    <td class="px-3.5 py-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">{{ m.emergencyContact }}</td>
-                  }
-
-                  @if (isColVisible('email')) {
-                    <td class="px-3.5 py-3 text-[11px] text-slate-600 whitespace-nowrap max-w-[180px] truncate">{{ m.email }}</td>
-                  }
-
-                  @if (isColVisible('address')) {
-                    <td class="px-3.5 py-3 text-[11px] text-slate-600 max-w-[200px] truncate" [title]="m.address">{{ m.address }}</td>
                   }
 
                   @if (isColVisible('scheduledStartTime')) {
@@ -2096,12 +2206,6 @@
                           </button>
                         }
                       }
-
-                      <button type="button" (click)="idCardRequested.emit(m)" title="Open Official Barcode & QR ID Card"
-                        class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-indigo-50 border border-slate-200 text-indigo-700 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 transition-colors whitespace-nowrap">
-                        <lucide-icon [name]="'qr-code'" class="w-3 h-3"></lucide-icon>
-                        <span>ID Card</span>
-                      </button>
 
                       @if (canUseManualFallback()) {
                         <button type="button" (click)="handleRosterStatusAction(m, 'Present')"
@@ -2997,7 +3101,7 @@
 
           <div class="scs-tile-3d rounded-2xl overflow-hidden">
             <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
-              <table appSchoolTable="attendance_role_access" tableTitle="Portal & Role Access Permissions" class="w-full text-left border-collapse text-xs">
+              <table appSchoolTable="attendance_role_access" tableTitle="Portal & Role Access Permissions" [hideToolbar]="true" class="w-full text-left border-collapse text-xs">
               <thead class="bg-white text-slate-500 uppercase font-bold tracking-wider text-[10px] border-b border-slate-200/80">
                 <tr>
                   <th class="px-3.5 py-3">Portal Role</th>

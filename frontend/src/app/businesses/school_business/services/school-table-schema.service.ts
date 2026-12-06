@@ -310,7 +310,7 @@ export const SCHOOL_TABLE_CATALOG: TableCatalogItem[] = [
     canonicalId: 'owner_finance_ledger',
     title: 'Fees & Finance Master Ledger',
     portals: 'Owner',
-    defaultHeaders: ['Challan / Ref #', 'Particulars', 'Category', 'Entry Type', 'Amount (PKR)', 'Date', 'Status']
+    defaultHeaders: ['Ref / Voucher #', 'Particulars / Description', 'Account Head', 'Payment Mode', 'Debit (Kharcha)', 'Credit (Aamdani)', 'Date']
   },
   {
     tableId: 'fee_defaulters',
@@ -464,7 +464,7 @@ export const SCHOOL_TABLE_CATALOG: TableCatalogItem[] = [
     canonicalId: 'owner_expenses',
     title: 'School Expenses & Vendor Bills',
     portals: 'Owner',
-    defaultHeaders: ['Voucher / Ref', 'Category', 'Vendor / Payee', 'Description', 'Amount', 'Status']
+    defaultHeaders: ['RECEIPT #', 'TITLE & PURPOSE', 'CATEGORY', 'VENDOR / PAYEE', 'DESCRIPTION', 'DATE', 'MODE', 'AMOUNT', 'STATUS']
   },
   {
     tableId: 'owner_medical',
@@ -665,28 +665,39 @@ export const SCHOOL_TABLE_CATALOG: TableCatalogItem[] = [
     canonicalId: 'owner_all_personnel',
     title: 'Complete Campus Personnel Directory',
     portals: 'Owner',
-    defaultHeaders: ['Emp Code', 'Full Name', 'Hierarchy Tier', 'Designation & Department', 'Phone & Email', 'CNIC No', 'Shift / Load', 'Monthly Salary', 'Today Status']
+    defaultHeaders: ['Emp Code', 'Full Name', 'Hierarchy Tier', 'Branch & Wing', 'Designation', 'Phone', 'Today Status']
   },
   {
     tableId: 'owner_principals_directory',
     canonicalId: 'owner_principals_directory',
     title: 'Principals Executive Directory',
     portals: 'Owner',
-    defaultHeaders: ['Emp Code', 'Principal Name', 'Designation & Department', 'CNIC', 'Phone & Email', 'Shift & Clearance', 'Portal PIN', 'Monthly Salary', 'Duty Status']
+    defaultHeaders: [
+      'Emp Code', 'Principal Name', 'Father / Guardian', 'Branch & Wing', 'Designation',
+      'Department', 'CNIC', 'Phone', 'Email', 'Shift', 'Clearance Level', 'Portal PIN',
+      'Monthly Salary', 'Duty Status'
+    ]
   },
   {
     tableId: 'owner_accountants_directory',
     canonicalId: 'owner_accountants_directory',
     title: 'Accountants & Fee Clerks Directory',
     portals: 'Owner',
-    defaultHeaders: ['Emp Code', 'Accountant / Clerk Name', 'Role & Department', 'CNIC', 'Phone & Email', 'Counter Shift & Clearance', 'PIN', 'Monthly Salary', 'Desk Status']
+    defaultHeaders: [
+      'Emp Code', 'Accountant / Clerk Name', 'Branch & Wing', 'Role', 'Department',
+      'CNIC', 'Phone', 'Email', 'Counter Shift', 'Clearance Level', 'PIN',
+      'Monthly Salary', 'Last Active', 'Desk Status'
+    ]
   },
   {
     tableId: 'owner_support_staff_directory',
     canonicalId: 'owner_support_staff_directory',
     title: 'Campus Support & Admin Staff',
     portals: 'Owner',
-    defaultHeaders: ['Emp Code', 'Staff Member Name', 'Role & Department', 'CNIC', 'Phone & Email', 'Shift', 'Monthly Salary', 'Today Status']
+    defaultHeaders: [
+      'Emp Code', 'Staff Member Name', 'Gender', 'Father / Guardian', 'Role',
+      'Department', 'CNIC', 'Phone', 'Email', 'Shift', 'Monthly Salary', 'Today Status'
+    ]
   },
   {
     tableId: 'owner_permission_matrix',
@@ -887,6 +898,81 @@ export const SCHOOL_FORM_FIELD_ANCHORS: Record<string, FormFieldAnchorOption[]> 
     { key: 'dc_channels', label: 'Cash, Meezan/HBL Bank & Digital Deposits' },
     { key: 'dc_notes', label: 'Petty Expenses, Slip # & Handover Note' }
   ],
+  owner_audit_reconciliation: [
+    { key: 'rec_date', label: 'Closing Date' },
+    { key: 'rec_cashier', label: 'Cashier / Bursar Name' },
+    { key: 'rec_cash', label: 'Counter Cash Collected (PKR)' },
+    { key: 'rec_meezan', label: 'Meezan Bank Deposit (PKR)' },
+    { key: 'rec_hbl', label: 'HBL Bank Deposit (PKR)' },
+    { key: 'rec_kuickpay', label: 'KuickPay / 1Link Digital (PKR)' },
+    { key: 'rec_billed', label: 'Total System Billed Amount (PKR)' },
+    { key: 'rec_notes', label: 'Auditor Verification & Notes' }
+  ],
+  owner_principals_directory: [
+    { key: 'ex_emp_code', label: 'Employee Code' },
+    { key: 'ex_name', label: 'Full Name' },
+    { key: 'ex_father', label: 'Father / Guardian Name' },
+    { key: 'ex_role', label: 'Designation / Role Title' },
+    { key: 'ex_dept', label: 'Department' },
+    { key: 'ex_phone', label: 'Contact Phone' },
+    { key: 'ex_email', label: 'Email Address' },
+    { key: 'ex_cnic', label: 'CNIC Number' },
+    { key: 'ex_shift', label: 'Duty Shift' },
+    { key: 'ex_salary', label: 'Monthly Salary (PKR)' },
+    { key: 'ex_status', label: 'Attendance / Duty Status' },
+    { key: 'ex_pin', label: 'Portal Security PIN' },
+    { key: 'ex_wing_lock', label: 'Wing Scope Lock' }
+  ],
+  owner_accountants_directory: [
+    { key: 'ex_emp_code', label: 'Employee Code' },
+    { key: 'ex_name', label: 'Full Name' },
+    { key: 'ex_father', label: 'Father / Guardian Name' },
+    { key: 'ex_role', label: 'Designation / Role Title' },
+    { key: 'ex_dept', label: 'Department' },
+    { key: 'ex_phone', label: 'Contact Phone' },
+    { key: 'ex_email', label: 'Email Address' },
+    { key: 'ex_cnic', label: 'CNIC Number' },
+    { key: 'ex_shift', label: 'Duty Shift' },
+    { key: 'ex_salary', label: 'Monthly Salary (PKR)' },
+    { key: 'ex_status', label: 'Attendance / Duty Status' },
+    { key: 'ex_pin', label: 'Portal Security PIN' },
+    { key: 'ex_wing_lock', label: 'Wing Scope Lock' }
+  ],
+  owner_support_staff_directory: [
+    { key: 'ex_emp_code', label: 'Employee Code' },
+    { key: 'ex_name', label: 'Full Name' },
+    { key: 'ex_father', label: 'Father / Guardian Name' },
+    { key: 'ex_role', label: 'Designation / Role Title' },
+    { key: 'ex_dept', label: 'Department' },
+    { key: 'ex_phone', label: 'Contact Phone' },
+    { key: 'ex_email', label: 'Email Address' },
+    { key: 'ex_cnic', label: 'CNIC Number' },
+    { key: 'ex_shift', label: 'Duty Shift' },
+    { key: 'ex_salary', label: 'Monthly Salary (PKR)' },
+    { key: 'ex_status', label: 'Attendance / Duty Status' }
+  ],
+  owner_fee_structure_catalog: [
+    { key: 'fp_grade', label: 'Class / Grade Tier' },
+    { key: 'fp_admission', label: 'Admission (PKR)' },
+    { key: 'fp_tuition', label: 'Tuition / Mo' },
+    { key: 'fp_lab', label: 'Lab Fee' },
+    { key: 'fp_exam', label: 'Exam Fee' },
+    { key: 'fp_sports', label: 'Sports / Misc' }
+  ],
+  owner_overview_branch_comparison: [
+    { key: 'br_code', label: 'Branch Code' },
+    { key: 'br_name', label: 'Campus Branch Name' },
+    { key: 'br_city', label: 'City' },
+    { key: 'br_principal', label: 'Campus Principal' },
+    { key: 'br_phone', label: 'Phone' },
+    { key: 'br_address', label: 'Campus Address' }
+  ],
+  owner_wing_breakdown: [
+    { key: 'wg_name', label: 'Wing Name' },
+    { key: 'wg_type', label: 'Wing Category' },
+    { key: 'wg_grades', label: 'Grade Range' },
+    { key: 'wg_head', label: 'Wing Coordinator / Head' }
+  ],
   petty_vouchers: [
     { key: 'pv_fields', label: 'Voucher Category, Payee, Description & Amount' }
   ],
@@ -958,15 +1044,15 @@ export const SCHOOL_FORM_FIELD_ANCHORS: Record<string, FormFieldAnchorOption[]> 
     { key: 'status', label: 'Status' }
   ],
   owner_invoices: [
-    { key: 'invoiceNo', label: 'Invoice #' },
-    { key: 'type', label: 'Invoice Type' },
-    { key: 'recipientName', label: 'Recipient Name' },
-    { key: 'title', label: 'Invoice Title' },
-    { key: 'issueDate', label: 'Issue Date' },
-    { key: 'dueDate', label: 'Due Date' },
-    { key: 'amount', label: 'Gross Amount (PKR)' },
-    { key: 'discount', label: 'Discount (PKR)' },
-    { key: 'status', label: 'Status' }
+    { key: 'inv_type', label: 'Invoice Category' },
+    { key: 'inv_role', label: 'Recipient Role' },
+    { key: 'inv_recipient', label: 'Recipient Name' },
+    { key: 'inv_subtext', label: 'Recipient Subtext / Class / ID' },
+    { key: 'inv_title', label: 'Invoice Title / Purpose' },
+    { key: 'inv_due', label: 'Payment Due Date' },
+    { key: 'inv_items', label: 'Itemized Particular Line Items' },
+    { key: 'inv_discount', label: 'Concession / Discount (PKR)' },
+    { key: 'inv_notes', label: 'Notes & Payment Instructions' }
   ],
   library_circulation: [
     { key: 'issueNo', label: 'Issue Ref #' },
@@ -1073,14 +1159,12 @@ export const SCHOOL_FORM_FIELD_ANCHORS: Record<string, FormFieldAnchorOption[]> 
     { key: 'pu_status', label: 'Status' }
   ],
   owner_expenses: [
-    { key: 'exp_title', label: 'Expense Title / Voucher' },
-    { key: 'exp_category', label: 'Category' },
-    { key: 'exp_vendor', label: 'Vendor / Payee' },
-    { key: 'exp_description', label: 'Description' },
+    { key: 'exp_title', label: 'Expense Title / Description' },
+    { key: 'exp_category', label: 'Expense Category' },
     { key: 'exp_amount', label: 'Amount (PKR)' },
-    { key: 'exp_date', label: 'Date' },
-    { key: 'exp_method', label: 'Payment Method' },
-    { key: 'exp_status', label: 'Status' }
+    { key: 'exp_vendor', label: 'Vendor / Payee Name' },
+    { key: 'exp_method', label: 'Payment Mode' },
+    { key: 'exp_date', label: 'Expense Date' }
   ],
   owner_transport: [
     { key: 'tr_route', label: 'Route Name' },
@@ -1151,8 +1235,17 @@ export const SCHOOL_FORM_FIELD_ANCHORS: Record<string, FormFieldAnchorOption[]> 
     { key: 'ev_desc', label: 'Description & Notes' }
   ],
   owner_payment_gateway: [
-    { key: 'pg_title', label: 'Gateway Fee Title & Amount' },
-    { key: 'pg_details', label: 'Gateway Channel & Reference' }
+    { key: 'pg_student', label: 'Student Name' },
+    { key: 'pg_grade', label: 'Class / Grade' },
+    { key: 'pg_challan', label: 'Challan / Voucher #' },
+    { key: 'pg_gateway', label: 'Payment Method / Gateway' },
+    { key: 'pg_amount', label: 'Amount (PKR)' },
+    { key: 'pg_surcharge', label: 'Gateway Surcharge (PKR)' },
+    { key: 'pg_phone', label: 'Sender Mobile / Phone' },
+    { key: 'pg_proof_ref', label: 'Proof / Slip TID #' },
+    { key: 'pg_status', label: 'Verification Status' },
+    { key: 'pg_notes', label: 'Payment Note / Details' },
+    { key: 'pg_screenshot', label: 'Deposit Slip Screenshot' }
   ],
   principal_substitutions: [
     { key: 'sub_teachers', label: 'Absent Teacher & Assigned Substitute' },
@@ -1237,6 +1330,7 @@ export class SchoolTableSchemaService {
 
   private activeTenantId = 'tenant-root-platform';
   private persistHook: (() => void) | null = null;
+  hasLoadedFromBackend = false;
   private readonly statementProviders = new Map<string, () => StatementDataset | null>();
   private tableRegistry = new Map<string, {
     tableEl: HTMLTableElement;
@@ -1257,6 +1351,7 @@ export class SchoolTableSchemaService {
     const clean = (tenantId || '').trim() || 'tenant-root-platform';
     if (clean !== this.activeTenantId) {
       this.activeTenantId = clean;
+      this.hasLoadedFromBackend = false;
       this.loadFromLocalStorage();
     }
   }
@@ -1533,7 +1628,7 @@ export class SchoolTableSchemaService {
     const canonical = this.resolveCanonicalTableId(tableId);
     const schema = this.getSchema(canonical);
     const hiddenSet = new Set((schema.hiddenFormFields || []).map((k) => k.trim()));
-    const anchors = (SCHOOL_FORM_FIELD_ANCHORS[canonical] || SCHOOL_FORM_FIELD_ANCHORS[tableId] || []).filter(
+    const anchors = (SCHOOL_FORM_FIELD_ANCHORS[tableId] || SCHOOL_FORM_FIELD_ANCHORS[canonical] || []).filter(
       (a) => !hiddenSet.has(a.key)
     );
     const options: FormFieldAnchorOption[] = [
@@ -1562,7 +1657,7 @@ export class SchoolTableSchemaService {
     const canonical = this.resolveCanonicalTableId(tableId);
     const schema = this.getSchema(canonical);
     const hiddenSet = new Set((schema.hiddenFormFields || []).map((k) => k.trim()));
-    const anchors = (SCHOOL_FORM_FIELD_ANCHORS[canonical] || SCHOOL_FORM_FIELD_ANCHORS[tableId] || []).filter(
+    const anchors = (SCHOOL_FORM_FIELD_ANCHORS[tableId] || SCHOOL_FORM_FIELD_ANCHORS[canonical] || []).filter(
       (a) => !hiddenSet.has(a.key)
     );
     const list: FormManageableField[] = anchors.map((a) => ({
@@ -1591,10 +1686,15 @@ export class SchoolTableSchemaService {
     const hiddenKeys = schema.hiddenFormFields || [];
     if (hiddenKeys.length === 0) return [];
     const anchorMap = new Map<string, string>();
-    for (const a of SCHOOL_FORM_FIELD_ANCHORS[canonical] || SCHOOL_FORM_FIELD_ANCHORS[tableId] || []) {
+    for (const a of SCHOOL_FORM_FIELD_ANCHORS[canonical] || []) {
       anchorMap.set(a.key, a.label);
     }
-    return hiddenKeys.map((k) => ({ key: k, label: anchorMap.get(k) || k }));
+    for (const a of SCHOOL_FORM_FIELD_ANCHORS[tableId] || []) {
+      anchorMap.set(a.key, a.label);
+    }
+    return hiddenKeys
+      .filter((k) => anchorMap.has(k) || !SCHOOL_FORM_FIELD_ANCHORS[tableId])
+      .map((k) => ({ key: k, label: anchorMap.get(k) || k }));
   }
 
   hideFormField(tableId: string, fieldKey: string): void {
@@ -1668,7 +1768,8 @@ export class SchoolTableSchemaService {
 
     const legacyAnchors = ['sec_01', 'sec_02', 'sec_03', 'sec_04', 'sec_05', 'stu_identity', 'stu_fee', 't_sec_1', 't_sec_2', 't_sec_3', 't_sec_4'];
     const anchorSet = new Set([
-      ...(SCHOOL_FORM_FIELD_ANCHORS[canonical] || SCHOOL_FORM_FIELD_ANCHORS[tableId] || []).map((a) => a.key),
+      ...(SCHOOL_FORM_FIELD_ANCHORS[tableId] || []).map((a) => a.key),
+      ...(SCHOOL_FORM_FIELD_ANCHORS[canonical] || []).map((a) => a.key),
       ...legacyAnchors
     ]);
 
@@ -1733,7 +1834,8 @@ export class SchoolTableSchemaService {
     if (!raw || raw === '__last__' || raw === '__bottom__') return 'Form: Bottom';
     if (raw === '__first__') return 'Form: Top (First)';
     const canonical = this.resolveCanonicalTableId(tableId);
-    const anchor = (SCHOOL_FORM_FIELD_ANCHORS[canonical] || SCHOOL_FORM_FIELD_ANCHORS[tableId] || []).find((a) => a.key === raw);
+    const anchor = (SCHOOL_FORM_FIELD_ANCHORS[tableId] || SCHOOL_FORM_FIELD_ANCHORS[canonical] || []).find((a) => a.key === raw)
+      || (SCHOOL_FORM_FIELD_ANCHORS[canonical] || []).find((a) => a.key === raw);
     return `Form: After ${anchor?.label || raw}`;
   }
 
@@ -1904,6 +2006,25 @@ export class SchoolTableSchemaService {
     this.schemaRevision.update((n) => n + 1);
   }
 
+  mergeMissingSchemas(raw: unknown): void {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return;
+    const current = { ...this.schemas() };
+    let changed = false;
+    for (const [k, v] of Object.entries(raw as Record<string, any>)) {
+      if (!v || typeof v !== 'object') continue;
+      const canonical = this.resolveCanonicalTableId(String(v.tableId || k));
+      if (!current[canonical]) {
+        current[canonical] = this.normalizeSchemaObject(canonical, v);
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.schemas.set(current);
+      this.saveToLocalStorageOnly();
+      this.schemaRevision.update((n) => n + 1);
+    }
+  }
+
   private normalizeSchemaObject(canonicalId: string, v: any): SchoolTableSchema {
     return {
       tableId: canonicalId,
@@ -1956,6 +2077,7 @@ export class SchoolTableSchemaService {
     try {
       const res = await this.backend.getSchoolTableSchemas();
       if (res?.ok && res.schemas && typeof res.schemas === 'object') {
+        this.hasLoadedFromBackend = true;
         const incomingCount = Object.keys(res.schemas).length;
         if (incomingCount > 0) {
           this.importSchemas(res.schemas, true);
@@ -2462,17 +2584,145 @@ export class SchoolTableSchemaService {
         fee_student: 'built:Student Details',
         fee_payment: 'built:Fee & Channel',
         fee_notes: 'built:Ref / Notes'
+      },
+      owner_payment_gateway: {
+        pg_student: 'built:Student & Depositor',
+        pg_grade: 'built:Student & Depositor',
+        pg_challan: 'built:Deposit Date & TXN / Challan',
+        pg_gateway: 'built:Bank / Wallet & Proof TID',
+        pg_amount: 'built:Deposit Breakdown',
+        pg_surcharge: 'built:Deposit Breakdown',
+        pg_phone: 'built:Student & Depositor',
+        pg_proof_ref: 'built:Bank / Wallet & Proof TID',
+        pg_status: 'built:Verification & Receipt',
+        pg_notes: 'built:Verification & Receipt',
+        pg_screenshot: 'built:Slip Screenshot',
+        pg_title: 'built:Deposit Breakdown',
+        pg_details: 'built:Bank / Wallet & Proof TID'
+      },
+      owner_invoices: {
+        inv_type: 'built:Invoice Reference & Type',
+        inv_role: 'built:Recipient Role',
+        inv_recipient: 'built:Recipient & Particulars',
+        inv_subtext: 'built:Recipient & Particulars',
+        inv_title: 'built:Recipient & Particulars',
+        inv_due: 'built:Issue & Due Date',
+        inv_items: 'built:Gross Subtotal',
+        inv_discount: 'built:Discount',
+        inv_notes: 'built:Notes'
+      },
+      owner_audit_reconciliation: {
+        rec_date: 'built:Closing Date',
+        rec_cashier: 'built:Closing Date',
+        rec_cash: 'built:Counter Cash',
+        rec_meezan: 'built:Meezan Bank',
+        rec_hbl: 'built:HBL Branch',
+        rec_kuickpay: 'built:KuickPay Digital',
+        rec_billed: 'built:System Billed',
+        rec_notes: 'built:Owner Status'
+      },
+      owner_expenses: {
+        exp_title: 'built:TITLE & PURPOSE',
+        exp_category: 'built:CATEGORY',
+        exp_vendor: 'built:VENDOR / PAYEE',
+        exp_description: 'built:DESCRIPTION',
+        exp_date: 'built:DATE',
+        exp_method: 'built:MODE',
+        exp_amount: 'built:AMOUNT',
+        exp_status: 'built:STATUS'
+      },
+      owner_finance_ledger: {
+        challanNo: 'built:Ref / Voucher #',
+        title: 'built:Particulars / Description',
+        studentName: 'built:Particulars / Description',
+        grade: 'built:Particulars / Description',
+        category: 'built:Account Head',
+        paymentMethod: 'built:Payment Mode',
+        type: 'built:Debit (Kharcha)',
+        amount: 'built:Credit (Aamdani)',
+        date: 'built:Date',
+        status: 'built:Date'
+      },
+      owner_principals_directory: {
+        ex_emp_code: 'built:Emp Code',
+        ex_name: 'built:Principal Name',
+        ex_father: 'built:Father / Guardian',
+        ex_role: 'built:Designation',
+        ex_dept: 'built:Department',
+        ex_phone: 'built:Phone',
+        ex_email: 'built:Email',
+        ex_cnic: 'built:CNIC',
+        ex_shift: 'built:Shift',
+        ex_salary: 'built:Monthly Salary',
+        ex_status: 'built:Duty Status',
+        ex_pin: 'built:Portal PIN',
+        ex_wing_lock: 'built:Clearance Level'
+      },
+      owner_accountants_directory: {
+        ex_emp_code: 'built:Emp Code',
+        ex_name: 'built:Accountant / Clerk Name',
+        ex_father: 'built:Accountant / Clerk Name',
+        ex_role: 'built:Role',
+        ex_dept: 'built:Department',
+        ex_phone: 'built:Phone',
+        ex_email: 'built:Email',
+        ex_cnic: 'built:CNIC',
+        ex_shift: 'built:Counter Shift',
+        ex_salary: 'built:Monthly Salary',
+        ex_status: 'built:Desk Status',
+        ex_pin: 'built:PIN',
+        ex_wing_lock: 'built:Clearance Level'
+      },
+      owner_support_staff_directory: {
+        ex_emp_code: 'built:Emp Code',
+        ex_name: 'built:Staff Member Name',
+        ex_father: 'built:Father / Guardian',
+        ex_role: 'built:Role',
+        ex_dept: 'built:Department',
+        ex_phone: 'built:Phone',
+        ex_email: 'built:Email',
+        ex_cnic: 'built:CNIC',
+        ex_shift: 'built:Shift',
+        ex_salary: 'built:Monthly Salary',
+        ex_status: 'built:Today Status'
+      },
+      owner_fee_structure_catalog: {
+        fp_grade: 'built:CLASS / GRADE TIER',
+        fp_admission: 'built:ADMISSION',
+        fp_tuition: 'built:TUITION (MO)',
+        fp_lab: 'built:LAB',
+        fp_exam: 'built:EXAM',
+        fp_sports: 'built:TOTAL MO.'
+      },
+      owner_overview_branch_comparison: {
+        br_code: 'built:Campus Branch',
+        br_name: 'built:Campus Branch',
+        br_city: 'built:Campus Branch',
+        br_principal: 'built:Campus Principal',
+        br_phone: 'built:Campus Principal',
+        br_address: 'built:Campus Branch'
+      },
+      owner_wing_breakdown: {
+        wg_name: 'built:Wing & Campus',
+        wg_type: 'built:Wing & Campus',
+        wg_grades: 'built:Wing & Campus',
+        wg_head: 'built:Coordinator'
       }
     };
 
+    if (extraAnchorMaps[tableId]?.[key]) {
+      return extraAnchorMaps[tableId][key];
+    }
     if (extraAnchorMaps[canonical]?.[key]) {
       return extraAnchorMaps[canonical][key];
     }
 
-    const anchors = SCHOOL_FORM_FIELD_ANCHORS[canonical] || SCHOOL_FORM_FIELD_ANCHORS[tableId] || [];
+    const anchors = SCHOOL_FORM_FIELD_ANCHORS[tableId] || SCHOOL_FORM_FIELD_ANCHORS[canonical] || [];
     const matchedAnchor = anchors.find((a) => a.key === key);
     if (matchedAnchor) {
-      const headers = this.getDetectedHeadersForTable(canonical);
+      const headers = this.getDetectedHeadersForTable(tableId).length
+        ? this.getDetectedHeadersForTable(tableId)
+        : this.getDetectedHeadersForTable(canonical);
       const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
       const targetNorm = norm(matchedAnchor.label);
       const exact = headers.find((h) => norm(h.originalLabel) === targetNorm);
@@ -2496,14 +2746,14 @@ export class SchoolTableSchemaService {
     if (raw.startsWith('custom:')) return raw;
 
     const headerLabel = raw.startsWith('built:') ? raw.slice(6).trim() : raw;
-    const anchors = SCHOOL_FORM_FIELD_ANCHORS[canonical] || SCHOOL_FORM_FIELD_ANCHORS[tableId] || [];
+    const anchors = SCHOOL_FORM_FIELD_ANCHORS[tableId] || SCHOOL_FORM_FIELD_ANCHORS[canonical] || [];
     if (anchors.length === 0) return '__last__';
 
     const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     const targetNorm = norm(headerLabel);
 
     for (const a of anchors) {
-      const mapped = this.mapFormAnchorToTableColumn(canonical, a.key);
+      const mapped = this.mapFormAnchorToTableColumn(tableId, a.key);
       if (mapped.startsWith('built:') && norm(mapped.slice(6)) === targetNorm) {
         return a.key;
       }

@@ -6112,7 +6112,9 @@ INSTRUCTIONS:
   }
 
   createNewInvoice(): void {
-    if (!this.newInvoiceForm.recipientName || !this.newInvoiceForm.title) {
+    const recHidden = this.isFormFieldHidden('owner_invoices', 'inv_recipient');
+    const titleHidden = this.isFormFieldHidden('owner_invoices', 'inv_title');
+    if ((!recHidden && !this.newInvoiceForm.recipientName) || (!titleHidden && !this.newInvoiceForm.title)) {
       this.showToast('Please enter recipient name and invoice title', 'warning');
       return;
     }
@@ -7545,6 +7547,8 @@ INSTRUCTIONS:
       headName: '',
       status: 'ACTIVE'
     };
+    this.formCustomValues['branch'] = {};
+    this.formCustomValues['wing'] = {};
     this.isBranchWingModalOpen = true;
     this.cdr.detectChanges();
   }
@@ -7567,16 +7571,28 @@ INSTRUCTIONS:
       principalName: b.principalName,
       status: b.status
     };
+    this.formCustomValues['branch'] = {
+      ...(this.tableSchemaService.getSchema('owner_overview_branch_comparison').customCells[b.id] || {})
+    };
     this.branchWingModalTab = 'branches';
     this.cdr.detectChanges();
   }
 
+  cancelBranchEdit(): void {
+    this.editingBranchId = null;
+    this.branchForm = { code: '', name: '', city: '', address: '', phone: '+92 ', principalName: '', status: 'ACTIVE' };
+    this.formCustomValues['branch'] = {};
+    this.cdr.detectChanges();
+  }
+
   saveBranchRecord(): void {
-    const name = (this.branchForm.name || '').trim();
-    if (!name) {
+    const nameHidden = this.isFormFieldHidden('owner_overview_branch_comparison', 'br_name');
+    const name = (this.branchForm.name || '').trim() || (nameHidden ? (this.branchForm.code || 'Campus Branch').trim() : '');
+    if (!nameHidden && !name) {
       this.showToast('Please enter Campus Branch Name.', 'warning');
       return;
     }
+    let targetBranchId = this.editingBranchId || '';
     if (this.editingBranchId) {
       this.schoolBranchRecords = this.schoolBranchRecords.map(b =>
         b.id === this.editingBranchId
@@ -7595,6 +7611,7 @@ INSTRUCTIONS:
       this.showToast(`Updated branch: ${name}`, 'success');
     } else {
       const id = `BR-${Date.now().toString(36).slice(-4).toUpperCase()}`;
+      targetBranchId = id;
       const newBranch: SchoolBranchRecord = {
         id,
         code: (this.branchForm.code || id).trim(),
@@ -7614,6 +7631,19 @@ INSTRUCTIONS:
       ];
       this.showToast(`Created Campus Branch "${name}" with Junior & Senior Wings`, 'success');
     }
+    if (targetBranchId) {
+      this.tableSchemaService.submitFormCustomInputs(
+        'owner_overview_branch_comparison',
+        [targetBranchId],
+        this.formCustomValues['branch'],
+        {
+          rowLabel: name || targetBranchId,
+          submittedByName: 'School Business Owner',
+          submittedByRole: this.currentPortalRole
+        }
+      );
+    }
+    this.formCustomValues['branch'] = {};
     this.editingBranchId = null;
     this.branchForm = { code: '', name: '', city: '', address: '', phone: '+92 ', principalName: '', status: 'ACTIVE' };
     this.normalizeBranchWingAssignments();
@@ -7626,8 +7656,13 @@ INSTRUCTIONS:
       this.showToast('At least one primary Campus Branch must remain active.', 'warning');
       return;
     }
+    const removedWingIds = this.schoolWingRecords.filter(w => w.branchId === b.id).map(w => w.id);
     this.schoolBranchRecords = this.schoolBranchRecords.filter(x => x.id !== b.id);
     this.schoolWingRecords = this.schoolWingRecords.filter(w => w.branchId !== b.id);
+    this.tableSchemaService.clearRowCustomData('owner_overview_branch_comparison', [b.id]);
+    if (removedWingIds.length > 0) {
+      this.tableSchemaService.clearRowCustomData('owner_wing_breakdown', removedWingIds);
+    }
     if (this.selectedBranchScope === b.id) {
       this.selectedBranchScope = 'ALL';
       this.selectedWingScope = 'ALL';
@@ -7648,16 +7683,35 @@ INSTRUCTIONS:
       headName: w.headName,
       status: w.status
     };
+    this.formCustomValues['wing'] = {
+      ...(this.tableSchemaService.getSchema('owner_wing_breakdown').customCells[w.id] || {})
+    };
     this.branchWingModalTab = 'wings';
     this.cdr.detectChanges();
   }
 
+  cancelWingEdit(): void {
+    this.editingWingId = null;
+    this.wingForm = {
+      branchId: this.wingForm.branchId || this.schoolBranchRecords[0]?.id || 'BR-LHR-01',
+      name: '',
+      type: 'Senior',
+      gradeRange: 'Class 9 - Class 10',
+      headName: '',
+      status: 'ACTIVE'
+    };
+    this.formCustomValues['wing'] = {};
+    this.cdr.detectChanges();
+  }
+
   saveWingRecord(): void {
-    const name = (this.wingForm.name || '').trim();
-    if (!name || !this.wingForm.branchId) {
+    const wgNameHidden = this.isFormFieldHidden('owner_wing_breakdown', 'wg_name');
+    const name = (this.wingForm.name || '').trim() || (wgNameHidden ? `${this.wingForm.type || 'Academic'} Wing` : '');
+    if ((!wgNameHidden && !name) || !this.wingForm.branchId) {
       this.showToast('Please select a Branch and enter Wing Name.', 'warning');
       return;
     }
+    let targetWingId = this.editingWingId || '';
     if (this.editingWingId) {
       this.schoolWingRecords = this.schoolWingRecords.map(w =>
         w.id === this.editingWingId
@@ -7683,9 +7737,23 @@ INSTRUCTIONS:
         headName: (this.wingForm.headName || 'Wing Coordinator').trim(),
         status: this.wingForm.status
       };
+      targetWingId = newWing.id;
       this.schoolWingRecords = [...this.schoolWingRecords, newWing];
       this.showToast(`Added Academic Wing "${name}" under ${this.resolveBranchName(newWing.branchId)}`, 'success');
     }
+    if (targetWingId) {
+      this.tableSchemaService.submitFormCustomInputs(
+        'owner_wing_breakdown',
+        [targetWingId],
+        this.formCustomValues['wing'],
+        {
+          rowLabel: name || targetWingId,
+          submittedByName: 'School Business Owner',
+          submittedByRole: this.currentPortalRole
+        }
+      );
+    }
+    this.formCustomValues['wing'] = {};
     this.editingWingId = null;
     this.wingForm = {
       branchId: this.wingForm.branchId,
@@ -7707,6 +7775,7 @@ INSTRUCTIONS:
       return;
     }
     this.schoolWingRecords = this.schoolWingRecords.filter(x => x.id !== w.id);
+    this.tableSchemaService.clearRowCustomData('owner_wing_breakdown', [w.id]);
     if (this.selectedWingScope === w.id) this.selectedWingScope = 'ALL';
     this.normalizeBranchWingAssignments();
     this.saveStateToStorage();
@@ -10093,7 +10162,9 @@ INSTRUCTIONS:
     this.cdr.detectChanges();
   }
   submitQuickFee() {
-    if (!this.quickFeeForm.studentName || !this.quickFeeForm.amount) {
+    const qfNameHidden = this.isFormFieldHidden('owner_finance_ledger', 'studentName');
+    const qfAmtHidden = this.isFormFieldHidden('owner_finance_ledger', 'amount');
+    if ((!qfNameHidden && !this.quickFeeForm.studentName) || (!qfAmtHidden && !this.quickFeeForm.amount)) {
       this.showToast('Please specify student and fee amount', 'warning');
       return;
     }
@@ -10227,6 +10298,7 @@ INSTRUCTIONS:
       examFee: 2500,
       sportsFee: 1000
     };
+    this.formCustomValues['feePlan'] = {};
   }
 
   openFeeStructureModal() {
@@ -10254,6 +10326,9 @@ INSTRUCTIONS:
       examFee: Number(plan.examFee || 0),
       sportsFee: Number(plan.sportsFee || 0)
     };
+    this.formCustomValues['feePlan'] = {
+      ...(this.tableSchemaService.getSchema('owner_fee_structure_catalog').customCells[plan.id] || {})
+    };
     this.cdr.detectChanges();
   }
 
@@ -10262,8 +10337,9 @@ INSTRUCTIONS:
     if (!this.isOwnerPortal && this.effectiveBranchScope !== 'ALL') {
       this.feePlanForm.branchId = this.effectiveBranchScope;
     }
-    const grade = String(this.feePlanForm.grade || '').trim();
-    if (!grade) {
+    const gradeHidden = this.isFormFieldHidden('owner_fee_structure_catalog', 'fp_grade');
+    const grade = String(this.feePlanForm.grade || '').trim() || (gradeHidden ? 'General Fee Tier' : '');
+    if (!gradeHidden && !grade) {
       this.showToast('Please enter Class / Grade tier name for the fee plan.', 'warning');
       return;
     }
@@ -10291,6 +10367,16 @@ INSTRUCTIONS:
     } else {
       this.feeStructureCatalog.unshift(entry);
     }
+    this.tableSchemaService.submitFormCustomInputs(
+      'owner_fee_structure_catalog',
+      [entry.id],
+      this.formCustomValues['feePlan'],
+      {
+        rowLabel: `${entry.branchName} · ${entry.grade}`,
+        submittedByName: this.isOwnerPortal ? 'School Business Owner' : 'Principal Office',
+        submittedByRole: this.currentPortalRole
+      }
+    );
     this.saveStateToStorage();
     this.resetFeePlanForm();
     this.showToast(`Saved Fee Plan (${entry.grade}) for ${entry.branchName} · ${entry.wingName}!`, 'success');
@@ -10303,6 +10389,7 @@ INSTRUCTIONS:
       return;
     }
     this.feeStructureCatalog = (this.feeStructureCatalog || []).filter(p => p.id !== plan.id);
+    this.tableSchemaService.clearRowCustomData('owner_fee_structure_catalog', [plan.id]);
     this.saveStateToStorage();
     this.showToast(`Removed fee plan template ${plan.grade} (${plan.branchName}).`, 'info');
     this.cdr.detectChanges();
@@ -10377,15 +10464,17 @@ INSTRUCTIONS:
     this.cdr.detectChanges();
   }
   saveExpenseRecord() {
-    if (!this.expenseForm.title || !this.expenseForm.amount) {
+    const expTitleHidden = this.isFormFieldHidden('owner_expenses', 'exp_title');
+    const expAmtHidden = this.isFormFieldHidden('owner_expenses', 'exp_amount');
+    if ((!expTitleHidden && !this.expenseForm.title) || (!expAmtHidden && !this.expenseForm.amount)) {
       this.showToast('Please specify expense title and amount', 'warning');
       return;
     }
     const newExp = this.stampActiveBranchWing({
       id: `EXP-${Math.floor(200 + Math.random() * 800)}`,
-      title: this.expenseForm.title,
+      title: this.expenseForm.title || 'Campus Expense Voucher',
       category: this.expenseForm.category,
-      amount: Number(this.expenseForm.amount),
+      amount: Number(this.expenseForm.amount || 0),
       vendor: this.expenseForm.vendor || 'Campus Vendor',
       date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       paymentMode: this.expenseForm.paymentMode,
@@ -14757,9 +14846,7 @@ INSTRUCTIONS:
     else if (role === 'principal') this.principalTab = 'overview';
     else if (role === 'accountant') this.accountantTab = 'overview';
     this.tableSchemaService.setPortalRole(this.currentPortalRole);
-    if (!this.isOwnerPortal) {
-      void this.tableSchemaService.loadFromBackend();
-    }
+    void this.tableSchemaService.loadFromBackend();
     this.syncPortalAttendanceTabAccess();
 
     if (role === 'accountant') {
@@ -16585,6 +16672,7 @@ INSTRUCTIONS:
     if (this.currentPortalRole !== 'owner' && this.isOwnerSession) {
       this.currentPortalRole = 'owner';
       this.tableSchemaService.setPortalRole('owner');
+      void this.tableSchemaService.loadFromBackend();
       try {
         localStorage.setItem('activeSchoolRole', 'owner');
         localStorage.setItem('activeSchoolPortal', 'overview');
@@ -17494,8 +17582,9 @@ INSTRUCTIONS:
 
   openEditExpenseModal(exp: any) {
     this.editingExpense = { ...exp };
+    const expCells = this.tableSchemaService.getSchema('owner_expenses').customCells;
     this.formCustomValues['editExpense'] = {
-      ...(this.tableSchemaService.getSchema('owner_expenses').customCells[exp.id] || {})
+      ...(expCells[exp.id] || expCells[exp.receiptNo] || {})
     };
     this.isEditExpenseModalOpen = true;
     this.cdr.detectChanges();
@@ -18938,6 +19027,13 @@ INSTRUCTIONS:
       proofScreenshot: tx.proofScreenshot || '',
       status: tx.status || 'VERIFIED'
     };
+    const gwCells = this.tableSchemaService.getSchema('owner_payment_gateway').customCells;
+    const mergedGwCells = {
+      ...(gwCells[tx.challanNo] || {}),
+      ...(gwCells[tx.txnRef] || {}),
+      ...(gwCells[tx.id] || {})
+    };
+    this.formCustomValues['editPayment'] = { ...mergedGwCells };
     this.isGatewayTxnEditModalOpen = true;
     this.cdr.detectChanges();
   }
@@ -18950,11 +19046,23 @@ INSTRUCTIONS:
 
   async saveGatewayTxnEdit(): Promise<void> {
     if (!this.isOwnerPortal || !this.editingGatewayTxn) return;
-    const res = await this.backend.updateSchoolPaymentTransaction(this.editingGatewayTxn.id, this.gatewayTxnEditForm);
+    const editedTx = this.editingGatewayTxn;
+    const res = await this.backend.updateSchoolPaymentTransaction(editedTx.id, this.gatewayTxnEditForm);
     if (!res?.ok) {
       this.showToast(res?.message || 'Could not update transaction.', 'warning');
       return;
     }
+    this.tableSchemaService.submitFormCustomInputs(
+      'owner_payment_gateway',
+      [editedTx.id, editedTx.txnRef, editedTx.challanNo, this.gatewayTxnEditForm.challanNo].filter(Boolean) as string[],
+      this.formCustomValues['editPayment'],
+      {
+        rowLabel: this.gatewayTxnEditForm.studentName || editedTx.txnRef,
+        submittedByName: 'School Business Owner',
+        submittedByRole: this.currentPortalRole
+      }
+    );
+    this.formCustomValues['editPayment'] = {};
     this.closeEditGatewayTxnModal();
     await this.refreshPaymentGatewayData();
     this.showToast('Gateway transaction record updated by School Owner.', 'success');
@@ -19057,7 +19165,9 @@ INSTRUCTIONS:
   }
 
   async savePayment(): Promise<void> {
-    if (!this.paymentForm.studentName || !this.paymentForm.amount) {
+    const pgNameHidden = this.isFormFieldHidden('owner_payment_gateway', 'pg_student');
+    const pgAmtHidden = this.isFormFieldHidden('owner_payment_gateway', 'pg_amount');
+    if ((!pgNameHidden && !this.paymentForm.studentName) || (!pgAmtHidden && !this.paymentForm.amount)) {
       this.showToast('Please enter Student Name and Amount.', 'warning');
       return;
     }
@@ -19681,6 +19791,18 @@ INSTRUCTIONS:
     }
   }
 
+  get executiveStaffTableId(): string {
+    if (this.executiveStaffModalRole === 'principal') return 'owner_principals_directory';
+    if (this.executiveStaffModalRole === 'accountant') return 'owner_accountants_directory';
+    return 'owner_support_staff_directory';
+  }
+
+  get executiveStaffFormKey(): string {
+    if (this.executiveStaffModalRole === 'principal') return 'exec_principal';
+    if (this.executiveStaffModalRole === 'accountant') return 'exec_accountant';
+    return 'exec_support_staff';
+  }
+
   openAddExecutiveStaffModal(role: 'principal' | 'accountant' | 'support_staff'): void {
     this.executiveStaffModalRole = role;
     this.editingExecutiveStaffTarget = null;
@@ -19749,6 +19871,7 @@ INSTRUCTIONS:
         wingScopeLocked: false
       };
     }
+    this.formCustomValues[this.executiveStaffFormKey] = {};
     this.isExecutiveStaffModalOpen = true;
     this.cdr.detectChanges();
   }
@@ -19785,6 +19908,15 @@ INSTRUCTIONS:
       wingId: resolvedWingId,
       wingScopeLocked: Boolean(item.wingScopeLocked)
     };
+    const customCells = this.tableSchemaService.getSchema(this.executiveStaffTableId).customCells;
+    const lookupKeys = [item.empCode, item.portalUserId, item.staffId, item.id].filter(Boolean) as string[];
+    const mergedCells: Record<string, string> = {};
+    for (const k of lookupKeys) {
+      if (customCells[k]) {
+        Object.assign(mergedCells, customCells[k]);
+      }
+    }
+    this.formCustomValues[this.executiveStaffFormKey] = mergedCells;
     this.isExecutiveStaffModalOpen = true;
     this.cdr.detectChanges();
   }
@@ -19802,7 +19934,11 @@ INSTRUCTIONS:
   }
 
   async saveExecutiveStaffModal(): Promise<void> {
-    if (!this.executiveStaffForm.name.trim() || !this.executiveStaffForm.phone.trim()) {
+    const targetTableId = this.executiveStaffTableId;
+    const formKey = this.executiveStaffFormKey;
+    const exNameHidden = this.isFormFieldHidden(targetTableId, 'ex_name');
+    const exPhoneHidden = this.isFormFieldHidden(targetTableId, 'ex_phone');
+    if ((!exNameHidden && !this.executiveStaffForm.name.trim()) || (!exPhoneHidden && !this.executiveStaffForm.phone.trim())) {
       this.showToast('Please enter Full Name and Contact Phone.', 'warning');
       return;
     }
@@ -19818,14 +19954,18 @@ INSTRUCTIONS:
       : (this.inferWingForBranch(branchId, f.department || 'Senior')?.id || branchWings[0]?.id || '');
     const wingName = this.resolveWingName(wingId);
     const wingScopeLocked = role === 'support_staff' ? false : Boolean(f.wingScopeLocked);
+    const syncedRowKeys = new Set<string>();
+    if (f.empCode?.trim()) syncedRowKeys.add(f.empCode.trim());
 
     if (role === 'principal') {
       if (editing?.kind === 'principal') {
+        syncedRowKeys.add(editing.id);
         const idx = this.schoolPrincipals.findIndex(p => p.id === editing.id);
         let portalUserId = '';
         let prevName = '';
         if (idx >= 0) {
           portalUserId = this.schoolPrincipals[idx].portalUserId || '';
+          if (portalUserId) syncedRowKeys.add(portalUserId);
           prevName = this.schoolPrincipals[idx].name || '';
           const updated: any = {
             ...this.schoolPrincipals[idx],
@@ -19859,6 +19999,7 @@ INSTRUCTIONS:
           ))
         );
         if (linkedPortal) {
+          syncedRowKeys.add(linkedPortal.id);
           linkedPortal.name = f.name.trim();
           linkedPortal.email = f.email.trim() || linkedPortal.email;
           linkedPortal.pin = f.pin || linkedPortal.pin;
@@ -19920,6 +20061,9 @@ INSTRUCTIONS:
               wingScopeLocked,
               portalUserId: portalId
             });
+        if (created.id) syncedRowKeys.add(created.id);
+        if (created.empCode) syncedRowKeys.add(created.empCode);
+        if (created.portalUserId) syncedRowKeys.add(created.portalUserId);
         this.schoolPrincipals = [created, ...this.schoolPrincipals];
         this.portalUsers.unshift(this.stampActiveBranchWing({
           id: created.portalUserId || portalId,
@@ -19946,11 +20090,13 @@ INSTRUCTIONS:
       }
     } else if (role === 'accountant') {
       if (editing) {
+        syncedRowKeys.add(editing.id);
         let linkedPortalId = '';
         let prevName = '';
         if (editing.kind === 'staff') {
           const existingStaff = this.schoolStaff.find(sf => sf.id === editing.id);
           linkedPortalId = existingStaff?.portalUserId || '';
+          if (linkedPortalId) syncedRowKeys.add(linkedPortalId);
           prevName = existingStaff?.name || '';
           this.schoolStaff = this.schoolStaff.map(sf => sf.id === editing.id ? {
             ...sf,
@@ -19984,6 +20130,7 @@ INSTRUCTIONS:
           ))
         );
         if (pu) {
+          syncedRowKeys.add(pu.id);
           pu.name = f.name.trim();
           pu.email = f.email.trim() || pu.email;
           pu.pin = f.pin || pu.pin;
@@ -20046,6 +20193,9 @@ INSTRUCTIONS:
               wingScopeLocked,
               portalUserId: portalId
             });
+        if (created.id) syncedRowKeys.add(created.id);
+        if (created.empCode) syncedRowKeys.add(created.empCode);
+        if (created.portalUserId) syncedRowKeys.add(created.portalUserId);
         this.schoolStaff = [created, ...this.schoolStaff];
         this.portalUsers.unshift(this.stampActiveBranchWing({
           id: created.portalUserId || portalId,
@@ -20072,6 +20222,7 @@ INSTRUCTIONS:
       }
     } else {
       if (editing?.kind === 'staff') {
+        syncedRowKeys.add(editing.id);
         this.schoolStaff = this.schoolStaff.map(sf => sf.id === editing.id ? {
           ...sf,
           empCode: f.empCode || sf.empCode,
@@ -20136,11 +20287,24 @@ INSTRUCTIONS:
               wingId,
               wingName
             });
+        if (created.id) syncedRowKeys.add(created.id);
+        if (created.empCode) syncedRowKeys.add(created.empCode);
         this.schoolStaff = [created, ...this.schoolStaff];
         this.showToast(`Added campus staff member ${created.name} (${branchName})`, 'success');
       }
     }
 
+    this.tableSchemaService.submitFormCustomInputs(
+      targetTableId,
+      Array.from(syncedRowKeys),
+      this.formCustomValues[formKey],
+      {
+        rowLabel: f.name.trim() || f.empCode || targetTableId,
+        submittedByName: 'School Business Owner',
+        submittedByRole: this.currentPortalRole
+      }
+    );
+    this.formCustomValues[formKey] = {};
     this.saveStateToStorage();
     this.closeExecutiveStaffModal();
   }
@@ -20175,11 +20339,13 @@ INSTRUCTIONS:
       this.showToast('Access Restricted: Only School Business Owner can remove staff master records.', 'warning');
       return;
     }
+    const removeKeys = [item.id, item.staffId, item.portalUserId, item.empCode].filter(Boolean) as string[];
     if (kind === 'principal') {
       this.schoolPrincipals = this.schoolPrincipals.filter(p => p.id !== item.id);
       if (item.portalUserId) {
         this.portalUsers = this.portalUsers.filter(u => u.id !== item.portalUserId);
       }
+      this.tableSchemaService.clearRowCustomData('owner_principals_directory', removeKeys);
       await this.backend.deleteSchoolPrincipal(item.id);
       this.showToast(`Removed Principal record: ${item.name}`, 'info');
     } else if (kind === 'accountant') {
@@ -20190,9 +20356,11 @@ INSTRUCTIONS:
       if (item.portalUserId) {
         this.portalUsers = this.portalUsers.filter(u => u.id !== item.portalUserId);
       }
+      this.tableSchemaService.clearRowCustomData('owner_accountants_directory', removeKeys);
       this.showToast(`Removed Accountant / Fee Clerk record: ${item.name}`, 'info');
     } else {
       this.schoolStaff = this.schoolStaff.filter(s => s.id !== item.id);
+      this.tableSchemaService.clearRowCustomData('owner_support_staff_directory', removeKeys);
       await this.backend.deleteSchoolStaff(item.id);
       this.showToast(`Removed staff member: ${item.name}`, 'info');
     }
@@ -27458,6 +27626,7 @@ INSTRUCTIONS:
   allCertHubTab: 'result_card' | 'marksheet' | 'slc' | 'character' | 'bonafide' = 'result_card';
   allCertSearchQuery = '';
   allCertClassFilter = 'All';
+  allCertSelectedStudentId = '';
   activeCertPreviewKind: 'slc' | 'character' | 'bonafide' = 'slc';
   allCertStudentsPage = 1;
   allCertIssuedDocsPage = 1;
@@ -27468,6 +27637,29 @@ INSTRUCTIONS:
     this.allCertIssuedDocsPage = 1;
     this.allCertIssuedSlcPage = 1;
     this.cdr.detectChanges();
+  }
+
+  get allCertActiveStudent(): StudentRecord | null {
+    const list = this.filteredAllCertStudents;
+    if (!list.length) return null;
+    if (this.allCertSelectedStudentId) {
+      const found = list.find((s) => s.id === this.allCertSelectedStudentId);
+      if (found) return found;
+    }
+    return list[0];
+  }
+
+  issueAllCertForSelectedStudent(overrideKind?: 'result_card' | 'marksheet' | 'slc' | 'character' | 'bonafide'): void {
+    const stu = this.allCertActiveStudent;
+    if (!stu) return;
+    const mode = overrideKind || this.allCertHubTab;
+    if (mode === 'result_card') {
+      this.openStudentResultCardModal(stu);
+    } else if (mode === 'marksheet') {
+      this.openOfficialMarksheetModal(stu);
+    } else {
+      this.issueQuickCertPreview(stu, mode);
+    }
   }
 
   prevAllCertPage(kind: 'students' | 'docs' | 'slc'): void {
@@ -32329,11 +32521,10 @@ INSTRUCTIONS:
         }
         if (cloudData.tableSchemas && typeof cloudData.tableSchemas === 'object') {
           const currentLocal = this.tableSchemaService.exportSchemas();
-          if (!this.isOwnerPortal || Object.keys(currentLocal).length === 0) {
+          if (!this.tableSchemaService.hasLoadedFromBackend && Object.keys(currentLocal).length === 0) {
             this.tableSchemaService.importSchemas(cloudData.tableSchemas, true);
           } else {
-            const merged = { ...cloudData.tableSchemas, ...currentLocal };
-            this.tableSchemaService.importSchemas(merged, true);
+            this.tableSchemaService.mergeMissingSchemas(cloudData.tableSchemas);
           }
         }
         if (cloudData.livePolicy && typeof cloudData.livePolicy === 'object') {
@@ -33103,8 +33294,13 @@ INSTRUCTIONS:
         this.openApplyStaffLeaveModal();
         break;
       case 'owner_finance_ledger':
-      case 'owner_payment_gateway':
         this.openAddFinanceModal();
+        break;
+      case 'owner_payment_gateway':
+        this.openAddPaymentModal();
+        break;
+      case 'owner_fee_structure_catalog':
+        this.openFeeStructureModal();
         break;
       case 'owner_invoices':
         this.openCreateInvoiceModal();

@@ -183,147 +183,45 @@
             </div>
           </div>
 
-          <!-- VIEW A: RESULT CARD & OFFICIAL MARKSHEET (DMC) STUDENT DIRECTORY -->
+          <!-- VIEW A: RESULT CARD & OFFICIAL MARKSHEET (DMC) QUICK ISSUE + ISSUED REGISTER -->
           @if (vm.allCertHubTab === 'result_card' || vm.allCertHubTab === 'marksheet') {
             @let isDmcMode = vm.allCertHubTab === 'marksheet';
             @let issuedDocRows = vm.getFilteredAcademicDocIssuances(isDmcMode ? 'marksheet' : 'result_card');
+            @let selectedCertStu = vm.allCertActiveStudent;
 
-            <div class="rounded-2xl scs-surface-3d overflow-hidden">
-              <div class="px-5 py-3.5 border-b border-slate-200/80 bg-white flex items-center justify-between gap-2 flex-wrap">
-                <div>
-                  <h3 class="font-black text-slate-900 text-sm flex items-center gap-2">
-                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px]" [class]="isDmcMode ? 'text-[#0f2e63]' : 'text-indigo-600'">
-                      {{ isDmcMode ? 'verified' : 'assignment_ind' }}
-                    </mat-icon>
-                    <span>{{ isDmcMode ? 'Official Marksheet (DMC) — Student Directory' : 'Student Result Card (Progress Report) — Student Directory' }}</span>
-                  </h3>
-                  <p class="text-[11px] text-slate-500 font-medium mt-0.5">
-                    {{ isDmcMode
-                      ? 'Formal subject-wise Detail Marks Certificate with Theory/Practical split, GPA, QR verification & Controller signature.'
-                      : 'Term Progress Report with Attendance, Class Position, Conduct Grid, Teacher/Principal Remarks & Promotion status.' }}
-                  </p>
-                </div>
-                <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold text-[11px]">
-                  {{ vm.filteredAllCertStudents.length }} Students
-                </span>
+            <!-- Compact Quick Issue Bar (Replaces Duplicate Student Directory Table) -->
+            <div class="rounded-2xl p-4 scs-surface-3d bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div class="min-w-0">
+                <h3 class="font-black text-slate-900 text-sm flex items-center gap-2">
+                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px]" [class]="isDmcMode ? 'text-[#0f2e63]' : 'text-indigo-600'">
+                    {{ isDmcMode ? 'verified' : 'assignment_ind' }}
+                  </mat-icon>
+                  <span>{{ isDmcMode ? 'Generate Official Marksheet (DMC)' : 'Generate Student Result Card (Progress Report)' }}</span>
+                </h3>
+                <p class="text-[11px] text-slate-500 font-medium mt-0.5">
+                  Select any student to preview &amp; issue (Full student profile lives in the Students directory).
+                </p>
               </div>
-
-              <div class="overflow-x-auto custom-scrollbar">
-                <table class="w-full text-left border-collapse text-xs tabular-nums">
-                  <thead class="bg-slate-50 text-slate-700 font-black uppercase text-[10px] tracking-wider border-b border-slate-200">
-                    <tr>
-                      <th class="px-4 py-3">Roll #</th>
-                      <th class="px-4 py-3">Student &amp; Guardian</th>
-                      <th class="px-4 py-3">Class / Section</th>
-                      <th class="px-4 py-3 text-center">Attendance</th>
-                      <th class="px-4 py-3 text-center">Overall % / Grade</th>
-                      <th class="px-4 py-3 text-right">Issue / Print Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100 bg-white">
-                    @for (stu of vm.getPaginatedAllCertItems(vm.filteredAllCertStudents, vm.allCertStudentsPage); track stu.id) {
-                      @let stuDmc = vm.buildDmcResultFromStudent(stu);
-                      <tr class="hover:bg-slate-50/80 transition-colors">
-                        <td class="px-4 py-3 font-mono font-black text-indigo-700 whitespace-nowrap">#{{ stu.rollNo }}</td>
-                        <td class="px-4 py-3 whitespace-nowrap">
-                          <div class="flex items-center gap-2.5">
-                            <img
-                              [src]="vm.safeAvatar(stu.image, stu.name)"
-                              [alt]="stu.name"
-                              referrerpolicy="no-referrer"
-                              class="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0">
-                            <div>
-                              <div class="font-black text-slate-900">{{ stu.name }}</div>
-                              <div class="text-[10px] text-slate-500 font-medium">S/O {{ stu.guardian || 'Guardian' }}</div>
-                            </div>
-                          </div>
-                        </td>
-                        <td class="px-4 py-3 font-bold text-slate-700 whitespace-nowrap">
-                          {{ stu.grade }}{{ stu.section ? ' (' + stu.section + ')' : '' }}
-                        </td>
-                        <td class="px-4 py-3 text-center font-mono font-bold text-emerald-700 whitespace-nowrap">{{ stu.attendance || '96%' }}</td>
-                        <td class="px-4 py-3 text-center whitespace-nowrap">
-                          <span class="font-mono font-black text-slate-900">{{ stuDmc.percentage }}%</span>
-                          <span class="ml-1.5 px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 font-mono font-black text-[10px]">{{ stuDmc.grade }}</span>
-                        </td>
-                        <td class="px-4 py-3 text-right whitespace-nowrap">
-                          <div class="inline-flex items-center justify-end gap-1.5">
-                            @if (isDmcMode) {
-                              <button
-                                type="button"
-                                (click)="vm.openOfficialMarksheetModal(stu)"
-                                class="px-3 py-1.5 rounded-xl bg-[#0f2e63] hover:bg-[#163f85] text-white font-black text-[11px] cursor-pointer inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all">
-                                <mat-icon class="!text-[14px] !w-3.5 !h-3.5 text-amber-300">verified</mat-icon>
-                                <span>Open Marksheet (DMC)</span>
-                              </button>
-                              <button
-                                type="button"
-                                (click)="vm.openStudentResultCardModal(stu)"
-                                class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] cursor-pointer">
-                                Result Card
-                              </button>
-                            } @else {
-                              <button
-                                type="button"
-                                (click)="vm.openStudentResultCardModal(stu)"
-                                class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-[11px] cursor-pointer inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all">
-                                <mat-icon class="!text-[14px] !w-3.5 !h-3.5 text-amber-200">assignment_ind</mat-icon>
-                                <span>Open Result Card</span>
-                              </button>
-                              <button
-                                type="button"
-                                (click)="vm.openOfficialMarksheetModal(stu)"
-                                class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] cursor-pointer">
-                                DMC
-                              </button>
-                            }
-                            <button
-                              type="button"
-                              (click)="vm.shareDMCWhatsApp(stuDmc, isDmcMode ? 'marksheet' : 'result_card')"
-                              title="Share summary via WhatsApp"
-                              class="p-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer transition-colors">
-                              <lucide-icon [name]="'send'" class="w-3.5 h-3.5"></lucide-icon>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    } @empty {
-                      <tr>
-                        <td colspan="6" class="px-4 py-10 text-center text-slate-400 font-bold">
-                          No students match your current search or class filter.
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-
-              <!-- Numbered Pagination Bar -->
-              <div class="px-5 py-3 border-t border-slate-200/80 bg-white flex flex-col sm:flex-row items-center justify-between text-xs gap-3">
-                <span class="text-slate-500 font-medium tabular-nums">
-                  Showing <span class="font-bold text-slate-900">{{ vm.filteredAllCertStudents.length === 0 ? 0 : vm.min(vm.filteredAllCertStudents.length, (vm.allCertStudentsPage - 1) * vm.pageSize + 1) }}</span> - <span class="font-bold text-slate-900">{{ vm.min(vm.filteredAllCertStudents.length, vm.allCertStudentsPage * vm.pageSize) }}</span> of <span class="font-bold text-slate-900">{{ vm.filteredAllCertStudents.length }}</span> students
-                </span>
-                <div class="flex items-center gap-4 sm:gap-6 select-none">
-                  <button
-                    type="button"
-                    (click)="vm.prevAllCertPage('students')"
-                    [disabled]="vm.allCertStudentsPage <= 1"
-                    aria-label="Previous page"
-                    class="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 shadow-xs hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer">
-                    <mat-icon>chevron_left</mat-icon>
-                  </button>
-                  <span class="font-semibold text-slate-500 text-sm tabular-nums whitespace-nowrap">
-                    Page <span class="text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200 mx-1 font-bold">{{ vm.allCertStudentsPage }}</span> of {{ vm.getTotalPages(vm.filteredAllCertStudents.length) }}
-                  </span>
-                  <button
-                    type="button"
-                    (click)="vm.nextAllCertPage('students', vm.filteredAllCertStudents.length)"
-                    [disabled]="vm.allCertStudentsPage >= vm.getTotalPages(vm.filteredAllCertStudents.length)"
-                    aria-label="Next page"
-                    class="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 shadow-xs hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer">
-                    <mat-icon>chevron_right</mat-icon>
-                  </button>
-                </div>
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                <select
+                  [value]="selectedCertStu?.id || ''"
+                  (change)="vm.allCertSelectedStudentId = $any($event.target).value"
+                  class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 min-w-[230px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                  @for (stu of vm.filteredAllCertStudents; track stu.id) {
+                    <option [value]="stu.id">#{{ stu.rollNo }} · {{ stu.name }} ({{ stu.grade }})</option>
+                  } @empty {
+                    <option value="">No matching students</option>
+                  }
+                </select>
+                <button
+                  type="button"
+                  [disabled]="!selectedCertStu"
+                  (click)="vm.issueAllCertForSelectedStudent()"
+                  class="px-4 py-2 rounded-xl text-white font-black text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-2xs disabled:opacity-40 disabled:cursor-not-allowed transition-all whitespace-nowrap"
+                  [class]="isDmcMode ? 'bg-[#0f2e63] hover:bg-[#163f85]' : 'bg-indigo-600 hover:bg-indigo-500'">
+                  <mat-icon class="!text-[16px] !w-4 !h-4 text-amber-300">{{ isDmcMode ? 'verified' : 'assignment_ind' }}</mat-icon>
+                  <span>{{ isDmcMode ? 'Open Marksheet (DMC)' : 'Open Result Card' }}</span>
+                </button>
               </div>
             </div>
 
@@ -537,82 +435,38 @@
               </div>
             </div>
 
-            <!-- 1-Click Issue From Student Directory -->
-            <div class="rounded-2xl scs-surface-3d overflow-hidden">
-              <div class="px-5 py-3 border-b border-slate-200/80 bg-white flex items-center justify-between gap-2 flex-wrap">
+            <!-- Compact 1-Click Certificate Generator Bar -->
+            @let selectedSlcStu = vm.allCertActiveStudent;
+            <div class="rounded-2xl p-4 scs-surface-3d bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div class="min-w-0">
                 <h4 class="font-black text-slate-900 text-xs flex items-center gap-2">
                   <mat-icon class="!text-[17px] !w-[17px] !h-[17px] text-indigo-600">bolt</mat-icon>
-                  <span>1-Click Generate {{ certTitle }} for Any Enrolled Student</span>
+                  <span>1-Click Generate {{ certTitle }}</span>
                 </h4>
-                <span class="text-[11px] text-slate-500 font-medium">{{ vm.filteredAllCertStudents.length }} matching students</span>
+                <p class="text-[11px] text-slate-500 font-medium mt-0.5">
+                  Pick any student from the dropdown to issue &amp; preview this certificate.
+                </p>
               </div>
-
-              <div class="overflow-x-auto custom-scrollbar">
-                <table class="w-full text-left border-collapse text-xs tabular-nums">
-                  <thead class="bg-slate-50 text-slate-600 font-black uppercase text-[10px] tracking-wider border-b border-slate-200">
-                    <tr>
-                      <th class="px-4 py-2.5">Roll #</th>
-                      <th class="px-4 py-2.5">Student Name</th>
-                      <th class="px-4 py-2.5">Father / Guardian</th>
-                      <th class="px-4 py-2.5">Class</th>
-                      <th class="px-4 py-2.5 text-right">Generate / View</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100 bg-white">
-                    @for (stu of vm.getPaginatedAllCertItems(vm.filteredAllCertStudents, vm.allCertStudentsPage); track stu.id) {
-                      <tr class="hover:bg-slate-50/70">
-                        <td class="px-4 py-2.5 font-mono font-bold text-indigo-700">#{{ stu.rollNo }}</td>
-                        <td class="px-4 py-2.5 font-black text-slate-900">{{ stu.name }}</td>
-                        <td class="px-4 py-2.5 text-slate-600 font-medium">{{ stu.guardian || 'Guardian' }}</td>
-                        <td class="px-4 py-2.5 font-bold text-slate-700">{{ stu.grade }}</td>
-                        <td class="px-4 py-2.5 text-right">
-                          <button
-                            type="button"
-                            (click)="vm.issueQuickCertPreview(stu, certKind)"
-                            class="px-3 py-1.5 rounded-xl text-white font-black text-[11px] cursor-pointer inline-flex items-center gap-1.5 shadow-2xs active:scale-95 transition-all"
-                            [class]="certKind === 'character' ? 'bg-emerald-700 hover:bg-emerald-600' : (certKind === 'bonafide' ? 'bg-amber-700 hover:bg-amber-600' : 'bg-purple-700 hover:bg-purple-600')">
-                            <mat-icon class="!text-[14px] !w-3.5 !h-3.5">workspace_premium</mat-icon>
-                            <span>Issue &amp; Preview</span>
-                          </button>
-                        </td>
-                      </tr>
-                    } @empty {
-                      <tr>
-                        <td colspan="5" class="px-4 py-8 text-center text-slate-400 font-bold">
-                          No students match your current search or class filter.
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-
-              <!-- Numbered Pagination Bar -->
-              <div class="px-5 py-3 border-t border-slate-200/80 bg-white flex flex-col sm:flex-row items-center justify-between text-xs gap-3">
-                <span class="text-slate-500 font-medium tabular-nums">
-                  Showing <span class="font-bold text-slate-900">{{ vm.filteredAllCertStudents.length === 0 ? 0 : vm.min(vm.filteredAllCertStudents.length, (vm.allCertStudentsPage - 1) * vm.pageSize + 1) }}</span> - <span class="font-bold text-slate-900">{{ vm.min(vm.filteredAllCertStudents.length, vm.allCertStudentsPage * vm.pageSize) }}</span> of <span class="font-bold text-slate-900">{{ vm.filteredAllCertStudents.length }}</span> students
-                </span>
-                <div class="flex items-center gap-4 sm:gap-6 select-none">
-                  <button
-                    type="button"
-                    (click)="vm.prevAllCertPage('students')"
-                    [disabled]="vm.allCertStudentsPage <= 1"
-                    aria-label="Previous page"
-                    class="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 shadow-xs hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer">
-                    <mat-icon>chevron_left</mat-icon>
-                  </button>
-                  <span class="font-semibold text-slate-500 text-sm tabular-nums whitespace-nowrap">
-                    Page <span class="text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200 mx-1 font-bold">{{ vm.allCertStudentsPage }}</span> of {{ vm.getTotalPages(vm.filteredAllCertStudents.length) }}
-                  </span>
-                  <button
-                    type="button"
-                    (click)="vm.nextAllCertPage('students', vm.filteredAllCertStudents.length)"
-                    [disabled]="vm.allCertStudentsPage >= vm.getTotalPages(vm.filteredAllCertStudents.length)"
-                    aria-label="Next page"
-                    class="w-11 h-11 flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-600 shadow-xs hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer">
-                    <mat-icon>chevron_right</mat-icon>
-                  </button>
-                </div>
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                <select
+                  [value]="selectedSlcStu?.id || ''"
+                  (change)="vm.allCertSelectedStudentId = $any($event.target).value"
+                  class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 min-w-[230px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                  @for (stu of vm.filteredAllCertStudents; track stu.id) {
+                    <option [value]="stu.id">#{{ stu.rollNo }} · {{ stu.name }} ({{ stu.grade }})</option>
+                  } @empty {
+                    <option value="">No matching students</option>
+                  }
+                </select>
+                <button
+                  type="button"
+                  [disabled]="!selectedSlcStu"
+                  (click)="vm.issueAllCertForSelectedStudent(certKind)"
+                  class="px-4 py-2 rounded-xl text-white font-black text-xs cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-2xs disabled:opacity-40 disabled:cursor-not-allowed transition-all whitespace-nowrap"
+                  [class]="certKind === 'character' ? 'bg-emerald-700 hover:bg-emerald-600' : (certKind === 'bonafide' ? 'bg-amber-700 hover:bg-amber-600' : 'bg-purple-700 hover:bg-purple-600')">
+                  <mat-icon class="!text-[15px] !w-4 !h-4">workspace_premium</mat-icon>
+                  <span>Issue &amp; Preview</span>
+                </button>
               </div>
             </div>
           }
@@ -1090,14 +944,35 @@
               </button>
             </div>
 
-            <div class="space-y-3 text-xs">
-              <div>
-                <label class="font-bold text-slate-700 block mb-1">Expense Title / Description</label>
-                <input type="text" [(ngModel)]="vm.editingExpense.title"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 focus:outline-indigo-600">
-              </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              @if (vm.hasCustomFieldsAtSlot('owner_expenses', '__first__')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_expenses'"
+                  [slotAnchor]="'__first__'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['editExpense']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('editExpense', $event)" />
+              }
 
-              <div class="grid grid-cols-2 gap-3">
+              @if (!vm.isFormFieldHidden('owner_expenses', 'exp_title')) {
+                <div class="sm:col-span-2">
+                  <label class="font-bold text-slate-700 block mb-1">Expense Title / Description</label>
+                  <input type="text" [(ngModel)]="vm.editingExpense.title"
+                    class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 focus:outline-indigo-600">
+                </div>
+              }
+              @if (vm.hasCustomFieldsAtSlot('owner_expenses', 'exp_title')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_expenses'"
+                  [slotAnchor]="'exp_title'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['editExpense']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('editExpense', $event)" />
+              }
+
+              @if (!vm.isFormFieldHidden('owner_expenses', 'exp_category')) {
                 <div>
                   <label class="font-bold text-slate-700 block mb-1">Category</label>
                   <select [(ngModel)]="vm.editingExpense.category"
@@ -1110,19 +985,52 @@
                     <option value="Miscellaneous">Miscellaneous</option>
                   </select>
                 </div>
+              }
+              @if (vm.hasCustomFieldsAtSlot('owner_expenses', 'exp_category')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_expenses'"
+                  [slotAnchor]="'exp_category'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['editExpense']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('editExpense', $event)" />
+              }
+
+              @if (!vm.isFormFieldHidden('owner_expenses', 'exp_amount')) {
                 <div>
                   <label class="font-bold text-slate-700 block mb-1">Amount (PKR)</label>
                   <input type="number" [(ngModel)]="vm.editingExpense.amount"
                     class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold font-mono text-slate-900 focus:outline-indigo-600">
                 </div>
-              </div>
+              }
+              @if (vm.hasCustomFieldsAtSlot('owner_expenses', 'exp_amount')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_expenses'"
+                  [slotAnchor]="'exp_amount'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['editExpense']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('editExpense', $event)" />
+              }
 
-              <div class="grid grid-cols-2 gap-3">
+              @if (!vm.isFormFieldHidden('owner_expenses', 'exp_vendor')) {
                 <div>
                   <label class="font-bold text-slate-700 block mb-1">Vendor / Payee</label>
                   <input type="text" [(ngModel)]="vm.editingExpense.vendor"
                     class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 focus:outline-indigo-600">
                 </div>
+              }
+              @if (vm.hasCustomFieldsAtSlot('owner_expenses', 'exp_vendor')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_expenses'"
+                  [slotAnchor]="'exp_vendor'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['editExpense']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('editExpense', $event)" />
+              }
+
+              @if (!vm.isFormFieldHidden('owner_expenses', 'exp_method')) {
                 <div>
                   <label class="font-bold text-slate-700 block mb-1">Payment Mode</label>
                   <select [(ngModel)]="vm.editingExpense.paymentMode"
@@ -1133,20 +1041,42 @@
                     <option value="Online">Online</option>
                   </select>
                 </div>
-              </div>
+              }
+              @if (vm.hasCustomFieldsAtSlot('owner_expenses', 'exp_method')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_expenses'"
+                  [slotAnchor]="'exp_method'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['editExpense']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('editExpense', $event)" />
+              }
 
-              <div>
-                <label class="font-bold text-slate-700 block mb-1">Expense Date</label>
-                <input type="date" [(ngModel)]="vm.editingExpense.date"
-                  class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 focus:outline-indigo-600 cursor-pointer">
-              </div>
+              @if (!vm.isFormFieldHidden('owner_expenses', 'exp_date')) {
+                <div class="sm:col-span-2">
+                  <label class="font-bold text-slate-700 block mb-1">Expense Date</label>
+                  <input type="date" [(ngModel)]="vm.editingExpense.date"
+                    class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 focus:outline-indigo-600 cursor-pointer">
+                </div>
+              }
+              @if (vm.hasCustomFieldsAtSlot('owner_expenses', 'exp_date')) {
+                <app-school-custom-form-fields
+                  [tableId]="'owner_expenses'"
+                  [slotAnchor]="'exp_date'"
+                  [inlineGrid]="true"
+                  [values]="vm.formCustomValues['editExpense']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  (valuesChange)="vm.updateFormCustomValues('editExpense', $event)" />
+              }
 
-              <app-school-custom-form-fields
-                [tableId]="'owner_expenses'"
-                [values]="vm.formCustomValues['editExpense']"
-                [allowSchemaEdit]="vm.isOwnerPortal"
-                [defaultTitle]="'Expense Voucher Custom Fields'"
-                (valuesChange)="vm.updateFormCustomValues('editExpense', $event)" />
+              <div class="sm:col-span-2">
+                <app-school-custom-form-fields
+                  [tableId]="'owner_expenses'"
+                  [values]="vm.formCustomValues['editExpense']"
+                  [allowSchemaEdit]="vm.isOwnerPortal"
+                  [defaultTitle]="'Expense Voucher Custom Fields'"
+                  (valuesChange)="vm.updateFormCustomValues('editExpense', $event)" />
+              </div>
             </div>
 
             <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
@@ -3773,7 +3703,7 @@
           <!-- TABLE VIEW MODE -->
           @if (vm.feedViewMode === 'table') {
             <div class="overflow-x-auto custom-scrollbar rounded-[20px] scs-surface-3d">
-              <table appSchoolTable="owner_feed_table" tableTitle="Campus Notices & Top Feed" [canAddRow]="true" addRowLabel="Publish Notice" class="w-full text-left border-collapse text-xs tabular-nums">
+              <table appSchoolTable="owner_feed_table" tableTitle="Campus Notices & Top Feed" [canAddRow]="true" addRowLabel="Publish Notice" [hideToolbarExports]="true" [hideColumnManager]="true" class="w-full text-left border-collapse text-xs tabular-nums">
                 <thead class="bg-white text-slate-700 uppercase font-black tracking-wider text-[10px] border-b border-slate-200/70 select-none">
                   <tr>
                     <th class="px-4 py-3.5">Ref No.</th>
@@ -4547,7 +4477,7 @@
 
               <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
                 <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
-                  <table appSchoolTable="owner_live_timetable_sync" tableTitle="Live Timetable Auto-Sync" class="w-full text-left text-xs">
+                  <table appSchoolTable="owner_live_timetable_sync" tableTitle="Live Timetable Auto-Sync" [hideToolbar]="true" class="w-full text-left text-xs">
                     <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 font-black uppercase text-[10px]">
                       <tr>
                         <th class="px-4 py-3">Period &amp; Time</th>
@@ -5338,7 +5268,7 @@
               <!-- Audit Trail Data Table -->
               <div class="border border-slate-100 rounded-xl overflow-hidden">
                 <div data-scs-table-scroll="1" class="w-full overflow-x-auto custom-scrollbar">
-                  <table appSchoolTable="owner_audit_trail" tableTitle="System Audit Trail Log" class="w-full text-left text-xs">
+                  <table appSchoolTable="owner_audit_trail" tableTitle="System Audit Trail Log" [hideToolbar]="true" class="w-full text-left text-xs">
                   <thead class="bg-white border-b border-slate-200 text-[10px] uppercase font-black text-slate-500 tracking-wider">
                     <tr>
                       <th class="p-3">Audit ID & Time</th>
