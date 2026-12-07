@@ -4246,6 +4246,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     );
     this.formCustomValues['feed'] = {};
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('campus-feed', newPost);
 
     // Create automatic Targeted In-App Notification
     let targetRole: 'all' | 'student' | 'parent' | 'teacher' = 'all';
@@ -4444,6 +4445,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     );
     this.formCustomValues['feedEdit'] = {};
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('campus-feed', this.editingFeedPost);
     this.closeEditFeedModal();
     this.showToast('✏️ Feed post updated successfully!', 'success');
   }
@@ -4458,6 +4460,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       this.campusFeedPosts.splice(idx, 1);
       this.tableSchemaService.clearRowCustomData('campus_notices_feed', [post.id, post.dispatchRefNo].filter(Boolean));
       this.saveStateToStorage();
+      void this.backend.deleteSchoolNormalizedResource('campus-feed', post.id);
       this.showToast('🗑️ Post deleted from feed', 'info');
     }
   }
@@ -4465,6 +4468,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   togglePinFeedPost(post: any): void {
     if (!this.assertRoleAllowed(['owner', 'principal'], 'Pinning official feed notices')) return;
     post.isPinned = !post.isPinned;
+    this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('campus-feed', post);
     this.showToast(post.isPinned ? '📌 Post pinned to top of feed' : 'Unpinned post', 'info');
   }
 
@@ -4519,6 +4524,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     if (isStudent) post.acknowledgedByStudent = true;
     else post.acknowledgedByParent = true;
 
+    void this.backend.saveSchoolNormalizedResource('campus-feed', post);
     this.showToast(`✅ Notice acknowledged! Verified read receipt recorded in institutional audit log.`, 'success');
   }
 
@@ -4658,6 +4664,7 @@ All students, faculty & parents are requested to adhere to instructions.
     );
     this.formCustomValues['event'] = {};
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('events', newEvent);
     this.closeEventModal();
     this.showToast('🎯 New event planned successfully! You can now publish to portals.', 'success');
   }
@@ -4681,6 +4688,7 @@ All students, faculty & parents are requested to adhere to instructions.
     });
 
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('events', evt);
     this.showToast(`🚀 Event "${evt.title}" published & broadcasted to Student & Parent portals!`, 'success');
   }
 
@@ -4692,6 +4700,7 @@ All students, faculty & parents are requested to adhere to instructions.
     this.schoolEventsList = this.schoolEventsList.filter(e => e.id !== evt.id);
     this.tableSchemaService.clearRowCustomData('owner_events', [evt.id]);
     this.saveStateToStorage();
+    void this.backend.deleteSchoolNormalizedResource('events', evt.id);
     this.showToast(`Removed event "${evt.title}"`, 'info');
   }
 
@@ -4718,6 +4727,8 @@ All students, faculty & parents are requested to adhere to instructions.
     evt.totalExpenses = (evt.expenseItems || []).reduce((acc: number, item: any) => acc + item.amount, 0);
     const grossIn = evt.allocatedBudget + evt.sponsorCollections + evt.ticketCollections;
     evt.netSurplusOrDeficit = grossIn - evt.totalExpenses;
+    this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('events', evt);
     this.showToast('Expense item added to event budget ledger', 'success');
   }
 
@@ -4745,6 +4756,7 @@ All students, faculty & parents are requested to adhere to instructions.
         this.showToast('Family RSVP Cancelled', 'info');
       }
     }
+    void this.backend.saveSchoolNormalizedResource('events', evt);
   }
 
   downloadEventPass(evt: any, role: 'student' | 'parent' = 'student'): void {
@@ -10514,6 +10526,7 @@ INSTRUCTIONS:
     );
     this.formCustomValues['expense'] = {};
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('expenses', newExp);
     this.closeExpenseModal();
     this.showToast(`Expense of PKR ${this.formatCurrency(newExp.amount)} recorded!`, 'success');
   }
@@ -10527,6 +10540,7 @@ INSTRUCTIONS:
     this.finances = this.finances.filter(f => f.challanNo !== exp.receiptNo);
     this.tableSchemaService.clearRowCustomData('owner_expenses', [exp.id, exp.receiptNo].filter(Boolean));
     this.saveStateToStorage();
+    void this.backend.deleteSchoolNormalizedResource('expenses', exp.id);
     this.showToast(`Expense ${exp.title} removed`, 'info');
   }
 
@@ -17639,6 +17653,7 @@ INSTRUCTIONS:
       );
       this.formCustomValues['editExpense'] = {};
       this.saveStateToStorage();
+      void this.backend.saveSchoolNormalizedResource('expenses', this.editingExpense);
       this.showToast(`Expense ${this.editingExpense.receiptNo} updated successfully!`, 'success');
     }
     this.closeEditExpenseModal();
@@ -25518,6 +25533,7 @@ INSTRUCTIONS:
     );
     this.formCustomValues['visitor'] = {};
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('visitor-passes', newVisitor);
     this.closeVisitorModal();
     this.showToast(`Issued Security Gate Pass ${newVisitor.gatePassNo} for ${newVisitor.visitorName}`, 'success');
   }
@@ -25526,6 +25542,7 @@ INSTRUCTIONS:
     v.status = 'Checked-Out';
     v.checkOutTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('visitor-passes', v);
     this.showToast(`Checked out visitor ${v.visitorName} (Gate Pass ${v.gatePassNo})`, 'info');
   }
 
@@ -25537,6 +25554,7 @@ INSTRUCTIONS:
     this.visitorGatePasses = this.visitorGatePasses.filter((item: VisitorGatePassRecord) => item.id !== v.id);
     this.tableSchemaService.clearRowCustomData('owner_visitors', [v.id, v.gatePassNo].filter(Boolean));
     this.saveStateToStorage();
+    void this.backend.deleteSchoolNormalizedResource('visitor-passes', v.id);
     this.showToast(`Removed visitor log ${v.gatePassNo}`, 'warning');
   }
 
@@ -25651,6 +25669,7 @@ INSTRUCTIONS:
     );
     this.formCustomValues['medical'] = {};
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('medical-records', newMed);
     this.closeMedicalModal();
     this.showToast(`Updated health & medical record for ${newMed.studentName}`, 'success');
   }
@@ -25658,6 +25677,7 @@ INSTRUCTIONS:
   toggleMedicalAlert(m: StudentMedicalRecord) {
     m.medicalAlert = !m.medicalAlert;
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('medical-records', m);
     this.showToast(`Medical alert for ${m.studentName} is now ${m.medicalAlert ? 'ACTIVE' : 'NORMAL'}`, 'info');
   }
 
@@ -25669,6 +25689,7 @@ INSTRUCTIONS:
     this.studentMedicalRecords = this.studentMedicalRecords.filter((item: StudentMedicalRecord) => item.id !== m.id);
     this.tableSchemaService.clearRowCustomData('owner_medical', [m.id, m.studentId, m.rollNo].filter(Boolean));
     this.saveStateToStorage();
+    void this.backend.deleteSchoolNormalizedResource('medical-records', m.id);
     this.showToast(`Deleted health record for ${m.studentName}`, 'warning');
   }
 
@@ -25728,6 +25749,7 @@ INSTRUCTIONS:
     );
     this.formCustomValues['discipline'] = {};
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('disciplinary-incidents', newDisc);
     this.closeDisciplinaryModal();
     this.showToast(`Logged disciplinary incident for ${newDisc.studentName}. Parent notified via SMS.`, 'success');
   }
@@ -25737,6 +25759,7 @@ INSTRUCTIONS:
     const idx = statuses.indexOf(d.status);
     d.status = statuses[(idx + 1) % statuses.length];
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('disciplinary-incidents', d);
     this.showToast(`Incident #${d.id} status updated to ${d.status}`, 'info');
   }
 
@@ -25752,6 +25775,7 @@ INSTRUCTIONS:
     this.disciplinaryIncidents = this.disciplinaryIncidents.filter((item: DisciplinaryIncidentRecord) => item.id !== d.id);
     this.tableSchemaService.clearRowCustomData('owner_discipline', [d.id, d.studentId, d.rollNo].filter(Boolean));
     this.saveStateToStorage();
+    void this.backend.deleteSchoolNormalizedResource('disciplinary-incidents', d.id);
     this.showToast(`Removed disciplinary incident #${d.id}`, 'warning');
   }
 
@@ -25807,6 +25831,7 @@ INSTRUCTIONS:
     );
     this.formCustomValues['asset'] = {};
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('assets', newAsset);
     this.closeAssetModal();
     this.showToast(`Asset '${newAsset.name}' added to inventory register.`, 'success');
   }
@@ -25814,6 +25839,7 @@ INSTRUCTIONS:
   toggleAssetRepairStatus(a: SchoolAssetRecord) {
     a.condition = a.condition === 'Needs Repair' ? 'Good' : 'Needs Repair';
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('assets', a);
     this.showToast(`Asset '${a.name}' condition set to ${a.condition}`, 'info');
   }
 
@@ -25825,6 +25851,7 @@ INSTRUCTIONS:
     this.schoolAssets = this.schoolAssets.filter((item: SchoolAssetRecord) => item.id !== a.id);
     this.tableSchemaService.clearRowCustomData('owner_assets', [a.id, a.assetCode].filter(Boolean));
     this.saveStateToStorage();
+    void this.backend.deleteSchoolNormalizedResource('assets', a.id);
     this.showToast(`Removed asset '${a.name}' from inventory`, 'warning');
   }
 
@@ -26110,6 +26137,8 @@ INSTRUCTIONS:
     }
     this.lastMatchedAssetLog = log;
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('assets', asset);
+    void this.backend.saveSchoolNormalizedResource('stock-logs', { ...log, adjustAsset: false });
     this.showToast(
       `Stock ${direction} (${effectiveDelta}x): ${asset.name} (${prevQty} -> ${nextQty} units).`,
       direction === 'IN' ? 'success' : 'info'
@@ -30143,6 +30172,7 @@ INSTRUCTIONS:
     );
     this.formCustomValues['principalInspection'] = {};
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('inspections', log);
     this.showToast(`Daily Inspection Log #${log.id} recorded for ${log.location} (${log.branchName} · ${log.wingName})!`, 'success');
   }
 
@@ -30222,6 +30252,7 @@ INSTRUCTIONS:
       targetClass: 'All Classes (Entire Campus)'
     };
     this.saveStateToStorage();
+    void this.backend.saveSchoolNormalizedResource('campus-feed', newPost);
     this.showToast('Official Principal Directive broadcasted across all portal feeds!', 'success');
     this.playSuccessChime();
   }
@@ -30245,6 +30276,7 @@ INSTRUCTIONS:
     this.dailyInspectionLogs = this.dailyInspectionLogs.filter(l => l.id !== logId);
     this.tableSchemaService.clearRowCustomData('principal_inspections', [logId]);
     this.saveStateToStorage();
+    void this.backend.deleteSchoolNormalizedResource('inspections', logId);
     this.showToast(`Inspection log #${logId} deleted.`, 'info');
   }
 
@@ -30259,6 +30291,7 @@ INSTRUCTIONS:
       else if (item.completedPercentage >= 75) item.status = 'On Track';
       else item.status = 'Behind Schedule';
       this.saveStateToStorage();
+      void this.backend.saveSchoolNormalizedResource('syllabus', item);
       this.showToast(`Updated syllabus progress for ${item.subject} (${item.completedPercentage}%).`, 'success');
     }
   }

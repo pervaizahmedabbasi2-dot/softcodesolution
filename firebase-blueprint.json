@@ -411,6 +411,46 @@
     "/school_qr_scan_logs/{docId}": {
       "schema": { "$ref": "#/entities/SchoolTenantRecord" },
       "description": "School QR verification scan logs (server-only via firebase-admin)."
+    },
+    "/school_visitor_passes/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School visitor gate passes (server-only via firebase-admin)."
+    },
+    "/school_medical_records/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "Student medical health profiles (server-only via firebase-admin)."
+    },
+    "/school_disciplinary_incidents/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "Student disciplinary incidents (server-only via firebase-admin)."
+    },
+    "/school_assets/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School assets & inventory registry (server-only via firebase-admin)."
+    },
+    "/school_stock_logs/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School stock in/out movement logs (server-only via firebase-admin)."
+    },
+    "/school_expenses/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School operational expenses ledger (server-only via firebase-admin)."
+    },
+    "/school_events/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "School events & portal broadcasts (server-only via firebase-admin)."
+    },
+    "/school_campus_feed/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "Campus feed announcements & circulars (server-only via firebase-admin)."
+    },
+    "/school_inspections/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "Daily campus inspection round logs (server-only via firebase-admin)."
+    },
+    "/school_syllabus/{docId}": {
+      "schema": { "$ref": "#/entities/SchoolTenantRecord" },
+      "description": "Syllabus coverage tracker entries (server-only via firebase-admin)."
     }
   }
 }

@@ -597,3 +597,52 @@ test('Step S4 Go, PostgreSQL & SQLite Parity: Bi-Directional Hybrid Sync Engine,
   assert.match(goParityTests, /func TestStepS4BiDirectionalHybridSyncParity\(/);
 });
 
+test('Go/PostgreSQL/HybridSync parity: +10 secondary normalized School ERP tables, RLS policies & atomic stock logs', () => {
+  const goNorm = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_normalized_workspace_api.go'), 'utf8');
+  const goHybrid = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_hybrid_sync_api.go'), 'utf8');
+  const nodeHybrid = fs.readFileSync(path.join(ROOT, 'backend/ops/hybrid_sync.js'), 'utf8');
+  const pgSchoolSchema = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_postgres_schema.sql'), 'utf8');
+  const sqliteSchoolSchema = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_schema.sql'), 'utf8');
+  const goParityTests = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/parity_test.go'), 'utf8');
+
+  const tables = [
+    'local_school_visitor_passes',
+    'local_school_medical_records',
+    'local_school_disciplinary_incidents',
+    'local_school_assets',
+    'local_school_stock_logs',
+    'local_school_expenses',
+    'local_school_events',
+    'local_school_campus_feed',
+    'local_school_inspections',
+    'local_school_syllabus'
+  ];
+
+  for (const tbl of tables) {
+    assert.equal(sqliteSchoolSchema.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), true, `school_schema.sql missing ${tbl}`);
+    assert.equal(pgSchoolSchema.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), true, `school_postgres_schema.sql missing ${tbl}`);
+    assert.equal(pgSchoolSchema.includes(`ALTER TABLE ${tbl} ENABLE ROW LEVEL SECURITY`), true, `school_postgres_schema.sql missing RLS for ${tbl}`);
+    assert.equal(goNorm.includes(tbl), true, `web_school_normalized_workspace_api.go missing ${tbl}`);
+    assert.equal(goHybrid.includes(tbl), true, `web_hybrid_sync_api.go missing ${tbl}`);
+    assert.equal(nodeHybrid.includes(tbl), true, `hybrid_sync.js missing ${tbl}`);
+  }
+
+  for (const sym of [
+    'handleSchoolVisitorPassesGo',
+    'handleSchoolMedicalRecordsGo',
+    'handleSchoolDisciplinaryIncidentsGo',
+    'handleSchoolAssetsGo',
+    'handleSchoolStockLogsGo',
+    'handleSchoolExpensesGo',
+    'handleSchoolEventsGo',
+    'handleSchoolCampusFeedGo',
+    'handleSchoolInspectionsGo',
+    'handleSchoolSyllabusGo',
+    'INSUFFICIENT_STOCK'
+  ]) {
+    assert.equal(goNorm.includes(sym), true, `web_school_normalized_workspace_api.go missing ${sym}`);
+  }
+  assert.match(goParityTests, /func TestStep33PlusTenNormalizedOpsTablesParity\(/);
+});
+
+

@@ -1756,11 +1756,21 @@ input[type="password"]::-webkit-contacts-auto-fill-button {
    Scoped strictly to Superadmin & School workspaces (preserves Hero cards & other businesses)
    ========================================================================== */
 .superadmin-white-theme .scs-canvas-3d,
-.superadmin-white-theme .scs-sidebar-hero-bg,
-.school-white-theme .scs-canvas-3d,
+.superadmin-white-theme .scs-sidebar-hero-bg {
+  background-color: #ffffff !important;
+  background: #ffffff !important;
+}
+
+.school-white-theme .scs-canvas-3d {
+  background-color: #f4f6fa !important;
+  background: linear-gradient(180deg, #f4f6fa 0%, #f7f8fb 100%) !important;
+}
+
 .school-white-theme .scs-sidebar-hero-bg {
   background-color: #ffffff !important;
   background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.03) !important;
 }
 
 .superadmin-white-theme .scs-surface-3d,
@@ -1773,25 +1783,40 @@ input[type="password"]::-webkit-contacts-auto-fill-button {
   background-color: #ffffff !important;
 }
 
-.superadmin-white-theme .scs-surface-3d,
+.superadmin-white-theme .scs-surface-3d {
+  border-color: rgba(226, 232, 240, 0.9) !important;
+  box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.06),
+              0 1px 3px 0 rgba(0, 0, 0, 0.03) !important;
+}
+
 .school-white-theme .scs-surface-3d {
+  border-color: rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04),
+              0 8px 24px -6px rgba(15, 23, 42, 0.06) !important;
+}
+
+.superadmin-white-theme .scs-tile-3d:not([class*="ring-2"]) {
   border-color: rgba(226, 232, 240, 0.9) !important;
   box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.06),
               0 1px 3px 0 rgba(0, 0, 0, 0.03) !important;
 }
 
-.superadmin-white-theme .scs-tile-3d:not([class*="ring-2"]),
 .school-white-theme .scs-tile-3d:not([class*="ring-2"]) {
-  border-color: rgba(226, 232, 240, 0.9) !important;
-  box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.06),
-              0 1px 3px 0 rgba(0, 0, 0, 0.03) !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04),
+              0 6px 18px -6px rgba(15, 23, 42, 0.05) !important;
 }
 
-.superadmin-white-theme .scs-tile-3d:not([class*="ring-2"]):hover,
-.school-white-theme .scs-tile-3d:not([class*="ring-2"]):hover {
+.superadmin-white-theme .scs-tile-3d:not([class*="ring-2"]):hover {
   border-color: rgba(203, 213, 225, 0.95) !important;
   box-shadow: 0 14px 28px -4px rgba(15, 23, 42, 0.12),
               0 4px 10px -2px rgba(15, 23, 42, 0.05) !important;
+}
+
+.school-white-theme .scs-tile-3d:not([class*="ring-2"]):hover {
+  border-color: rgba(99, 102, 241, 0.24) !important;
+  box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.10),
+              0 4px 10px -2px rgba(79, 70, 229, 0.05) !important;
 }
 
 .superadmin-white-theme app-dashboard-business-suites thead,

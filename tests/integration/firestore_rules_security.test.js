@@ -23,7 +23,7 @@ function walkJsFiles(dirPath) {
   return results;
 }
 
-test('Firestore Rules: default-deny catch-all, probe-only /test/connection, and strict deny across all 36 operational collections', () => {
+test('Firestore Rules: default-deny catch-all, probe-only /test/connection, and strict deny across all 46 operational collections', () => {
   const rules = fs.readFileSync(RULES_PATH, 'utf8');
   const blueprint = JSON.parse(fs.readFileSync(BLUEPRINT_PATH, 'utf8'));
 
@@ -51,7 +51,7 @@ test('Firestore Rules: default-deny catch-all, probe-only /test/connection, and 
   );
 
   const blueprintPaths = Object.keys(blueprint.firestore || {});
-  assert.equal(blueprintPaths.length, 37, 'firebase-blueprint.json must declare all 37 Firestore paths');
+  assert.equal(blueprintPaths.length, 47, 'firebase-blueprint.json must declare all 47 Firestore paths');
 
   for (const bpPath of blueprintPaths) {
     if (bpPath === '/test/connection') continue;

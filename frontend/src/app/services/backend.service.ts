@@ -1770,7 +1770,24 @@ export class BackendService {
   }
 
   async listSchoolNormalizedResource(
-    resource: 'timetables' | 'transport-routes' | 'library-books' | 'library-circulation' | 'hostel-rooms' | 'payroll' | 'alumni',
+    resource:
+      | 'timetables'
+      | 'transport-routes'
+      | 'library-books'
+      | 'library-circulation'
+      | 'hostel-rooms'
+      | 'payroll'
+      | 'alumni'
+      | 'visitor-passes'
+      | 'medical-records'
+      | 'disciplinary-incidents'
+      | 'assets'
+      | 'stock-logs'
+      | 'expenses'
+      | 'events'
+      | 'campus-feed'
+      | 'inspections'
+      | 'syllabus',
     params?: Record<string, string | number | undefined>
   ) {
     try {
@@ -1783,7 +1800,24 @@ export class BackendService {
   }
 
   async saveSchoolNormalizedResource(
-    resource: 'timetables' | 'transport-routes' | 'library-books' | 'library-circulation' | 'hostel-rooms' | 'payroll' | 'alumni',
+    resource:
+      | 'timetables'
+      | 'transport-routes'
+      | 'library-books'
+      | 'library-circulation'
+      | 'hostel-rooms'
+      | 'payroll'
+      | 'alumni'
+      | 'visitor-passes'
+      | 'medical-records'
+      | 'disciplinary-incidents'
+      | 'assets'
+      | 'stock-logs'
+      | 'expenses'
+      | 'events'
+      | 'campus-feed'
+      | 'inspections'
+      | 'syllabus',
     payload: any,
     id?: string
   ) {
@@ -1800,7 +1834,24 @@ export class BackendService {
   }
 
   async deleteSchoolNormalizedResource(
-    resource: 'timetables' | 'transport-routes' | 'library-books' | 'library-circulation' | 'hostel-rooms' | 'payroll' | 'alumni',
+    resource:
+      | 'timetables'
+      | 'transport-routes'
+      | 'library-books'
+      | 'library-circulation'
+      | 'hostel-rooms'
+      | 'payroll'
+      | 'alumni'
+      | 'visitor-passes'
+      | 'medical-records'
+      | 'disciplinary-incidents'
+      | 'assets'
+      | 'stock-logs'
+      | 'expenses'
+      | 'events'
+      | 'campus-feed'
+      | 'inspections'
+      | 'syllabus',
     id: string
   ) {
     try {

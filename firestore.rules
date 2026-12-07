@@ -123,5 +123,35 @@ service cloud.firestore {
     match /school_qr_scan_logs/{docId} {
       allow get, list, create, update, delete: if false;
     }
+    match /school_visitor_passes/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_medical_records/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_disciplinary_incidents/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_assets/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_stock_logs/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_expenses/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_events/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_campus_feed/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_inspections/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
+    match /school_syllabus/{docId} {
+      allow get, list, create, update, delete: if false;
+    }
   }
 }

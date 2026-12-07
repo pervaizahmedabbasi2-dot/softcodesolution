@@ -249,3 +249,238 @@ test('Step 3.3: Normalize local_school_workspaces JSON blob into 7 SQL tables wi
   assert.equal(summaryRes.data.summary.payrollTotalPaid, 63000);
   assert.equal(summaryRes.data.summary.alumniCount, 1);
 });
+
+test('School ERP Normalization (+10 Ops Tables): Migration, RBAC/Family Isolation, Atomic Stock Logs & Multi-Tenant Parity', async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scs-school-ops10-'));
+  const sqliteDbPath = path.join(tmpDir, 'test.db');
+  const savedEnv = {
+    ARGON2_MEMORY_KB: process.env.ARGON2_MEMORY_KB,
+    SCS_REQUIRE_BOT_DEFENSE: process.env.SCS_REQUIRE_BOT_DEFENSE
+  };
+  process.env.ARGON2_MEMORY_KB = '8192';
+  process.env.SCS_REQUIRE_BOT_DEFENSE = 'false';
+
+  const runtime = createApp({
+    sqliteDbPath,
+    disableFirebase: true,
+    disableFrontendBuild: true,
+    quiet: true
+  });
+  const server = http.createServer(runtime.app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  t.after(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    runtime.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    for (const [k, v] of Object.entries(savedEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+
+  const tenantA = 'tenant-ops10-alpha';
+  const tenantB = 'tenant-ops10-beta';
+  const mintPortalHdrs = (tenantId, role, { id, branchId = 'BR-MAIN', linkedEntityId = '', linkedStudentIds = [] } = {}) => {
+    const token = runtime.sessionAuth.issueSessionToken({
+      id: id || `usr-${role}-${tenantId}`,
+      tenant_id: tenantId,
+      email: `${role}@${tenantId}.test`,
+      role,
+      portal_type: 'school',
+      school_role: role,
+      branch_id: branchId,
+      linked_entity_id: linkedEntityId,
+      linked_student_ids_json: JSON.stringify(linkedStudentIds)
+    });
+    return {
+      'x-tenant-id': tenantId,
+      'x-branch-id': branchId,
+      Authorization: `Bearer ${token}`
+    };
+  };
+
+  const ownerA = authHeaders(runtime, { tenantId: tenantA, role: 'owner', email: 'owner@ops10a.test' });
+  const principalA = mintPortalHdrs(tenantA, 'principal', { branchId: 'BR-MAIN' });
+  const accountantA = mintPortalHdrs(tenantA, 'accountant', { branchId: 'BR-MAIN' });
+  const teacherA = mintPortalHdrs(tenantA, 'teacher', { branchId: 'BR-MAIN', linkedEntityId: 'TCH-01' });
+  const studentA = mintPortalHdrs(tenantA, 'student', { branchId: 'BR-MAIN', linkedEntityId: 'STD-01' });
+  const parentA = mintPortalHdrs(tenantA, 'parent', { branchId: 'BR-MAIN', linkedStudentIds: ['STD-01'] });
+  const ownerB = authHeaders(runtime, { tenantId: tenantB, role: 'owner', email: 'owner@ops10b.test' });
+
+  // 1. Seed legacy workspace blob with all 10 new operational collections
+  const legacyPayload = {
+    schoolName: 'Ops10 Model Academy',
+    visitorGatePasses: [
+      { id: 'VIS-1', visitorName: 'Khalid Mehmood', cnicOrPhone: '03001112233', purpose: 'Fee Inquiry', personToMeet: 'Accountant', gatePassNo: 'GP-001', status: 'In-School', branchId: 'BR-MAIN', wingId: 'WNG-SR' }
+    ],
+    studentMedicalRecords: [
+      { id: 'MED-1', studentId: 'STD-01', studentName: 'Ali Raza', rollNo: '1001', grade: 'Class 10-A', bloodGroup: 'O+', allergies: 'Peanuts', medicalAlert: true, branchId: 'BR-MAIN', wingId: 'WNG-SR' },
+      { id: 'MED-2', studentId: 'STD-99', studentName: 'Other Student', rollNo: '1099', grade: 'Class 10-B', bloodGroup: 'A+', allergies: 'None', medicalAlert: false, branchId: 'BR-MAIN', wingId: 'WNG-SR' }
+    ],
+    disciplinaryIncidents: [
+      { id: 'DISC-1', studentId: 'STD-01', studentName: 'Ali Raza', rollNo: '1001', grade: 'Class 10-A', category: 'Late Arrival', description: 'Late twice', severity: 'Low', status: 'Open', branchId: 'BR-MAIN', wingId: 'WNG-SR' },
+      { id: 'DISC-2', studentId: 'STD-99', studentName: 'Other Student', rollNo: '1099', grade: 'Class 10-B', category: 'Uniform', description: 'Missing tie', severity: 'Low', status: 'Resolved', branchId: 'BR-MAIN', wingId: 'WNG-SR' }
+    ],
+    schoolAssets: [
+      { id: 'AST-1', assetCode: 'AST-IT-001', name: 'Student Laptops', category: 'IT Hardware', location: 'Lab 1', quantity: 5, unitValue: 80000, condition: 'Excellent', custodian: 'Bilal', branchId: 'BR-MAIN', wingId: 'WNG-SR' }
+    ],
+    stockInOutLogs: [
+      { id: 'STKLOG-1', refNo: 'STK-IN-1001', assetId: 'AST-1', assetCode: 'AST-IT-001', assetName: 'Student Laptops', direction: 'IN', qtyChange: 5, previousQty: 0, newQty: 5, handledBy: 'Store', source: 'manual', branchId: 'BR-MAIN', wingId: 'WNG-SR' }
+    ],
+    schoolExpenses: [
+      { id: 'EXP-1', title: 'WAPDA Electricity Bill', category: 'Utilities', amount: 45000, vendor: 'LESCO', receiptNo: 'RCP-01', branchId: 'BR-MAIN', wingId: 'WNG-SR' }
+    ],
+    schoolEventsList: [
+      { id: 'EVT-PUB', title: 'Annual Sports Day', status: 'Published', isPublishedToPortals: true, allocatedBudget: 120000, sponsorCollections: 30000, totalExpenses: 40000, expenseItems: [{ id: 'E1', title: 'Trophies', amount: 40000 }], branchId: 'BR-MAIN', wingId: 'WNG-SR' },
+      { id: 'EVT-DRAFT', title: 'Confidential Board Gala', status: 'Planning', isPublishedToPortals: false, allocatedBudget: 95000, branchId: 'BR-MAIN', wingId: 'WNG-SR' }
+    ],
+    campusFeedPosts: [
+      { id: 'FEED-PUB', title: 'Winter Timings', content: 'School opens 8:15 AM', targetAudience: 'Both Students & Parents', isPinned: true, branchId: 'BR-MAIN', wingId: 'WNG-SR' },
+      { id: 'FEED-STAFF', title: 'Faculty Salary Audit', content: 'Internal staff memo', targetAudience: 'Teachers Only (Internal Staff)', isPinned: false, branchId: 'BR-MAIN', wingId: 'WNG-SR' }
+    ],
+    dailyInspectionLogs: [
+      { id: 'RND-1', location: 'Science Block', wing: 'Senior Wing', cleanlinessScore: 9, uniformCheck: 'Satisfactory', inspectorName: 'Dr. Tahir', branchId: 'BR-MAIN', wingId: 'WNG-SR' }
+    ],
+    syllabusTracker: [
+      { id: 'SYL-1', grade: 'Class 10-A', subject: 'Mathematics', teacherName: 'Prof. Tariq', totalChapters: 10, completedChapters: 8, completedPercentage: 80, status: 'On Track', branchId: 'BR-MAIN', wingId: 'WNG-SR' }
+    ]
+  };
+  runtime.sqliteDb
+    .prepare('INSERT INTO local_school_workspaces (tenant_id, school_name, payload_json, updated_at) VALUES (?, ?, ?, ?)')
+    .run(tenantA, 'Ops10 Model Academy', JSON.stringify(legacyPayload), new Date().toISOString());
+
+  // 2. Owner migrates all 10 tables & strips keys from payload_json
+  const migRes = await jsonReq(baseUrl, 'POST', '/api/school/workspace/migrate-normalized', ownerA, {});
+  assert.equal(migRes.status, 200);
+  for (const key of [
+    'visitorGatePasses',
+    'studentMedicalRecords',
+    'disciplinaryIncidents',
+    'schoolAssets',
+    'stockInOutLogs',
+    'schoolExpenses',
+    'schoolEventsList',
+    'campusFeedPosts',
+    'dailyInspectionLogs',
+    'syllabusTracker'
+  ]) {
+    assert.ok(migRes.data.migrated[key] >= 1, `Expected migrated count >= 1 for ${key}`);
+  }
+  const strippedBlob = JSON.parse(
+    runtime.sqliteDb.prepare('SELECT payload_json FROM local_school_workspaces WHERE tenant_id = ?').get(tenantA).payload_json
+  );
+  assert.equal(strippedBlob.visitorGatePasses, undefined);
+  assert.equal(strippedBlob.schoolExpenses, undefined);
+  assert.equal(strippedBlob.campusFeedPosts, undefined);
+  assert.equal(strippedBlob.syllabusTracker, undefined);
+
+  // 3. Family (student & parent) privacy & RBAC isolation
+  for (const restrictedPath of [
+    '/api/school/visitor-passes',
+    '/api/school/assets',
+    '/api/school/stock-logs',
+    '/api/school/expenses',
+    '/api/school/inspections'
+  ]) {
+    assert.equal((await jsonReq(baseUrl, 'GET', restrictedPath, studentA)).status, 403, `student must be blocked on ${restrictedPath}`);
+    assert.equal((await jsonReq(baseUrl, 'GET', restrictedPath, parentA)).status, 403, `parent must be blocked on ${restrictedPath}`);
+  }
+
+  // Teacher cannot view/create expenses & cannot clobber schoolExpenses via PUT /workspace
+  assert.equal((await jsonReq(baseUrl, 'GET', '/api/school/expenses', teacherA)).status, 403);
+  assert.equal((await jsonReq(baseUrl, 'POST', '/api/school/expenses', teacherA, { title: 'Bypass', amount: 999 })).status, 403);
+  await jsonReq(baseUrl, 'PUT', '/api/school/workspace', teacherA, { schoolExpenses: [] });
+  const expAfterTeacherPut = await jsonReq(baseUrl, 'GET', '/api/school/expenses', accountantA);
+  assert.equal(expAfterTeacherPut.status, 200);
+  assert.equal(expAfterTeacherPut.data.total, 1, 'Teacher PUT /workspace must not wipe SQL expenses');
+
+  // Student/parent medical & disciplinary records isolated to linked student IDs
+  const stuMed = await jsonReq(baseUrl, 'GET', '/api/school/medical-records', studentA);
+  assert.equal(stuMed.status, 200);
+  assert.equal(stuMed.data.items.length, 1);
+  assert.equal(stuMed.data.items[0].studentId, 'STD-01');
+
+  const parDisc = await jsonReq(baseUrl, 'GET', '/api/school/disciplinary-incidents', parentA);
+  assert.equal(parDisc.status, 200);
+  assert.equal(parDisc.data.items.length, 1);
+  assert.equal(parDisc.data.items[0].studentId, 'STD-01');
+
+  // Events & campus feed visibility + financial redaction in GET /workspace for student/parent
+  const wsStudent = await jsonReq(baseUrl, 'GET', '/api/school/workspace', studentA);
+  assert.equal(wsStudent.status, 200);
+  assert.equal(wsStudent.data.workspace.visitorGatePasses, undefined);
+  assert.equal(wsStudent.data.workspace.schoolAssets, undefined);
+  assert.equal(wsStudent.data.workspace.schoolExpenses, undefined);
+  assert.equal(wsStudent.data.workspace.dailyInspectionLogs, undefined);
+  assert.equal(wsStudent.data.workspace.schoolEventsList.length, 1);
+  assert.equal(wsStudent.data.workspace.schoolEventsList[0].id, 'EVT-PUB');
+  assert.equal(wsStudent.data.workspace.schoolEventsList[0].allocatedBudget, 0);
+  assert.equal(wsStudent.data.workspace.campusFeedPosts.length, 1);
+  assert.equal(wsStudent.data.workspace.campusFeedPosts[0].id, 'FEED-PUB');
+
+  // 4. Atomic stock-logs adjustment updates local_school_assets & blocks over-dispatch with 409 INSUFFICIENT_STOCK
+  const stockOutOk = await jsonReq(baseUrl, 'POST', '/api/school/stock-logs', principalA, {
+    id: 'STKLOG-OUT-1',
+    assetId: 'AST-1',
+    direction: 'OUT',
+    qtyChange: 3
+  });
+  assert.equal(stockOutOk.status, 201);
+  assert.equal(stockOutOk.data.item.previousQty, 5);
+  assert.equal(stockOutOk.data.item.newQty, 2);
+
+  const assetAfterOut = await jsonReq(baseUrl, 'GET', '/api/school/assets?search=Laptops', ownerA);
+  assert.equal(assetAfterOut.data.items[0].quantity, 2);
+
+  const stockOutFail = await jsonReq(baseUrl, 'POST', '/api/school/stock-logs', principalA, {
+    id: 'STKLOG-OUT-2',
+    assetId: 'AST-1',
+    direction: 'OUT',
+    qtyChange: 10
+  });
+  assert.equal(stockOutFail.status, 409);
+  assert.equal(stockOutFail.data.error, 'INSUFFICIENT_STOCK');
+
+  // 5. CRUD + search/pagination + multi-tenant composite PK isolation
+  const expB = await jsonReq(baseUrl, 'POST', '/api/school/expenses', ownerB, {
+    id: 'EXP-1',
+    title: 'Beta Fuel Expense',
+    category: 'Transport',
+    amount: 12000
+  });
+  assert.equal(expB.status, 201);
+  assert.equal((await jsonReq(baseUrl, 'DELETE', '/api/school/expenses/EXP-1', ownerB)).status, 200);
+  assert.equal((await jsonReq(baseUrl, 'GET', '/api/school/expenses', ownerA)).data.total, 1, 'Deleting Beta EXP-1 must not delete Alpha EXP-1');
+
+  const sylPut = await jsonReq(baseUrl, 'PUT', '/api/school/syllabus/SYL-1', teacherA, {
+    completedChapters: 9,
+    totalChapters: 10,
+    completedPercentage: 90,
+    status: 'Ahead of Schedule'
+  });
+  assert.equal(sylPut.status, 200);
+  assert.equal(sylPut.data.item.completedPercentage, 90);
+
+  // 6. Normalized summary totals + teacher hiding expense total
+  const sumOwner = await jsonReq(baseUrl, 'GET', '/api/school/workspace/normalized-summary', ownerA);
+  assert.equal(sumOwner.status, 200);
+  assert.equal(sumOwner.data.summary.visitorPassesCount, 1);
+  assert.equal(sumOwner.data.summary.medicalRecordsCount, 2);
+  assert.equal(sumOwner.data.summary.disciplinaryIncidentsCount, 2);
+  assert.equal(sumOwner.data.summary.assetsCount, 1);
+  assert.equal(sumOwner.data.summary.stockLogsCount, 2);
+  assert.equal(sumOwner.data.summary.expensesCount, 1);
+  assert.equal(sumOwner.data.summary.expensesTotalAmount, 45000);
+  assert.equal(sumOwner.data.summary.eventsCount, 2);
+  assert.equal(sumOwner.data.summary.campusFeedCount, 2);
+  assert.equal(sumOwner.data.summary.inspectionsCount, 1);
+  assert.equal(sumOwner.data.summary.syllabusCount, 1);
+
+  const sumTeacher = await jsonReq(baseUrl, 'GET', '/api/school/workspace/normalized-summary', teacherA);
+  assert.equal(sumTeacher.status, 200);
+  assert.equal(sumTeacher.data.summary.expensesTotalAmount, 0);
+});
+

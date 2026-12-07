@@ -141,6 +141,15 @@ export function registerWorkspaceNormalizedRoutes(router, ctx) {
       )
       .get(tid, ...scopeSql.params);
 
+    const expensesAgg = canSeePayrollTotals
+      ? sqliteDb
+          .prepare(
+            `SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0) AS total_amount
+             FROM local_school_expenses WHERE tenant_id = ?${scopeSql.sql}`
+          )
+          .get(tid, ...scopeSql.params)
+      : { cnt: 0, total_amount: 0 };
+
     res.json({
       ok: true,
       tenantId: tid,
@@ -156,7 +165,18 @@ export function registerWorkspaceNormalizedRoutes(router, ctx) {
         payrollCount: Number(payrollAgg?.cnt || 0),
         payrollTotalNet: Number(payrollAgg?.total_net || 0),
         payrollTotalPaid: Number(payrollAgg?.total_paid || 0),
-        alumniCount: countOf('local_school_alumni')
+        alumniCount: countOf('local_school_alumni'),
+        visitorPassesCount: countOf('local_school_visitor_passes'),
+        medicalRecordsCount: countOf('local_school_medical_records'),
+        disciplinaryIncidentsCount: countOf('local_school_disciplinary_incidents'),
+        assetsCount: countOf('local_school_assets'),
+        stockLogsCount: countOf('local_school_stock_logs'),
+        expensesCount: Number(expensesAgg?.cnt || 0),
+        expensesTotalAmount: Number(expensesAgg?.total_amount || 0),
+        eventsCount: countOf('local_school_events'),
+        campusFeedCount: countOf('local_school_campus_feed'),
+        inspectionsCount: countOf('local_school_inspections'),
+        syllabusCount: countOf('local_school_syllabus')
       }
     });
   });
@@ -585,7 +605,8 @@ export function registerWorkspaceNormalizedRoutes(router, ctx) {
       where.push('borrower_id = ?');
       params.push(linked);
     } else if (role === 'parent' && rowIso?.isRealNonOwner) {
-      const ids = (rowIso.linkedStudentIds || []).map((s) => safeStr(s, 120)).filter(Boolean);
+      const rawAllowed = rowIso.allowedStudentIds ?? rowIso.linkedStudentIds ?? req?.user?.linkedStudentIds ?? [];
+      const ids = Array.from(rawAllowed).map((s) => safeStr(s, 120)).filter(Boolean);
       if (ids.length === 0) return res.json({ ok: true, tenantId: tid, total: 0, page, limit, items: [], circulations: [] });
       where.push(`borrower_id IN (${ids.map(() => '?').join(',')})`);
       params.push(...ids);

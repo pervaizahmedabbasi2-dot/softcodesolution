@@ -91,6 +91,18 @@ var HybridSyncTableCatalogGo = []HybridSyncTableSpecGo{
 	{SQLiteTable: "local_school_promotion_logs", PGTable: "local_school_promotion_logs", Category: "school_rollover", TenantCol: "tenant_id", PrimaryKeys: "tenant_id,id"},
 	{SQLiteTable: "local_school_fee_reminder_schedules", PGTable: "local_school_fee_reminder_schedules", Category: "school_rollover", TenantCol: "tenant_id", PrimaryKeys: "tenant_id"},
 	{SQLiteTable: "local_school_fee_reminder_logs", PGTable: "local_school_fee_reminder_logs", Category: "school_rollover", TenantCol: "tenant_id", PrimaryKeys: "tenant_id,id"},
+
+	// Step 3.5 Extended Normalized School Workspace Tables (10)
+	{SQLiteTable: "local_school_visitor_passes", PGTable: "local_school_visitor_passes", Category: "school_normalized", TenantCol: "tenant_id", PrimaryKeys: "tenant_id,id"},
+	{SQLiteTable: "local_school_medical_records", PGTable: "local_school_medical_records", Category: "school_normalized", TenantCol: "tenant_id", PrimaryKeys: "tenant_id,id"},
+	{SQLiteTable: "local_school_disciplinary_incidents", PGTable: "local_school_disciplinary_incidents", Category: "school_normalized", TenantCol: "tenant_id", PrimaryKeys: "tenant_id,id"},
+	{SQLiteTable: "local_school_assets", PGTable: "local_school_assets", Category: "school_normalized", TenantCol: "tenant_id", PrimaryKeys: "tenant_id,id"},
+	{SQLiteTable: "local_school_stock_logs", PGTable: "local_school_stock_logs", Category: "school_normalized", TenantCol: "tenant_id", PrimaryKeys: "tenant_id,id"},
+	{SQLiteTable: "local_school_expenses", PGTable: "local_school_expenses", Category: "school_normalized", TenantCol: "tenant_id", PrimaryKeys: "tenant_id,id"},
+	{SQLiteTable: "local_school_events", PGTable: "local_school_events", Category: "school_normalized", TenantCol: "tenant_id", PrimaryKeys: "tenant_id,id"},
+	{SQLiteTable: "local_school_campus_feed", PGTable: "local_school_campus_feed", Category: "school_normalized", TenantCol: "tenant_id", PrimaryKeys: "tenant_id,id"},
+	{SQLiteTable: "local_school_inspections", PGTable: "local_school_inspections", Category: "school_normalized", TenantCol: "tenant_id", PrimaryKeys: "tenant_id,id"},
+	{SQLiteTable: "local_school_syllabus", PGTable: "local_school_syllabus", Category: "school_normalized", TenantCol: "tenant_id", PrimaryKeys: "tenant_id,id"},
 }
 
 func ComputeHybridSyncBackoffSecondsGo(attempts int) int {

@@ -945,3 +945,52 @@ func TestStepS4BiDirectionalHybridSyncParity(t *testing.T) {
 	}
 }
 
+func TestStep33PlusTenNormalizedOpsTablesParity(t *testing.T) {
+	mux := setupPhase3TestServer(t)
+	ownerHdrs := map[string]string{
+		"X-Tenant-Id": "tenant-go-ops10",
+		"X-User-Role": "owner",
+	}
+	teacherHdrs := map[string]string{
+		"X-Tenant-Id": "tenant-go-ops10",
+		"X-User-Role": "teacher",
+	}
+
+	// 1. Teacher cannot access expenses
+	recExpForbid, _ := doPhase3JSON(t, mux, http.MethodGet, "/api/school/expenses", nil, teacherHdrs)
+	if recExpForbid.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for teacher accessing expenses, got %d", recExpForbid.Code)
+	}
+
+	// 2. Owner creates asset, deducts stock atomically, and over-deduction fails with 409 INSUFFICIENT_STOCK
+	recAst, astBody := doPhase3JSON(t, mux, http.MethodPost, "/api/school/assets", map[string]interface{}{
+		"id":       "AST-GO-1",
+		"name":     "Projector",
+		"quantity": 3,
+	}, ownerHdrs)
+	if recAst.Code != http.StatusCreated || astBody["ok"] != true {
+		t.Fatalf("expected 201 creating asset, got %d body=%v", recAst.Code, astBody)
+	}
+
+	recLogOk, logOkBody := doPhase3JSON(t, mux, http.MethodPost, "/api/school/stock-logs", map[string]interface{}{
+		"id":        "STK-GO-1",
+		"assetId":   "AST-GO-1",
+		"direction": "OUT",
+		"qtyChange": 2,
+	}, ownerHdrs)
+	if recLogOk.Code != http.StatusCreated || logOkBody["ok"] != true {
+		t.Fatalf("expected 201 atomic stock deduction, got %d body=%v", recLogOk.Code, logOkBody)
+	}
+
+	recLogFail, logFailBody := doPhase3JSON(t, mux, http.MethodPost, "/api/school/stock-logs", map[string]interface{}{
+		"id":        "STK-GO-2",
+		"assetId":   "AST-GO-1",
+		"direction": "OUT",
+		"qtyChange": 5,
+	}, ownerHdrs)
+	if recLogFail.Code != http.StatusConflict || logFailBody["error"] != "INSUFFICIENT_STOCK" {
+		t.Fatalf("expected 409 INSUFFICIENT_STOCK, got %d body=%v", recLogFail.Code, logFailBody)
+	}
+}
+
+

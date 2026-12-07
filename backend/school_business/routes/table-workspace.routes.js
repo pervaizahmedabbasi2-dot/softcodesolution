@@ -1079,6 +1079,9 @@ export function registerTableWorkspaceRoutes(router, ctx) {
         delete sanitizedRest.feeStructureCatalog;
         delete sanitizedRest.schoolEventsList;
       }
+      if (role === 'teacher') {
+        delete sanitizedRest.schoolExpenses;
+      }
       workspacePayload = {
         ...sanitizedRest,
         ...(preservedSchoolName ? { schoolName: preservedSchoolName } : {}),
@@ -1101,6 +1104,7 @@ export function registerTableWorkspaceRoutes(router, ctx) {
       allowTimetables: isOwner || role === 'principal',
       allowPayroll: isOwner,
       allowGeneral: isOwner || role === 'principal' || !isTeacherOrAccountant,
+      allowExpenses: isOwner || role === 'principal' || role === 'accountant',
       defaultBranchId: scope?.writeBranchId || DEFAULT_BRANCH_ID,
       defaultWingId: scope?.writeWingId || DEFAULT_WING_ID
     });

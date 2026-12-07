@@ -10,7 +10,17 @@ export const NORMALIZED_WORKSPACE_KEYS = [
   'hostelRooms',
   'staffPayrolls',
   'alumniList',
-  'alumni'
+  'alumni',
+  'visitorGatePasses',
+  'studentMedicalRecords',
+  'disciplinaryIncidents',
+  'schoolAssets',
+  'stockInOutLogs',
+  'schoolExpenses',
+  'schoolEventsList',
+  'campusFeedPosts',
+  'dailyInspectionLogs',
+  'syllabusTracker'
 ];
 
 export function runAtomicSqliteTx(sqliteDb, fn) {
@@ -58,6 +68,19 @@ export function safeStringArray(val) {
       }
     } catch {
       return val.split(',').map((v) => safeStr(v, 200)).filter(Boolean);
+    }
+  }
+  return [];
+}
+
+export function safeJsonArray(val) {
+  if (Array.isArray(val)) return val;
+  if (typeof val === 'string' && val.trim()) {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
     }
   }
   return [];
@@ -214,6 +237,259 @@ export function mapAlumniRow(r) {
     email: r.email || '',
     achievements: r.achievements || '',
     gpa: r.gpa || '',
+    createdAt: r.created_at || '',
+    updatedAt: r.updated_at || ''
+  };
+}
+
+export function mapVisitorPassRow(r) {
+  return {
+    id: r.id,
+    branchId: r.branch_id || DEFAULT_BRANCH_ID,
+    wingId: r.wing_id || DEFAULT_WING_ID,
+    visitorName: r.visitor_name || '',
+    cnicOrPhone: r.cnic_or_phone || '',
+    purpose: r.purpose || '',
+    personToMeet: r.person_to_meet || '',
+    gatePassNo: r.gate_pass_no || '',
+    checkInTime: r.check_in_time || '',
+    checkOutTime: r.check_out_time || '',
+    status: r.status || 'In-School',
+    vehicleNo: r.vehicle_no || '',
+    badgeNo: r.badge_no || '',
+    createdAt: r.created_at || '',
+    updatedAt: r.updated_at || ''
+  };
+}
+
+export function mapMedicalRecordRow(r) {
+  return {
+    id: r.id,
+    branchId: r.branch_id || DEFAULT_BRANCH_ID,
+    wingId: r.wing_id || DEFAULT_WING_ID,
+    studentId: r.student_id || '',
+    studentName: r.student_name || '',
+    rollNo: r.roll_no || '',
+    grade: r.grade || '',
+    bloodGroup: r.blood_group || 'B+',
+    vaccinationStatus: r.vaccination_status || 'Up to Date',
+    allergies: r.allergies || 'None',
+    chronicConditions: r.chronic_conditions || 'None',
+    emergencyContact: r.emergency_contact || '',
+    doctorName: r.doctor_name || '',
+    lastCheckupDate: r.last_checkup_date || '',
+    medicalAlert: Boolean(r.medical_alert),
+    createdAt: r.created_at || '',
+    updatedAt: r.updated_at || ''
+  };
+}
+
+export function mapDisciplinaryIncidentRow(r) {
+  return {
+    id: r.id,
+    branchId: r.branch_id || DEFAULT_BRANCH_ID,
+    wingId: r.wing_id || DEFAULT_WING_ID,
+    studentId: r.student_id || '',
+    studentName: r.student_name || '',
+    rollNo: r.roll_no || '',
+    grade: r.grade || '',
+    date: r.incident_date || '',
+    category: r.category || 'Discipline',
+    description: r.description || '',
+    severity: r.severity || 'Low',
+    actionTaken: r.action_taken || '',
+    fineAmount: Number(r.fine_amount || 0),
+    parentNotified: Boolean(r.parent_notified),
+    status: r.status || 'Open',
+    createdAt: r.created_at || '',
+    updatedAt: r.updated_at || ''
+  };
+}
+
+export function mapAssetRow(r) {
+  return {
+    id: r.id,
+    branchId: r.branch_id || DEFAULT_BRANCH_ID,
+    wingId: r.wing_id || DEFAULT_WING_ID,
+    assetCode: r.asset_code || '',
+    name: r.name || '',
+    category: r.category || 'Other',
+    location: r.location || '',
+    quantity: Number(r.quantity || 0),
+    unitValue: Number(r.unit_value || 0),
+    condition: r.condition_status || 'Good',
+    custodian: r.custodian || '',
+    lastServiced: r.last_serviced || '',
+    createdAt: r.created_at || '',
+    updatedAt: r.updated_at || ''
+  };
+}
+
+export function mapStockLogRow(r) {
+  return {
+    id: r.id,
+    branchId: r.branch_id || DEFAULT_BRANCH_ID,
+    wingId: r.wing_id || DEFAULT_WING_ID,
+    refNo: r.ref_no || '',
+    assetId: r.asset_id || '',
+    assetCode: r.asset_code || '',
+    assetName: r.asset_name || '',
+    category: r.category || '',
+    location: r.location || '',
+    direction: r.direction || 'IN',
+    qtyChange: Number(r.qty_change || 0),
+    previousQty: Number(r.previous_qty || 0),
+    newQty: Number(r.new_qty || 0),
+    unitValue: Number(r.unit_value || 0),
+    totalValue: Number(r.total_value || 0),
+    handledBy: r.handled_by || '',
+    source: r.source || 'manual',
+    notes: r.notes || '',
+    timestamp: r.logged_at || '',
+    createdAt: r.created_at || '',
+    updatedAt: r.updated_at || ''
+  };
+}
+
+export function mapExpenseRow(r) {
+  return {
+    id: r.id,
+    branchId: r.branch_id || DEFAULT_BRANCH_ID,
+    wingId: r.wing_id || DEFAULT_WING_ID,
+    title: r.title || '',
+    category: r.category || 'Operations',
+    amount: Number(r.amount || 0),
+    vendor: r.vendor || '',
+    date: r.expense_date || '',
+    paymentMode: r.payment_mode || 'Cash',
+    receiptNo: r.receipt_no || '',
+    description: r.description || '',
+    createdAt: r.created_at || '',
+    updatedAt: r.updated_at || ''
+  };
+}
+
+export function mapEventRow(r) {
+  return {
+    id: r.id,
+    branchId: r.branch_id || DEFAULT_BRANCH_ID,
+    wingId: r.wing_id || DEFAULT_WING_ID,
+    title: r.title || '',
+    description: r.description || '',
+    category: r.category || 'Academic',
+    eventDate: r.event_date || '',
+    eventTime: r.event_time || '',
+    venue: r.venue || '',
+    chiefGuest: r.chief_guest || '',
+    organizerName: r.organizer_name || '',
+    status: r.status || 'Planning',
+    allocatedBudget: Number(r.allocated_budget || 0),
+    sponsorCollections: Number(r.sponsor_collections || 0),
+    ticketCollections: Number(r.ticket_collections || 0),
+    totalExpenses: Number(r.total_expenses || 0),
+    netSurplusOrDeficit: Number(r.net_surplus_or_deficit || 0),
+    coordinatorTeacher: r.coordinator_teacher || '',
+    assignedTeachers: safeStringArray(r.assigned_teachers_json),
+    subTasks: safeJsonArray(r.sub_tasks_json),
+    expenseItems: safeJsonArray(r.expense_items_json),
+    isPublishedToPortals: Boolean(r.is_published_to_portals),
+    publishedAt: r.published_at || '',
+    attendingStudentsCount: Number(r.attending_students_count || 0),
+    attendingParentsCount: Number(r.attending_parents_count || 0),
+    dressCode: r.dress_code || '',
+    studentRsvpd: Boolean(r.student_rsvpd),
+    parentRsvpd: Boolean(r.parent_rsvpd),
+    readReceipts: safeJsonArray(r.read_receipts_json),
+    createdAt: r.created_at || '',
+    updatedAt: r.updated_at || ''
+  };
+}
+
+export function mapCampusFeedRow(r) {
+  return {
+    id: r.id,
+    branchId: r.branch_id || DEFAULT_BRANCH_ID,
+    wingId: r.wing_id || DEFAULT_WING_ID,
+    authorName: r.author_name || '',
+    authorRole: r.author_role || 'Admin',
+    authorDesignation: r.author_designation || '',
+    authorDepartment: r.author_department || '',
+    authorStaffId: r.author_staff_id || '',
+    dispatchRefNo: r.dispatch_ref_no || '',
+    title: r.title || '',
+    content: r.content || '',
+    category: r.category || 'Announcement',
+    purposeCategory: r.purpose_category || r.category || '',
+    targetClass: r.target_class || 'All Classes',
+    targetAudience: r.target_audience || 'All Parents & Students',
+    urgency: r.urgency || 'Normal',
+    postedAt: r.posted_at || '',
+    totalExpectedRecipients: Number(r.total_expected_recipients || 0),
+    readReceipts: safeJsonArray(r.read_receipts_json),
+    likesCount: Number(r.likes_count || 0),
+    isLiked: Boolean(r.is_liked),
+    commentsCount: Number(r.comments_count || 0),
+    isPinned: Boolean(r.is_pinned),
+    attachedFileUrl: r.attached_file_url || '',
+    acknowledgedByStudent: Boolean(r.acknowledged_by_student),
+    acknowledgedByParent: Boolean(r.acknowledged_by_parent),
+    createdAt: r.created_at || '',
+    updatedAt: r.updated_at || ''
+  };
+}
+
+export function mapInspectionRow(r) {
+  const rt = r.round_time || '';
+  const uc = r.uniform_check || r.uniform_discipline || 'Satisfactory';
+  const ud = r.uniform_discipline || r.uniform_check || 'Satisfactory';
+  const cs = Number(r.cleanliness_score ?? r.cleanliness_rating ?? 9);
+  const cr = Number(r.cleanliness_rating ?? r.cleanliness_score ?? 9);
+  const nt = r.notes || r.remarks || '';
+  const rm = r.remarks || r.notes || '';
+  const insp = r.inspector_name || r.logged_by || '';
+  const lby = r.logged_by || r.inspector_name || '';
+  return {
+    id: r.id,
+    branchId: r.branch_id || DEFAULT_BRANCH_ID,
+    wingId: r.wing_id || DEFAULT_WING_ID,
+    time: rt,
+    roundTime: rt,
+    wing: r.wing || '',
+    location: r.location || '',
+    uniformCheck: uc,
+    uniformDiscipline: ud,
+    teacherPunctuality: r.teacher_punctuality || 'On Time',
+    cleanlinessScore: cs,
+    cleanlinessRating: cr,
+    notes: nt,
+    remarks: rm,
+    actionRequired: r.action_required || '',
+    inspectorName: insp,
+    loggedBy: lby,
+    createdAt: r.created_at || '',
+    updatedAt: r.updated_at || ''
+  };
+}
+
+export function mapSyllabusRow(r) {
+  const pct = Number(r.percentage || 0);
+  const tName = r.teacher_name || '';
+  return {
+    id: r.id,
+    branchId: r.branch_id || DEFAULT_BRANCH_ID,
+    wingId: r.wing_id || DEFAULT_WING_ID,
+    grade: r.grade || '',
+    subject: r.subject || '',
+    teacher: tName,
+    teacherName: tName,
+    totalChapters: Number(r.total_chapters || 0),
+    completedChapters: Number(r.completed_chapters || 0),
+    percentage: pct,
+    completedPercentage: pct,
+    status: r.status || 'On Track',
+    lastReviewed: r.last_reviewed || '',
+    examPortionCovered: Boolean(r.exam_portion_covered),
+    targetExam: r.target_exam || '',
     createdAt: r.created_at || '',
     updatedAt: r.updated_at || ''
   };
@@ -383,6 +659,266 @@ export function ensureNormalizedWorkspaceTables(sqliteDb) {
       CREATE INDEX IF NOT EXISTS idx_school_payroll_staff ON local_school_payroll (tenant_id, staff_id);
       CREATE INDEX IF NOT EXISTS idx_school_alumni_scope ON local_school_alumni (tenant_id, branch_id, wing_id, batch_year);
       CREATE INDEX IF NOT EXISTS idx_school_alumni_slc ON local_school_alumni (tenant_id, slc_number);
+
+      CREATE TABLE IF NOT EXISTS local_school_visitor_passes (
+        id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+        wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+        visitor_name TEXT NOT NULL DEFAULT '',
+        cnic_or_phone TEXT DEFAULT '',
+        purpose TEXT DEFAULT '',
+        person_to_meet TEXT DEFAULT '',
+        gate_pass_no TEXT DEFAULT '',
+        check_in_time TEXT DEFAULT '',
+        check_out_time TEXT DEFAULT '',
+        status TEXT DEFAULT 'In-School',
+        vehicle_no TEXT DEFAULT '',
+        badge_no TEXT DEFAULT '',
+        version INTEGER DEFAULT 1,
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (tenant_id, id)
+      );
+      CREATE TABLE IF NOT EXISTS local_school_medical_records (
+        id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+        wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+        student_id TEXT DEFAULT '',
+        student_name TEXT NOT NULL DEFAULT '',
+        roll_no TEXT DEFAULT '',
+        grade TEXT DEFAULT '',
+        blood_group TEXT DEFAULT 'B+',
+        vaccination_status TEXT DEFAULT 'Up to Date',
+        allergies TEXT DEFAULT 'None',
+        chronic_conditions TEXT DEFAULT 'None',
+        emergency_contact TEXT DEFAULT '',
+        doctor_name TEXT DEFAULT '',
+        last_checkup_date TEXT DEFAULT '',
+        medical_alert INTEGER DEFAULT 0,
+        version INTEGER DEFAULT 1,
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (tenant_id, id)
+      );
+      CREATE TABLE IF NOT EXISTS local_school_disciplinary_incidents (
+        id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+        wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+        student_id TEXT DEFAULT '',
+        student_name TEXT NOT NULL DEFAULT '',
+        roll_no TEXT DEFAULT '',
+        grade TEXT DEFAULT '',
+        incident_date TEXT DEFAULT '',
+        category TEXT DEFAULT 'Discipline',
+        description TEXT DEFAULT '',
+        severity TEXT DEFAULT 'Low',
+        action_taken TEXT DEFAULT '',
+        fine_amount REAL DEFAULT 0,
+        parent_notified INTEGER DEFAULT 0,
+        status TEXT DEFAULT 'Open',
+        version INTEGER DEFAULT 1,
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (tenant_id, id)
+      );
+      CREATE TABLE IF NOT EXISTS local_school_assets (
+        id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+        wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+        asset_code TEXT DEFAULT '',
+        name TEXT NOT NULL DEFAULT '',
+        category TEXT DEFAULT 'Other',
+        location TEXT DEFAULT '',
+        quantity INTEGER DEFAULT 1,
+        unit_value REAL DEFAULT 0,
+        condition_status TEXT DEFAULT 'Good',
+        custodian TEXT DEFAULT '',
+        last_serviced TEXT DEFAULT '',
+        version INTEGER DEFAULT 1,
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (tenant_id, id)
+      );
+      CREATE TABLE IF NOT EXISTS local_school_stock_logs (
+        id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+        wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+        ref_no TEXT DEFAULT '',
+        asset_id TEXT DEFAULT '',
+        asset_code TEXT DEFAULT '',
+        asset_name TEXT NOT NULL DEFAULT '',
+        category TEXT DEFAULT '',
+        location TEXT DEFAULT '',
+        direction TEXT DEFAULT 'IN',
+        qty_change INTEGER DEFAULT 0,
+        previous_qty INTEGER DEFAULT 0,
+        new_qty INTEGER DEFAULT 0,
+        unit_value REAL DEFAULT 0,
+        total_value REAL DEFAULT 0,
+        handled_by TEXT DEFAULT '',
+        source TEXT DEFAULT 'manual',
+        notes TEXT DEFAULT '',
+        logged_at TEXT DEFAULT '',
+        version INTEGER DEFAULT 1,
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (tenant_id, id)
+      );
+      CREATE TABLE IF NOT EXISTS local_school_expenses (
+        id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+        wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+        title TEXT NOT NULL DEFAULT '',
+        category TEXT DEFAULT 'Operations',
+        amount REAL DEFAULT 0,
+        vendor TEXT DEFAULT '',
+        expense_date TEXT DEFAULT '',
+        payment_mode TEXT DEFAULT 'Cash',
+        receipt_no TEXT DEFAULT '',
+        description TEXT DEFAULT '',
+        version INTEGER DEFAULT 1,
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (tenant_id, id)
+      );
+      CREATE TABLE IF NOT EXISTS local_school_events (
+        id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+        wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+        title TEXT NOT NULL DEFAULT '',
+        description TEXT DEFAULT '',
+        category TEXT DEFAULT 'Academic',
+        event_date TEXT DEFAULT '',
+        event_time TEXT DEFAULT '',
+        venue TEXT DEFAULT '',
+        chief_guest TEXT DEFAULT '',
+        organizer_name TEXT DEFAULT '',
+        status TEXT DEFAULT 'Planning',
+        allocated_budget REAL DEFAULT 0,
+        sponsor_collections REAL DEFAULT 0,
+        ticket_collections REAL DEFAULT 0,
+        total_expenses REAL DEFAULT 0,
+        net_surplus_or_deficit REAL DEFAULT 0,
+        coordinator_teacher TEXT DEFAULT '',
+        assigned_teachers_json TEXT DEFAULT '[]',
+        sub_tasks_json TEXT DEFAULT '[]',
+        expense_items_json TEXT DEFAULT '[]',
+        is_published_to_portals INTEGER DEFAULT 0,
+        published_at TEXT DEFAULT '',
+        attending_students_count INTEGER DEFAULT 0,
+        attending_parents_count INTEGER DEFAULT 0,
+        dress_code TEXT DEFAULT '',
+        student_rsvpd INTEGER DEFAULT 0,
+        parent_rsvpd INTEGER DEFAULT 0,
+        read_receipts_json TEXT DEFAULT '[]',
+        version INTEGER DEFAULT 1,
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (tenant_id, id)
+      );
+      CREATE TABLE IF NOT EXISTS local_school_campus_feed (
+        id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+        wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+        author_name TEXT NOT NULL DEFAULT '',
+        author_role TEXT DEFAULT 'Admin',
+        author_designation TEXT DEFAULT '',
+        author_department TEXT DEFAULT '',
+        author_staff_id TEXT DEFAULT '',
+        dispatch_ref_no TEXT DEFAULT '',
+        title TEXT NOT NULL DEFAULT '',
+        content TEXT DEFAULT '',
+        category TEXT DEFAULT 'Announcement',
+        purpose_category TEXT DEFAULT '',
+        target_class TEXT DEFAULT 'All Classes',
+        target_audience TEXT DEFAULT 'All Parents & Students',
+        urgency TEXT DEFAULT 'Normal',
+        posted_at TEXT DEFAULT '',
+        total_expected_recipients INTEGER DEFAULT 0,
+        read_receipts_json TEXT DEFAULT '[]',
+        likes_count INTEGER DEFAULT 0,
+        is_liked INTEGER DEFAULT 0,
+        comments_count INTEGER DEFAULT 0,
+        is_pinned INTEGER DEFAULT 0,
+        attached_file_url TEXT DEFAULT '',
+        acknowledged_by_student INTEGER DEFAULT 0,
+        acknowledged_by_parent INTEGER DEFAULT 0,
+        version INTEGER DEFAULT 1,
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (tenant_id, id)
+      );
+      CREATE TABLE IF NOT EXISTS local_school_inspections (
+        id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+        wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+        round_time TEXT DEFAULT '',
+        wing TEXT DEFAULT '',
+        location TEXT NOT NULL DEFAULT '',
+        uniform_discipline TEXT DEFAULT 'Satisfactory',
+        uniform_check TEXT DEFAULT 'Satisfactory',
+        teacher_punctuality TEXT DEFAULT 'On Time',
+        cleanliness_rating INTEGER DEFAULT 9,
+        cleanliness_score INTEGER DEFAULT 9,
+        remarks TEXT DEFAULT '',
+        notes TEXT DEFAULT '',
+        action_required TEXT DEFAULT '',
+        logged_by TEXT DEFAULT '',
+        inspector_name TEXT DEFAULT '',
+        version INTEGER DEFAULT 1,
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (tenant_id, id)
+      );
+      CREATE TABLE IF NOT EXISTS local_school_syllabus (
+        id TEXT NOT NULL,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+        wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+        grade TEXT NOT NULL DEFAULT '',
+        subject TEXT NOT NULL DEFAULT '',
+        teacher_name TEXT DEFAULT '',
+        total_chapters INTEGER DEFAULT 1,
+        completed_chapters INTEGER DEFAULT 0,
+        percentage INTEGER DEFAULT 0,
+        status TEXT DEFAULT 'On Track',
+        last_reviewed TEXT DEFAULT '',
+        exam_portion_covered INTEGER DEFAULT 0,
+        target_exam TEXT DEFAULT '',
+        version INTEGER DEFAULT 1,
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (tenant_id, id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_school_visitors_scope ON local_school_visitor_passes (tenant_id, branch_id, wing_id, status);
+      CREATE INDEX IF NOT EXISTS idx_school_medical_scope ON local_school_medical_records (tenant_id, branch_id, wing_id, student_id);
+      CREATE INDEX IF NOT EXISTS idx_school_disciplinary_scope ON local_school_disciplinary_incidents (tenant_id, branch_id, wing_id, student_id, status);
+      CREATE INDEX IF NOT EXISTS idx_school_assets_scope ON local_school_assets (tenant_id, branch_id, wing_id, category, asset_code);
+      CREATE INDEX IF NOT EXISTS idx_school_stock_logs_scope ON local_school_stock_logs (tenant_id, branch_id, wing_id, asset_id, direction);
+      CREATE INDEX IF NOT EXISTS idx_school_expenses_scope ON local_school_expenses (tenant_id, branch_id, wing_id, category, expense_date);
+      CREATE INDEX IF NOT EXISTS idx_school_events_scope ON local_school_events (tenant_id, branch_id, wing_id, status, is_published_to_portals);
+      CREATE INDEX IF NOT EXISTS idx_school_campus_feed_scope ON local_school_campus_feed (tenant_id, branch_id, wing_id, is_pinned, target_audience);
+      CREATE INDEX IF NOT EXISTS idx_school_inspections_scope ON local_school_inspections (tenant_id, branch_id, wing_id, round_time);
+      CREATE INDEX IF NOT EXISTS idx_school_syllabus_scope ON local_school_syllabus (tenant_id, branch_id, wing_id, grade, subject);
     `);
   } catch {}
 }
@@ -678,6 +1214,463 @@ function upsertAlumni(sqliteDb, tid, items, { mode = 'ignore', defaultBranchId =
   return count;
 }
 
+function upsertVisitorPasses(sqliteDb, tid, items, { mode = 'ignore', defaultBranchId = DEFAULT_BRANCH_ID, defaultWingId = DEFAULT_WING_ID } = {}) {
+  const now = new Date().toISOString();
+  if (mode === 'replace') {
+    sqliteDb.prepare('DELETE FROM local_school_visitor_passes WHERE tenant_id = ?').run(tid);
+  }
+  const verb = mode === 'ignore' ? 'INSERT OR IGNORE' : 'INSERT OR REPLACE';
+  const stmt = sqliteDb.prepare(`
+    ${verb} INTO local_school_visitor_passes (
+      id, tenant_id, branch_id, wing_id, visitor_name, cnic_or_phone, purpose,
+      person_to_meet, gate_pass_no, check_in_time, check_out_time, status,
+      vehicle_no, badge_no, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  let count = 0;
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const id = makeId('VIS', raw.id);
+    const status = ['In-School', 'Checked-Out', 'Flagged'].includes(raw.status) ? raw.status : 'In-School';
+    const info = stmt.run(
+      id,
+      tid,
+      safeStr(raw.branchId, 120, defaultBranchId),
+      safeStr(raw.wingId, 120, defaultWingId),
+      safeStr(raw.visitorName, 200),
+      safeStr(raw.cnicOrPhone, 120),
+      safeStr(raw.purpose, 250),
+      safeStr(raw.personToMeet, 200),
+      safeStr(raw.gatePassNo, 120),
+      safeStr(raw.checkInTime, 64),
+      safeStr(raw.checkOutTime, 64),
+      status,
+      safeStr(raw.vehicleNo, 64),
+      safeStr(raw.badgeNo, 64),
+      now
+    );
+    count += Number(info.changes || 0);
+  }
+  return count;
+}
+
+function upsertMedicalRecords(sqliteDb, tid, items, { mode = 'ignore', defaultBranchId = DEFAULT_BRANCH_ID, defaultWingId = DEFAULT_WING_ID } = {}) {
+  const now = new Date().toISOString();
+  if (mode === 'replace') {
+    sqliteDb.prepare('DELETE FROM local_school_medical_records WHERE tenant_id = ?').run(tid);
+  }
+  const verb = mode === 'ignore' ? 'INSERT OR IGNORE' : 'INSERT OR REPLACE';
+  const stmt = sqliteDb.prepare(`
+    ${verb} INTO local_school_medical_records (
+      id, tenant_id, branch_id, wing_id, student_id, student_name, roll_no, grade,
+      blood_group, vaccination_status, allergies, chronic_conditions,
+      emergency_contact, doctor_name, last_checkup_date, medical_alert, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  let count = 0;
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const id = makeId('MED', raw.id);
+    const info = stmt.run(
+      id,
+      tid,
+      safeStr(raw.branchId, 120, defaultBranchId),
+      safeStr(raw.wingId, 120, defaultWingId),
+      safeStr(raw.studentId, 120),
+      safeStr(raw.studentName, 200),
+      safeStr(raw.rollNo, 64),
+      safeStr(raw.grade, 120),
+      safeStr(raw.bloodGroup, 16, 'B+'),
+      safeStr(raw.vaccinationStatus, 64, 'Up to Date'),
+      safeStr(raw.allergies, 500, 'None'),
+      safeStr(raw.chronicConditions, 500, 'None'),
+      safeStr(raw.emergencyContact, 120),
+      safeStr(raw.doctorName, 200),
+      safeStr(raw.lastCheckupDate, 64),
+      raw.medicalAlert ? 1 : 0,
+      now
+    );
+    count += Number(info.changes || 0);
+  }
+  return count;
+}
+
+function upsertDisciplinaryIncidents(sqliteDb, tid, items, { mode = 'ignore', defaultBranchId = DEFAULT_BRANCH_ID, defaultWingId = DEFAULT_WING_ID } = {}) {
+  const now = new Date().toISOString();
+  if (mode === 'replace') {
+    sqliteDb.prepare('DELETE FROM local_school_disciplinary_incidents WHERE tenant_id = ?').run(tid);
+  }
+  const verb = mode === 'ignore' ? 'INSERT OR IGNORE' : 'INSERT OR REPLACE';
+  const stmt = sqliteDb.prepare(`
+    ${verb} INTO local_school_disciplinary_incidents (
+      id, tenant_id, branch_id, wing_id, student_id, student_name, roll_no, grade,
+      incident_date, category, description, severity, action_taken, fine_amount,
+      parent_notified, status, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  let count = 0;
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const id = makeId('DISC', raw.id);
+    const severity = ['Low', 'Medium', 'High', 'Severe'].includes(raw.severity) ? raw.severity : 'Low';
+    const status = ['Open', 'Resolved', 'Under Review'].includes(raw.status) ? raw.status : 'Open';
+    const info = stmt.run(
+      id,
+      tid,
+      safeStr(raw.branchId, 120, defaultBranchId),
+      safeStr(raw.wingId, 120, defaultWingId),
+      safeStr(raw.studentId, 120),
+      safeStr(raw.studentName, 200),
+      safeStr(raw.rollNo, 64),
+      safeStr(raw.grade, 120),
+      safeStr(raw.date ?? raw.incidentDate, 64),
+      safeStr(raw.category, 120, 'Discipline'),
+      safeStr(raw.description, 1000),
+      severity,
+      safeStr(raw.actionTaken, 500),
+      safeNum(raw.fineAmount, 0, 0),
+      raw.parentNotified ? 1 : 0,
+      status,
+      now
+    );
+    count += Number(info.changes || 0);
+  }
+  return count;
+}
+
+function upsertAssets(sqliteDb, tid, items, { mode = 'ignore', defaultBranchId = DEFAULT_BRANCH_ID, defaultWingId = DEFAULT_WING_ID } = {}) {
+  const now = new Date().toISOString();
+  if (mode === 'replace') {
+    sqliteDb.prepare('DELETE FROM local_school_assets WHERE tenant_id = ?').run(tid);
+  }
+  const verb = mode === 'ignore' ? 'INSERT OR IGNORE' : 'INSERT OR REPLACE';
+  const stmt = sqliteDb.prepare(`
+    ${verb} INTO local_school_assets (
+      id, tenant_id, branch_id, wing_id, asset_code, name, category, location,
+      quantity, unit_value, condition_status, custodian, last_serviced, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  let count = 0;
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const id = makeId('AST', raw.id);
+    const info = stmt.run(
+      id,
+      tid,
+      safeStr(raw.branchId, 120, defaultBranchId),
+      safeStr(raw.wingId, 120, defaultWingId),
+      safeStr(raw.assetCode, 120),
+      safeStr(raw.name, 250),
+      safeStr(raw.category, 120, 'Other'),
+      safeStr(raw.location, 250),
+      safeInt(raw.quantity, 1, 0),
+      safeNum(raw.unitValue, 0, 0),
+      safeStr(raw.condition ?? raw.conditionStatus, 64, 'Good'),
+      safeStr(raw.custodian, 200),
+      safeStr(raw.lastServiced, 64),
+      now
+    );
+    count += Number(info.changes || 0);
+  }
+  return count;
+}
+
+function upsertStockLogs(sqliteDb, tid, items, { mode = 'ignore', defaultBranchId = DEFAULT_BRANCH_ID, defaultWingId = DEFAULT_WING_ID } = {}) {
+  const now = new Date().toISOString();
+  if (mode === 'replace') {
+    sqliteDb.prepare('DELETE FROM local_school_stock_logs WHERE tenant_id = ?').run(tid);
+  }
+  const verb = mode === 'ignore' ? 'INSERT OR IGNORE' : 'INSERT OR REPLACE';
+  const stmt = sqliteDb.prepare(`
+    ${verb} INTO local_school_stock_logs (
+      id, tenant_id, branch_id, wing_id, ref_no, asset_id, asset_code, asset_name,
+      category, location, direction, qty_change, previous_qty, new_qty, unit_value,
+      total_value, handled_by, source, notes, logged_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  let count = 0;
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const id = makeId('STKLOG', raw.id);
+    const direction = String(raw.direction || '').toUpperCase() === 'OUT' ? 'OUT' : 'IN';
+    const qtyChange = safeInt(raw.qtyChange, 0, 0);
+    const unitVal = safeNum(raw.unitValue, 0, 0);
+    const totalVal = raw.totalValue !== undefined ? safeNum(raw.totalValue, qtyChange * unitVal, 0) : qtyChange * unitVal;
+    const info = stmt.run(
+      id,
+      tid,
+      safeStr(raw.branchId, 120, defaultBranchId),
+      safeStr(raw.wingId, 120, defaultWingId),
+      safeStr(raw.refNo, 120),
+      safeStr(raw.assetId, 120),
+      safeStr(raw.assetCode, 120),
+      safeStr(raw.assetName, 250),
+      safeStr(raw.category, 120),
+      safeStr(raw.location, 250),
+      direction,
+      qtyChange,
+      safeInt(raw.previousQty, 0, 0),
+      safeInt(raw.newQty, 0, 0),
+      unitVal,
+      totalVal,
+      safeStr(raw.handledBy, 200),
+      safeStr(raw.source, 32, 'manual'),
+      safeStr(raw.notes, 1000),
+      safeStr(raw.timestamp ?? raw.loggedAt, 64, now),
+      now
+    );
+    count += Number(info.changes || 0);
+  }
+  return count;
+}
+
+function upsertExpenses(sqliteDb, tid, items, { mode = 'ignore', defaultBranchId = DEFAULT_BRANCH_ID, defaultWingId = DEFAULT_WING_ID } = {}) {
+  const now = new Date().toISOString();
+  if (mode === 'replace') {
+    sqliteDb.prepare('DELETE FROM local_school_expenses WHERE tenant_id = ?').run(tid);
+  }
+  const verb = mode === 'ignore' ? 'INSERT OR IGNORE' : 'INSERT OR REPLACE';
+  const stmt = sqliteDb.prepare(`
+    ${verb} INTO local_school_expenses (
+      id, tenant_id, branch_id, wing_id, title, category, amount, vendor,
+      expense_date, payment_mode, receipt_no, description, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  let count = 0;
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const id = makeId('EXP', raw.id);
+    const info = stmt.run(
+      id,
+      tid,
+      safeStr(raw.branchId, 120, defaultBranchId),
+      safeStr(raw.wingId, 120, defaultWingId),
+      safeStr(raw.title, 250),
+      safeStr(raw.category, 120, 'Operations'),
+      safeNum(raw.amount, 0, 0),
+      safeStr(raw.vendor, 250),
+      safeStr(raw.date ?? raw.expenseDate, 64),
+      safeStr(raw.paymentMode, 64, 'Cash'),
+      safeStr(raw.receiptNo, 120),
+      safeStr(raw.description, 1000),
+      now
+    );
+    count += Number(info.changes || 0);
+  }
+  return count;
+}
+
+function upsertEvents(sqliteDb, tid, items, { mode = 'ignore', defaultBranchId = DEFAULT_BRANCH_ID, defaultWingId = DEFAULT_WING_ID } = {}) {
+  const now = new Date().toISOString();
+  if (mode === 'replace') {
+    sqliteDb.prepare('DELETE FROM local_school_events WHERE tenant_id = ?').run(tid);
+  }
+  const verb = mode === 'ignore' ? 'INSERT OR IGNORE' : 'INSERT OR REPLACE';
+  const stmt = sqliteDb.prepare(`
+    ${verb} INTO local_school_events (
+      id, tenant_id, branch_id, wing_id, title, description, category, event_date, event_time,
+      venue, chief_guest, organizer_name, status, allocated_budget, sponsor_collections,
+      ticket_collections, total_expenses, net_surplus_or_deficit, coordinator_teacher,
+      assigned_teachers_json, sub_tasks_json, expense_items_json, is_published_to_portals,
+      published_at, attending_students_count, attending_parents_count, dress_code,
+      student_rsvpd, parent_rsvpd, read_receipts_json, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  let count = 0;
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const id = makeId('EVT', raw.id);
+    const info = stmt.run(
+      id,
+      tid,
+      safeStr(raw.branchId, 120, defaultBranchId),
+      safeStr(raw.wingId, 120, defaultWingId),
+      safeStr(raw.title, 250),
+      safeStr(raw.description, 2000),
+      safeStr(raw.category, 120, 'Academic'),
+      safeStr(raw.eventDate, 64),
+      safeStr(raw.eventTime, 64),
+      safeStr(raw.venue, 250),
+      safeStr(raw.chiefGuest, 250),
+      safeStr(raw.organizerName, 250),
+      safeStr(raw.status, 64, 'Planning'),
+      safeNum(raw.allocatedBudget, 0, 0),
+      safeNum(raw.sponsorCollections, 0, 0),
+      safeNum(raw.ticketCollections, 0, 0),
+      safeNum(raw.totalExpenses, 0, 0),
+      safeNum(raw.netSurplusOrDeficit, 0),
+      safeStr(raw.coordinatorTeacher, 250),
+      JSON.stringify(safeStringArray(raw.assignedTeachers)),
+      JSON.stringify(Array.isArray(raw.subTasks) ? raw.subTasks : safeJsonArray(raw.subTasks)),
+      JSON.stringify(Array.isArray(raw.expenseItems) ? raw.expenseItems : safeJsonArray(raw.expenseItems)),
+      raw.isPublishedToPortals ? 1 : 0,
+      safeStr(raw.publishedAt, 64),
+      safeInt(raw.attendingStudentsCount, 0, 0),
+      safeInt(raw.attendingParentsCount, 0, 0),
+      safeStr(raw.dressCode, 250),
+      raw.studentRsvpd ? 1 : 0,
+      raw.parentRsvpd ? 1 : 0,
+      JSON.stringify(Array.isArray(raw.readReceipts) ? raw.readReceipts : safeJsonArray(raw.readReceipts)),
+      now
+    );
+    count += Number(info.changes || 0);
+  }
+  return count;
+}
+
+function upsertCampusFeed(sqliteDb, tid, items, { mode = 'ignore', defaultBranchId = DEFAULT_BRANCH_ID, defaultWingId = DEFAULT_WING_ID } = {}) {
+  const now = new Date().toISOString();
+  if (mode === 'replace') {
+    sqliteDb.prepare('DELETE FROM local_school_campus_feed WHERE tenant_id = ?').run(tid);
+  }
+  const verb = mode === 'ignore' ? 'INSERT OR IGNORE' : 'INSERT OR REPLACE';
+  const stmt = sqliteDb.prepare(`
+    ${verb} INTO local_school_campus_feed (
+      id, tenant_id, branch_id, wing_id, author_name, author_role, author_designation,
+      author_department, author_staff_id, dispatch_ref_no, title, content, category,
+      purpose_category, target_class, target_audience, urgency, posted_at,
+      total_expected_recipients, read_receipts_json, likes_count, is_liked,
+      comments_count, is_pinned, attached_file_url, acknowledged_by_student,
+      acknowledged_by_parent, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  let count = 0;
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const id = makeId('FEED', raw.id);
+    const info = stmt.run(
+      id,
+      tid,
+      safeStr(raw.branchId, 120, defaultBranchId),
+      safeStr(raw.wingId, 120, defaultWingId),
+      safeStr(raw.authorName, 200),
+      safeStr(raw.authorRole, 64, 'Admin'),
+      safeStr(raw.authorDesignation, 120),
+      safeStr(raw.authorDepartment, 120),
+      safeStr(raw.authorStaffId, 120),
+      safeStr(raw.dispatchRefNo, 120),
+      safeStr(raw.title, 250),
+      safeStr(raw.content, 5000),
+      safeStr(raw.category || raw.purposeCategory, 120, 'Announcement'),
+      safeStr(raw.purposeCategory || raw.category, 120),
+      safeStr(raw.targetClass, 120, 'All Classes'),
+      safeStr(raw.targetAudience, 120, 'All Parents & Students'),
+      safeStr(raw.urgency, 32, 'Normal'),
+      safeStr(raw.postedAt, 64),
+      safeInt(raw.totalExpectedRecipients, 0, 0),
+      JSON.stringify(Array.isArray(raw.readReceipts) ? raw.readReceipts : safeJsonArray(raw.readReceipts)),
+      safeInt(raw.likesCount, 0, 0),
+      raw.isLiked ? 1 : 0,
+      safeInt(raw.commentsCount, 0, 0),
+      raw.isPinned ? 1 : 0,
+      safeStr(raw.attachedFileUrl, 1000),
+      raw.acknowledgedByStudent ? 1 : 0,
+      raw.acknowledgedByParent ? 1 : 0,
+      now
+    );
+    count += Number(info.changes || 0);
+  }
+  return count;
+}
+
+function upsertInspections(sqliteDb, tid, items, { mode = 'ignore', defaultBranchId = DEFAULT_BRANCH_ID, defaultWingId = DEFAULT_WING_ID } = {}) {
+  const now = new Date().toISOString();
+  if (mode === 'replace') {
+    sqliteDb.prepare('DELETE FROM local_school_inspections WHERE tenant_id = ?').run(tid);
+  }
+  const verb = mode === 'ignore' ? 'INSERT OR IGNORE' : 'INSERT OR REPLACE';
+  const stmt = sqliteDb.prepare(`
+    ${verb} INTO local_school_inspections (
+      id, tenant_id, branch_id, wing_id, round_time, wing, location,
+      uniform_discipline, uniform_check, teacher_punctuality, cleanliness_rating,
+      cleanliness_score, remarks, notes, action_required, logged_by, inspector_name, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  let count = 0;
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const id = makeId('RND', raw.id);
+    const rt = safeStr(raw.roundTime ?? raw.time, 64);
+    const uc = safeStr(raw.uniformCheck ?? raw.uniformDiscipline, 64, 'Satisfactory');
+    const ud = safeStr(raw.uniformDiscipline ?? raw.uniformCheck, 64, uc);
+    const score = safeInt(raw.cleanlinessScore ?? raw.cleanlinessRating, 9, 1, 10);
+    const noteText = safeStr(raw.notes ?? raw.remarks, 1000);
+    const insp = safeStr(raw.inspectorName ?? raw.loggedBy, 200);
+    const info = stmt.run(
+      id,
+      tid,
+      safeStr(raw.branchId, 120, defaultBranchId),
+      safeStr(raw.wingId, 120, defaultWingId),
+      rt,
+      safeStr(raw.wing, 120),
+      safeStr(raw.location, 250),
+      ud,
+      uc,
+      safeStr(raw.teacherPunctuality, 64, 'On Time'),
+      score,
+      score,
+      safeStr(raw.remarks ?? raw.notes, 1000, noteText),
+      noteText,
+      safeStr(raw.actionRequired, 500),
+      safeStr(raw.loggedBy ?? raw.inspectorName, 200, insp),
+      insp,
+      now
+    );
+    count += Number(info.changes || 0);
+  }
+  return count;
+}
+
+function upsertSyllabus(sqliteDb, tid, items, { mode = 'ignore', defaultBranchId = DEFAULT_BRANCH_ID, defaultWingId = DEFAULT_WING_ID } = {}) {
+  const now = new Date().toISOString();
+  if (mode === 'replace') {
+    sqliteDb.prepare('DELETE FROM local_school_syllabus WHERE tenant_id = ?').run(tid);
+  }
+  const verb = mode === 'ignore' ? 'INSERT OR IGNORE' : 'INSERT OR REPLACE';
+  const stmt = sqliteDb.prepare(`
+    ${verb} INTO local_school_syllabus (
+      id, tenant_id, branch_id, wing_id, grade, subject, teacher_name,
+      total_chapters, completed_chapters, percentage, status, last_reviewed,
+      exam_portion_covered, target_exam, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  let count = 0;
+  for (const raw of items) {
+    if (!raw || typeof raw !== 'object') continue;
+    const id = makeId('SYL', raw.id);
+    const totalCh = safeInt(raw.totalChapters, 1, 1);
+    const compCh = safeInt(raw.completedChapters, 0, 0, totalCh);
+    const computedPct = Math.round((compCh / Math.max(1, totalCh)) * 100);
+    const pct = safeInt(raw.percentage ?? raw.completedPercentage, computedPct, 0, 100);
+    const info = stmt.run(
+      id,
+      tid,
+      safeStr(raw.branchId, 120, defaultBranchId),
+      safeStr(raw.wingId, 120, defaultWingId),
+      safeStr(raw.grade, 120),
+      safeStr(raw.subject, 200),
+      safeStr(raw.teacherName ?? raw.teacher, 200),
+      totalCh,
+      compCh,
+      pct,
+      safeStr(raw.status, 64, 'On Track'),
+      safeStr(raw.lastReviewed, 64),
+      raw.examPortionCovered ? 1 : 0,
+      safeStr(raw.targetExam, 120),
+      now
+    );
+    count += Number(info.changes || 0);
+  }
+  return count;
+}
+
+export function isStaffInternalAudience(targetAudience) {
+  const aud = String(targetAudience || '').toLowerCase();
+  const mentionsStaff = aud.includes('teacher') || aud.includes('staff') || aud.includes('faculty') || aud.includes('internal');
+  const mentionsPublic = aud.includes('all') || aud.includes('parent') || aud.includes('student') || aud.includes('both');
+  return mentionsStaff && !mentionsPublic;
+}
+
 export function stripNormalizedKeysFromPayload(payload) {
   if (!payload || typeof payload !== 'object') return {};
   const copy = { ...payload };
@@ -701,6 +1694,16 @@ export function migrateTenantWorkspaceBlob(sqliteDb, tenantId) {
     hostelRooms: 0,
     staffPayrolls: 0,
     alumniList: 0,
+    visitorGatePasses: 0,
+    studentMedicalRecords: 0,
+    disciplinaryIncidents: 0,
+    schoolAssets: 0,
+    stockInOutLogs: 0,
+    schoolExpenses: 0,
+    schoolEventsList: 0,
+    campusFeedPosts: 0,
+    dailyInspectionLogs: 0,
+    syllabusTracker: 0,
     strippedBlob: false
   };
   if (!sqliteDb || !tenantId) return migrated;
@@ -751,6 +1754,36 @@ export function migrateTenantWorkspaceBlob(sqliteDb, tenantId) {
     if (alumniItems && alumniItems.length > 0) {
       migrated.alumniList = upsertAlumni(sqliteDb, tenantId, alumniItems, { mode: 'ignore' });
     }
+    if (Array.isArray(payload.visitorGatePasses) && payload.visitorGatePasses.length > 0) {
+      migrated.visitorGatePasses = upsertVisitorPasses(sqliteDb, tenantId, payload.visitorGatePasses, { mode: 'ignore' });
+    }
+    if (Array.isArray(payload.studentMedicalRecords) && payload.studentMedicalRecords.length > 0) {
+      migrated.studentMedicalRecords = upsertMedicalRecords(sqliteDb, tenantId, payload.studentMedicalRecords, { mode: 'ignore' });
+    }
+    if (Array.isArray(payload.disciplinaryIncidents) && payload.disciplinaryIncidents.length > 0) {
+      migrated.disciplinaryIncidents = upsertDisciplinaryIncidents(sqliteDb, tenantId, payload.disciplinaryIncidents, { mode: 'ignore' });
+    }
+    if (Array.isArray(payload.schoolAssets) && payload.schoolAssets.length > 0) {
+      migrated.schoolAssets = upsertAssets(sqliteDb, tenantId, payload.schoolAssets, { mode: 'ignore' });
+    }
+    if (Array.isArray(payload.stockInOutLogs) && payload.stockInOutLogs.length > 0) {
+      migrated.stockInOutLogs = upsertStockLogs(sqliteDb, tenantId, payload.stockInOutLogs, { mode: 'ignore' });
+    }
+    if (Array.isArray(payload.schoolExpenses) && payload.schoolExpenses.length > 0) {
+      migrated.schoolExpenses = upsertExpenses(sqliteDb, tenantId, payload.schoolExpenses, { mode: 'ignore' });
+    }
+    if (Array.isArray(payload.schoolEventsList) && payload.schoolEventsList.length > 0) {
+      migrated.schoolEventsList = upsertEvents(sqliteDb, tenantId, payload.schoolEventsList, { mode: 'ignore' });
+    }
+    if (Array.isArray(payload.campusFeedPosts) && payload.campusFeedPosts.length > 0) {
+      migrated.campusFeedPosts = upsertCampusFeed(sqliteDb, tenantId, payload.campusFeedPosts, { mode: 'ignore' });
+    }
+    if (Array.isArray(payload.dailyInspectionLogs) && payload.dailyInspectionLogs.length > 0) {
+      migrated.dailyInspectionLogs = upsertInspections(sqliteDb, tenantId, payload.dailyInspectionLogs, { mode: 'ignore' });
+    }
+    if (Array.isArray(payload.syllabusTracker) && payload.syllabusTracker.length > 0) {
+      migrated.syllabusTracker = upsertSyllabus(sqliteDb, tenantId, payload.syllabusTracker, { mode: 'ignore' });
+    }
     const lean = stripNormalizedKeysFromPayload(payload);
     sqliteDb
       .prepare('UPDATE local_school_workspaces SET payload_json = ?, updated_at = ? WHERE tenant_id = ?')
@@ -779,6 +1812,7 @@ export function syncNormalizedCollectionsFromWorkspace(sqliteDb, tenantId, paylo
     allowTimetables = false,
     allowPayroll = false,
     allowGeneral = false,
+    allowExpenses = false,
     defaultBranchId = DEFAULT_BRANCH_ID,
     defaultWingId = DEFAULT_WING_ID
   } = options;
@@ -807,7 +1841,22 @@ export function syncNormalizedCollectionsFromWorkspace(sqliteDb, tenantId, paylo
       : null;
   const hasAlumni = allowGeneral && alumniArr !== null;
 
-  if (hasTimetables || hasTransport || hasBooks || hasCirc || hasHostel || hasPayroll || hasAlumni) {
+  const hasVisitors = allowGeneral && Array.isArray(payload.visitorGatePasses);
+  const hasMedical = allowGeneral && Array.isArray(payload.studentMedicalRecords);
+  const hasDisciplinary = allowGeneral && Array.isArray(payload.disciplinaryIncidents);
+  const hasAssets = allowGeneral && Array.isArray(payload.schoolAssets);
+  const hasStockLogs = allowGeneral && Array.isArray(payload.stockInOutLogs);
+  const hasExpenses = (allowGeneral || allowExpenses) && Array.isArray(payload.schoolExpenses);
+  const hasEvents = allowGeneral && Array.isArray(payload.schoolEventsList);
+  const hasCampusFeed = allowGeneral && Array.isArray(payload.campusFeedPosts);
+  const hasInspections = allowGeneral && Array.isArray(payload.dailyInspectionLogs);
+  const hasSyllabus = allowGeneral && Array.isArray(payload.syllabusTracker);
+
+  if (
+    hasTimetables || hasTransport || hasBooks || hasCirc || hasHostel || hasPayroll || hasAlumni ||
+    hasVisitors || hasMedical || hasDisciplinary || hasAssets || hasStockLogs || hasExpenses ||
+    hasEvents || hasCampusFeed || hasInspections || hasSyllabus
+  ) {
     runAtomicSqliteTx(sqliteDb, () => {
       const opts = { mode: 'replace', defaultBranchId, defaultWingId };
       if (hasTimetables) synced.timetables = upsertTimetables(sqliteDb, tenantId, payload.timetables, opts);
@@ -817,6 +1866,16 @@ export function syncNormalizedCollectionsFromWorkspace(sqliteDb, tenantId, paylo
       if (hasHostel) synced.hostelRooms = upsertHostelRooms(sqliteDb, tenantId, payload.hostelRooms, opts);
       if (hasPayroll) synced.staffPayrolls = upsertPayroll(sqliteDb, tenantId, payload.staffPayrolls, opts);
       if (hasAlumni) synced.alumniList = upsertAlumni(sqliteDb, tenantId, alumniArr, opts);
+      if (hasVisitors) synced.visitorGatePasses = upsertVisitorPasses(sqliteDb, tenantId, payload.visitorGatePasses, opts);
+      if (hasMedical) synced.studentMedicalRecords = upsertMedicalRecords(sqliteDb, tenantId, payload.studentMedicalRecords, opts);
+      if (hasDisciplinary) synced.disciplinaryIncidents = upsertDisciplinaryIncidents(sqliteDb, tenantId, payload.disciplinaryIncidents, opts);
+      if (hasAssets) synced.schoolAssets = upsertAssets(sqliteDb, tenantId, payload.schoolAssets, opts);
+      if (hasStockLogs) synced.stockInOutLogs = upsertStockLogs(sqliteDb, tenantId, payload.stockInOutLogs, opts);
+      if (hasExpenses) synced.schoolExpenses = upsertExpenses(sqliteDb, tenantId, payload.schoolExpenses, opts);
+      if (hasEvents) synced.schoolEventsList = upsertEvents(sqliteDb, tenantId, payload.schoolEventsList, opts);
+      if (hasCampusFeed) synced.campusFeedPosts = upsertCampusFeed(sqliteDb, tenantId, payload.campusFeedPosts, opts);
+      if (hasInspections) synced.dailyInspectionLogs = upsertInspections(sqliteDb, tenantId, payload.dailyInspectionLogs, opts);
+      if (hasSyllabus) synced.syllabusTracker = upsertSyllabus(sqliteDb, tenantId, payload.syllabusTracker, opts);
     });
   }
 
@@ -851,6 +1910,20 @@ export function hydrateWorkspaceWithNormalizedCollections(sqliteDb, tenantId, ba
   const normalizedRole = String(role || '').toLowerCase();
   const isFamily = normalizedRole === 'student' || normalizedRole === 'parent';
   const canViewAllPayroll = isOwner || normalizedRole === 'principal' || normalizedRole === 'accountant';
+  const canViewExpenses = isOwner || normalizedRole === 'principal' || normalizedRole === 'accountant';
+
+  const filterByFamilyStudent = (rows) => {
+    if (normalizedRole === 'student' && rowIso?.isRealNonOwner) {
+      const linked = String(rowIso.linkedEntityId || '').trim();
+      return linked ? rows.filter((r) => String(r.studentId || '').trim() === linked) : [];
+    }
+    if (normalizedRole === 'parent' && rowIso?.isRealNonOwner) {
+      const rawAllowed = rowIso.allowedStudentIds ?? rowIso.linkedStudentIds ?? [];
+      const allowedIds = new Set(Array.from(rawAllowed).map((s) => String(s).trim()).filter(Boolean));
+      return rows.filter((r) => allowedIds.has(String(r.studentId || '').trim()));
+    }
+    return rows;
+  };
 
   const timetables = queryTable('local_school_timetables', mapTimetableRow);
   const transportRoutes = queryTable('local_school_transport_routes', mapTransportRouteRow);
@@ -861,7 +1934,8 @@ export function hydrateWorkspaceWithNormalizedCollections(sqliteDb, tenantId, ba
     const linked = String(rowIso.linkedEntityId || '').trim();
     libraryCirculations = linked ? libraryCirculations.filter((c) => c.borrowerId === linked) : [];
   } else if (normalizedRole === 'parent' && rowIso?.isRealNonOwner) {
-    const allowedIds = new Set((rowIso.linkedStudentIds || []).map((s) => String(s).trim()).filter(Boolean));
+    const rawAllowed = rowIso.allowedStudentIds ?? rowIso.linkedStudentIds ?? [];
+    const allowedIds = new Set(Array.from(rawAllowed).map((s) => String(s).trim()).filter(Boolean));
     libraryCirculations = libraryCirculations.filter((c) => allowedIds.has(c.borrowerId));
   }
 
@@ -877,6 +1951,36 @@ export function hydrateWorkspaceWithNormalizedCollections(sqliteDb, tenantId, ba
 
   const alumniList = isFamily ? [] : queryTable('local_school_alumni', mapAlumniRow);
 
+  const visitorGatePasses = isFamily ? [] : queryTable('local_school_visitor_passes', mapVisitorPassRow);
+  const studentMedicalRecords = filterByFamilyStudent(queryTable('local_school_medical_records', mapMedicalRecordRow));
+  const disciplinaryIncidents = filterByFamilyStudent(queryTable('local_school_disciplinary_incidents', mapDisciplinaryIncidentRow));
+  const schoolAssets = isFamily ? [] : queryTable('local_school_assets', mapAssetRow);
+  const stockInOutLogs = isFamily ? [] : queryTable('local_school_stock_logs', mapStockLogRow);
+  const schoolExpenses = canViewExpenses ? queryTable('local_school_expenses', mapExpenseRow) : [];
+
+  let schoolEventsList = queryTable('local_school_events', mapEventRow);
+  if (isFamily) {
+    schoolEventsList = schoolEventsList
+      .filter((e) => e.isPublishedToPortals || ['Published', 'In Progress', 'Completed'].includes(e.status))
+      .map((e) => ({
+        ...e,
+        allocatedBudget: 0,
+        sponsorCollections: 0,
+        ticketCollections: 0,
+        totalExpenses: 0,
+        netSurplusOrDeficit: 0,
+        expenseItems: []
+      }));
+  }
+
+  let campusFeedPosts = queryTable('local_school_campus_feed', mapCampusFeedRow);
+  if (isFamily) {
+    campusFeedPosts = campusFeedPosts.filter((p) => !isStaffInternalAudience(p.targetAudience));
+  }
+
+  const dailyInspectionLogs = isFamily ? [] : queryTable('local_school_inspections', mapInspectionRow);
+  const syllabusTracker = queryTable('local_school_syllabus', mapSyllabusRow);
+
   const hasAnyRows =
     timetables.length > 0 ||
     transportRoutes.length > 0 ||
@@ -884,7 +1988,17 @@ export function hydrateWorkspaceWithNormalizedCollections(sqliteDb, tenantId, ba
     libraryCirculations.length > 0 ||
     hostelRooms.length > 0 ||
     staffPayrolls.length > 0 ||
-    alumniList.length > 0;
+    alumniList.length > 0 ||
+    visitorGatePasses.length > 0 ||
+    studentMedicalRecords.length > 0 ||
+    disciplinaryIncidents.length > 0 ||
+    schoolAssets.length > 0 ||
+    stockInOutLogs.length > 0 ||
+    schoolExpenses.length > 0 ||
+    schoolEventsList.length > 0 ||
+    campusFeedPosts.length > 0 ||
+    dailyInspectionLogs.length > 0 ||
+    syllabusTracker.length > 0;
 
   if (!cleanBase && !hasAnyRows) {
     return null;
@@ -898,6 +2012,16 @@ export function hydrateWorkspaceWithNormalizedCollections(sqliteDb, tenantId, ba
   if (hostelRooms.length > 0) out.hostelRooms = hostelRooms;
   if (staffPayrolls.length > 0) out.staffPayrolls = staffPayrolls;
   if (alumniList.length > 0) out.alumniList = alumniList;
+  if (visitorGatePasses.length > 0) out.visitorGatePasses = visitorGatePasses;
+  if (studentMedicalRecords.length > 0) out.studentMedicalRecords = studentMedicalRecords;
+  if (disciplinaryIncidents.length > 0) out.disciplinaryIncidents = disciplinaryIncidents;
+  if (schoolAssets.length > 0) out.schoolAssets = schoolAssets;
+  if (stockInOutLogs.length > 0) out.stockInOutLogs = stockInOutLogs;
+  if (schoolExpenses.length > 0) out.schoolExpenses = schoolExpenses;
+  if (schoolEventsList.length > 0) out.schoolEventsList = schoolEventsList;
+  if (campusFeedPosts.length > 0) out.campusFeedPosts = campusFeedPosts;
+  if (dailyInspectionLogs.length > 0) out.dailyInspectionLogs = dailyInspectionLogs;
+  if (syllabusTracker.length > 0) out.syllabusTracker = syllabusTracker;
 
   return out;
 }

@@ -117,7 +117,19 @@ export const HYBRID_SYNC_TABLE_CATALOG = [
   { sqliteTable: 'local_school_promotion_batches', pgTable: 'local_school_promotion_batches', firestoreCollection: 'school_promotion_batches', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_rollover' },
   { sqliteTable: 'local_school_promotion_logs', pgTable: 'local_school_promotion_logs', firestoreCollection: 'school_promotion_logs', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_rollover' },
   { sqliteTable: 'local_school_fee_reminder_schedules', pgTable: 'local_school_fee_reminder_schedules', firestoreCollection: 'school_fee_reminder_schedules', primaryKeys: ['tenant_id'], tenantCol: 'tenant_id', category: 'school_rollover' },
-  { sqliteTable: 'local_school_fee_reminder_logs', pgTable: 'local_school_fee_reminder_logs', firestoreCollection: 'school_fee_reminder_logs', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_rollover' }
+  { sqliteTable: 'local_school_fee_reminder_logs', pgTable: 'local_school_fee_reminder_logs', firestoreCollection: 'school_fee_reminder_logs', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_rollover' },
+
+  // Step 3.5 Extended Normalized School Workspace Tables (10)
+  { sqliteTable: 'local_school_visitor_passes', pgTable: 'local_school_visitor_passes', firestoreCollection: 'school_visitor_passes', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_normalized' },
+  { sqliteTable: 'local_school_medical_records', pgTable: 'local_school_medical_records', firestoreCollection: 'school_medical_records', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_normalized' },
+  { sqliteTable: 'local_school_disciplinary_incidents', pgTable: 'local_school_disciplinary_incidents', firestoreCollection: 'school_disciplinary_incidents', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_normalized' },
+  { sqliteTable: 'local_school_assets', pgTable: 'local_school_assets', firestoreCollection: 'school_assets', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_normalized' },
+  { sqliteTable: 'local_school_stock_logs', pgTable: 'local_school_stock_logs', firestoreCollection: 'school_stock_logs', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_normalized' },
+  { sqliteTable: 'local_school_expenses', pgTable: 'local_school_expenses', firestoreCollection: 'school_expenses', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_normalized' },
+  { sqliteTable: 'local_school_events', pgTable: 'local_school_events', firestoreCollection: 'school_events', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_normalized' },
+  { sqliteTable: 'local_school_campus_feed', pgTable: 'local_school_campus_feed', firestoreCollection: 'school_campus_feed', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_normalized' },
+  { sqliteTable: 'local_school_inspections', pgTable: 'local_school_inspections', firestoreCollection: 'school_inspections', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_normalized' },
+  { sqliteTable: 'local_school_syllabus', pgTable: 'local_school_syllabus', firestoreCollection: 'school_syllabus', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_normalized' }
 ];
 
 const CATALOG_BY_SQLITE_TABLE = new Map(

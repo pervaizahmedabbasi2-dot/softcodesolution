@@ -820,7 +820,17 @@ export function ensureColumnMigrations(sqliteDb) {
       'local_school_promotion_batches',
       'local_school_promotion_logs',
       'local_school_fee_reminder_schedules',
-      'local_school_fee_reminder_logs'
+      'local_school_fee_reminder_logs',
+      'local_school_visitor_passes',
+      'local_school_medical_records',
+      'local_school_disciplinary_incidents',
+      'local_school_assets',
+      'local_school_stock_logs',
+      'local_school_expenses',
+      'local_school_events',
+      'local_school_campus_feed',
+      'local_school_inspections',
+      'local_school_syllabus'
     ];
     for (const tbl of syncAwareTables) {
       safeAddCol(tbl, 'is_synced', 'INTEGER DEFAULT 0');

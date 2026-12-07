@@ -13,6 +13,7 @@ import { registerLiveClassesRoutes } from './routes/live-classes.routes.js';
 import { registerComplianceRoutes } from './routes/compliance.routes.js';
 import { registerPortalUsersRoutes } from './routes/portal-users.routes.js';
 import { registerWorkspaceNormalizedRoutes } from './routes/workspace-normalized.routes.js';
+import { registerWorkspaceNormalizedOpsRoutes } from './routes/workspace-normalized-ops.routes.js';
 import { registerRolloverRemindersRoutes } from './routes/rollover-reminders.routes.js';
 import { registerHybridSyncRoutes } from './routes/hybrid-sync.routes.js';
 
@@ -50,6 +51,7 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
   registerAcademicsCommsRoutes(router, ctx);
   registerTableWorkspaceRoutes(router, ctx);
   registerWorkspaceNormalizedRoutes(router, ctx);
+  registerWorkspaceNormalizedOpsRoutes(router, ctx);
   registerPaymentGatewaysRoutes(router, ctx);
   registerQrScannerRoutes(router, ctx);
   registerLiveClassesRoutes(router, ctx);
