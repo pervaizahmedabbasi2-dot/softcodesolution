@@ -8,8 +8,8 @@ const config: CapacitorConfig = {
     androidScheme: 'https',
     iosScheme: 'capacitor',
     allowNavigation: [
-      'ais-pre-ij23t4gexgx4vqhbj5wlue-668630991727.asia-northeast1.run.app',
-      'ais-dev-ij23t4gexgx4vqhbj5wlue-668630991727.asia-northeast1.run.app',
+      'ais-pre-37hfgrpy3wllozetqb3m7g-220927620441.asia-northeast1.run.app',
+      'ais-dev-37hfgrpy3wllozetqb3m7g-220927620441.asia-northeast1.run.app',
       '*.run.app',
       '*.firebaseapp.com',
       '*.googleapis.com'

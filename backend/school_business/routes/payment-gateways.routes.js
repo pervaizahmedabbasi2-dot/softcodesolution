@@ -6,6 +6,13 @@ import {
   getDefaultSchoolGatewaySettings,
   getDefaultSchoolPaymentGateways
 } from '../models/school.seed.js';
+import {
+  createMediaStorageAdapter,
+  formatMediaStorageUri,
+  isMediaStorageUri,
+  parseMediaStorageUri
+} from '../../ops/media_storage.js';
+import { verifyPaymentProofToken } from '../live_signaling.js';
 
 export function registerPaymentGatewaysRoutes(router, ctx) {
   const {
@@ -237,17 +244,59 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
     }
   };
 
+  const mediaStorage = createMediaStorageAdapter();
+
   const validateProofScreenshot = (raw) => {
     const clean = String(raw || '').trim();
     if (!clean) return { ok: true, value: '' };
-    if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\r\n]+$/i.test(clean)) {
+    if (isMediaStorageUri(clean)) {
+      const parsedKey = parseMediaStorageUri(clean);
+      if (!parsedKey || !parsedKey.startsWith('payment-proofs/')) {
+        return { ok: false, message: 'Invalid stored payment proof URI.' };
+      }
+      return { ok: true, value: formatMediaStorageUri(parsedKey) };
+    }
+    const match = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\r\n]+)$/i.exec(clean);
+    if (!match) {
       return { ok: false, message: 'Payment slip screenshot must be a valid PNG, JPG, WEBP, or GIF image.' };
     }
     const normalized = clean.replace(/[\r\n]/g, '');
     if (normalized.length > 650000) {
       return { ok: false, message: 'Payment slip screenshot is too large. Please upload a smaller or compressed image.' };
     }
-    return { ok: true, value: normalized };
+    return {
+      ok: true,
+      value: normalized,
+      ext: match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase(),
+      mimeType: `image/${match[1].toLowerCase()}`,
+      base64Body: match[2].replace(/[\r\n]/g, '')
+    };
+  };
+
+  const persistProofScreenshot = async (validated, tid, txnId) => {
+    if (!validated?.ok || !validated.value) return '';
+    if (!validated.base64Body) return validated.value;
+    if (!mediaStorage.offloadPaymentProofs) {
+      return validated.value;
+    }
+    const buf = Buffer.from(validated.base64Body, 'base64');
+    if (buf.length === 0) return validated.value;
+    const key = mediaStorage.buildPaymentProofKey(tid, txnId, validated.ext || 'png');
+    await mediaStorage.putObject({
+      key,
+      buffer: buf,
+      contentType: validated.mimeType || 'image/png',
+      namespace: 'payment-proofs'
+    });
+    return formatMediaStorageUri(key);
+  };
+
+  const inferProofMime = (key) => {
+    const lower = String(key || '').toLowerCase();
+    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.gif')) return 'image/gif';
+    return 'image/png';
   };
 
   const ensureTenantPaymentGatewaysSeeded = (tid) => {
@@ -1103,6 +1152,19 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
     const verifiedBy = (resolvedStatus === 'VERIFIED' || resolvedStatus === 'SETTLED') ? submittedByName : '';
     const verifiedAt = (resolvedStatus === 'VERIFIED' || resolvedStatus === 'SETTLED') ? now : '';
 
+    let storedScreenshot = screenshotCheck.value;
+    if (screenshotCheck.base64Body && mediaStorage.offloadPaymentProofs) {
+      try {
+        storedScreenshot = await persistProofScreenshot(screenshotCheck, tid, id);
+      } catch (storageErr) {
+        return res.status(502).json({
+          ok: false,
+          error: 'PROOF_STORAGE_FAILED',
+          message: storageErr?.message || 'Unable to store payment slip screenshot in media storage.'
+        });
+      }
+    }
+
     let linkedFeeId = '';
     runAtomicSqliteTx(() => {
       sqliteDb.prepare(`
@@ -1118,7 +1180,7 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
         targetStudentId, enc(tid, studentName), String(b.rollNo || ''), String(b.grade || 'Campus'),
         enc(tid, String(b.guardianName || '')), enc(tid, String(b.payerPhone || '')), enc(tid, String(b.payerAccountTitle || '')),
         String(b.month || 'Current Session Fee'), baseAmount, gatewayFee, totalAmount, String(gwRow.currency || settings.currency || 'PKR'),
-        resolvedStatus, normalizedMode, proofReference, String(b.proofNotes || ''), screenshotCheck.value,
+        resolvedStatus, normalizedMode, proofReference, String(b.proofNotes || ''), storedScreenshot,
         submittedByName, reqRole, verifiedBy, verifiedAt,
         JSON.stringify(b.customFields && typeof b.customFields === 'object' ? b.customFields : {}),
         now, now
@@ -1686,7 +1748,19 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
     if (b.proofScreenshot !== undefined) {
       const scCheck = validateProofScreenshot(b.proofScreenshot);
       if (!scCheck.ok) return res.status(400).json({ ok: false, message: scCheck.message });
-      nextScreenshot = scCheck.value;
+      if (scCheck.base64Body && mediaStorage.offloadPaymentProofs) {
+        try {
+          nextScreenshot = await persistProofScreenshot(scCheck, tid, id);
+        } catch (storageErr) {
+          return res.status(502).json({
+            ok: false,
+            error: 'PROOF_STORAGE_FAILED',
+            message: storageErr?.message || 'Unable to store payment slip screenshot.'
+          });
+        }
+      } else {
+        nextScreenshot = scCheck.value;
+      }
     }
 
     const totalAmount = baseAmount + gatewayFee;
@@ -1728,12 +1802,110 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
     res.json({ ok: true, transaction });
   });
 
+  const handlePaymentProofStream = async (req, res) => {
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const txnId = String(req.params.id || '').trim();
+    const rawProofToken = String(req.query?.pt || '').trim();
+
+    let tid;
+    let scope;
+    let iso = null;
+
+    if (rawProofToken) {
+      const verified = verifyPaymentProofToken(rawProofToken);
+      if (!verified.valid || verified.claims?.txnId !== txnId) {
+        return res.status(401).json({ ok: false, error: verified.error || 'PROOF_TOKEN_INVALID', message: 'Valid payment proof access token required.' });
+      }
+      tid = String(verified.claims.tenantId);
+      const bId = String(verified.claims.branchId || 'ALL');
+      const wId = String(verified.claims.wingId || 'ALL');
+      scope = {
+        isBranchLocked: bId !== 'ALL',
+        assignedBranchId: bId !== 'ALL' ? bId : '',
+        isWingLocked: wId !== 'ALL',
+        assignedWingId: wId !== 'ALL' ? wId : '',
+        writeBranchId: bId !== 'ALL' ? bId : DEFAULT_BRANCH_ID,
+        writeWingId: wId !== 'ALL' ? wId : DEFAULT_WING_ID
+      };
+    } else {
+      tid = resolveTenantId(req);
+      scope = resolveBranchWingScope(req);
+      if (scope.errorStatus) return sendScopeError(res, scope);
+      iso = resolveRowIsolation(req, tid);
+      if (iso.isStrictTeacher) {
+        return res.status(403).json({ ok: false, error: 'ROLE_FORBIDDEN', message: 'Teachers cannot inspect student fee payment proofs.' });
+      }
+    }
+
+    const txRow = sqliteDb.prepare('SELECT id, tenant_id, branch_id, wing_id, student_id, roll_no, proof_screenshot FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(txnId, tid);
+    if (!txRow) return res.status(404).json({ ok: false, error: 'TXN_NOT_FOUND', message: 'Payment transaction not found.' });
+    const scopeErr = assertRecordScopeAllowed(scope, txRow);
+    if (scopeErr) return res.status(scopeErr.status).json({ ok: false, error: scopeErr.error, message: scopeErr.message });
+    if (iso?.isStrictSelfStudentOrParent && !iso.isStudentAllowed(txRow.student_id, txRow.roll_no)) {
+      return res.status(403).json({ ok: false, error: 'ROW_SCOPE_FORBIDDEN', message: 'You can only view payment proofs for your own linked student profile.' });
+    }
+
+    const rawShot = String(txRow.proof_screenshot || '').trim();
+    if (!rawShot) {
+      return res.status(404).json({ ok: false, error: 'PROOF_NOT_FOUND', message: 'No payment proof image attached to this transaction.' });
+    }
+
+    if (isMediaStorageUri(rawShot)) {
+      const objectKey = parseMediaStorageUri(rawShot);
+      if (!objectKey) {
+        return res.status(404).json({ ok: false, error: 'PROOF_INVALID_URI', message: 'Stored proof reference is invalid.' });
+      }
+      if (mediaStorage.isCloudProvider()) {
+        try {
+          const signedUrl = mediaStorage.getSignedUrl({
+            key: objectKey,
+            method: req.method === 'HEAD' ? 'HEAD' : 'GET'
+          });
+          if (signedUrl) {
+            res.setHeader('Cache-Control', 'private, max-age=120');
+            return res.redirect(302, signedUrl);
+          }
+        } catch {}
+      }
+      const obj = await mediaStorage.readObjectBuffer({ key: objectKey, namespace: 'payment-proofs' });
+      if (!obj?.buffer) {
+        return res.status(404).json({ ok: false, error: 'PROOF_FILE_MISSING', message: 'Stored proof image not found in media storage.' });
+      }
+      res.setHeader('Content-Type', obj.contentType || inferProofMime(objectKey));
+      res.setHeader('Content-Length', String(obj.sizeBytes));
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      return req.method === 'HEAD' ? res.status(200).end() : res.status(200).send(obj.buffer);
+    }
+
+    const dataMatch = /^data:(image\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/i.exec(rawShot);
+    if (!dataMatch) {
+      return res.status(404).json({ ok: false, error: 'PROOF_INVALID_DATA', message: 'Payment proof format unsupported.' });
+    }
+    const imgBuf = Buffer.from(dataMatch[2], 'base64');
+    res.setHeader('Content-Type', dataMatch[1]);
+    res.setHeader('Content-Length', String(imgBuf.length));
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return req.method === 'HEAD' ? res.status(200).end() : res.status(200).send(imgBuf);
+  };
+
+  router.head('/payment-transactions/:id/proof', handlePaymentProofStream);
+  router.get('/payment-transactions/:id/proof', handlePaymentProofStream);
+
   router.delete('/payment-transactions/:id', requireOwnerRole, (req, res) => {
     const tid = resolveTenantId(req);
     if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
     const id = req.params.id;
     const row = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(id, tid);
     if (!row) return res.status(404).json({ ok: false, message: 'Payment transaction not found.' });
+
+    if (isMediaStorageUri(row.proof_screenshot)) {
+      const objectKey = parseMediaStorageUri(row.proof_screenshot);
+      if (objectKey) {
+        mediaStorage.deleteObject({ key: objectKey, namespace: 'payment-proofs' }).catch(() => {});
+      }
+    }
 
     sqliteDb.prepare('DELETE FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').run(id, tid);
     recordAudit(tid, {

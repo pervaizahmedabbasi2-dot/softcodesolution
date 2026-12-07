@@ -23,15 +23,15 @@
 
 - **Active Launch Focus:** **School Business (School ERP) — Production Launch** with **Dual-DB (PostgreSQL + Offline SQLite) & Go + Angular parity** and **iOS/HiOS 3D frosted Tailwind UI/UX** (all other 34 business verticals preserved intact with ZERO deletion, toggleable by SuperAdmin).
 - **Prior Foundation Status:** **100% Complete & Verified** — Baseline (`4/4`), Phase 1 Auth/RBAC/Firestore/KMS (`6/6`), Phase 2 Real Billing/WhatsApp/SMS (`3/3`), Phase 3 School ERP Core (`4/4`), Phase 4 Frontend Code Splitting & `2MB/3MB` Budgets (`3/3`), and SuperAdmin Live Ops (`Step 6.1`).
-- **Build & Tests Status:** `compile_applet` (strict `2MB/3MB` budget, `0` warnings) & `lint_applet` passing; `npx eslint firestore.rules` clean (`0` errors); **`130/130` tests passing** (`23/23` targeted Step S1 + Go parity + auth lock verified after full `126/126` pass).
-- **Next Step to Start:** **Step S2 — Cloud Storage & PostgreSQL Readiness Adapter (Code-Only Prep)**.
+- **Build & Tests Status:** `compile_applet` (strict `2MB/3MB` budget, `0` warnings) & `lint_applet` passing; `npx eslint firestore.rules` clean (`0` errors); **`142/142` tests passing** (`hybrid_offline_sync.test.js` `3/3` + `go_postgres_parity.test.js` `14/14` + `media_storage_readiness.test.js` `3/3` + `school_live_classes.test.js` + `prelaunch_qa_smoke.test.js`); `npm run verify:postgres` verified (`37` SQL schemas `ok`).
+- **Next Step to Start:** **Track A Complete (`4/4`)!** All pre-hosting code work is finished — proceed to **Track B (`H1–H5`)** on domain & hosting launch day.
 
 ### Progress Summary
 
 | Track | Status | Completed | Total |
 | :--- | :--- | :---: | :---: |
 | **Foundation Archive** (Baseline, Auth/RBAC, Billing, School Core, Lazy Splitting, SuperAdmin Live Ops) | `[x] DONE` | 21 | 21 |
-| **Track A — Pre-Hosting Code Work** (Finish completely BEFORE buying domain/hosting) | `[~] IN_PROGRESS` | 1 | 4 |
+| **Track A — Pre-Hosting Code Work** (Finish completely BEFORE buying domain/hosting) | `[x] DONE` | 4 | 4 |
 | **Track B — Domain & Hosting Launch Day** (Only when deploying live) | `[!] HOSTING_DAY` | 0 | 5 |
 
 ---
@@ -63,31 +63,29 @@
     - Updated `register.component.ts` to auto-select `school_college` when only 1 vertical is live and align offline fallback to School ERP.
     - Verified with `tests/integration/school_launch_mode.test.js` (`3/3`) and `go_postgres_parity.test.js` (`12/12`).
 
-- [ ] **Step S2 — Cloud Storage & PostgreSQL Readiness Adapter (Code-Only Prep)**
-  - **Goal:** Prepare clean storage and database-readiness adapters in code so that on hosting day, switching from local disk to **Cloud SQL (PostgreSQL) + Cloud Storage / S3** requires **only `.env` variables** (zero code changes).
-  - **Work Required:**
-    1. Build a unified `MediaStorageAdapter` (`backend/ops/media_storage.js` + Go parity) supporting `local` (default dev disk) and `gcs` / `s3` (signed URLs when `MEDIA_STORAGE_PROVIDER=gcs|s3` & bucket env vars are set) for:
-       - School live class recordings (`recordings_vault/`)
-       - Fee payment proof screenshots (`proof_screenshot` — optional object storage path instead of large base64 strings)
-    2. Add a PostgreSQL schema & connection preflight script (`scripts/verify-postgres-readiness.mjs`) and `/api/superadmin/deployment-readiness` endpoint showing truthful green/amber/red checks for `.env` keys, storage driver, strict secrets, payment gateways, messaging providers, and LiveKit/TURN.
-    3. Document all required production `.env` variables cleanly in `.env.example` (no secrets).
-    4. Add ESM integration test + Go parity check.
+- [x] **Step S2 — Cloud Storage & PostgreSQL Readiness Adapter (Code-Only Prep)** — **DONE (`2026-12-07`)**
+  - **What Was Built (Node/SQLite + Go/PostgreSQL Parity — `.env`-Driven Hosting Switch):**
+    - Built unified `MediaStorageAdapter` (`backend/ops/media_storage.js` + Go parity `backend/desktop_wails/web_media_storage.go`) supporting `local` (default dev disk) and `gcs` (`GOOG4-RSA-SHA256` V4 signed URLs & OAuth2 JWT token) / `s3` (`AWS4-HMAC-SHA256` SigV4 presigned URLs) with strict path-traversal rejection (`normalizeMediaObjectKey`) and zero new external SDK dependencies.
+    - Wired `MediaStorageAdapter` into **School Live Class Recordings** (`live-classes.routes.js` & Go `web_school_live_api.go`) under tenant-scoped `recordings/<tenantId>/<recordingId>.<ext>` keys with 302 signed URL redirects in cloud mode, local disk Range/206 fallback, and cloud cleanup on delete/expiry.
+    - Wired optional **Fee Payment Proof Offload** (`payment-gateways.routes.js`, `school.context.js`, `live_signaling.js`, `server.js`, & Go `web_school_api.go` / `school_gateways.go`): stores `scs-media://payment-proofs/<tenantId>/<txnId>.<ext>` when cloud provider or `SCS_OFFLOAD_PAYMENT_PROOFS=true`, serves tenant/scope-checked images via signed `GET/HEAD /api/school/payment-transactions/:id/proof?pt=...` (blocking teachers, supporting inline base64 backward-compatibly), and deletes stored proof objects cleanly.
+    - Built PostgreSQL schema & env preflight verifier (`scripts/verify-postgres-readiness.mjs`, `npm run verify:postgres`) and SuperAdmin-only `GET /api/superadmin/deployment-readiness` (`backend/ops/deployment_readiness.js`, `superadmin_ops.routes.js`, & Go `web_superadmin_ops_api.go`) returning truthful 7-point `ready`/`warning`/`missing` checks without exposing secret values.
+    - Documented all required production environment variables alphabetically in `.env.example` (empty values, zero secrets).
+    - Verified with `tests/integration/media_storage_readiness.test.js` (`3/3`), updated `tests/integration/school_live_classes.test.js` for tenant-scoped `local_vault` storage, `tests/integration/go_postgres_parity.test.js` (`13/13`), Go `TestStepS2MediaStorageAndDeploymentReadinessParity`, and `npm test` (`138/138`).
 
-- [ ] **Step S3 — Final Pre-Launch QA: Load, Backup/Restore, PWA & Mobile Verification**
-  - **Goal:** Run and verify every existing pre-launch verification script and checklist on the School ERP build before hosting.
-  - **Work Required:**
-    1. Run `scripts/verify-backup-restore.mjs` and `scripts/load-test.mjs` against the local server and fix any real bottlenecks or errors found.
-    2. Verify PWA configuration (`frontend/public/manifest.json`, `frontend/public/sw.js`) and HTML `<title>` / meta tags for School ERP launch readiness.
-    3. Verify `capacitor.config.ts` Android/iOS production HTTPS settings (no hardcoded `localhost` in prod build).
-    4. Audit all 6 School portals (`owner`, `principal`, `teacher`, `accountant`, `student`, `parent`) for broken links, console errors, or remaining static text.
-    5. Add automated pre-launch smoke test covering key School ERP end-to-end flows.
+- [x] **Step S3 — Final Pre-Launch QA: Load, Backup/Restore, PWA & Mobile Verification** — **DONE (`2026-12-07`)**
+  - **What Was Verified & Fixed:**
+    - **Backup/Restore & Load Testing:** `scripts/verify-backup-restore.mjs` passed (`160` SQLite tables, `integrityCheck: ok`, `ML-KEM-1024+X25519+ML-DSA-87+SLH-DSA-SHA2-128f+Ed25519` seal). Fixed `scripts/load-test.mjs` to issue signed `scs_v3` Bearer sessions per tenant and cover School ERP + Platform endpoints (`/api/school/students`, `/api/school/fees`, `/api/retail/*`, `/api/business-types`, `/api/modules`, `/readyz`), passing at **`381.9 req/s` (`2,321` requests, `0` errors, `0` 5xx, `p95=84.58ms`)**.
+    - **PWA & HTML Metadata:** Verified `frontend/public/manifest.json`, `frontend/public/sw.js` (all precached assets & face models present on disk), and `frontend/src/index.html` `<title>`/meta alignment with `metadata.json`.
+    - **Capacitor Android/iOS HTTPS Hardening:** Updated `capacitor.config.ts`, `android/app/src/main/assets/capacitor.config.json`, `ios/App/App/capacitor.config.json`, and `native-runtime.service.ts` to the active Cloud Run HTTPS origin with `androidScheme: 'https'`, `allowMixedContent: false`, `webContentsDebuggingEnabled: false`, and zero hardcoded `localhost` server URLs.
+    - **6 School Portals Audit & Pre-Launch Smoke Test:** Audited `owner`, `principal`, `teacher`, `accountant`, `student`, and `parent` portals (all `@defer`-wired, zero broken links, zero `window.alert`), and added `tests/integration/prelaunch_qa_smoke.test.js` (`4/4` passing).
 
-- [ ] **Step S4 — Bi-Directional Offline Hybrid Sync *(REQUIRED — Dual-DB SQLite + PostgreSQL)***
-  - **Goal:** Upgrade `runBackgroundAutoSync` in `server.js` (+ Go parity) so schools work seamlessly **both online (PostgreSQL) and offline (SQLite)** whenever internet drops, syncing cleanly in both directions once back online.
-  - **Work Required:**
-    1. Extend sync beyond the current ~10 tables to cover all core School ERP tables (including the 7 normalized tables + promotion/reminder logs).
-    2. Add versioned (`updated_at` / revision) push **and** pull sync with conflict resolution, queue visibility in SuperAdmin/Owner UI, and retry backoff.
-    3. Keep full Go + PostgreSQL + SQLite parity and add automated offline-sync integration tests.
+- [x] **Step S4 — Bi-Directional Offline Hybrid Sync *(REQUIRED — Dual-DB SQLite + PostgreSQL)*** — **DONE (`2026-12-07`)**
+  - **What Was Built (Node/SQLite + Go/PostgreSQL Parity — 54-Table Catalog):**
+    - Added PostgreSQL RLS parity tables & sync metadata columns (`version`, `is_synced`, `updated_at`) across `cloud_schema.sql`, `local_schema.sql`, `school_postgres_schema.sql` (25 School ERP RLS tables added + `local_hybrid_sync_state` / `local_hybrid_sync_conflicts`), and `school.migrations.js`.
+    - Built the bi-directional `HybridSyncEngine` (`backend/ops/hybrid_sync.js`) wired into `server.js` and `observability.js`: covers all **54** platform + retail + School ERP + normalized workspace + rollover/reminder tables; pushes offline SQLite `is_synced = 0` edits and pulls remote PostgreSQL (`SELECT set_config('app.current_tenant_id', $1, true)`) / Firestore deltas; resolves version & `updated_at` LWW conflicts into `local_hybrid_sync_conflicts`; and queues transient failures into `local_hybrid_sync_failures` with `5s -> 300s` exponential backoff.
+    - Exposed SuperAdmin & tenant-scoped School endpoints (`GET /api/*/sync-status`, `POST /api/*/sync-now`, `POST /api/*/sync-conflicts/:id/resolve`) in Node (`superadmin_ops.routes.js`, `hybrid-sync.routes.js`) and Go parity (`backend/desktop_wails/web_hybrid_sync_api.go`, `web_superadmin_ops_api.go`, `web_school_api.go`, `parity_test.go`).
+    - Added compact sync queue & conflict resolution UI in SuperAdmin **Edge & Cluster Operations** (`global-edge.component.*`) and School Owner Portal header (`school-owner-portal.component.html`, `school-dashboard.component.ts`, `backend.service.ts`) while keeping the `2MB/3MB` bundle budget intact.
+    - Verified with `tests/integration/hybrid_offline_sync.test.js` (`3/3`), `tests/integration/go_postgres_parity.test.js` (`14/14`), `npm test` (`142/142`), `npm run lint`, and `npm run verify:postgres`.
 
 ---
 
@@ -116,3 +114,6 @@
 | :--- | :--- | :--- | :--- |
 | 2026-12-07 | Completed **Step 6.1** (replaced 4 static SuperAdmin placeholder screens with live Node/SQLite + Go/PostgreSQL endpoints: Webhooks HMAC-SHA256, Edge Telemetry, OTA Releases, Backup Restore Drill) and replaced the old verbose roadmap with this clean **School-First Pre-Launch Roadmap** (preserving all 32 other businesses with ZERO deletion). | Foundation (`21/21`) archived `[x] DONE`; created **Track A (`S1–S4`)** & **Track B (`H1–H5`)** | `compile_applet` (`0.98 MB` initial bundle, `2MB/3MB` budget), `lint_applet`, & **`126/126` tests passing**. Ready to start **Step S1 (School-Only Launch Mode)**. |
 | 2026-12-07 | Completed **Step S1** (School-Only Launch Mode — ZERO Deletion) across SQLite (`platform_schema.sql`), PostgreSQL (`cloud_schema.sql`), Node (`catalog.routes.js`), Go (`web_business_types_api.go`, `web_payment_transaction_api.go`, `parity_test.go`), Angular SuperAdmin **Plans & Pricing** iOS/HiOS 3D frosted Launch Control panel (`plans-pricing.component.*`), and `register.component.ts` auto-preselect; marked **Step S4** dual-DB offline sync as REQUIRED. | **Step S1** (`Track A: 1/4`) marked `[x] DONE`; **Step S4** marked REQUIRED | `compile_applet`, `lint_applet`, & **`130/130` tests passing** (`school_launch_mode.test.js` `3/3`, `go_postgres_parity.test.js` `12/12`, `security_auth_lock.test.js` `8/8`). Next step: **Step S2** (Cloud Storage & PostgreSQL Readiness Adapter). |
+| 2026-12-07 | Completed **Step S3** (Final Pre-Launch QA: Load, Backup/Restore, PWA & Mobile Verification): fixed `scripts/load-test.mjs` for `scs_v3` auth + School ERP load (`2,321` req, `0%` errors, `0` 5xx), verified `scripts/verify-backup-restore.mjs` (`160` tables `ok`), updated Capacitor/Native HTTPS origins (`capacitor.config.ts`, Android/iOS configs, `native-runtime.service.ts`), audited PWA/SW assets & all 6 School portals, and added `tests/integration/prelaunch_qa_smoke.test.js`. | **Step S3** (`Track A: 2/4`) marked `[x] DONE` | `compile_applet`, `lint_applet`, `eslint firestore.rules`, & **`134/134` tests passing**. Remaining Track A steps: **Step S2** & **Step S4**. |
+| 2026-12-07 | Completed **Step S2** (Cloud Storage & PostgreSQL Readiness Adapter — Code-Only Prep): built unified `MediaStorageAdapter` (`local` + `gcs` V4 + `s3` SigV4) for Live Class recordings & optional Fee Payment Proof offload (`scs-media://` + signed `/proof?pt=`), added `GET /api/superadmin/deployment-readiness` & `scripts/verify-postgres-readiness.mjs`, updated `.env.example` + Go parity (`web_media_storage.go`, `web_school_live_api.go`, `web_school_api.go`, `web_superadmin_ops_api.go`, `parity_test.go`), and added `media_storage_readiness.test.js`. | **Step S2** (`Track A: 3/4`) marked `[x] DONE` | `compile_applet`, `lint_applet`, `eslint firestore.rules`, `npm run verify:postgres`, & **`138/138` tests passing**. Remaining Track A step: **Step S4**. |
+| 2026-12-07 | Completed **Step S4** (Bi-Directional Offline Hybrid Sync — SQLite + PostgreSQL): built 54-table `HybridSyncEngine` (`hybrid_sync.js`) with push+pull delta sync, RLS `app.current_tenant_id` binding, version/LWW conflict log + manual resolution (`keep_local`/`keep_remote`), `5s..300s` exponential backoff retry queue, full PostgreSQL RLS schema parity (`school_postgres_schema.sql`, `cloud_schema.sql`), Go parity (`web_hybrid_sync_api.go`, `parity_test.go`), compact SuperAdmin/School UI queue visibility, and `hybrid_offline_sync.test.js`. | **Step S4** (`Track A: 4/4`) marked `[x] DONE` | `compile_applet`, `lint_applet`, `eslint firestore.rules`, `npm run verify:postgres`, & **`142/142` tests passing**. **All Track A Pre-Hosting Steps Complete!** |

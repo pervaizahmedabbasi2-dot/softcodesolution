@@ -56,7 +56,10 @@ CREATE TABLE IF NOT EXISTS auth_passkeys (
     device_label VARCHAR(255),
     role VARCHAR(64) DEFAULT 'client_admin',
     portal_type VARCHAR(64) DEFAULT 'platform',
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     last_used_at TIMESTAMP WITH TIME ZONE
 );
 
@@ -140,11 +143,17 @@ CREATE TABLE IF NOT EXISTS local_school_live_recordings (
     teacher_name VARCHAR(255) DEFAULT '',
     duration_seconds INTEGER DEFAULT 0,
     file_url TEXT DEFAULT '',
+    file_path TEXT DEFAULT '',
+    mime_type TEXT DEFAULT '',
+    file_size_bytes BIGINT DEFAULT 0,
     storage_provider VARCHAR(64) DEFAULT 'local_vault',
     approval_status VARCHAR(32) DEFAULT 'pending',
     approved_by VARCHAR(255) DEFAULT '',
+    expires_at TEXT DEFAULT '',
+    version INTEGER DEFAULT 1,
     is_synced INTEGER DEFAULT 1,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS local_school_live_chat_logs (
@@ -200,8 +209,10 @@ CREATE TABLE IF NOT EXISTS local_school_attendance (
     verified_by VARCHAR(255) DEFAULT 'Live Classroom',
     marked_by_role VARCHAR(64) DEFAULT 'teacher',
     remarks TEXT,
+    version INTEGER DEFAULT 1,
     is_synced INTEGER DEFAULT 1,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS local_school_audit_logs (
@@ -220,7 +231,10 @@ CREATE TABLE IF NOT EXISTS local_school_audit_logs (
     severity VARCHAR(64) DEFAULT 'Normal Audit',
     verified_by VARCHAR(255),
     ip_address VARCHAR(64),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_pg_school_live_rooms_tenant_date ON local_school_live_rooms(tenant_id, scheduled_date, status);
@@ -304,7 +318,10 @@ CREATE TABLE IF NOT EXISTS local_school_parent_student_links (
     parent_user_id TEXT NOT NULL,
     student_id TEXT NOT NULL,
     relation TEXT DEFAULT 'Parent/Guardian',
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (tenant_id, parent_user_id, student_id)
 );
 CREATE INDEX IF NOT EXISTS idx_pg_school_ps_links_parent ON local_school_parent_student_links(tenant_id, parent_user_id);
@@ -542,6 +559,7 @@ CREATE TABLE IF NOT EXISTS local_school_payment_gateways (
     is_enabled INTEGER DEFAULT 1,
     is_default INTEGER DEFAULT 0,
     sort_order INTEGER DEFAULT 10,
+    version INTEGER DEFAULT 1,
     is_synced INTEGER DEFAULT 1,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
@@ -550,6 +568,7 @@ CREATE TABLE IF NOT EXISTS local_school_payment_gateways (
 CREATE TABLE IF NOT EXISTS local_school_gateway_settings (
     tenant_id VARCHAR(128) PRIMARY KEY,
     settings_json TEXT NOT NULL,
+    version INTEGER DEFAULT 1,
     is_synced INTEGER DEFAULT 1,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -588,6 +607,7 @@ CREATE TABLE IF NOT EXISTS local_school_payment_transactions (
     rejection_reason TEXT,
     linked_fee_id VARCHAR(128),
     custom_fields_json TEXT DEFAULT '{}',
+    version INTEGER DEFAULT 1,
     is_synced INTEGER DEFAULT 1,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP

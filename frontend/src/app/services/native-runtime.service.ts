@@ -15,7 +15,7 @@ import { clearClientAuthState, getStoredSessionToken } from '../auth_security/se
 export type SoftCodeRuntimePlatform = 'android' | 'ios' | 'desktop' | 'pwa' | 'web';
 
 const NATIVE_ORIGIN_STORAGE_KEY = 'scs_native_api_origin';
-const DEFAULT_NATIVE_API_ORIGIN = 'https://ais-pre-ij23t4gexgx4vqhbj5wlue-668630991727.asia-northeast1.run.app';
+const DEFAULT_NATIVE_API_ORIGIN = 'https://ais-pre-37hfgrpy3wllozetqb3m7g-220927620441.asia-northeast1.run.app';
 
 let fetchBridgeInstalled = false;
 let redirectScheduled = false;

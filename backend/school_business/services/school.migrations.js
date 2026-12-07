@@ -767,5 +767,110 @@ export function ensureColumnMigrations(sqliteDb) {
     ensureNormalizedWorkspaceTables(sqliteDb);
     migrateAllLegacyWorkspaces(sqliteDb);
     ensureRolloverReminderTables(sqliteDb);
+
+    // Step S4: Ensure version, is_synced, updated_at columns across all synced School ERP tables
+    const syncAwareTables = [
+      'local_school_branches',
+      'local_school_wings',
+      'local_school_students',
+      'local_school_fees',
+      'local_school_attendance',
+      'local_school_staff',
+      'local_school_principals',
+      'local_school_teachers',
+      'local_school_face_profiles',
+      'local_school_fingerprint_profiles',
+      'local_school_hardware_devices',
+      'local_school_attendance_policy',
+      'local_school_exams',
+      'local_school_results',
+      'local_school_admissions',
+      'local_school_homework',
+      'local_school_homework_submissions',
+      'local_school_study_materials',
+      'local_school_messages',
+      'local_school_leaves',
+      'local_school_concessions',
+      'local_school_complaints',
+      'local_school_lesson_plans',
+      'local_school_substitutions',
+      'local_school_audit_logs',
+      'local_school_reconciliation',
+      'local_school_petty_vouchers',
+      'local_school_workspaces',
+      'local_school_parent_student_links',
+      'local_school_payment_gateways',
+      'local_school_gateway_settings',
+      'local_school_payment_transactions',
+      'local_school_print_verifications',
+      'local_school_qr_scan_logs',
+      'local_school_qr_scanner_access',
+      'local_school_live_rooms',
+      'local_school_live_participants',
+      'local_school_live_recordings',
+      'local_school_live_chat_logs',
+      'local_school_live_policies',
+      'local_school_timetables',
+      'local_school_transport_routes',
+      'local_school_library_books',
+      'local_school_library_circulation',
+      'local_school_hostel_rooms',
+      'local_school_payroll',
+      'local_school_alumni',
+      'local_school_promotion_batches',
+      'local_school_promotion_logs',
+      'local_school_fee_reminder_schedules',
+      'local_school_fee_reminder_logs'
+    ];
+    for (const tbl of syncAwareTables) {
+      safeAddCol(tbl, 'is_synced', 'INTEGER DEFAULT 0');
+      safeAddCol(tbl, 'version', 'INTEGER DEFAULT 1');
+      safeAddCol(tbl, 'updated_at', "TEXT DEFAULT ''");
+    }
+
+    sqliteDb.exec(`
+      CREATE TABLE IF NOT EXISTS local_hybrid_sync_state (
+        table_name TEXT PRIMARY KEY,
+        last_pulled_at TEXT DEFAULT '',
+        last_pushed_at TEXT DEFAULT '',
+        pushed_count INTEGER DEFAULT 0,
+        pulled_count INTEGER DEFAULT 0,
+        conflict_count INTEGER DEFAULT 0,
+        retry_count INTEGER DEFAULT 0,
+        next_retry_at TEXT DEFAULT '',
+        last_status TEXT DEFAULT 'IDLE',
+        last_error TEXT DEFAULT '',
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS local_hybrid_sync_conflicts (
+        id TEXT PRIMARY KEY,
+        table_name TEXT NOT NULL,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        record_key TEXT NOT NULL,
+        local_version INTEGER DEFAULT 1,
+        remote_version INTEGER DEFAULT 1,
+        local_updated_at TEXT DEFAULT '',
+        remote_updated_at TEXT DEFAULT '',
+        resolution TEXT DEFAULT 'REMOTE_WINS',
+        local_snapshot_json TEXT DEFAULT '{}',
+        remote_snapshot_json TEXT DEFAULT '{}',
+        resolved_by TEXT DEFAULT 'auto-crdt',
+        resolved_at TEXT DEFAULT '',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS local_hybrid_sync_failures (
+        table_name TEXT NOT NULL,
+        record_key TEXT NOT NULL,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        attempts INTEGER DEFAULT 1,
+        next_retry_at TEXT NOT NULL,
+        last_error TEXT DEFAULT '',
+        dead_lettered INTEGER DEFAULT 0,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (table_name, record_key)
+      );
+      CREATE INDEX IF NOT EXISTS idx_hybrid_sync_conflicts_tenant ON local_hybrid_sync_conflicts (tenant_id, resolution, created_at);
+      CREATE INDEX IF NOT EXISTS idx_hybrid_sync_failures_retry ON local_hybrid_sync_failures (dead_lettered, next_retry_at);
+    `);
   } catch {}
 }

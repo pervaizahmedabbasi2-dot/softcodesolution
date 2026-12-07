@@ -14,6 +14,7 @@ import { registerComplianceRoutes } from './routes/compliance.routes.js';
 import { registerPortalUsersRoutes } from './routes/portal-users.routes.js';
 import { registerWorkspaceNormalizedRoutes } from './routes/workspace-normalized.routes.js';
 import { registerRolloverRemindersRoutes } from './routes/rollover-reminders.routes.js';
+import { registerHybridSyncRoutes } from './routes/hybrid-sync.routes.js';
 
 export {
   SCHOOL_STUDENTS,
@@ -34,7 +35,7 @@ export {
   getDefaultSchoolPaymentGateways
 } from './models/school.seed.js';
 
-export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedData) {
+export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedData, syncEngine = null) {
   const router = express.Router();
   ensureColumnMigrations(sqliteDb);
 
@@ -53,6 +54,7 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
   registerQrScannerRoutes(router, ctx);
   registerLiveClassesRoutes(router, ctx);
   registerComplianceRoutes(router, ctx);
+  registerHybridSyncRoutes(router, ctx, syncEngine);
 
   return router;
 }

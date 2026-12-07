@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -26,6 +27,7 @@ func registerPhase3SchoolHTTPRoutes(mux *http.ServeMux) {
 	registerSchoolNormalizedWorkspaceHTTPRoutesGo(mux)
 	registerSchoolRolloverRemindersHTTPRoutesGo(mux)
 	registerSchoolLiveClassesHTTPRoutes(mux)
+	registerSchoolHybridSyncHTTPRoutesGo(mux)
 }
 
 var schoolOwnerRoles = map[string]bool{
@@ -534,6 +536,10 @@ func mapSchoolTxnRow(db *sql.DB, r schoolTxnDBRow, tid string, maps schoolNameMa
 		stuName = "Student"
 	}
 	shot := nullStrVal(r.proofScreenshot)
+	shotOut := shot
+	if IsMediaStorageURIGo(shot) {
+		shotOut = "/api/school/payment-transactions/" + nullStrVal(r.id) + "/proof"
+	}
 	return school.SchoolPaymentTransaction{
 		ID:                 nullStrVal(r.id),
 		TenantID:           firstNonEmpty(nullStrVal(r.tenantID), tid),
@@ -562,7 +568,7 @@ func mapSchoolTxnRow(db *sql.DB, r schoolTxnDBRow, tid string, maps schoolNameMa
 		VerificationMode:   firstNonEmpty(nullStrVal(r.verificationMode), "slip_review"),
 		ProofReference:     nullStrVal(r.proofReference),
 		ProofNotes:         nullStrVal(r.proofNotes),
-		ProofScreenshot:    shot,
+		ProofScreenshot:    shotOut,
 		HasProofScreenshot: shot != "",
 		SubmittedByName:    nullStrVal(r.submittedByName),
 		SubmittedByRole:    firstNonEmpty(nullStrVal(r.submittedByRole), "parent"),
@@ -574,6 +580,29 @@ func mapSchoolTxnRow(db *sql.DB, r schoolTxnDBRow, tid string, maps schoolNameMa
 		CreatedAt:          nullStrVal(r.createdAt),
 		UpdatedAt:          nullStrVal(r.updatedAt),
 	}
+}
+
+func maybeOffloadProofScreenshotGo(ctx context.Context, cleanedShot, tid, txnID string) (string, error) {
+	if cleanedShot == "" || IsMediaStorageURIGo(cleanedShot) {
+		return cleanedShot, nil
+	}
+	cfg := loadMediaStorageConfigGo()
+	if !cfg.OffloadPaymentProof {
+		return cleanedShot, nil
+	}
+	mimeType, ext, b64, ok := school.ParseProofImageDataURL(cleanedShot)
+	if !ok {
+		return cleanedShot, nil
+	}
+	rawBytes, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil || len(rawBytes) == 0 {
+		return cleanedShot, nil
+	}
+	key := BuildPaymentProofKeyGo(tid, txnID, ext)
+	if _, err := PutMediaObjectGo(ctx, key, "payment-proofs", rawBytes, mimeType); err != nil {
+		return "", err
+	}
+	return FormatMediaStorageURIGo(key), nil
 }
 
 func settleSchoolFeeForGatewayTransaction(db *sql.DB, tid string, txRow schoolTxnDBRow, verifierName, verifierRole string, scope schoolScope) string {
@@ -1827,6 +1856,12 @@ func handleSchoolCreateTransaction(w http.ResponseWriter, r *http.Request) {
 	}
 
 	id := fmt.Sprintf("PGTX-%d-%s", time.Now().UnixMilli(), randomHexToken(2))
+	if offloadedShot, offloadErr := maybeOffloadProofScreenshotGo(ctx, shot, tid, id); offloadErr != nil {
+		writePhase3Error(w, http.StatusBadGateway, "PROOF_STORAGE_FAILED", "Unable to store payment slip screenshot in media storage.")
+		return
+	} else {
+		shot = offloadedShot
+	}
 	provUpper := strings.ToUpper(nullStrVal(gwRow.providerKey))
 	if len(provUpper) > 4 {
 		provUpper = provUpper[:4]
@@ -1935,6 +1970,15 @@ func handleSchoolPaymentTransactionItem(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		handleSchoolFeeTransactionStatusGo(w, r, parts[0])
+		return
+	}
+
+	if len(parts) == 2 && parts[1] == "proof" {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			writePhase3Error(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Only GET/HEAD allowed.")
+			return
+		}
+		handleSchoolPaymentProofGo(w, r, parts[0])
 		return
 	}
 
@@ -2152,7 +2196,12 @@ func handleSchoolUpdateTransaction(w http.ResponseWriter, r *http.Request, id st
 			writePhase3Error(w, http.StatusBadRequest, "", sErr)
 			return
 		}
-		nextScreenshot = cleaned
+		if offloaded, offloadErr := maybeOffloadProofScreenshotGo(ctx, cleaned, tid, id); offloadErr != nil {
+			writePhase3Error(w, http.StatusBadGateway, "PROOF_STORAGE_FAILED", "Unable to store payment slip screenshot.")
+			return
+		} else {
+			nextScreenshot = offloaded
+		}
 	}
 
 	stuEnc := nullStrVal(row.studentName)
@@ -2221,8 +2270,8 @@ func handleSchoolDeleteTransaction(w http.ResponseWriter, r *http.Request, id st
 	defer db.Close()
 	_ = school.EnsureSchoolPhase3Schema(db)
 
-	var branchID, wingID, txnRef, studentName sql.NullString
-	err = db.QueryRow(`SELECT branch_id, wing_id, txn_ref, student_name FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?`, id, tid).Scan(&branchID, &wingID, &txnRef, &studentName)
+	var branchID, wingID, txnRef, studentName, proofShot sql.NullString
+	err = db.QueryRow(`SELECT branch_id, wing_id, txn_ref, student_name, proof_screenshot FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?`, id, tid).Scan(&branchID, &wingID, &txnRef, &studentName, &proofShot)
 	if err == sql.ErrNoRows {
 		writePhase3Error(w, http.StatusNotFound, "", "Payment transaction not found.")
 		return
@@ -2230,6 +2279,10 @@ func handleSchoolDeleteTransaction(w http.ResponseWriter, r *http.Request, id st
 	if err != nil {
 		writePhase3Error(w, http.StatusInternalServerError, "DB_ERROR", "Failed to lookup transaction.")
 		return
+	}
+
+	if objectKey, ok := ParseMediaStorageURIGo(nullStrVal(proofShot)); ok {
+		_ = DeleteMediaObjectGo(ctx, objectKey, "payment-proofs")
 	}
 
 	_, _ = db.Exec(`DELETE FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?`, id, tid)
@@ -2245,6 +2298,88 @@ func handleSchoolDeleteTransaction(w http.ResponseWriter, r *http.Request, id st
 		"ok": true,
 		"id": id,
 	})
+}
+
+func handleSchoolPaymentProofGo(w http.ResponseWriter, r *http.Request, id string) {
+	tid := resolveSchoolTenantID(r, "")
+	scope := resolveSchoolScope(r, "", "")
+	if scope.ErrorStatus != 0 {
+		writePhase3Error(w, scope.ErrorStatus, scope.ErrorCode, scope.ErrorMessage)
+		return
+	}
+	if resolveSchoolUserRole(r) == "teacher" {
+		writePhase3Error(w, http.StatusForbidden, "ROLE_FORBIDDEN", "Teachers cannot inspect student fee payment proofs.")
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	db, err := openRegisterDB(ctx)
+	if err != nil {
+		writePhase3Error(w, http.StatusServiceUnavailable, "DB_UNAVAILABLE", "Database unavailable")
+		return
+	}
+	defer db.Close()
+	_ = school.EnsureSchoolPhase3Schema(db)
+
+	var recBranch, recWing, proofShot sql.NullString
+	if db.QueryRow(`SELECT branch_id, wing_id, proof_screenshot FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?`, id, tid).Scan(&recBranch, &recWing, &proofShot) != nil {
+		writePhase3Error(w, http.StatusNotFound, "TXN_NOT_FOUND", "Payment transaction not found.")
+		return
+	}
+	if codeNum, codeStr, msgStr := assertSchoolRecordScope(scope, nullStrVal(recBranch), nullStrVal(recWing)); codeNum != 0 {
+		writePhase3Error(w, codeNum, codeStr, msgStr)
+		return
+	}
+
+	rawShot := strings.TrimSpace(nullStrVal(proofShot))
+	if rawShot == "" {
+		writePhase3Error(w, http.StatusNotFound, "PROOF_NOT_FOUND", "No payment proof image attached.")
+		return
+	}
+
+	if objectKey, ok := ParseMediaStorageURIGo(rawShot); ok {
+		cfg := loadMediaStorageConfigGo()
+		if cfg.Provider == "gcs" || cfg.Provider == "s3" {
+			if signedURL, sErr := cfg.GetSignedURL(r.Method, objectKey, ""); sErr == nil && signedURL != "" {
+				w.Header().Set("Cache-Control", "private, max-age=120")
+				http.Redirect(w, r, signedURL, http.StatusFound)
+				return
+			}
+		}
+		bytesData, contentType, readErr := ReadMediaObjectBytesGo(ctx, objectKey, "payment-proofs")
+		if readErr != nil || len(bytesData) == 0 {
+			writePhase3Error(w, http.StatusNotFound, "PROOF_FILE_MISSING", "Stored proof image not found.")
+			return
+		}
+		if contentType == "" {
+			contentType = "image/png"
+		}
+		w.Header().Set("Content-Type", contentType)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.WriteHeader(http.StatusOK)
+		if r.Method != http.MethodHead {
+			_, _ = w.Write(bytesData)
+		}
+		return
+	}
+
+	mimeType, _, b64, ok := school.ParseProofImageDataURL(rawShot)
+	if !ok {
+		writePhase3Error(w, http.StatusNotFound, "PROOF_INVALID_DATA", "Payment proof format unsupported.")
+		return
+	}
+	rawBytes, decErr := base64.StdEncoding.DecodeString(b64)
+	if decErr != nil {
+		writePhase3Error(w, http.StatusNotFound, "PROOF_INVALID_DATA", "Payment proof base64 invalid.")
+		return
+	}
+	w.Header().Set("Content-Type", mimeType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(rawBytes)
+	}
 }
 
 // --- /api/school/barcode-lookup ---

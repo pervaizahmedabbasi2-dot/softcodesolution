@@ -884,6 +884,23 @@ func handleSuperAdminBackupRestoreVerificationGo(w http.ResponseWriter, r *http.
 	writeAPIError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Method not allowed")
 }
 
+func handleSuperAdminDeploymentReadinessGo(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeAPIError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Method not allowed")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	db, _, ok := requirePlatformSuperadminGo(ctx, w, r)
+	if !ok {
+		return
+	}
+	defer db.Close()
+
+	report := EvaluateDeploymentReadinessGo(ctx, db)
+	writeAPIJSON(w, http.StatusOK, report)
+}
+
 func registerSuperAdminOpsHTTPRoutesGo(mux *http.ServeMux) {
 	mux.HandleFunc("/api/superadmin/webhooks", handleSuperAdminWebhooksRootGo)
 	mux.HandleFunc("/api/superadmin/webhooks/", handleSuperAdminWebhooksSubGo)
@@ -892,4 +909,8 @@ func registerSuperAdminOpsHTTPRoutesGo(mux *http.ServeMux) {
 	mux.HandleFunc("/api/superadmin/releases/", handleSuperAdminReleasesGo)
 	mux.HandleFunc("/api/superadmin/backups/restore-verification", handleSuperAdminBackupRestoreVerificationGo)
 	mux.HandleFunc("/api/superadmin/backups/verify-restore", handleSuperAdminBackupRestoreVerificationGo)
+	mux.HandleFunc("/api/superadmin/deployment-readiness", handleSuperAdminDeploymentReadinessGo)
+	mux.HandleFunc("/api/superadmin/sync-status", handleSuperAdminSyncStatusGo)
+	mux.HandleFunc("/api/superadmin/sync-now", handleSuperAdminSyncNowGo)
+	mux.HandleFunc("/api/superadmin/sync-conflicts/", handleSuperAdminSyncConflictResolveGo)
 }

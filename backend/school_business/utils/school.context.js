@@ -11,6 +11,8 @@ import {
   DEFAULT_WING_ID
 } from '../models/school.seed.js';
 import { createLiveMediaService } from '../services/live-media.service.js';
+import { isMediaStorageUri, parseMediaStorageUri } from '../../ops/media_storage.js';
+import { signPaymentProofToken } from '../live_signaling.js';
 
 export function createSchoolContext(sqliteDb, db, getCollectionDocs, memorySeedData) {
   const vault = getCryptoVault(sqliteDb);
@@ -531,7 +533,16 @@ export function createSchoolContext(sqliteDb, db, getCollectionDocs, memorySeedD
       verificationMode: String(r.verification_mode || 'slip_review').toLowerCase() === 'auto_instant' ? 'webhook_verified' : (r.verification_mode || 'slip_review'),
       proofReference: r.proof_reference || '',
       proofNotes: r.proof_notes || '',
-      proofScreenshot: r.proof_screenshot || '',
+      proofScreenshot: (() => {
+        const rawShot = String(r.proof_screenshot || '').trim();
+        if (!rawShot) return '';
+        if (isMediaStorageUri(rawShot)) {
+          const pt = signPaymentProofToken({ txnId: r.id, tenantId: r.tenant_id || tid, branchId, wingId });
+          return pt ? `/api/school/payment-transactions/${r.id}/proof?pt=${encodeURIComponent(pt)}` : `/api/school/payment-transactions/${r.id}/proof`;
+        }
+        return rawShot;
+      })(),
+      proofStorageKey: isMediaStorageUri(r.proof_screenshot) ? parseMediaStorageUri(r.proof_screenshot) : '',
       hasProofScreenshot: Boolean(r.proof_screenshot),
       submittedByName: r.submitted_by_name || '',
       submittedByRole: r.submitted_by_role || 'parent',

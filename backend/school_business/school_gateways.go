@@ -201,6 +201,13 @@ func ValidateProofScreenshot(raw string) (string, string) {
 	if clean == "" {
 		return "", ""
 	}
+	if strings.HasPrefix(clean, "scs-media://") {
+		rest := strings.TrimPrefix(clean, "scs-media://")
+		if !strings.HasPrefix(rest, "payment-proofs/") || strings.Contains(rest, "..") || strings.Contains(rest, "\\") {
+			return "", "Invalid stored payment proof URI."
+		}
+		return clean, ""
+	}
 	if !proofImageDataRe.MatchString(clean) {
 		return "", "Payment slip screenshot must be a valid PNG, JPG, WEBP, or GIF image."
 	}
@@ -209,6 +216,24 @@ func ValidateProofScreenshot(raw string) (string, string) {
 		return "", "Payment slip screenshot is too large. Please upload a smaller or compressed image."
 	}
 	return normalized, ""
+}
+
+func ParseProofImageDataURL(raw string) (mimeType string, ext string, base64Body string, ok bool) {
+	clean := stripNewlinesRe.ReplaceAllString(strings.TrimSpace(raw), "")
+	if !proofImageDataRe.MatchString(clean) {
+		return "", "", "", false
+	}
+	idx := strings.Index(clean, ";base64,")
+	if idx <= 5 {
+		return "", "", "", false
+	}
+	mimeType = strings.ToLower(clean[5:idx])
+	ext = strings.TrimPrefix(mimeType, "image/")
+	if ext == "jpeg" {
+		ext = "jpg"
+	}
+	base64Body = clean[idx+len(";base64,"):]
+	return mimeType, ext, base64Body, base64Body != ""
 }
 
 func CalculateGatewayFee(feeType string, feeValue float64, baseAmount float64) float64 {

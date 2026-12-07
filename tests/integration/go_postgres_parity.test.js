@@ -506,8 +506,94 @@ test('Step S1 Go, PostgreSQL & SQLite Parity: School-Only Launch Mode (Non-Destr
   assert.match(goParityTests, /func TestStepS1SchoolOnlyLaunchModeParity\(/);
 });
 
+test('Step S2 Go, PostgreSQL & Cloud Storage Parity: MediaStorageAdapter, Proof Offload & Deployment Readiness', () => {
+  const goMedia = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_media_storage.go'), 'utf8');
+  const goSchool = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_api.go'), 'utf8');
+  const goLive = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_live_api.go'), 'utf8');
+  const goOps = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_superadmin_ops_api.go'), 'utf8');
+  const goGateways = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_gateways.go'), 'utf8');
+  const goParityTests = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/parity_test.go'), 'utf8');
 
+  for (const sym of [
+    'NormalizeMediaObjectKeyGo',
+    'BuildSchoolRecordingKeyGo',
+    'BuildPaymentProofKeyGo',
+    'SignS3PresignedURLGo',
+    'SignGCSV4URLGo',
+    'PutMediaObjectGo',
+    'ReadMediaObjectBytesGo',
+    'DeleteMediaObjectGo',
+    'EvaluateDeploymentReadinessGo'
+  ]) {
+    assert.equal(goMedia.includes(sym), true, `web_media_storage.go missing ${sym}`);
+  }
 
+  assert.equal(goSchool.includes('maybeOffloadProofScreenshotGo'), true);
+  assert.equal(goSchool.includes('handleSchoolPaymentProofGo'), true);
+  assert.equal(goGateways.includes('ParseProofImageDataURL'), true);
+  assert.equal(goGateways.includes('scs-media://'), true);
+  assert.equal(goLive.includes('BuildSchoolRecordingKeyGo'), true);
+  assert.equal(goLive.includes('PutMediaObjectGo'), true);
+  assert.equal(goLive.includes('DeleteMediaObjectGo'), true);
+  assert.equal(goOps.includes('/api/superadmin/deployment-readiness'), true);
+  assert.equal(goOps.includes('handleSuperAdminDeploymentReadinessGo'), true);
+  assert.match(goParityTests, /func TestStepS2MediaStorageAndDeploymentReadinessParity\(/);
+});
 
+test('Step S4 Go, PostgreSQL & SQLite Parity: Bi-Directional Hybrid Sync Engine, RLS Tables & Conflict Resolution', () => {
+  const cloudSQL = fs.readFileSync(path.join(ROOT, 'backend/auth/database/cloud_schema.sql'), 'utf8');
+  const schoolPgSQL = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_postgres_schema.sql'), 'utf8');
+  const nodeHybrid = fs.readFileSync(path.join(ROOT, 'backend/ops/hybrid_sync.js'), 'utf8');
+  const goHybrid = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_hybrid_sync_api.go'), 'utf8');
+  const goOps = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_superadmin_ops_api.go'), 'utf8');
+  const goSchool = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_api.go'), 'utf8');
+  const goParityTests = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/parity_test.go'), 'utf8');
 
+  for (const tbl of [
+    'local_school_branches',
+    'local_school_wings',
+    'local_school_staff',
+    'local_school_principals',
+    'local_school_teachers',
+    'local_school_exams',
+    'local_school_results',
+    'local_school_homework',
+    'local_school_messages',
+    'local_hybrid_sync_state',
+    'local_hybrid_sync_conflicts'
+  ]) {
+    assert.equal(schoolPgSQL.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), true, `school_postgres_schema.sql missing ${tbl}`);
+  }
+  assert.equal(cloudSQL.includes('is_synced INTEGER DEFAULT 1'), true);
+  assert.equal(cloudSQL.includes('version INTEGER DEFAULT 1'), true);
+
+  for (const sym of [
+    'HYBRID_SYNC_TABLE_CATALOG',
+    'computeBackoffSeconds',
+    'resolveVersionConflict',
+    'HybridSyncEngine',
+    "set_config('app.current_tenant_id'"
+  ]) {
+    assert.equal(nodeHybrid.includes(sym), true, `hybrid_sync.js missing ${sym}`);
+  }
+
+  for (const sym of [
+    'HybridSyncTableCatalogGo',
+    'ComputeHybridSyncBackoffSecondsGo',
+    'ResolveHybridSyncConflictGo',
+    'EnsureHybridSyncSchemaGo',
+    'handleSuperAdminSyncStatusGo',
+    'handleSuperAdminSyncNowGo',
+    'handleSuperAdminSyncConflictResolveGo',
+    'handleSchoolSyncStatusGo',
+    'handleSchoolSyncNowGo',
+    'handleSchoolSyncConflictResolveGo'
+  ]) {
+    assert.equal(goHybrid.includes(sym), true, `web_hybrid_sync_api.go missing ${sym}`);
+  }
+
+  assert.equal(goOps.includes('/api/superadmin/sync-status'), true);
+  assert.equal(goSchool.includes('registerSchoolHybridSyncHTTPRoutesGo(mux)'), true);
+  assert.match(goParityTests, /func TestStepS4BiDirectionalHybridSyncParity\(/);
+});
 

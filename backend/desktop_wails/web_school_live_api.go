@@ -1673,22 +1673,19 @@ func handleSchoolLiveRecordingPatch(w http.ResponseWriter, r *http.Request) {
 	if !enforceAuthenticatedRequestScopeGo(w, r) {
 		return
 	}
-	if r.Method != http.MethodPatch {
-		writePhase3Error(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Only PATCH supported.")
-		return
-	}
-	recID := strings.TrimSpace(strings.TrimPrefix(r.URL.Path, "/api/school/live-classes/recordings/"))
-	if recID == "" {
+	subPath := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/school/live-classes/recordings/"), "/")
+	if subPath == "" {
 		writePhase3Error(w, http.StatusBadRequest, "INVALID_ID", "Recording ID required.")
 		return
 	}
+
 	tid := resolveSchoolTenantID(r, "")
 	scope := resolveSchoolScope(r, "", "")
 	if scope.ErrorStatus != 0 {
 		writePhase3Error(w, scope.ErrorStatus, scope.ErrorCode, scope.ErrorMessage)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 	dual := openLiveDualDB(ctx)
 	if dual != nil {
@@ -1702,6 +1699,202 @@ func handleSchoolLiveRecordingPatch(w http.ResponseWriter, r *http.Request) {
 	role := firstNonEmpty(resolveSchoolUserRole(r), "owner")
 	userID := strings.TrimSpace(r.Header.Get("X-User-Id"))
 	actorName := firstNonEmpty(strings.TrimSpace(r.Header.Get("X-User-Name")), "School Owner")
+
+	if subPath == "upload" && r.Method == http.MethodPost {
+		pol := readLivePolicyFromDB(dual, tid)
+		access := school.ResolveEffectiveLivePermission(pol, role, userID, actorName)
+		if !access.IsOwner && !(role == "principal" && access.Allowed) && !(role == "teacher" && access.Allowed && access.Permissions["canRecordLecture"]) {
+			writePhase3Error(w, http.StatusForbidden, "RECORDING_FORBIDDEN", "Lecture recording upload is disabled by School Owner.")
+			return
+		}
+		ct := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]))
+		ext := "webm"
+		mimeType := "video/webm"
+		switch ct {
+		case "video/mp4":
+			ext = "mp4"
+			mimeType = "video/mp4"
+		case "video/x-matroska":
+			ext = "mkv"
+			mimeType = "video/x-matroska"
+		case "audio/webm":
+			ext = "webm"
+			mimeType = "audio/webm"
+		case "video/webm", "application/octet-stream", "":
+			ext = "webm"
+			mimeType = "video/webm"
+		default:
+			writePhase3Error(w, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "Unsupported lecture recording media type.")
+			return
+		}
+		bodyBytes, readErr := io.ReadAll(io.LimitReader(r.Body, 150*1024*1024+1))
+		if readErr != nil || len(bodyBytes) == 0 {
+			writePhase3Error(w, http.StatusBadRequest, "EMPTY_MEDIA_BODY", "Non-empty binary recording payload is required.")
+			return
+		}
+		id := fmt.Sprintf("REC-VID-%d-%s", time.Now().UnixMilli(), strings.ToUpper(randomHexToken(2)))
+		objectKey := BuildSchoolRecordingKeyGo(tid, id+"."+ext)
+		storedProvider, putErr := PutMediaObjectGo(ctx, objectKey, "recordings", bodyBytes, mimeType)
+		if putErr != nil {
+			writePhase3Error(w, http.StatusInternalServerError, "VAULT_WRITE_FAILED", "Unable to store recording media file.")
+			return
+		}
+		title := firstNonEmpty(strings.TrimSpace(r.URL.Query().Get("title")), "Live Lecture Recording")
+		if len(title) > 140 {
+			title = title[:140]
+		}
+		roomID := strings.TrimSpace(r.URL.Query().Get("roomId"))
+		grade := strings.TrimSpace(r.URL.Query().Get("grade"))
+		subject := strings.TrimSpace(r.URL.Query().Get("subject"))
+		teacherName := firstNonEmpty(strings.TrimSpace(r.URL.Query().Get("teacherName")), actorName)
+		approval := "pending"
+		approvedBy := ""
+		if access.IsOwner {
+			approval = "approved"
+			approvedBy = actorName
+		}
+		fileURL := "/api/school/live-classes/recordings/" + id + "/media"
+		insSQL := `
+			INSERT INTO local_school_live_recordings (
+				id, room_id, tenant_id, branch_id, wing_id, title, grade, subject,
+				teacher_name, duration_seconds, file_url, file_path, mime_type, file_size_bytes,
+				storage_provider, approval_status, approved_by, is_synced
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, 0)
+		`
+		_ = dual.execWrite(insSQL, insSQL, id, roomID, tid, scope.WriteBranchID, scope.WriteWingID, title, grade, subject, teacherName, fileURL, objectKey, mimeType, len(bodyBytes), storedProvider, approval, approvedBy)
+		writeAPIJSON(w, http.StatusCreated, map[string]interface{}{
+			"ok": true,
+			"recording": map[string]interface{}{
+				"id":              id,
+				"roomId":          roomID,
+				"title":           title,
+				"fileUrl":         fileURL,
+				"mimeType":        mimeType,
+				"fileSizeBytes":   len(bodyBytes),
+				"storageProvider": storedProvider,
+				"approvalStatus":  approval,
+				"approvedBy":      approvedBy,
+			},
+		})
+		return
+	}
+
+	if subPath == "cleanup" && r.Method == http.MethodPost {
+		pol := readLivePolicyFromDB(dual, tid)
+		access := school.ResolveEffectiveLivePermission(pol, role, userID, actorName)
+		if !access.IsOwner && !(role == "principal" && access.Allowed && access.Permissions["canApproveRecordings"]) {
+			writePhase3Error(w, http.StatusForbidden, "CLEANUP_FORBIDDEN", "Only Owner or permitted Principal can clean up server recordings.")
+			return
+		}
+		nowISO := time.Now().UTC().Format(time.RFC3339)
+		rows, err := dual.query(`SELECT id, file_path FROM local_school_live_recordings WHERE tenant_id = ? AND expires_at != '' AND expires_at <= ?`, tid, nowISO)
+		purged := 0
+		var freed int64
+		if err == nil {
+			defer rows.Close()
+			type expRec struct{ id, fp string }
+			toDelete := []expRec{}
+			for rows.Next() {
+				var rid, rfp sql.NullString
+				if rows.Scan(&rid, &rfp) == nil {
+					toDelete = append(toDelete, expRec{nullStrVal(rid), nullStrVal(rfp)})
+				}
+			}
+			for _, item := range toDelete {
+				if item.fp != "" {
+					freed += DeleteMediaObjectGo(ctx, item.fp, "recordings")
+				}
+				_ = dual.execWrite(`DELETE FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?`, "", item.id, tid)
+				purged++
+			}
+		}
+		writeAPIJSON(w, http.StatusOK, map[string]interface{}{
+			"ok":          true,
+			"purgedCount": purged,
+			"freedBytes":  freed,
+		})
+		return
+	}
+
+	if strings.HasSuffix(subPath, "/media") && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+		recID := strings.TrimSuffix(subPath, "/media")
+		var filePath, mimeType, prov, approval, recBranch, recWing sql.NullString
+		if dual.queryRow(`SELECT file_path, mime_type, storage_provider, approval_status, branch_id, wing_id FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?`, recID, tid).
+			Scan(&filePath, &mimeType, &prov, &approval, &recBranch, &recWing) != nil {
+			writePhase3Error(w, http.StatusNotFound, "RECORDING_NOT_FOUND", "Recording not found.")
+			return
+		}
+		if codeNum, codeStr, msgStr := assertSchoolRecordScope(scope, nullStrVal(recBranch), nullStrVal(recWing)); codeNum != 0 {
+			writePhase3Error(w, codeNum, codeStr, msgStr)
+			return
+		}
+		if (role == "student" || role == "parent") && nullStrVal(approval) != "approved" {
+			writePhase3Error(w, http.StatusForbidden, "RECORDING_NOT_APPROVED", "Recording requires Principal or Owner approval before replay.")
+			return
+		}
+		fp := strings.TrimSpace(nullStrVal(filePath))
+		if fp == "" {
+			writePhase3Error(w, http.StatusNotFound, "RECORDING_MEDIA_UNAVAILABLE", "No uploaded video file attached to this recording.")
+			return
+		}
+		cfg := loadMediaStorageConfigGo()
+		provStr := strings.ToLower(strings.TrimSpace(nullStrVal(prov)))
+		if (provStr == "gcs" || provStr == "s3") && (cfg.Provider == "gcs" || cfg.Provider == "s3") {
+			if signedURL, sErr := cfg.GetSignedURL(r.Method, fp, ""); sErr == nil && signedURL != "" {
+				w.Header().Set("Cache-Control", "private, max-age=120")
+				http.Redirect(w, r, signedURL, http.StatusFound)
+				return
+			}
+		}
+		dataBytes, _, readErr := ReadMediaObjectBytesGo(ctx, fp, "recordings")
+		if readErr != nil || len(dataBytes) == 0 {
+			writePhase3Error(w, http.StatusNotFound, "RECORDING_FILE_MISSING", "Recording media file not found on server.")
+			return
+		}
+		w.Header().Set("Content-Type", firstNonEmpty(nullStrVal(mimeType), "video/webm"))
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.WriteHeader(http.StatusOK)
+		if r.Method != http.MethodHead {
+			_, _ = w.Write(dataBytes)
+		}
+		return
+	}
+
+	recID := subPath
+	if r.Method == http.MethodDelete {
+		pol := readLivePolicyFromDB(dual, tid)
+		access := school.ResolveEffectiveLivePermission(pol, role, userID, actorName)
+		var existingID, filePath, recBranch, recWing, teacherName sql.NullString
+		if dual.queryRow(`SELECT id, file_path, branch_id, wing_id, teacher_name FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?`, recID, tid).
+			Scan(&existingID, &filePath, &recBranch, &recWing, &teacherName) != nil {
+			writePhase3Error(w, http.StatusNotFound, "RECORDING_NOT_FOUND", "Recording not found.")
+			return
+		}
+		if codeNum, codeStr, msgStr := assertSchoolRecordScope(scope, nullStrVal(recBranch), nullStrVal(recWing)); codeNum != 0 {
+			writePhase3Error(w, codeNum, codeStr, msgStr)
+			return
+		}
+		isOwnerOrPrincipal := access.IsOwner || (role == "principal" && access.Allowed && access.Permissions["canApproveRecordings"])
+		isUploaderTeacher := role == "teacher" && access.Allowed && access.Permissions["canRecordLecture"] && strings.EqualFold(strings.TrimSpace(nullStrVal(teacherName)), strings.TrimSpace(actorName))
+		if !isOwnerOrPrincipal && !isUploaderTeacher {
+			writePhase3Error(w, http.StatusForbidden, "DELETE_RECORDING_FORBIDDEN", "Not allowed to delete this recording.")
+			return
+		}
+		var freed int64
+		if fp := strings.TrimSpace(nullStrVal(filePath)); fp != "" {
+			freed = DeleteMediaObjectGo(ctx, fp, "recordings")
+		}
+		delSQL := `DELETE FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?`
+		_ = dual.execWrite(delSQL, delSQL, recID, tid)
+		writeAPIJSON(w, http.StatusOK, map[string]interface{}{"ok": true, "deletedId": recID, "freedBytes": freed})
+		return
+	}
+
+	if r.Method != http.MethodPatch {
+		writePhase3Error(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Only PATCH, DELETE, GET/HEAD media, or POST upload supported.")
+		return
+	}
+
 	pol := readLivePolicyFromDB(dual, tid)
 	access := school.ResolveEffectiveLivePermission(pol, role, userID, actorName)
 	if !access.IsOwner && !(role == "principal" && access.Allowed && access.Permissions["canApproveRecordings"]) {

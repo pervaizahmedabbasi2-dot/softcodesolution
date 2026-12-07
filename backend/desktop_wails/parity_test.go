@@ -877,9 +877,71 @@ func TestStepS1SchoolOnlyLaunchModeParity(t *testing.T) {
 	}
 }
 
+func TestStepS2MediaStorageAndDeploymentReadinessParity(t *testing.T) {
+	// 1. Key traversal & normalization parity
+	if _, ok := NormalizeMediaObjectKeyGo("../etc/passwd"); ok {
+		t.Fatalf("expected path traversal key to be rejected")
+	}
+	if _, ok := NormalizeMediaObjectKeyGo(`recordings\tenant\clip.webm`); ok {
+		t.Fatalf("expected backslash key to be rejected")
+	}
+	norm, ok := NormalizeMediaObjectKeyGo("scs-media://payment-proofs/t1/PGTX-1.png")
+	if !ok || norm != "payment-proofs/t1/PGTX-1.png" {
+		t.Fatalf("expected normalized scs-media key, got %q (ok=%v)", norm, ok)
+	}
 
+	// 2. S3 SigV4 presigned URL signing parity
+	cfg := MediaStorageConfigGo{
+		Provider:        "s3",
+		Bucket:          "softcode-media-test",
+		Region:          "me-south-1",
+		AccessKeyID:     "AKIAIOSFODNN7EXAMPLE",
+		SecretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+		SignedURLTTLSec: 600,
+	}
+	signedURL, err := SignS3PresignedURLGo(cfg, http.MethodGet, "recordings/t1/REC-1.webm", "", time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("expected valid S3 presigned URL, got err=%v", err)
+	}
+	if !strings.Contains(signedURL, "X-Amz-Algorithm=AWS4-HMAC-SHA256") || !strings.Contains(signedURL, "X-Amz-Signature=") {
+		t.Fatalf("unexpected S3 presigned URL: %s", signedURL)
+	}
 
+	// 3. Deployment readiness evaluator parity
+	t.Setenv("MEDIA_STORAGE_PROVIDER", "local")
+	t.Setenv("DATABASE_URL", "")
+	report := EvaluateDeploymentReadinessGo(context.Background(), nil)
+	if report["ok"] != true {
+		t.Fatalf("expected ok=true in deployment readiness report, got %+v", report)
+	}
+	checks, _ := report["checks"].([]map[string]interface{})
+	if len(checks) != 7 {
+		t.Fatalf("expected 7 readiness checks, got %d", len(checks))
+	}
+}
 
-
-
+func TestStepS4BiDirectionalHybridSyncParity(t *testing.T) {
+	if len(HybridSyncTableCatalogGo) < 50 {
+		t.Fatalf("expected full hybrid sync table catalog (>=50 tables), got %d", len(HybridSyncTableCatalogGo))
+	}
+	if ComputeHybridSyncBackoffSecondsGo(1) != 5 || ComputeHybridSyncBackoffSecondsGo(3) != 20 || ComputeHybridSyncBackoffSecondsGo(10) != 300 {
+		t.Fatalf("unexpected exponential backoff schedule: %d, %d, %d",
+			ComputeHybridSyncBackoffSecondsGo(1),
+			ComputeHybridSyncBackoffSecondsGo(3),
+			ComputeHybridSyncBackoffSecondsGo(10),
+		)
+	}
+	if w := ResolveHybridSyncConflictGo(1, 2, "2026-12-07T01:00:00Z", "2026-12-07T00:00:00Z"); w != "remote" {
+		t.Fatalf("expected higher remote version to win, got %q", w)
+	}
+	if w := ResolveHybridSyncConflictGo(3, 2, "2026-12-07T00:00:00Z", "2026-12-07T02:00:00Z"); w != "local" {
+		t.Fatalf("expected higher local version to win, got %q", w)
+	}
+	if w := ResolveHybridSyncConflictGo(2, 2, "2026-12-07T01:00:00Z", "2026-12-07T01:05:00Z"); w != "remote" {
+		t.Fatalf("expected newer remote timestamp on equal versions to win, got %q", w)
+	}
+	if w := ResolveHybridSyncConflictGo(2, 2, "2026-12-07T02:00:00Z", "2026-12-07T01:00:00Z"); w != "local" {
+		t.Fatalf("expected newer local timestamp on equal versions to win, got %q", w)
+	}
+}
 

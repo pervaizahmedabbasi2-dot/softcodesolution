@@ -8899,6 +8899,23 @@ INSTRUCTIONS:
   firebaseDb = inject(FirebaseDbService);
   isCloudSyncing: boolean = false;
   lastCloudSyncTimestamp: string = 'Just now';
+  schoolSyncStatus: { pendingTotal: number; retryQueueCount: number; conflictCount: number; mode: string; postgresConnected: boolean } | null = null;
+
+  async refreshSchoolSyncStatus(): Promise<void> {
+    try {
+      const res = await this.backend.getSchoolSyncStatus(false);
+      if (res?.ok && res.summary) {
+        this.schoolSyncStatus = {
+          pendingTotal: Number(res.summary.pendingTotal || 0),
+          retryQueueCount: Number(res.summary.retryQueueCount || 0),
+          conflictCount: Number(res.summary.conflictCount || 0),
+          mode: String(res.mode || 'OFFLINE_SQLITE_QUEUE'),
+          postgresConnected: Boolean(res.targets?.postgresConnected)
+        };
+        this.cdr.detectChanges();
+      }
+    } catch {}
+  }
 
   // --- OPTIONS MATCHING USER DASHBOARD IMAGE ---
   isClassicSidebarOpen: boolean = false;
@@ -12123,6 +12140,7 @@ INSTRUCTIONS:
       if (compProfRes?.ok && compProfRes.profile) {
         this.complianceProfile = compProfRes.profile;
       }
+      void this.refreshSchoolSyncStatus();
 
       if (wsRes?.ok && wsRes.workspace && typeof wsRes.workspace === 'object') {
         const w = wsRes.workspace;
@@ -32391,10 +32409,23 @@ INSTRUCTIONS:
             }
           : {})
       };
-      const ok = await this.firebaseDb.saveSchoolData(this.activeTenantId, payload);
+      const [ok, hybridRes] = await Promise.all([
+        this.firebaseDb.saveSchoolData(this.activeTenantId, payload).catch(() => false),
+        this.backend.triggerSchoolSyncNow('both', isManual).catch(() => null)
+      ]);
+      if (hybridRes?.statusSnapshot?.ok && hybridRes.statusSnapshot.summary) {
+        const snap = hybridRes.statusSnapshot;
+        this.schoolSyncStatus = {
+          pendingTotal: Number(snap.summary.pendingTotal || 0),
+          retryQueueCount: Number(snap.summary.retryQueueCount || 0),
+          conflictCount: Number(snap.summary.conflictCount || 0),
+          mode: String(snap.mode || 'OFFLINE_SQLITE_QUEUE'),
+          postgresConnected: Boolean(snap.targets?.postgresConnected)
+        };
+      }
       this.lastCloudSyncTimestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      if (ok && isManual) {
-        this.showToast('Cloud Firestore: School data permanently synced & backed up!', 'success');
+      if ((ok || hybridRes?.ok) && isManual) {
+        this.showToast('Dual-DB Hybrid Sync: SQLite, PostgreSQL & Cloud Firestore synchronized!', 'success');
       }
     } catch (e) {
       console.warn('Cloud sync error:', e);

@@ -17,6 +17,9 @@ async function runLoadTest() {
   let baseUrl = TARGET_URL;
 
   try {
+    const tenantTokens = new Map();
+    const tenants = ['tenant-load-01', 'tenant-load-02', 'tenant-load-03', 'tenant-load-04'];
+
     if (!baseUrl) {
       tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scs-load-'));
       const sqliteDbPath = path.join(tempDir, 'load_softcode.db');
@@ -28,6 +31,16 @@ async function runLoadTest() {
         disableRateLimit: true,
         quiet: true
       });
+      for (const tid of tenants) {
+        const token = runtime.sessionAuth.issueSessionToken({
+          id: `usr-load-${tid}`,
+          tenant_id: tid,
+          email: `owner.${tid}@softcode.test`,
+          role: 'owner',
+          portal_type: 'platform'
+        });
+        tenantTokens.set(tid, token);
+      }
       await new Promise((resolve) => {
         server = runtime.app.listen(0, '127.0.0.1', () => {
           const addr = server.address();
@@ -35,6 +48,10 @@ async function runLoadTest() {
           resolve();
         });
       });
+    } else if (process.env.SCS_LOAD_AUTH_TOKEN) {
+      for (const tid of tenants) {
+        tenantTokens.set(tid, process.env.SCS_LOAD_AUTH_TOKEN);
+      }
     }
 
     console.log(`\n[Load Test] Target=${baseUrl} Concurrency=${CONCURRENCY} Duration=${DURATION_SEC}s`);
@@ -45,20 +62,29 @@ async function runLoadTest() {
     let failedRequests = 0;
     let server5xx = 0;
 
-    const tenants = ['tenant-load-01', 'tenant-load-02', 'tenant-load-03', 'tenant-load-04'];
-
     async function worker(workerId) {
       let step = 0;
       while (Date.now() < deadline) {
         const idx = step++;
         const tenantId = tenants[(workerId + idx) % tenants.length];
+        const token = tenantTokens.get(tenantId);
+        const authHdr = token ? { Authorization: `Bearer ${token}` } : {};
         const reqStart = process.hrtime.bigint();
         try {
           let res;
-          if (idx % 5 === 0) {
+          const slot = idx % 7;
+          if (slot === 0 && token) {
+            res = await fetch(`${baseUrl}/api/school/students`, {
+              headers: { 'x-tenant-id': tenantId, ...authHdr }
+            });
+          } else if (slot === 1 && token) {
+            res = await fetch(`${baseUrl}/api/school/fees`, {
+              headers: { 'x-tenant-id': tenantId, ...authHdr }
+            });
+          } else if (slot === 2 && token) {
             res = await fetch(`${baseUrl}/api/retail/checkout`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-tenant-id': tenantId },
+              headers: { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, ...authHdr },
               body: JSON.stringify({
                 customerName: `Load Buyer ${workerId}-${idx}`,
                 cashier: 'Load Cashier',
@@ -67,14 +93,14 @@ async function runLoadTest() {
                 items: [{ id: 'prd-102', qty: 1 }]
               })
             });
-          } else if (idx % 5 === 1) {
+          } else if (slot === 3 && token) {
             res = await fetch(`${baseUrl}/api/retail/orders`, {
-              headers: { 'x-tenant-id': tenantId }
+              headers: { 'x-tenant-id': tenantId, ...authHdr }
             });
-          } else if (idx % 5 === 2) {
+          } else if (slot === 4) {
+            res = await fetch(`${baseUrl}/api/business-types`);
+          } else if (slot === 5) {
             res = await fetch(`${baseUrl}/api/modules`);
-          } else if (idx % 5 === 3) {
-            res = await fetch(`${baseUrl}/api/auth/challenge`);
           } else {
             res = await fetch(`${baseUrl}/readyz`);
           }

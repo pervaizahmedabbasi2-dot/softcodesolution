@@ -162,6 +162,63 @@ export function verifyRecordingMediaToken(token) {
   }
 }
 
+export function signPaymentProofToken({
+  txnId,
+  tenantId,
+  branchId = 'ALL',
+  wingId = 'ALL',
+  ttlSeconds = 3600
+} = {}) {
+  const pid = String(txnId || '').trim();
+  const tid = String(tenantId || '').trim();
+  if (!pid || !tid) return '';
+  const nowSec = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'SCS-PROOF' })).toString('base64url');
+  const body = Buffer.from(
+    JSON.stringify({
+      txnId: pid,
+      tenantId: tid,
+      branchId: String(branchId || 'ALL').trim(),
+      wingId: String(wingId || 'ALL').trim(),
+      iat: nowSec,
+      exp: nowSec + Math.max(60, Number(ttlSeconds || 3600))
+    })
+  ).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getLiveTokenSecret())
+    .update(`${header}.${body}`)
+    .digest('base64url');
+  return `${header}.${body}.${sig}`;
+}
+
+export function verifyPaymentProofToken(token) {
+  const raw = String(token || '').trim();
+  const parts = raw.split('.');
+  if (parts.length !== 3) return { valid: false, error: 'MALFORMED_TOKEN' };
+  const [header, body, sig] = parts;
+  const expectedSig = crypto
+    .createHmac('sha256', getLiveTokenSecret())
+    .update(`${header}.${body}`)
+    .digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return { valid: false, error: 'INVALID_SIGNATURE' };
+  }
+  try {
+    const hdr = JSON.parse(Buffer.from(header, 'base64url').toString('utf8'));
+    if (hdr?.typ !== 'SCS-PROOF') return { valid: false, error: 'INVALID_TOKEN_TYPE' };
+    const claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (!claims?.txnId || !claims?.tenantId || (claims.exp && Number(claims.exp) < nowSec)) {
+      return { valid: false, error: 'TOKEN_EXPIRED' };
+    }
+    return { valid: true, claims };
+  } catch {
+    return { valid: false, error: 'INVALID_CLAIMS' };
+  }
+}
+
 export function attachLiveRoomSignaling({ httpServer, sqliteDb = null } = {}) {
   if (!httpServer) return null;
 

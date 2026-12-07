@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import os from 'os';
+import { HYBRID_SYNC_TABLE_CATALOG } from './hybrid_sync.js';
 
 const REDACTED_KEYS = new Set([
   'password',
@@ -263,17 +264,12 @@ export class ObservabilityEngine {
       if (pc) snapshot.pageCount = Number(pc.page_count || Object.values(pc)[0] || 0);
     } catch {}
 
-    const syncTables = [
-      'local_tenants',
-      'local_pos_orders',
-      'local_school_students',
-      'local_school_fees',
-      'local_school_attendance'
-    ];
-    for (const table of syncTables) {
+    for (const entry of HYBRID_SYNC_TABLE_CATALOG) {
       try {
-        const row = sqliteDb.prepare(`SELECT COUNT(*) AS cnt FROM ${table} WHERE is_synced = 0`).get();
-        snapshot.pendingCloudSync[table] = Number(row?.cnt || 0);
+        const row = sqliteDb
+          .prepare(`SELECT COUNT(*) AS cnt FROM "${entry.sqliteTable}" WHERE COALESCE(is_synced, 0) = 0`)
+          .get();
+        snapshot.pendingCloudSync[entry.sqliteTable] = Number(row?.cnt || 0);
       } catch {}
     }
     return snapshot;

@@ -82,6 +82,62 @@ export interface EdgeTelemetrySnapshot {
   }>;
 }
 
+export interface HybridSyncTableStat {
+  tableName: string;
+  pgTable: string;
+  category: string;
+  totalRows: number;
+  pendingRows: number;
+  syncedRows: number;
+  retryQueueCount: number;
+  deadLetterCount: number;
+  nextRetryAt: string;
+  pushedCount: number;
+  pulledCount: number;
+  conflictCount: number;
+  lastPushedAt: string;
+  lastPulledAt: string;
+  lastStatus: string;
+  lastError: string;
+}
+
+export interface HybridSyncConflictRecord {
+  id: string;
+  table_name: string;
+  tenant_id: string;
+  record_key: string;
+  local_version: number;
+  remote_version: number;
+  local_updated_at: string;
+  remote_updated_at: string;
+  resolution: string;
+  resolved_by: string;
+  resolved_at: string;
+}
+
+export interface HybridSyncStatusSnapshot {
+  ok: boolean;
+  mode: string;
+  tenantScope: string;
+  catalogTableCount: number;
+  targets: {
+    sqlite: boolean;
+    postgresConfigured: boolean;
+    postgresConnected: boolean;
+    firestoreConnected?: boolean;
+  };
+  summary: {
+    totalRows: number;
+    pendingTotal: number;
+    retryQueueCount: number;
+    deadLetterCount: number;
+    conflictCount: number;
+    isRunning?: boolean;
+  };
+  tables: HybridSyncTableStat[];
+  recentConflicts: HybridSyncConflictRecord[];
+}
+
 @Component({
   selector: 'app-dashboard-global-edge',
   imports: [CommonModule, LucideAngularModule],
@@ -106,7 +162,11 @@ export class GlobalEdgeComponent implements OnInit {
   };
 
   telemetry: EdgeTelemetrySnapshot | null = null;
+  syncStatus: HybridSyncStatusSnapshot | null = null;
   isLoading = false;
+  isSyncingNow = false;
+  resolvingConflictId = '';
+  syncFeedback = '';
   errorMessage = '';
 
   async ngOnInit(): Promise<void> {
@@ -117,14 +177,79 @@ export class GlobalEdgeComponent implements OnInit {
     this.isLoading = true;
     this.errorMessage = '';
     try {
-      this.telemetry = await firstValueFrom(
-        this.http.get<EdgeTelemetrySnapshot>('/api/superadmin/edge-telemetry')
-      );
+      const [telemetryRes, syncRes] = await Promise.all([
+        firstValueFrom(this.http.get<EdgeTelemetrySnapshot>('/api/superadmin/edge-telemetry')),
+        firstValueFrom(this.http.get<HybridSyncStatusSnapshot>('/api/superadmin/sync-status')).catch(() => null)
+      ]);
+      this.telemetry = telemetryRes;
+      if (syncRes?.ok) {
+        this.syncStatus = syncRes;
+      }
     } catch (err: unknown) {
       const e = err as { error?: { message?: string }; message?: string };
       this.errorMessage = e?.error?.message || e?.message || 'Failed to load live runtime telemetry.';
     } finally {
       this.isLoading = false;
+    }
+  }
+
+  async triggerSyncNow(forceRetry = false): Promise<void> {
+    this.isSyncingNow = true;
+    this.syncFeedback = '';
+    try {
+      const res = await firstValueFrom(
+        this.http.post<{
+          ok: boolean;
+          pushed?: number;
+          pulled?: number;
+          conflicts?: number;
+          reason?: string;
+          statusSnapshot?: HybridSyncStatusSnapshot;
+        }>('/api/superadmin/sync-now', { direction: 'both', forceRetry })
+      );
+      if (res?.statusSnapshot?.ok) {
+        this.syncStatus = res.statusSnapshot;
+      } else {
+        await this.loadTelemetry();
+      }
+      if (res?.reason === 'offline_standby_no_cloud_target') {
+        this.syncFeedback = 'SQLite offline queue verified; no remote PostgreSQL/Firestore target active in this environment.';
+      } else {
+        this.syncFeedback = `Sync complete: ${res?.pushed || 0} pushed, ${res?.pulled || 0} pulled, ${res?.conflicts || 0} conflict(s).`;
+      }
+    } catch (err: unknown) {
+      const e = err as { error?: { message?: string }; message?: string };
+      this.syncFeedback = e?.error?.message || e?.message || 'Failed to run manual hybrid sync.';
+    } finally {
+      this.isSyncingNow = false;
+    }
+  }
+
+  async resolveSyncConflict(conflictId: string, strategy: 'keep_local' | 'keep_remote'): Promise<void> {
+    if (!conflictId) return;
+    this.resolvingConflictId = conflictId;
+    this.syncFeedback = '';
+    try {
+      const res = await firstValueFrom(
+        this.http.post<{ ok: boolean; conflict?: HybridSyncConflictRecord }>(
+          `/api/superadmin/sync-conflicts/${encodeURIComponent(conflictId)}/resolve`,
+          { strategy }
+        )
+      );
+      if (res?.ok) {
+        this.syncFeedback = `Conflict ${conflictId} resolved (${strategy === 'keep_local' ? 'Local WAL kept & queued' : 'Remote PostgreSQL kept'}).`;
+        const syncRes = await firstValueFrom(
+          this.http.get<HybridSyncStatusSnapshot>('/api/superadmin/sync-status')
+        ).catch(() => null);
+        if (syncRes?.ok) {
+          this.syncStatus = syncRes;
+        }
+      }
+    } catch (err: unknown) {
+      const e = err as { error?: { message?: string }; message?: string };
+      this.syncFeedback = e?.error?.message || e?.message || 'Failed to resolve conflict.';
+    } finally {
+      this.resolvingConflictId = '';
     }
   }
 

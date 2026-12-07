@@ -3618,5 +3618,33 @@ export class BackendService {
       return { ok: false };
     }
   }
+
+  async getSchoolSyncStatus(includeHealthy = false) {
+    try {
+      const q = includeHealthy ? '?includeHealthy=true' : '';
+      const res = await fetch(`/api/school/sync-status${q}`, {
+        headers: this.getSchoolHeaders(false),
+        credentials: 'include',
+        cache: 'no-store'
+      });
+      return await res.json().catch(() => ({ ok: false }));
+    } catch {
+      return { ok: false };
+    }
+  }
+
+  async triggerSchoolSyncNow(direction: 'both' | 'push' | 'pull' = 'both', forceRetry = false) {
+    try {
+      const res = await fetch('/api/school/sync-now', {
+        method: 'POST',
+        headers: this.getSchoolHeaders(),
+        body: JSON.stringify({ direction, forceRetry }),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false }));
+    } catch {
+      return { ok: false };
+    }
+  }
 }
 

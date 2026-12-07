@@ -14,7 +14,7 @@ import { createSuperAdminOpsRouter } from './superadmin_ops.routes.js';
 import { getCryptoVault } from '../auth_security/crypto_vault.js';
 import { createSessionAuth } from '../auth_security/session_auth.js';
 
-export function mountSoftCodePlatform(app, { sqliteDb, db, sqliteDbPath, getCollectionDocs, sessionAuth, observability, fetchImpl }) {
+export function mountSoftCodePlatform(app, { sqliteDb, db, sqliteDbPath, getCollectionDocs, sessionAuth, observability, fetchImpl, syncEngine }) {
   const vault = getCryptoVault(sqliteDb);
   const authGuard = sessionAuth || createSessionAuth(sqliteDb);
   const platformVault = vault.createDomainVaultMiddleware('softcodesolution_platform', db);
@@ -27,8 +27,8 @@ export function mountSoftCodePlatform(app, { sqliteDb, db, sqliteDbPath, getColl
   // 2. SuperAdmin RBAC (Roles, Permissions, Users, Audit)
   app.use('/api/superadmin/rbac', authGuard.requireSuperAdmin, platformVault, createRbacRouter(sqliteDb, db, getCollectionDocs, authGuard));
 
-  // 2B. SuperAdmin Live Ops (Webhooks, Edge Telemetry, OTA Releases, Restore Verification)
-  app.use('/api/superadmin', authGuard.requireSuperAdmin, createSuperAdminOpsRouter({ sqliteDb, sqliteDbPath, observability, fetchImpl }));
+  // 2B. SuperAdmin Live Ops (Webhooks, Edge Telemetry, OTA Releases, Restore Verification, Hybrid Sync)
+  app.use('/api/superadmin', authGuard.requireSuperAdmin, createSuperAdminOpsRouter({ sqliteDb, sqliteDbPath, observability, fetchImpl, syncEngine }));
 
   // 3. Enterprise License Key Management
   app.use('/api', createLicensesRouter(sqliteDb, db, getCollectionDocs, authGuard));

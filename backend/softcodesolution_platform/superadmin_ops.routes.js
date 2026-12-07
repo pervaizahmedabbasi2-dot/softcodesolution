@@ -5,6 +5,8 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { evaluateDeploymentReadiness } from '../ops/deployment_readiness.js';
+import { HybridSyncEngine } from '../ops/hybrid_sync.js';
 
 const ALLOWED_METHODS = new Set(['POST', 'PUT']);
 const ALLOWED_STATUSES = new Set(['active', 'paused']);
@@ -358,10 +360,19 @@ export function createSuperAdminOpsRouter({
   sqliteDb,
   sqliteDbPath,
   observability,
-  fetchImpl
+  fetchImpl,
+  syncEngine
 } = {}) {
   const router = express.Router();
   const doFetch = fetchImpl || globalThis.fetch;
+  let localFallbackSyncEngine = null;
+  const getSyncEngine = () => {
+    if (syncEngine) return syncEngine;
+    if (!localFallbackSyncEngine) {
+      localFallbackSyncEngine = new HybridSyncEngine({ sqliteDb, observability });
+    }
+    return localFallbackSyncEngine;
+  };
 
   ensureSuperAdminOpsTables(sqliteDb);
 
@@ -1113,6 +1124,69 @@ export function createSuperAdminOpsRouter({
       status,
       verification: serializeBackupVerificationRow(saved)
     });
+  });
+
+  // =========================================================================
+  // 5. DEPLOYMENT & CLOUD STORAGE / POSTGRESQL READINESS DIAGNOSTICS
+  // =========================================================================
+
+  router.get('/deployment-readiness', (req, res) => {
+    const report = evaluateDeploymentReadiness({ sqliteDb });
+    return res.json(report);
+  });
+
+  // =========================================================================
+  // 6. BI-DIRECTIONAL HYBRID DUAL-DB SYNC (SQLite <-> PostgreSQL & Firestore)
+  // =========================================================================
+
+  router.get('/sync-status', (req, res) => {
+    if (!requireDb(res)) return;
+    const tenantId = String(req.query?.tenantId || '').trim();
+    const includeHealthy = String(req.query?.includeHealthy || '').toLowerCase() === 'true';
+    const engine = getSyncEngine();
+    return res.json(engine.getStatus({ tenantId, includeHealthy }));
+  });
+
+  router.post('/sync-now', async (req, res) => {
+    if (!requireDb(res)) return;
+    const directionRaw = String(req.body?.direction || 'both').trim().toLowerCase();
+    const direction = directionRaw === 'push' || directionRaw === 'pull' ? directionRaw : 'both';
+    const tenantId = String(req.body?.tenantId || '').trim();
+    const forceRetry = Boolean(req.body?.forceRetry);
+    const engine = getSyncEngine();
+
+    const result = await engine.syncOnce({
+      direction,
+      tenantId,
+      forceRetry,
+      batchSize: Math.max(10, Math.min(200, Number(req.body?.batchSize) || 50))
+    });
+    return res.json({
+      ...result,
+      statusSnapshot: engine.getStatus({ tenantId, includeHealthy: false })
+    });
+  });
+
+  router.post('/sync-conflicts/:id/resolve', async (req, res) => {
+    if (!requireDb(res)) return;
+    const conflictId = String(req.params.id || '').trim();
+    const strategy = String(req.body?.strategy || '').trim();
+    const resolvedBy = getActorId(req);
+    const engine = getSyncEngine();
+
+    const outcome = await engine.resolveConflict({
+      conflictId,
+      strategy,
+      resolvedBy
+    });
+    if (!outcome.ok) {
+      return res.status(outcome.status || 400).json({
+        ok: false,
+        code: outcome.code,
+        message: outcome.message
+      });
+    }
+    return res.json(outcome);
   });
 
   return router;

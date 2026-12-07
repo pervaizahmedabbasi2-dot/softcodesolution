@@ -14,6 +14,11 @@ import {
   signRecordingMediaToken,
   verifyRecordingMediaToken
 } from '../live_signaling.js';
+import {
+  createMediaStorageAdapter,
+  normalizeMediaObjectKey,
+  parseMediaStorageUri
+} from '../../ops/media_storage.js';
 
 const LIVE_RECORDINGS_VAULT_DIR = path.resolve(process.cwd(), 'backend', 'school_business', 'recordings_vault');
 try {
@@ -124,6 +129,8 @@ export function registerLiveClassesRoutes(router, ctx) {
     sanitizeTurnUrlsString, getDefaultLiveClassPolicy, mergeLiveClassPolicy, resolveLiveMediaConfig,
     sanitizeLivePolicyForClient, readLiveClassPolicy, saveLiveClassPolicy
   } = ctx;
+
+  const mediaStorage = createMediaStorageAdapter({ recordingsDir: LIVE_RECORDINGS_VAULT_DIR });
 
   const resolveEffectiveLivePermission = (tid, rawRole, userId = '', actorName = '') => {
     const role = String(rawRole || '').trim().toLowerCase() || 'owner';
@@ -1301,9 +1308,13 @@ export function registerLiveClassesRoutes(router, ctx) {
   };
 
   const resolveVaultRecordingPath = (filePathName) => {
-    const rel = String(filePathName || '').trim();
-    if (!rel) return '';
-    const resolved = path.resolve(LIVE_RECORDINGS_VAULT_DIR, rel);
+    const raw = String(filePathName || '').trim();
+    if (!raw) return '';
+    const key = parseMediaStorageUri(raw) || normalizeMediaObjectKey(raw);
+    if (!key) return '';
+    const viaAdapter = mediaStorage.resolveLocalPath(key, 'recordings');
+    if (viaAdapter) return viaAdapter;
+    const resolved = path.resolve(LIVE_RECORDINGS_VAULT_DIR, key);
     if (!resolved.startsWith(LIVE_RECORDINGS_VAULT_DIR + path.sep)) return '';
     return resolved;
   };
@@ -1374,20 +1385,25 @@ export function registerLiveClassesRoutes(router, ctx) {
     return stream.pipe(res);
   };
 
-  const unlinkVaultFile = (filePathName) => {
+  const unlinkVaultFile = (filePathName, storageProvider = '') => {
+    const key = parseMediaStorageUri(filePathName) || normalizeMediaObjectKey(filePathName);
+    let freed = 0;
     const absPath = resolveVaultRecordingPath(filePathName);
-    if (!absPath) return 0;
-    try {
-      const st = fs.statSync(absPath);
-      fs.unlinkSync(absPath);
-      return Number(st.size || 0);
-    } catch {
-      return 0;
+    if (absPath) {
+      try {
+        const st = fs.statSync(absPath);
+        fs.unlinkSync(absPath);
+        freed = Number(st.size || 0);
+      } catch {}
     }
+    if (key && (storageProvider === 'gcs' || storageProvider === 's3' || mediaStorage.isCloudProvider())) {
+      mediaStorage.deleteObject({ key, namespace: 'recordings' }).catch(() => {});
+    }
+    return freed;
   };
 
   const deleteVaultRecordingRow = (tid, row, delStmt) => {
-    const diskFreed = unlinkVaultFile(row.file_path);
+    const diskFreed = unlinkVaultFile(row.file_path, row.storage_provider || '');
     const dbBytes = Number(row.file_size_bytes || 0);
     const freedBytes = diskFreed || dbBytes;
     const stmt = delStmt || sqliteDb.prepare('DELETE FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?');
@@ -1432,7 +1448,7 @@ export function registerLiveClassesRoutes(router, ctx) {
     if (!sqliteDb) return { purgedCount: 0, freedBytes: 0 };
     const nowIso = new Date().toISOString();
     const expiredRows = sqliteDb
-      .prepare("SELECT id, file_path, file_size_bytes FROM local_school_live_recordings WHERE tenant_id = ? AND expires_at != '' AND expires_at <= ?")
+      .prepare("SELECT id, file_path, file_size_bytes, storage_provider FROM local_school_live_recordings WHERE tenant_id = ? AND expires_at != '' AND expires_at <= ?")
       .all(tid, nowIso);
     if (expiredRows.length === 0) return { purgedCount: 0, freedBytes: 0 };
 
@@ -1467,7 +1483,8 @@ export function registerLiveClassesRoutes(router, ctx) {
       serverFilesCount,
       retentionDays: Number.isFinite(Number(rv.retentionDays)) ? Number(rv.retentionDays) : 1,
       autoUploadToServer: rv.autoUploadToServer !== false,
-      autoEvictOldestWhenFull: rv.autoEvictOldestWhenFull !== false
+      autoEvictOldestWhenFull: rv.autoEvictOldestWhenFull !== false,
+      storageDriver: mediaStorage.provider
     };
   };
 
@@ -1503,7 +1520,7 @@ export function registerLiveClassesRoutes(router, ctx) {
     }
 
     const candidates = sqliteDb
-      .prepare("SELECT id, file_path, file_size_bytes FROM local_school_live_recordings WHERE tenant_id = ? AND file_path != '' ORDER BY created_at ASC, rowid ASC")
+      .prepare("SELECT id, file_path, file_size_bytes, storage_provider FROM local_school_live_recordings WHERE tenant_id = ? AND file_path != '' ORDER BY created_at ASC, rowid ASC")
       .all(tid);
     const delStmt = sqliteDb.prepare('DELETE FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?');
     let evictedCount = 0;
@@ -1660,14 +1677,16 @@ export function registerLiveClassesRoutes(router, ctx) {
 
       const id = `REC-VID-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
       const safeFileName = `${id}.${mimeInfo.ext}`;
-      const absPath = resolveVaultRecordingPath(safeFileName);
-      if (!absPath) {
-        return res.status(400).json({ ok: false, error: 'INVALID_STORAGE_PATH', message: 'Unable to resolve safe recording path.' });
-      }
+      const objectKey = mediaStorage.buildRecordingKey(tid, safeFileName);
 
+      let storedMedia;
       try {
-        await fs.promises.mkdir(LIVE_RECORDINGS_VAULT_DIR, { recursive: true });
-        await fs.promises.writeFile(absPath, req.body);
+        storedMedia = await mediaStorage.putObject({
+          key: objectKey,
+          buffer: req.body,
+          contentType: mimeInfo.mimeType,
+          namespace: 'recordings'
+        });
       } catch {
         return res.status(500).json({ ok: false, error: 'VAULT_WRITE_FAILED', message: 'Unable to store recording media file on server.' });
       }
@@ -1683,13 +1702,14 @@ export function registerLiveClassesRoutes(router, ctx) {
       const approvedBy = access.isOwner ? actorName : '';
       const fileUrl = `/api/school/live-classes/recordings/${id}/media`;
       const fileSizeBytes = req.body.length;
+      const storageProvider = storedMedia?.storageProvider || 'local_vault';
 
       sqliteDb.prepare(`
         INSERT INTO local_school_live_recordings (
           id, room_id, tenant_id, branch_id, wing_id, title, grade, subject,
           teacher_name, duration_seconds, file_url, file_path, mime_type, file_size_bytes,
           storage_provider, approval_status, approved_by, expires_at, is_synced
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'cloud_server_vault', ?, ?, ?, 0)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
       `).run(
         id,
         roomId,
@@ -1702,9 +1722,10 @@ export function registerLiveClassesRoutes(router, ctx) {
         teacherName,
         durationSeconds,
         fileUrl,
-        safeFileName,
+        objectKey,
         mimeInfo.mimeType,
         fileSizeBytes,
+        storageProvider,
         approvalStatus,
         approvedBy,
         expiresAt
@@ -1727,7 +1748,7 @@ export function registerLiveClassesRoutes(router, ctx) {
     }
   );
 
-  const handleRecordingMediaStream = (req, res) => {
+  const handleRecordingMediaStream = async (req, res) => {
     if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
     const recId = String(req.params.id || '').trim();
     const rawMediaToken = String(req.query?.mt || '').trim();
@@ -1761,7 +1782,7 @@ export function registerLiveClassesRoutes(router, ctx) {
     }
 
     const rec = sqliteDb
-      .prepare('SELECT id, title, file_path, mime_type, approval_status, branch_id, wing_id FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?')
+      .prepare('SELECT id, title, file_path, mime_type, storage_provider, approval_status, branch_id, wing_id FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?')
       .get(recId, tid);
     if (!rec) {
       return res.status(404).json({ ok: false, error: 'RECORDING_NOT_FOUND', message: 'Recording not found.' });
@@ -1772,6 +1793,27 @@ export function registerLiveClassesRoutes(router, ctx) {
 
     if ((role === 'student' || role === 'parent') && rec.approval_status !== 'approved') {
       return res.status(403).json({ ok: false, error: 'RECORDING_NOT_APPROVED', message: 'Recording requires Principal or Owner approval before replay.' });
+    }
+
+    const storedProvider = String(rec.storage_provider || '').trim().toLowerCase();
+    if ((storedProvider === 'gcs' || storedProvider === 's3') && rec.file_path && mediaStorage.isCloudProvider()) {
+      try {
+        const signedUrl = mediaStorage.getSignedUrl({
+          key: rec.file_path,
+          method: req.method === 'HEAD' ? 'HEAD' : 'GET'
+        });
+        if (signedUrl) {
+          res.setHeader('Cache-Control', 'private, max-age=120');
+          return res.redirect(302, signedUrl);
+        }
+        const cloudObj = await mediaStorage.readObjectBuffer({ key: rec.file_path, namespace: 'recordings' });
+        if (cloudObj?.buffer) {
+          res.setHeader('Content-Type', rec.mime_type || cloudObj.contentType || 'video/webm');
+          res.setHeader('Content-Length', String(cloudObj.sizeBytes));
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          return req.method === 'HEAD' ? res.status(200).end() : res.status(200).send(cloudObj.buffer);
+        }
+      } catch {}
     }
 
     const absPath = resolveVaultRecordingPath(rec.file_path);
@@ -1890,7 +1932,7 @@ export function registerLiveClassesRoutes(router, ctx) {
     if (mode === 'purge_archived') {
       const scopeSql = buildScopeSql(scope);
       const archivedRows = sqliteDb
-        .prepare(`SELECT id, file_path, file_size_bytes FROM local_school_live_recordings WHERE tenant_id = ?${scopeSql.sql} AND approval_status = 'archived'`)
+        .prepare(`SELECT id, file_path, file_size_bytes, storage_provider FROM local_school_live_recordings WHERE tenant_id = ?${scopeSql.sql} AND approval_status = 'archived'`)
         .all(tid, ...scopeSql.params);
       const delStmt = sqliteDb.prepare('DELETE FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?');
       for (const row of archivedRows) {
@@ -1918,7 +1960,7 @@ export function registerLiveClassesRoutes(router, ctx) {
 
     if (recordingId && sqliteDb) {
       const rec = sqliteDb
-        .prepare('SELECT id, title, file_url, file_path, mime_type, approval_status, branch_id, wing_id FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?')
+        .prepare('SELECT id, title, file_url, file_path, mime_type, storage_provider, approval_status, branch_id, wing_id FROM local_school_live_recordings WHERE id = ? AND tenant_id = ?')
         .get(recordingId, tid);
       if (!rec) {
         return res.status(404).json({ ok: false, error: 'RECORDING_NOT_FOUND', message: 'Recording not found.' });
@@ -1933,8 +1975,21 @@ export function registerLiveClassesRoutes(router, ctx) {
         const extHint = rec.mime_type === 'video/mp4' ? 'mp4' : 'webm';
         defaultFilename = `${rec.title || rec.id}.${extHint}`;
       }
+      const storedProvider = String(rec.storage_provider || '').trim().toLowerCase();
+      if ((storedProvider === 'gcs' || storedProvider === 's3') && rec.file_path && mediaStorage.isCloudProvider()) {
+        try {
+          const signedDownload = mediaStorage.getSignedUrl({
+            key: rec.file_path,
+            method: req.method === 'HEAD' ? 'HEAD' : 'GET',
+            downloadFilename: defaultFilename
+          });
+          if (signedDownload) {
+            return res.redirect(302, signedDownload);
+          }
+        } catch {}
+      }
       const localAbsPath = resolveVaultRecordingPath(rec.file_path);
-      if (localAbsPath) {
+      if (localAbsPath && fs.existsSync(localAbsPath)) {
         return streamLocalVaultFile(req, res, localAbsPath, rec.mime_type || 'video/webm', defaultFilename);
       }
       if (!targetUrl) {

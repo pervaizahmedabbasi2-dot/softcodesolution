@@ -90,10 +90,18 @@
           <button (click)="vm.syncToCloud(true)"
                   [disabled]="vm.isCloudSyncing"
                   class="flex items-center justify-center xl:justify-start gap-2 px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-2xl transition-all cursor-pointer shadow-[0_4px_12px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-black active:scale-95 whitespace-nowrap border border-slate-200/90 min-w-0"
-                  [class]="vm.isCloudSyncing ? 'bg-slate-100 text-slate-500' : 'bg-white/80 hover:bg-white text-indigo-700'"
-                  title="Click to sync school data with Cloud Firestore">
-            <span class="w-2 h-2 rounded-full shrink-0" [class]="vm.isCloudSyncing ? 'bg-amber-500 animate-ping' : 'bg-indigo-600'"></span>
-            <span class="truncate">{{ vm.isCloudSyncing ? 'Syncing...' : '☁️ Cloud Synced' }}</span>
+                  [class]="vm.isCloudSyncing ? 'bg-slate-100 text-slate-500' : ((vm.schoolSyncStatus?.pendingTotal ?? 0) > 0 ? 'bg-amber-50/95 hover:bg-amber-100 text-amber-800 border-amber-200' : 'bg-white/80 hover:bg-white text-indigo-700')"
+                  [title]="'Hybrid Dual-DB Sync (' + (vm.schoolSyncStatus?.mode || 'SQLite WAL + Cloud') + ') · Pending Queue: ' + (vm.schoolSyncStatus?.pendingTotal ?? 0) + ' · Click to sync now'">
+            <span class="w-2 h-2 rounded-full shrink-0" [class]="vm.isCloudSyncing ? 'bg-amber-500 animate-ping' : ((vm.schoolSyncStatus?.pendingTotal ?? 0) > 0 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500')"></span>
+            <span class="truncate">
+              @if (vm.isCloudSyncing) {
+                Syncing...
+              } @else if ((vm.schoolSyncStatus?.pendingTotal ?? 0) > 0) {
+                Queue: {{ vm.schoolSyncStatus?.pendingTotal }} Pending
+              } @else {
+                Dual-DB Synced
+              }
+            </span>
           </button>
         </div>
       </div>

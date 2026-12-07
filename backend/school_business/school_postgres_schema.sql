@@ -67,11 +67,17 @@ CREATE TABLE IF NOT EXISTS local_school_live_recordings (
     teacher_name VARCHAR(255) DEFAULT '',
     duration_seconds INTEGER DEFAULT 0,
     file_url TEXT DEFAULT '',
+    file_path TEXT DEFAULT '',
+    mime_type TEXT DEFAULT '',
+    file_size_bytes BIGINT DEFAULT 0,
     storage_provider VARCHAR(64) DEFAULT 'local_vault',
     approval_status VARCHAR(32) DEFAULT 'pending',
     approved_by VARCHAR(255) DEFAULT '',
+    expires_at TEXT DEFAULT '',
+    version INTEGER DEFAULT 1,
     is_synced INTEGER DEFAULT 1,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS local_school_live_chat_logs (
@@ -623,6 +629,818 @@ ALTER TABLE local_school_fee_reminder_logs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS isolate_tenant_school_fee_rem_logs ON local_school_fee_reminder_logs;
 CREATE POLICY isolate_tenant_school_fee_rem_logs ON local_school_fee_reminder_logs
     USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+-- ===========================================================================
+-- STEP S4: FULL SCHOOL ERP POSTGRESQL RLS PARITY & HYBRID SYNC TABLES
+-- ===========================================================================
+
+CREATE TABLE IF NOT EXISTS local_school_branches (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    code VARCHAR(64) NOT NULL,
+    name TEXT NOT NULL,
+    city TEXT,
+    address TEXT,
+    phone TEXT,
+    principal_name TEXT,
+    accountant_name TEXT,
+    established_year VARCHAR(32),
+    status VARCHAR(32) DEFAULT 'ACTIVE',
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_wings (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) NOT NULL,
+    code VARCHAR(64) NOT NULL,
+    name TEXT NOT NULL,
+    wing_type VARCHAR(64) DEFAULT 'General',
+    grade_range TEXT,
+    head_name TEXT,
+    status VARCHAR(32) DEFAULT 'ACTIVE',
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_staff (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    emp_code VARCHAR(128) NOT NULL,
+    name TEXT NOT NULL,
+    father_name TEXT,
+    cnic TEXT,
+    passport_no TEXT,
+    nationality VARCHAR(128) DEFAULT 'Pakistani',
+    gender VARCHAR(32) DEFAULT 'Male',
+    dob TEXT,
+    blood_group VARCHAR(16) DEFAULT 'B+',
+    role_title TEXT NOT NULL,
+    department TEXT DEFAULT 'Administration',
+    phone TEXT,
+    emergency_contact TEXT,
+    address TEXT,
+    shift TEXT DEFAULT 'Morning (07:30 AM - 03:00 PM)',
+    status VARCHAR(32) DEFAULT 'ACTIVE',
+    attendance_status VARCHAR(32) DEFAULT 'Absent',
+    face_enrolled INTEGER DEFAULT 0,
+    fingerprint_enrolled INTEGER DEFAULT 0,
+    lite_enabled INTEGER DEFAULT 1,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_principals (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    emp_code VARCHAR(128) NOT NULL,
+    name TEXT NOT NULL,
+    father_name TEXT,
+    cnic TEXT,
+    passport_no TEXT,
+    nationality VARCHAR(128) DEFAULT 'Pakistani',
+    gender VARCHAR(32) DEFAULT 'Male',
+    dob TEXT,
+    blood_group VARCHAR(16) DEFAULT 'O+',
+    role_title TEXT NOT NULL,
+    department TEXT DEFAULT 'Executive Directorate',
+    phone TEXT,
+    emergency_contact TEXT,
+    email TEXT,
+    address TEXT,
+    shift TEXT DEFAULT 'Full Day (07:30 AM - 04:00 PM)',
+    status VARCHAR(32) DEFAULT 'ACTIVE',
+    attendance_status VARCHAR(32) DEFAULT 'Absent',
+    face_enrolled INTEGER DEFAULT 0,
+    fingerprint_enrolled INTEGER DEFAULT 0,
+    lite_enabled INTEGER DEFAULT 1,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_teachers (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    emp_code VARCHAR(128) NOT NULL,
+    name TEXT NOT NULL,
+    father_name TEXT,
+    designation TEXT NOT NULL,
+    department TEXT NOT NULL,
+    subject TEXT,
+    qualification TEXT,
+    classes TEXT,
+    incharge_class TEXT,
+    gender VARCHAR(32) DEFAULT 'Male',
+    dob TEXT,
+    blood_group VARCHAR(16) DEFAULT 'B+',
+    cnic TEXT,
+    passport_no TEXT,
+    nationality VARCHAR(128) DEFAULT 'Pakistani',
+    phone TEXT NOT NULL,
+    emergency_contact TEXT,
+    email TEXT,
+    address TEXT,
+    salary TEXT NOT NULL,
+    basic_salary DOUBLE PRECISION DEFAULT 0,
+    salary_status VARCHAR(64) DEFAULT 'Pending',
+    last_salary_month VARCHAR(64),
+    status VARCHAR(32) DEFAULT 'ACTIVE',
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_face_profiles (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    member_id VARCHAR(128) NOT NULL,
+    member_category VARCHAR(64) NOT NULL,
+    member_name TEXT NOT NULL,
+    member_code VARCHAR(128),
+    grade_or_dept TEXT,
+    face_descriptor_json TEXT NOT NULL,
+    face_photo_data TEXT,
+    face_hash TEXT NOT NULL,
+    quality_score DOUBLE PRECISION DEFAULT 92,
+    lite_enabled INTEGER DEFAULT 1,
+    enrolled_by VARCHAR(128) DEFAULT 'owner',
+    enrolled_at TEXT NOT NULL,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_fingerprint_profiles (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    member_id VARCHAR(128) NOT NULL,
+    member_category VARCHAR(64) NOT NULL,
+    member_name TEXT NOT NULL,
+    member_code VARCHAR(128),
+    grade_or_dept TEXT,
+    finger_label VARCHAR(64) DEFAULT 'Right Index',
+    scanner_type VARCHAR(64) DEFAULT 'device_webauthn',
+    credential_id TEXT,
+    public_key_spki TEXT,
+    device_user_pin TEXT DEFAULT '',
+    rfid_uid TEXT DEFAULT '',
+    hardware_device_id TEXT DEFAULT '',
+    fingerprint_descriptor_json TEXT NOT NULL DEFAULT '[]',
+    fingerprint_preview_data TEXT,
+    fingerprint_hash TEXT NOT NULL,
+    quality_score DOUBLE PRECISION DEFAULT 95,
+    lite_enabled INTEGER DEFAULT 1,
+    enrolled_by VARCHAR(128) DEFAULT 'owner',
+    enrolled_at TEXT NOT NULL,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_attendance_policy (
+    tenant_id VARCHAR(128) PRIMARY KEY,
+    policy_json TEXT NOT NULL,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_exams (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    exam_code VARCHAR(128) NOT NULL,
+    title TEXT NOT NULL,
+    grade VARCHAR(128) NOT NULL,
+    subject TEXT NOT NULL,
+    total_marks DOUBLE PRECISION NOT NULL,
+    passing_marks DOUBLE PRECISION NOT NULL,
+    exam_date TEXT NOT NULL,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_results (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    exam_id VARCHAR(128) NOT NULL,
+    student_id VARCHAR(128) NOT NULL,
+    roll_no VARCHAR(128) NOT NULL,
+    student_name TEXT NOT NULL,
+    grade VARCHAR(128) NOT NULL,
+    subject TEXT NOT NULL,
+    marks_obtained DOUBLE PRECISION NOT NULL,
+    total_marks DOUBLE PRECISION NOT NULL,
+    percentage DOUBLE PRECISION NOT NULL,
+    grade_letter VARCHAR(32) NOT NULL,
+    remarks TEXT,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_admissions (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    applicant TEXT NOT NULL,
+    applied_for TEXT NOT NULL,
+    section VARCHAR(64) DEFAULT 'A',
+    roll_no VARCHAR(128),
+    father_name TEXT NOT NULL,
+    relation VARCHAR(64) DEFAULT 'Father',
+    father_cnic TEXT,
+    student_bform TEXT,
+    dob TEXT,
+    gender VARCHAR(32) DEFAULT 'Male',
+    blood_group VARCHAR(16) DEFAULT 'B+',
+    phone TEXT NOT NULL,
+    email TEXT,
+    father_occupation TEXT,
+    address TEXT,
+    previous_school TEXT,
+    emergency_contact TEXT,
+    medical_notes TEXT,
+    admission_fee DOUBLE PRECISION DEFAULT 25000,
+    tuition_fee DOUBLE PRECISION DEFAULT 18000,
+    discount DOUBLE PRECISION DEFAULT 0,
+    initial_payment_status VARCHAR(64) DEFAULT 'Paid',
+    score TEXT,
+    status VARCHAR(64) DEFAULT 'Pending',
+    source TEXT DEFAULT 'School Office Direct',
+    decision_remarks TEXT,
+    date TEXT,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_homework (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    title TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    grade VARCHAR(128) NOT NULL,
+    section VARCHAR(128) DEFAULT 'All Sections',
+    chapter_topic TEXT,
+    assigned_date TEXT,
+    due_date TEXT,
+    due_time TEXT DEFAULT '11:59 PM',
+    submission_mode TEXT DEFAULT 'Online Upload + Written',
+    priority VARCHAR(32) DEFAULT 'Normal',
+    estimated_minutes INTEGER DEFAULT 30,
+    external_link TEXT,
+    description TEXT NOT NULL,
+    teacher_name TEXT,
+    teacher_id VARCHAR(128),
+    attachment_name TEXT,
+    attachment_type TEXT,
+    attachment_data TEXT,
+    resource_kind VARCHAR(64) DEFAULT 'Homework',
+    max_marks DOUBLE PRECISION DEFAULT 10,
+    status VARCHAR(32) DEFAULT 'Active',
+    submissions_count INTEGER DEFAULT 0,
+    total_count INTEGER DEFAULT 30,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_homework_submissions (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    homework_id VARCHAR(128) NOT NULL,
+    student_id VARCHAR(128) NOT NULL,
+    roll_no VARCHAR(128),
+    student_name TEXT NOT NULL,
+    grade VARCHAR(128),
+    answer_text TEXT,
+    attachment_name TEXT,
+    attachment_type TEXT,
+    attachment_data TEXT,
+    external_link TEXT,
+    status VARCHAR(64) DEFAULT 'Submitted',
+    marks_obtained DOUBLE PRECISION,
+    max_marks DOUBLE PRECISION DEFAULT 10,
+    teacher_remarks TEXT,
+    reviewed_by TEXT,
+    reviewed_at TEXT,
+    submitted_at TEXT,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_study_materials (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    title TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    grade VARCHAR(128) NOT NULL,
+    material_type VARCHAR(64) DEFAULT 'Class Notes',
+    description TEXT,
+    attachment_name TEXT,
+    attachment_type TEXT,
+    attachment_data TEXT,
+    external_url TEXT,
+    file_size TEXT,
+    uploaded_by TEXT,
+    teacher_id VARCHAR(128),
+    downloads_count INTEGER DEFAULT 0,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_messages (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    sender TEXT NOT NULL,
+    sender_role VARCHAR(64) DEFAULT 'parent',
+    recipient TEXT NOT NULL,
+    child_id VARCHAR(128),
+    student_name TEXT,
+    subject TEXT NOT NULL,
+    message TEXT NOT NULL,
+    date TEXT,
+    reply TEXT,
+    reply_by TEXT,
+    reply_date TEXT,
+    status VARCHAR(32) DEFAULT 'Open',
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_leaves (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    child_id VARCHAR(128) NOT NULL,
+    child_name TEXT NOT NULL,
+    from_date TEXT NOT NULL,
+    to_date TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    status VARCHAR(64) DEFAULT 'Pending Review',
+    submitted_date TEXT,
+    leave_type VARCHAR(64) DEFAULT 'Student Leave',
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_concessions (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    student_id VARCHAR(128),
+    student_name TEXT NOT NULL,
+    roll_no VARCHAR(128),
+    grade VARCHAR(128) NOT NULL,
+    guardian_name TEXT,
+    guardian_occupation TEXT,
+    guardian_income TEXT,
+    regular_fee DOUBLE PRECISION DEFAULT 0,
+    revised_fee DOUBLE PRECISION DEFAULT 0,
+    requested_discount TEXT,
+    category TEXT,
+    reason TEXT,
+    status VARCHAR(64) DEFAULT 'Pending Review',
+    approved_by TEXT,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_complaints (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    parent_name TEXT NOT NULL,
+    student_name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    priority VARCHAR(32) DEFAULT 'Routine',
+    assigned_incharge TEXT,
+    investigation_notes TEXT,
+    status VARCHAR(64) DEFAULT 'In Progress',
+    date TEXT,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_lesson_plans (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    teacher_id VARCHAR(128),
+    teacher_name TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    grade VARCHAR(128) NOT NULL,
+    topic TEXT NOT NULL,
+    objective TEXT,
+    date TEXT,
+    period TEXT,
+    teaching_aids TEXT,
+    homework_assigned TEXT,
+    status VARCHAR(64) DEFAULT 'Planned',
+    moderator_notes TEXT,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_substitutions (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    absent_teacher TEXT NOT NULL,
+    substitute_teacher TEXT NOT NULL,
+    grade VARCHAR(128) NOT NULL,
+    subject TEXT NOT NULL,
+    period VARCHAR(64) NOT NULL,
+    date TEXT,
+    notes TEXT,
+    status VARCHAR(64) DEFAULT 'Confirmed Cover',
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_reconciliation (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    date TEXT NOT NULL,
+    counter_cash DOUBLE PRECISION DEFAULT 0,
+    bank_meezan DOUBLE PRECISION DEFAULT 0,
+    bank_hbl DOUBLE PRECISION DEFAULT 0,
+    online_digital DOUBLE PRECISION DEFAULT 0,
+    total_billed DOUBLE PRECISION DEFAULT 0,
+    actual_collected DOUBLE PRECISION DEFAULT 0,
+    variance_amount DOUBLE PRECISION DEFAULT 0,
+    status VARCHAR(64) DEFAULT 'Balanced & Cleared',
+    cashier_name TEXT,
+    verified_by_auditor TEXT,
+    submitted_by_role VARCHAR(64) DEFAULT 'accountant',
+    principal_collected DOUBLE PRECISION DEFAULT 0,
+    accountant_collected DOUBLE PRECISION DEFAULT 0,
+    online_collected DOUBLE PRECISION DEFAULT 0,
+    opening_vault_cash DOUBLE PRECISION DEFAULT 0,
+    petty_expenses DOUBLE PRECISION DEFAULT 0,
+    closing_vault_cash DOUBLE PRECISION DEFAULT 0,
+    bank_deposit_slip_no TEXT,
+    owner_approval_status VARCHAR(64) DEFAULT 'Pending Owner Review',
+    owner_remarks TEXT,
+    approved_by TEXT,
+    approved_at TEXT,
+    notes TEXT,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_petty_vouchers (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    voucher_no VARCHAR(128) NOT NULL,
+    date TEXT NOT NULL,
+    category TEXT NOT NULL,
+    description TEXT NOT NULL,
+    amount DOUBLE PRECISION NOT NULL,
+    paid_to TEXT,
+    recorded_by TEXT,
+    collector_role VARCHAR(64) DEFAULT 'accountant',
+    closing_id VARCHAR(128),
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_print_verifications (
+    id VARCHAR(128) PRIMARY KEY,
+    print_id VARCHAR(128) NOT NULL UNIQUE,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    doc_type VARCHAR(64) NOT NULL,
+    doc_label TEXT NOT NULL,
+    table_id VARCHAR(128) DEFAULT '',
+    table_title TEXT DEFAULT '',
+    portal_tab VARCHAR(64) DEFAULT '',
+    sub_tab VARCHAR(64) DEFAULT '',
+    row_key VARCHAR(128) DEFAULT '',
+    row_label TEXT DEFAULT '',
+    subject_name TEXT DEFAULT '',
+    roll_or_code VARCHAR(128) DEFAULT '',
+    amount_pkr DOUBLE PRECISION DEFAULT 0,
+    status_snapshot VARCHAR(64) DEFAULT 'ACTIVE',
+    generated_by TEXT DEFAULT 'School Owner',
+    generated_by_role VARCHAR(64) DEFAULT 'owner',
+    payload_json TEXT NOT NULL,
+    payload_hash TEXT NOT NULL,
+    hmac_sig TEXT NOT NULL,
+    pq_sig TEXT DEFAULT '',
+    pq_alg VARCHAR(64) DEFAULT 'ML-DSA-87',
+    ed25519_sig TEXT DEFAULT '',
+    slh_dsa_sig TEXT DEFAULT '',
+    qr_token TEXT NOT NULL,
+    status VARCHAR(32) DEFAULT 'ACTIVE',
+    revoke_reason TEXT DEFAULT '',
+    revoked_by TEXT DEFAULT '',
+    revoked_at TEXT DEFAULT '',
+    scan_count INTEGER DEFAULT 0,
+    first_scanned_at TEXT DEFAULT '',
+    last_scanned_at TEXT DEFAULT '',
+    last_scanned_by TEXT DEFAULT '',
+    printed_at TEXT NOT NULL,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_qr_scan_logs (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+    print_id VARCHAR(128) DEFAULT '',
+    scanned_code TEXT NOT NULL,
+    scan_source VARCHAR(32) DEFAULT 'camera',
+    verdict VARCHAR(64) NOT NULL,
+    is_real INTEGER DEFAULT 0,
+    reason TEXT DEFAULT '',
+    doc_type VARCHAR(64) DEFAULT '',
+    table_id VARCHAR(128) DEFAULT '',
+    table_title TEXT DEFAULT '',
+    row_key VARCHAR(128) DEFAULT '',
+    subject_name TEXT DEFAULT '',
+    generated_by TEXT DEFAULT '',
+    generated_by_role VARCHAR(64) DEFAULT '',
+    scanned_by TEXT DEFAULT 'School Owner',
+    scanned_by_role VARCHAR(64) DEFAULT 'owner',
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_qr_scanner_access (
+    tenant_id VARCHAR(128) PRIMARY KEY,
+    policy_json TEXT NOT NULL,
+    updated_by TEXT DEFAULT 'School Owner',
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Enable RLS across all extended School ERP PostgreSQL tables
+ALTER TABLE local_school_branches ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_branches ON local_school_branches;
+CREATE POLICY isolate_tenant_school_branches ON local_school_branches
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_wings ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_wings ON local_school_wings;
+CREATE POLICY isolate_tenant_school_wings ON local_school_wings
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_staff ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_staff ON local_school_staff;
+CREATE POLICY isolate_tenant_school_staff ON local_school_staff
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_principals ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_principals ON local_school_principals;
+CREATE POLICY isolate_tenant_school_principals ON local_school_principals
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_teachers ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_teachers ON local_school_teachers;
+CREATE POLICY isolate_tenant_school_teachers ON local_school_teachers
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_face_profiles ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_face_profiles ON local_school_face_profiles;
+CREATE POLICY isolate_tenant_school_face_profiles ON local_school_face_profiles
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_fingerprint_profiles ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_fp_profiles ON local_school_fingerprint_profiles;
+CREATE POLICY isolate_tenant_school_fp_profiles ON local_school_fingerprint_profiles
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_attendance_policy ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_att_policy ON local_school_attendance_policy;
+CREATE POLICY isolate_tenant_school_att_policy ON local_school_attendance_policy
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_exams ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_exams ON local_school_exams;
+CREATE POLICY isolate_tenant_school_exams ON local_school_exams
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_results ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_results ON local_school_results;
+CREATE POLICY isolate_tenant_school_results ON local_school_results
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_admissions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_admissions ON local_school_admissions;
+CREATE POLICY isolate_tenant_school_admissions ON local_school_admissions
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_homework ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_homework ON local_school_homework;
+CREATE POLICY isolate_tenant_school_homework ON local_school_homework
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_homework_submissions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_hw_subs ON local_school_homework_submissions;
+CREATE POLICY isolate_tenant_school_hw_subs ON local_school_homework_submissions
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_study_materials ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_materials ON local_school_study_materials;
+CREATE POLICY isolate_tenant_school_materials ON local_school_study_materials
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_messages ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_messages ON local_school_messages;
+CREATE POLICY isolate_tenant_school_messages ON local_school_messages
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_leaves ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_leaves ON local_school_leaves;
+CREATE POLICY isolate_tenant_school_leaves ON local_school_leaves
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_concessions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_concessions ON local_school_concessions;
+CREATE POLICY isolate_tenant_school_concessions ON local_school_concessions
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_complaints ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_complaints ON local_school_complaints;
+CREATE POLICY isolate_tenant_school_complaints ON local_school_complaints
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_lesson_plans ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_lesson_plans ON local_school_lesson_plans;
+CREATE POLICY isolate_tenant_school_lesson_plans ON local_school_lesson_plans
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_substitutions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_substitutions ON local_school_substitutions;
+CREATE POLICY isolate_tenant_school_substitutions ON local_school_substitutions
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_reconciliation ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_reconciliation ON local_school_reconciliation;
+CREATE POLICY isolate_tenant_school_reconciliation ON local_school_reconciliation
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_petty_vouchers ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_petty_vouchers ON local_school_petty_vouchers;
+CREATE POLICY isolate_tenant_school_petty_vouchers ON local_school_petty_vouchers
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_print_verifications ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_print_verifs ON local_school_print_verifications;
+CREATE POLICY isolate_tenant_school_print_verifs ON local_school_print_verifications
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_qr_scan_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_qr_scans ON local_school_qr_scan_logs;
+CREATE POLICY isolate_tenant_school_qr_scans ON local_school_qr_scan_logs
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_qr_scanner_access ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_qr_access ON local_school_qr_scanner_access;
+CREATE POLICY isolate_tenant_school_qr_access ON local_school_qr_scanner_access
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+-- Step S4 Idempotent Version & Sync Metadata Migrations on Existing PostgreSQL Deployments
+ALTER TABLE local_school_timetables ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_transport_routes ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_library_books ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_library_circulation ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_hostel_rooms ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_payroll ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_alumni ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_promotion_batches ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_promotion_batches ADD COLUMN IF NOT EXISTS is_synced INTEGER DEFAULT 1;
+ALTER TABLE local_school_promotion_batches ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE local_school_promotion_logs ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_promotion_logs ADD COLUMN IF NOT EXISTS is_synced INTEGER DEFAULT 1;
+ALTER TABLE local_school_promotion_logs ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE local_school_fee_reminder_schedules ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_fee_reminder_schedules ADD COLUMN IF NOT EXISTS is_synced INTEGER DEFAULT 1;
+ALTER TABLE local_school_fee_reminder_logs ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_fee_reminder_logs ADD COLUMN IF NOT EXISTS is_synced INTEGER DEFAULT 1;
+ALTER TABLE local_school_fee_reminder_logs ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE local_school_live_rooms ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_live_participants ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_live_participants ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE local_school_live_recordings ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_live_recordings ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE local_school_live_policies ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_hardware_devices ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_payment_gateways ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_gateway_settings ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+ALTER TABLE local_school_payment_transactions ADD COLUMN IF NOT EXISTS version INTEGER DEFAULT 1;
+
+-- Step S4 Bi-Directional Sync Cursor & Conflict Audit Tables
+CREATE TABLE IF NOT EXISTS local_hybrid_sync_state (
+    table_name VARCHAR(128) PRIMARY KEY,
+    last_pulled_at TEXT DEFAULT '',
+    last_pushed_at TEXT DEFAULT '',
+    pushed_count BIGINT DEFAULT 0,
+    pulled_count BIGINT DEFAULT 0,
+    conflict_count BIGINT DEFAULT 0,
+    retry_count INTEGER DEFAULT 0,
+    next_retry_at TEXT DEFAULT '',
+    last_status VARCHAR(32) DEFAULT 'IDLE',
+    last_error TEXT DEFAULT '',
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_hybrid_sync_conflicts (
+    id VARCHAR(128) PRIMARY KEY,
+    table_name VARCHAR(128) NOT NULL,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    record_key VARCHAR(255) NOT NULL,
+    local_version INTEGER DEFAULT 1,
+    remote_version INTEGER DEFAULT 1,
+    local_updated_at TEXT DEFAULT '',
+    remote_updated_at TEXT DEFAULT '',
+    resolution VARCHAR(64) DEFAULT 'REMOTE_WINS',
+    local_snapshot_json TEXT DEFAULT '{}',
+    remote_snapshot_json TEXT DEFAULT '{}',
+    resolved_by VARCHAR(128) DEFAULT 'auto-crdt',
+    resolved_at TEXT DEFAULT '',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_hybrid_sync_conflicts_tenant ON local_hybrid_sync_conflicts(tenant_id, resolution, created_at DESC);
+
 
 
 

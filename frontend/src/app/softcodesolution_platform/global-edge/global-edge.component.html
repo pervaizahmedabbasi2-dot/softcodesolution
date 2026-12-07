@@ -258,5 +258,132 @@
         </div>
       }
     </div>
+
+    <!-- Hybrid Dual-DB Sync Queue (SQLite WAL <-> PostgreSQL & Firestore) -->
+    @if (syncStatus) {
+      <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <lucide-icon [img]="icons.Database" class="h-4 w-4 text-emerald-600"></lucide-icon>
+              <h2 class="text-sm font-semibold text-slate-900">Bi-Directional Hybrid Dual-DB Sync</h2>
+              <span class="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
+                {{ syncStatus.mode }}
+              </span>
+            </div>
+            <p class="mt-0.5 text-xs text-slate-500">
+              Offline SQLite WAL queue ({{ syncStatus.catalogTableCount }} synced tables) ·
+              PostgreSQL: {{ syncStatus.targets.postgresConnected ? 'Connected' : 'Offline Standby' }} ·
+              Firestore: {{ syncStatus.targets.firestoreConnected ? 'Connected' : 'Standby' }}
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-lg bg-slate-50 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700">
+              Pending: {{ syncStatus.summary.pendingTotal }}
+            </span>
+            <span
+              class="rounded-lg px-2.5 py-1 font-mono text-xs font-semibold"
+              [class.bg-amber-50]="syncStatus.summary.retryQueueCount > 0"
+              [class.text-amber-700]="syncStatus.summary.retryQueueCount > 0"
+              [class.bg-slate-50]="syncStatus.summary.retryQueueCount === 0"
+              [class.text-slate-600]="syncStatus.summary.retryQueueCount === 0"
+            >
+              Backoff: {{ syncStatus.summary.retryQueueCount }}
+            </span>
+            <span
+              class="rounded-lg px-2.5 py-1 font-mono text-xs font-semibold"
+              [class.bg-rose-50]="syncStatus.summary.conflictCount > 0"
+              [class.text-rose-700]="syncStatus.summary.conflictCount > 0"
+              [class.bg-emerald-50]="syncStatus.summary.conflictCount === 0"
+              [class.text-emerald-700]="syncStatus.summary.conflictCount === 0"
+            >
+              Conflicts: {{ syncStatus.summary.conflictCount }}
+            </span>
+            <button
+              type="button"
+              (click)="triggerSyncNow(true)"
+              [disabled]="isSyncingNow"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+            >
+              <lucide-icon [img]="icons.RefreshCcw" class="h-3.5 w-3.5" [class.animate-spin]="isSyncingNow"></lucide-icon>
+              {{ isSyncingNow ? 'Syncing…' : 'Sync Now' }}
+            </button>
+          </div>
+        </div>
+
+        @if (syncFeedback) {
+          <div class="border-b border-slate-100 bg-slate-50 px-5 py-2.5 text-xs font-medium text-slate-700">
+            {{ syncFeedback }}
+          </div>
+        }
+
+        @if (syncStatus.tables.length > 0) {
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-100 text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500">
+                <tr>
+                  <th class="px-5 py-2.5 font-semibold">Table</th>
+                  <th class="px-5 py-2.5 font-semibold">Total</th>
+                  <th class="px-5 py-2.5 font-semibold">Pending</th>
+                  <th class="px-5 py-2.5 font-semibold">Pushed / Pulled</th>
+                  <th class="px-5 py-2.5 font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (t of syncStatus.tables.slice(0, 10); track t.tableName) {
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="px-5 py-2 font-mono text-slate-800">{{ t.tableName }}</td>
+                    <td class="px-5 py-2 font-mono text-slate-700">{{ t.totalRows }}</td>
+                    <td class="px-5 py-2 font-mono font-semibold" [class.text-amber-600]="t.pendingRows > 0" [class.text-emerald-600]="t.pendingRows === 0">
+                      {{ t.pendingRows }}
+                    </td>
+                    <td class="px-5 py-2 font-mono text-slate-600">{{ t.pushedCount }} / {{ t.pulledCount }}</td>
+                    <td class="px-5 py-2 font-mono text-[11px] font-semibold text-slate-700">{{ t.lastStatus }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @if (syncStatus.recentConflicts.length > 0) {
+          <div class="border-t border-slate-100 px-5 py-4">
+            <div class="mb-2 text-xs font-semibold text-slate-800">Recent Version / Timestamp Conflicts</div>
+            <div class="space-y-2">
+              @for (c of syncStatus.recentConflicts.slice(0, 5); track c.id) {
+                <div class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:flex-row sm:items-center sm:justify-between text-xs">
+                  <div>
+                    <span class="font-mono font-semibold text-slate-900">{{ c.table_name }}</span>
+                    <span class="mx-1.5 text-slate-400">·</span>
+                    <span class="font-mono text-slate-600">{{ c.record_key }}</span>
+                    <div class="mt-0.5 text-[11px] text-slate-500">
+                      v{{ c.local_version }} local vs v{{ c.remote_version }} remote · Resolution: <strong class="text-slate-700">{{ c.resolution }}</strong>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      (click)="resolveSyncConflict(c.id, 'keep_local')"
+                      [disabled]="resolvingConflictId === c.id"
+                      class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      Keep Local
+                    </button>
+                    <button
+                      type="button"
+                      (click)="resolveSyncConflict(c.id, 'keep_remote')"
+                      [disabled]="resolvingConflictId === c.id"
+                      class="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      Keep Remote
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
   }
 </div>

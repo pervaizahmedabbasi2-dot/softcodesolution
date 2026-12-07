@@ -659,13 +659,13 @@ test('School Live Recording Upload & Range Streaming: binary upload, approval gu
     const uploadJson = await uploadRes.json();
     assert.equal(uploadJson.ok, true);
     const rec = uploadJson.recording;
-    assert.equal(rec.storageProvider, 'cloud_server_vault');
+    assert.equal(rec.storageProvider, 'local_vault');
     assert.equal(rec.approvalStatus, 'pending');
     assert.equal(rec.mimeType, 'video/webm');
     assert.equal(rec.fileSizeBytes, sampleVideo.length);
     assert.ok(rec.playableUrl.startsWith(`/api/school/live-classes/recordings/${rec.id}/media?mt=`));
 
-    uploadedFilePath = path.resolve(process.cwd(), 'backend/school_business/recordings_vault', `${rec.id}.webm`);
+    uploadedFilePath = path.resolve(process.cwd(), 'backend/school_business/recordings_vault', tid, `${rec.id}.webm`);
     assert.equal(fs.existsSync(uploadedFilePath), true);
 
     // 4. Student cannot stream pending recording directly OR via signed student token
@@ -728,7 +728,7 @@ test('School Live Recording Vault Quota, Auto-Eviction, Auto-Expiry & Manual Del
   const createdIds = [];
 
   const cleanupDiskForId = (id) => {
-    const p = path.resolve(process.cwd(), 'backend/school_business/recordings_vault', `${id}.webm`);
+    const p = path.resolve(process.cwd(), 'backend/school_business/recordings_vault', tid, `${id}.webm`);
     if (fs.existsSync(p)) fs.unlinkSync(p);
   };
 
@@ -788,7 +788,7 @@ test('School Live Recording Vault Quota, Auto-Eviction, Auto-Expiry & Manual Del
     assert.equal(up1.storageSummary.autoUploadToServer, false);
     assert.equal(up1.storageSummary.retentionDays, 1);
 
-    const file1Path = path.resolve(process.cwd(), 'backend/school_business/recordings_vault', `${up1.recording.id}.webm`);
+    const file1Path = path.resolve(process.cwd(), 'backend/school_business/recordings_vault', tid, `${up1.recording.id}.webm`);
     assert.equal(fs.existsSync(file1Path), true);
 
     // 4. With autoEvictOldestWhenFull=false, second ~600 KB upload returns 413 STORAGE_QUOTA_EXCEEDED
@@ -826,7 +826,7 @@ test('School Live Recording Vault Quota, Auto-Eviction, Auto-Expiry & Manual Del
     assert.equal(up2.storageSummary.serverFilesCount, 1);
     assert.equal(fs.existsSync(file1Path), false);
 
-    const file2Path = path.resolve(process.cwd(), 'backend/school_business/recordings_vault', `${up2.recording.id}.webm`);
+    const file2Path = path.resolve(process.cwd(), 'backend/school_business/recordings_vault', tid, `${up2.recording.id}.webm`);
     assert.equal(fs.existsSync(file2Path), true);
 
     // 6. RBAC on DELETE: Student and another Teacher cannot delete Teacher A's recording
@@ -881,7 +881,7 @@ test('School Live Recording Vault Quota, Auto-Eviction, Auto-Expiry & Manual Del
     assert.equal(cleanupJson.purgedCount, 1);
     assert.equal(cleanupJson.freedBytes, chunkA.length);
     assert.equal(cleanupJson.storageSummary.usedBytes, 0);
-    assert.equal(fs.existsSync(path.resolve(process.cwd(), 'backend/school_business/recordings_vault', `${up3.recording.id}.webm`)), false);
+    assert.equal(fs.existsSync(path.resolve(process.cwd(), 'backend/school_business/recordings_vault', tid, `${up3.recording.id}.webm`)), false);
   } finally {
     for (const id of createdIds) {
       cleanupDiskForId(id);

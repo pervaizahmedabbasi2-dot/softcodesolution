@@ -8,16 +8,17 @@ import path from 'path';
 import { exec } from 'child_process';
 import { fileURLToPath } from 'url';
 import { DatabaseSync } from 'node:sqlite';
-import { initAdminFirebase, collection, getDocs, addDoc, setDoc, doc } from './backend/auth_security/firebase_admin_db.js';
+import { initAdminFirebase, collection, getDocs } from './backend/auth_security/firebase_admin_db.js';
 
 // SoftCodeSolution Company & Platform Core Modules
 import { mountSoftCodePlatform } from './backend/softcodesolution_platform/index.js';
 import { createAuthRouter } from './backend/auth_security/auth.routes.js';
 import { createSuperAdminRouter } from './backend/superadmin_core/superadmin.routes.js';
-import { getCryptoVault, isEncryptedCiphertext, validateStrictSecrets } from './backend/auth_security/crypto_vault.js';
+import { getCryptoVault, validateStrictSecrets } from './backend/auth_security/crypto_vault.js';
 import { createSessionAuth } from './backend/auth_security/session_auth.js';
 import { BoundedMap } from './backend/auth_security/surge_shield.js';
 import { ObservabilityEngine, authorizeMetricsRequest } from './backend/ops/observability.js';
+import { HybridSyncEngine } from './backend/ops/hybrid_sync.js';
 
 // 33 Business Domain Modules
 import { createAccountingRouter } from './backend/accounting_tax/accounting.routes.js';
@@ -158,345 +159,18 @@ async function getCollectionDocs(collName, defaultData) {
 }
 
 // ===========================================================================
-// 3. BACKGROUND CLOUD SYNC WORKER (SQLite is_synced=0 -> Firestore)
+// 3. BI-DIRECTIONAL HYBRID SYNC ENGINE (SQLite <-> PostgreSQL & Firestore)
 // ===========================================================================
-let syncWorkerRunning = false;
+const syncEngine = new HybridSyncEngine({
+  sqliteDb,
+  db,
+  pgPool: options.pgPool || null,
+  observability,
+  autoCreatePgPool: options.autoCreatePgPool
+});
+
 async function runBackgroundAutoSync() {
-  if (syncWorkerRunning || !sqliteDb || !db) return;
-  syncWorkerRunning = true;
-  let syncedThisRun = 0;
-  try {
-    const pendingTenants = sqliteDb.prepare('SELECT * FROM local_tenants WHERE is_synced = 0 LIMIT 25').all();
-    for (const t of pendingTenants) {
-      try {
-        await setDoc(doc(db, 'clients', t.id), {
-          id: t.id,
-          tenant_id: t.tenant_id,
-          idempotency_key: t.idempotency_key,
-          full_name: t.full_name,
-          email: t.email,
-          email_blind_idx: t.email_blind_idx || '',
-          company_name: t.company_name,
-          business_type: t.business_type,
-          business_size: t.business_size,
-          country: t.country,
-          city: t.city,
-          address: t.address,
-          vault_encrypted: isEncryptedCiphertext(t.email),
-          status: t.status || 'PENDING',
-          is_synced: 1,
-          created_at: t.created_at,
-          synced_at: new Date().toISOString()
-        }, { merge: true });
-        sqliteDb.prepare('UPDATE local_tenants SET is_synced = 1 WHERE id = ?').run(t.id);
-        syncedThisRun += 1;
-      } catch {
-        break;
-      }
-    }
-
-    const pendingOrders = sqliteDb.prepare('SELECT * FROM local_pos_orders WHERE is_synced = 0 LIMIT 25').all();
-    for (const ord of pendingOrders) {
-      try {
-        await addDoc(collection(db, 'retail_orders'), { ...ord, is_synced: 1, synced_at: new Date().toISOString() });
-        sqliteDb.prepare('UPDATE local_pos_orders SET is_synced = 1 WHERE id = ?').run(ord.id);
-      } catch {
-        break;
-      }
-    }
-
-    const pendingStudents = sqliteDb.prepare('SELECT * FROM local_school_students WHERE is_synced = 0 LIMIT 25').all();
-    for (const st of pendingStudents) {
-      try {
-        await setDoc(doc(db, 'school_students', st.id), {
-          id: st.id,
-          tenant_id: st.tenant_id || 'tenant-root-platform',
-          rollNo: st.roll_no,
-          fullName: st.full_name,
-          grade: st.grade,
-          section: st.section,
-          guardianName: st.guardian_name,
-          phone: st.phone,
-          feeStatus: st.fee_status,
-          admissionDate: st.admission_date,
-          status: st.status,
-          is_synced: 1,
-          synced_at: new Date().toISOString()
-        });
-        sqliteDb.prepare('UPDATE local_school_students SET is_synced = 1 WHERE id = ?').run(st.id);
-      } catch {
-        break;
-      }
-    }
-
-    const pendingFees = sqliteDb.prepare('SELECT * FROM local_school_fees WHERE is_synced = 0 LIMIT 25').all();
-    for (const fee of pendingFees) {
-      try {
-        await setDoc(doc(db, 'school_fees', fee.id), {
-          id: fee.id,
-          tenant_id: fee.tenant_id || 'tenant-root-platform',
-          challanNo: fee.challan_no,
-          studentId: fee.student_id || '',
-          studentName: fee.student_name,
-          rollNo: fee.roll_no,
-          grade: fee.grade,
-          month: fee.month,
-          tuition: fee.tuition,
-          labFee: fee.lab_fee,
-          discount: fee.discount,
-          total: fee.total,
-          status: fee.status,
-          dueDate: fee.due_date,
-          paidDate: fee.paid_date,
-          is_synced: 1,
-          synced_at: new Date().toISOString()
-        });
-        sqliteDb.prepare('UPDATE local_school_fees SET is_synced = 1 WHERE id = ?').run(fee.id);
-      } catch {
-        break;
-      }
-    }
-
-    const pendingAtt = sqliteDb.prepare('SELECT * FROM local_school_attendance WHERE is_synced = 0 LIMIT 30').all();
-    for (const att of pendingAtt) {
-      try {
-        await setDoc(doc(db, 'school_attendance', att.id), {
-          id: att.id,
-          tenant_id: att.tenant_id || 'tenant-root-platform',
-          studentId: att.student_id,
-          rollNo: att.roll_no,
-          studentName: att.student_name,
-          grade: att.grade,
-          memberCategory: att.member_category || 'student',
-          status: att.status,
-          date: att.date,
-          gateName: att.gate_name || 'Camera Face Terminal · IN',
-          verificationMode: att.verification_mode,
-          confidenceScore: Number(att.confidence_score ?? 0),
-          verifiedBy: att.verified_by || 'Camera Face Verification',
-          markedByRole: att.marked_by_role || 'kiosk',
-          is_synced: 1,
-          synced_at: new Date().toISOString()
-        });
-        sqliteDb.prepare('UPDATE local_school_attendance SET is_synced = 1 WHERE id = ?').run(att.id);
-        syncedThisRun += 1;
-      } catch {
-        break;
-      }
-    }
-
-    try {
-      const pendingFaces = sqliteDb.prepare('SELECT * FROM local_school_face_profiles WHERE is_synced = 0 LIMIT 25').all();
-      for (const fp of pendingFaces) {
-        try {
-          let desc = [];
-          try { desc = JSON.parse(fp.face_descriptor_json || '[]'); } catch {}
-          await setDoc(doc(db, 'school_face_profiles', fp.id), {
-            id: fp.id,
-            tenant_id: fp.tenant_id || 'tenant-root-platform',
-            memberId: fp.member_id,
-            memberCategory: fp.member_category,
-            memberName: fp.member_name,
-            memberCode: fp.member_code || '',
-            gradeOrDept: fp.grade_or_dept || '',
-            faceDescriptor: desc,
-            facePhotoData: fp.face_photo_data || '',
-            faceHash: fp.face_hash,
-            qualityScore: Number(fp.quality_score ?? 92),
-            liteEnabled: fp.lite_enabled !== 0,
-            enrolledBy: fp.enrolled_by || 'kiosk',
-            enrolledAt: fp.enrolled_at,
-            is_synced: 1,
-            synced_at: new Date().toISOString()
-          });
-          sqliteDb.prepare('UPDATE local_school_face_profiles SET is_synced = 1 WHERE id = ?').run(fp.id);
-          syncedThisRun += 1;
-        } catch {
-          break;
-        }
-      }
-    } catch {}
-
-    try {
-      const pendingFingerprints = sqliteDb.prepare('SELECT * FROM local_school_fingerprint_profiles WHERE is_synced = 0 LIMIT 25').all();
-      for (const bfp of pendingFingerprints) {
-        try {
-          let desc = [];
-          try { desc = JSON.parse(bfp.fingerprint_descriptor_json || '[]'); } catch {}
-          await setDoc(doc(db, 'school_fingerprint_profiles', bfp.id), {
-            id: bfp.id,
-            tenant_id: bfp.tenant_id || 'tenant-root-platform',
-            memberId: bfp.member_id,
-            memberCategory: bfp.member_category,
-            memberName: bfp.member_name,
-            memberCode: bfp.member_code || '',
-            gradeOrDept: bfp.grade_or_dept || '',
-            fingerLabel: bfp.finger_label || 'Right Index',
-            scannerType: bfp.scanner_type || 'device_webauthn',
-            credentialId: bfp.credential_id || '',
-            publicKeySpki: bfp.public_key_spki || '',
-            fingerprintDescriptor: desc,
-            fingerprintPreviewData: bfp.fingerprint_preview_data || '',
-            fingerprintHash: bfp.fingerprint_hash,
-            qualityScore: Number(bfp.quality_score ?? 95),
-            liteEnabled: bfp.lite_enabled !== 0,
-            enrolledBy: bfp.enrolled_by || 'kiosk',
-            enrolledAt: bfp.enrolled_at,
-            is_synced: 1,
-            synced_at: new Date().toISOString()
-          });
-          sqliteDb.prepare('UPDATE local_school_fingerprint_profiles SET is_synced = 1 WHERE id = ?').run(bfp.id);
-          syncedThisRun += 1;
-        } catch {
-          break;
-        }
-      }
-    } catch {}
-
-    try {
-      const pendingPrincipals = sqliteDb.prepare('SELECT * FROM local_school_principals WHERE is_synced = 0 LIMIT 25').all();
-      for (const p of pendingPrincipals) {
-        try {
-          await setDoc(doc(db, 'school_principals', p.id), {
-            id: p.id,
-            tenant_id: p.tenant_id || 'tenant-root-platform',
-            empCode: p.emp_code,
-            name: p.name,
-            roleTitle: p.role_title,
-            department: p.department || 'Executive Directorate',
-            phone: p.phone || '',
-            email: p.email || '',
-            shift: p.shift || 'Full Day (07:30 AM - 04:00 PM)',
-            status: p.status || 'ACTIVE',
-            attendanceStatus: p.attendance_status || 'Absent',
-            faceEnrolled: p.face_enrolled === 1,
-            liteEnabled: p.lite_enabled !== 0,
-            is_synced: 1,
-            synced_at: new Date().toISOString()
-          });
-          sqliteDb.prepare('UPDATE local_school_principals SET is_synced = 1 WHERE id = ?').run(p.id);
-          syncedThisRun += 1;
-        } catch {
-          break;
-        }
-      }
-    } catch {}
-
-    try {
-      const pendingPasskeys = sqliteDb.prepare('SELECT * FROM auth_passkeys WHERE is_synced = 0 LIMIT 25').all();
-      for (const pk of pendingPasskeys) {
-        try {
-          await setDoc(doc(db, 'passkeys', pk.id), {
-            id: pk.id,
-            credential_id: pk.credential_id,
-            tenant_id: pk.tenant_id || 'tenant-root-platform',
-            user_id: pk.user_id,
-            email: pk.email,
-            email_blind_idx: pk.email_blind_idx || '',
-            public_key_spki: pk.public_key_spki || '',
-            device_label: pk.device_label || 'Device Passkey',
-            role: pk.role || 'client_admin',
-            portal_type: pk.portal_type || 'platform',
-            vault_encrypted: isEncryptedCiphertext(pk.email),
-            is_synced: 1,
-            created_at: pk.created_at || new Date().toISOString(),
-            last_used_at: pk.last_used_at || null,
-            synced_at: new Date().toISOString()
-          });
-          sqliteDb.prepare('UPDATE auth_passkeys SET is_synced = 1 WHERE id = ?').run(pk.id);
-          syncedThisRun += 1;
-        } catch {
-          break;
-        }
-      }
-    } catch {}
-
-    try {
-      const pendingGateways = sqliteDb.prepare('SELECT * FROM local_school_payment_gateways WHERE is_synced = 0 LIMIT 25').all();
-      for (const gw of pendingGateways) {
-        try {
-          await setDoc(doc(db, 'school_payment_gateways', gw.id), {
-            id: gw.id,
-            tenant_id: gw.tenant_id || 'tenant-root-platform',
-            branchId: gw.branch_id || 'ALL',
-            wingId: gw.wing_id || 'ALL',
-            providerKey: gw.provider_key,
-            displayName: gw.display_name,
-            category: gw.category,
-            accountTitle: gw.account_title || '',
-            accountNumber: gw.account_number || '',
-            iban: gw.iban || '',
-            raastId: gw.raast_id || '',
-            bankName: gw.bank_name || '',
-            branchCode: gw.branch_code || '',
-            tillId: gw.till_id || '',
-            billerCode: gw.biller_code || '',
-            merchantId: gw.merchant_id || '',
-            feeType: gw.fee_type || 'none',
-            feeValue: Number(gw.fee_value || 0),
-            verificationMode: gw.verification_mode || 'slip_review',
-            isEnabled: gw.is_enabled === 1,
-            isDefault: gw.is_default === 1,
-            is_synced: 1,
-            synced_at: new Date().toISOString()
-          });
-          sqliteDb.prepare('UPDATE local_school_payment_gateways SET is_synced = 1 WHERE id = ?').run(gw.id);
-          syncedThisRun += 1;
-        } catch {
-          break;
-        }
-      }
-    } catch {}
-
-    try {
-      const pendingPgTxns = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE is_synced = 0 LIMIT 25').all();
-      for (const tx of pendingPgTxns) {
-        try {
-          await setDoc(doc(db, 'school_payment_transactions', tx.id), {
-            id: tx.id,
-            tenant_id: tx.tenant_id || 'tenant-root-platform',
-            branchId: tx.branch_id || 'BR-LHR-01',
-            wingId: tx.wing_id || 'WNG-LHR-SR',
-            txnRef: tx.txn_ref,
-            challanNo: tx.challan_no || '',
-            gatewayId: tx.gateway_id,
-            gatewayName: tx.gateway_name,
-            providerKey: tx.provider_key,
-            studentId: tx.student_id || '',
-            studentName: tx.student_name,
-            rollNo: tx.roll_no || '',
-            grade: tx.grade || '',
-            baseAmount: Number(tx.base_amount || 0),
-            gatewayFee: Number(tx.gateway_fee || 0),
-            totalAmount: Number(tx.total_amount || 0),
-            currency: tx.currency || 'PKR',
-            status: tx.status || 'PENDING_VERIFICATION',
-            proofReference: tx.proof_reference || '',
-            proofNotes: tx.proof_notes || '',
-            proofScreenshot: (tx.proof_screenshot && tx.proof_screenshot.length <= 450000) ? tx.proof_screenshot : '',
-            hasProofScreenshot: Boolean(tx.proof_screenshot),
-            submittedByName: tx.submitted_by_name || '',
-            submittedByRole: tx.submitted_by_role || 'parent',
-            verifiedBy: tx.verified_by || '',
-            linkedFeeId: tx.linked_fee_id || '',
-            createdAt: tx.created_at || new Date().toISOString(),
-            is_synced: 1,
-            synced_at: new Date().toISOString()
-          });
-          sqliteDb.prepare('UPDATE local_school_payment_transactions SET is_synced = 1 WHERE id = ?').run(tx.id);
-          syncedThisRun += 1;
-        } catch {
-          break;
-        }
-      }
-    } catch {}
-
-    observability.recordSyncRun({ ok: true, syncedCount: syncedThisRun });
-  } catch (syncErr) {
-    observability.recordSyncRun({ ok: false, error: syncErr });
-  } finally {
-    syncWorkerRunning = false;
-  }
+  return syncEngine.syncOnce({ direction: 'both' });
 }
 
 let syncIntervalId = null;
@@ -760,7 +434,7 @@ const vaultFor = (domainKey) => cryptoVault.createDomainVaultMiddleware(domainKe
 const sessionAuth = createSessionAuth(sqliteDb);
 const { requireAuthSession, requireSuperAdmin } = sessionAuth;
 
-mountSoftCodePlatform(app, { sqliteDb, db, sqliteDbPath: SQLITE_DB_PATH, getCollectionDocs, sessionAuth, observability, fetchImpl: options.fetchImpl });
+mountSoftCodePlatform(app, { sqliteDb, db, sqliteDbPath: SQLITE_DB_PATH, getCollectionDocs, sessionAuth, observability, fetchImpl: options.fetchImpl, syncEngine });
 
 const authRouter = createAuthRouter(sqliteDb, db, sessionAuth);
 app.use('/api/auth', authRouter);
@@ -778,6 +452,9 @@ app.use('/api', superAdminRouter);
 //   3. Hardware biometric terminal punches (/attendance/hardware-punch) authenticating via deviceId + deviceSecret
 const requireSchoolSessionGate = (req, res, next) => {
   if ((req.method === 'GET' || req.method === 'HEAD') && /^\/live-classes\/recordings\/[^/]+\/media$/.test(req.path) && String(req.query?.mt || '').trim()) {
+    return next();
+  }
+  if ((req.method === 'GET' || req.method === 'HEAD') && /^\/payment-transactions\/[^/]+\/proof$/.test(req.path) && String(req.query?.pt || '').trim()) {
     return next();
   }
   if (req.method === 'POST' && (req.path === '/payment-gateways/webhook' || /^\/payment-gateways\/webhook\/[^/]+$/.test(req.path))) {
@@ -843,7 +520,7 @@ app.use('/api/real-estate', requireAuthSession, vaultFor('real_estate'), realEst
 
 app.use('/api/restaurant', requireAuthSession, vaultFor('restaurant_cafe'), createRestaurantRouter(sqliteDb, db));
 app.use('/api/retail', requireAuthSession, vaultFor('retail_pos'), createRetailRouter(sqliteDb, db));
-app.use('/api/school', requireSchoolSessionGate, vaultFor('school_business'), createSchoolRouter(sqliteDb, db, getCollectionDocs));
+app.use('/api/school', requireSchoolSessionGate, vaultFor('school_business'), createSchoolRouter(sqliteDb, db, getCollectionDocs, null, syncEngine));
 app.use('/api/solar', requireAuthSession, vaultFor('solar_energy'), createSolarRouter(sqliteDb, db));
 app.use('/api/supermarket', requireAuthSession, vaultFor('supermarket_grocery'), createSupermarketRouter(sqliteDb, db));
 app.use('/api/travel', requireAuthSession, vaultFor('travel_agency'), createTravelRouter(sqliteDb, db));
@@ -995,6 +672,7 @@ app.use(observability.errorMiddleware());
     db,
     observability,
     sessionAuth,
+    syncEngine,
     attachLiveSignaling: (httpServer) => {
       liveSignalingHub = attachLiveRoomSignaling({ httpServer, sqliteDb });
       return liveSignalingHub;
@@ -1006,6 +684,9 @@ app.use(observability.errorMiddleware());
       if (syncIntervalId) clearInterval(syncIntervalId);
       if (syncTimeoutId) clearTimeout(syncTimeoutId);
       if (ratePruneIntervalId) clearInterval(ratePruneIntervalId);
+      if (syncEngine && typeof syncEngine.close === 'function') {
+        void syncEngine.close();
+      }
       if (sqliteDb && typeof sqliteDb.close === 'function') {
         try { sqliteDb.close(); } catch {}
       }

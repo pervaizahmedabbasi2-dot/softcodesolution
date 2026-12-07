@@ -52,7 +52,9 @@ CREATE TABLE IF NOT EXISTS auth_passkeys (
     role TEXT DEFAULT 'client_admin',
     portal_type TEXT DEFAULT 'platform',
     is_synced INTEGER DEFAULT 0,
+    version INTEGER DEFAULT 1,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     last_used_at DATETIME
 );
 CREATE INDEX IF NOT EXISTS idx_local_passkeys_cred ON auth_passkeys(credential_id);
