@@ -1,10 +1,27 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 import { DashboardApiService } from '../../services/dashboard-api.service';
 import { PaginationBarComponent } from '../../components/pagination-bar/pagination-bar.component';
+
+interface RestoreVerificationRecord {
+  id: string;
+  backupId?: string | null;
+  status: 'VERIFIED' | 'FAILED' | string;
+  integrityCheck: string;
+  tableCount: number;
+  rowSampleCount: number;
+  sha256: string;
+  sizeBytes: number;
+  durationMs: number;
+  errorMessage?: string | null;
+  verifiedBy?: string | null;
+  verifiedAt: string;
+}
 
 interface BackupRecord {
   id?: string;
@@ -109,8 +126,14 @@ export class BackupManagerComponent implements OnInit {
     return 'NOT CONFIGURED';
   }
 
+  latestRestoreVerification: RestoreVerificationRecord | null = null;
+  runningRestoreDrill = false;
+
   get restoreVerificationStatus(): string {
-    return 'NOT CONFIGURED';
+    if (!this.latestRestoreVerification) {
+      return 'NOT RUN';
+    }
+    return this.latestRestoreVerification.status || 'NOT RUN';
   }
 
   get activeWarningCount(): number {
@@ -189,10 +212,56 @@ export class BackupManagerComponent implements OnInit {
 
   showRestoreConfirm = false;
 
+  private readonly http = inject(HttpClient);
+
   constructor(private readonly api: DashboardApiService) {}
 
   async ngOnInit(): Promise<void> {
-    await this.loadBackups();
+    await Promise.all([
+      this.loadBackups(),
+      this.loadRestoreVerification()
+    ]);
+  }
+
+  async loadRestoreVerification(): Promise<void> {
+    try {
+      const res = await firstValueFrom(
+        this.http.get<{ ok: boolean; status: string; latest: RestoreVerificationRecord | null }>(
+          '/api/superadmin/backups/restore-verification'
+        )
+      );
+      this.latestRestoreVerification = res?.latest || null;
+    } catch {
+      // Keep current state if verification endpoint fails
+    }
+  }
+
+  async runRestoreVerificationDrill(): Promise<void> {
+    if (this.runningRestoreDrill) {
+      return;
+    }
+    this.runningRestoreDrill = true;
+    this.errorMessage = '';
+    this.successMessage = '';
+    try {
+      const res = await firstValueFrom(
+        this.http.post<{ ok: boolean; status: string; verification: RestoreVerificationRecord }>(
+          '/api/superadmin/backups/verify-restore',
+          { backupId: this.latestBackup?.id || null }
+        )
+      );
+      this.latestRestoreVerification = res?.verification || null;
+      if (res?.ok) {
+        this.successMessage = `Restore drill VERIFIED: SQLite PRAGMA integrity_check passed across ${res.verification.tableCount} tables in ${res.verification.durationMs}ms.`;
+      } else {
+        this.errorMessage = res?.verification?.errorMessage || 'Restore verification drill failed.';
+      }
+    } catch (error: unknown) {
+      const e = error as { error?: { message?: string }; message?: string };
+      this.errorMessage = e?.error?.message || e?.message || 'Restore verification drill failed.';
+    } finally {
+      this.runningRestoreDrill = false;
+    }
   }
 
   async loadBackups(): Promise<void> {

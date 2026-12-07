@@ -815,6 +815,71 @@ func TestStep33NormalizedSchoolWorkspaceTablesParity(t *testing.T) {
 	}
 }
 
+func TestStep34AcademicRolloverAndFeeRemindersParity(t *testing.T) {
+	msg := renderSchoolFeeReminderTemplateGo(
+		"Hello {{guardianName}}, {{studentName}} ({{grade}}) owes PKR {{dueAmount}} at {{schoolName}}.",
+		"Ali Raza",
+		"Tariq Mehmood",
+		"Grade 10",
+		"R-10",
+		"Crescent High",
+		12500.5,
+	)
+	if !strings.Contains(msg, "Ali Raza") || !strings.Contains(msg, "12500.50") || !strings.Contains(msg, "Crescent High") {
+		t.Fatalf("unexpected rendered reminder message: %q", msg)
+	}
+}
+
+func TestStep61SuperAdminLiveOpsParity(t *testing.T) {
+	blocked := []string{
+		"http://localhost:3000/hook",
+		"http://127.0.0.1/hook",
+		"http://169.254.169.254/latest/meta-data",
+		"http://10.0.0.5/internal",
+		"http://192.168.1.10/hook",
+		"ftp://example.com/hook",
+	}
+	for _, u := range blocked {
+		if _, _, ok := isSafeWebhookURLGo(u); ok {
+			t.Fatalf("expected unsafe webhook URL %q to be blocked", u)
+		}
+	}
+	if _, _, ok := isSafeWebhookURLGo("https://hooks.example.com/softcode"); !ok {
+		t.Fatalf("expected public https webhook URL to be allowed")
+	}
+	masked := maskWebhookSecretGo("whsec_abcdef1234567890")
+	if masked != "whsec_****7890" {
+		t.Fatalf("unexpected masked secret: %q", masked)
+	}
+	sig := signWebhookPayloadGo("whsec_test", "1700000000", `{"ping":"pong"}`)
+	if len(sig) != 64 {
+		t.Fatalf("expected 64-char HMAC-SHA256 hex digest, got %d", len(sig))
+	}
+}
+
+func TestStepS1SchoolOnlyLaunchModeParity(t *testing.T) {
+	for _, valid := range []string{"live", "coming_soon", "hidden"} {
+		if !isValidBusinessLaunchStatusGo(valid) {
+			t.Fatalf("expected launch status %q to be valid", valid)
+		}
+	}
+	if isValidBusinessLaunchStatusGo("deleted") {
+		t.Fatalf("expected invalid launch status to be rejected (zero deletion policy)")
+	}
+	items := []map[string]interface{}{
+		{"id": "school_college", "launch_status": "live", "is_public_visible": true},
+		{"id": "retail_shop", "launch_status": "coming_soon", "is_public_visible": false},
+		{"id": "clinic", "launch_status": "hidden", "is_public_visible": false},
+	}
+	summary := summarizeBusinessTypesGo(items)
+	if summary["school_only_mode"] != true || summary["live"] != 1 || summary["coming_soon"] != 1 || summary["hidden"] != 1 {
+		t.Fatalf("unexpected business launch summary: %+v", summary)
+	}
+}
+
+
+
+
 
 
 

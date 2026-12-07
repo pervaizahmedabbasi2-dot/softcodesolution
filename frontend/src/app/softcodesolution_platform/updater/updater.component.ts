@@ -1,26 +1,58 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { LucideAngularModule, RefreshCcw, GitBranch, CheckCircle2, AlertTriangle, ArrowUpCircle, HardDrive, Terminal, Shield, Download, Play } from 'lucide-angular';
+import { HttpClient } from '@angular/common/http';
+import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
+import {
+  LucideAngularModule,
+  RefreshCcw,
+  GitBranch,
+  CheckCircle2,
+  AlertTriangle,
+  ArrowUpCircle,
+  HardDrive,
+  Shield,
+  Plus,
+  X,
+  Clock
+} from 'lucide-angular';
 
 export interface ReleaseArtifact {
+  id: string;
   version: string;
-  channel: 'STABLE' | 'CANARY' | 'LTS';
+  channel: 'stable' | 'beta' | 'canary';
   releaseDate: string;
   sha256: string;
   sizeMb: number;
   rolloutPercentage: number;
   changelog: string[];
-  status: 'DEPLOYED' | 'ROLLING_OUT' | 'ARCHIVED';
+  status: 'STAGED' | 'CANARY' | 'DEPLOYED' | 'ARCHIVED';
+  deployedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface ReleasesResponse {
+  ok: boolean;
+  checkedAt: string;
+  currentVersion: string;
+  releases: ReleaseArtifact[];
+  summary: {
+    total: number;
+    deployed: number;
+    staged: number;
+    archived: number;
+  };
 }
 
 @Component({
   selector: 'app-dashboard-updater',
-  standalone: true,
-  imports: [CommonModule, FormsModule, LucideAngularModule],
+  imports: [CommonModule, ReactiveFormsModule, LucideAngularModule],
   templateUrl: './updater.component.html'
 })
 export class DashboardUpdaterComponent implements OnInit {
+  private readonly http = inject(HttpClient);
+
   readonly icons = {
     RefreshCcw,
     GitBranch,
@@ -28,78 +60,133 @@ export class DashboardUpdaterComponent implements OnInit {
     AlertTriangle,
     ArrowUpCircle,
     HardDrive,
-    Terminal,
     Shield,
-    Download,
-    Play
+    Plus,
+    X,
+    Clock
   };
 
-  currentVersion = 'v3.4.1-enterprise';
-  buildDate = '2026-03-24 18:40 UTC';
+  currentVersion = '—';
+  lastCheckedAt = '';
   isChecking = false;
-  deployingChannel: string | null = null;
+  isSaving = false;
+  promotingId: string | null = null;
+  isRegisterModalOpen = false;
+  errorMessage = '';
+  successMessage = '';
 
-  releases: ReleaseArtifact[] = [
-    {
-      version: 'v3.4.1-enterprise',
-      channel: 'STABLE',
-      releaseDate: '2026-03-24',
-      sha256: '9f83ac08b2c45e12f68903b41d2f7e3498b2c589e41d8b7201c841e0a9f5d312',
-      sizeMb: 142.8,
-      rolloutPercentage: 100,
-      changelog: [
-        'Hardened Firestore multi-tenant security rules with zero-trust validation',
-        'Implemented Edge API Gateway low-latency caching layer',
-        'Added FIDO2 hardware token authentication support for organization admins'
-      ],
-      status: 'DEPLOYED'
-    },
-    {
-      version: 'v3.5.0-enterprise',
-      channel: 'STABLE',
-      releaseDate: '2026-03-28',
-      sha256: '41e2a09f83ac08b2c45e12f68903b41d2f7e3498b2c589e41d8b7201c841e0aa',
-      sizeMb: 145.2,
-      rolloutPercentage: 100,
-      changelog: [
-        'All 235 Enterprise Modules released live across all tenant suites',
-        'Automated database shard failover in sub-50ms',
-        'Dynamic tenant resource throttling based on contract quotas',
-        'WebAssembly cryptographic signature verification'
-      ],
-      status: 'DEPLOYED'
-    },
-    {
-      version: 'v3.3.0-lts',
-      channel: 'LTS',
-      releaseDate: '2026-01-15',
-      sha256: '8b7201c841e0a9f5d3129f83ac08b2c45e12f68903b41d2f7e3498b2c589e41d',
-      sizeMb: 138.4,
-      rolloutPercentage: 100,
-      changelog: [
-        'Long-term support core release for certified enterprise clusters',
-        'ISO-27001 audited baseline binaries'
-      ],
-      status: 'ARCHIVED'
-    }
-  ];
+  releases: ReleaseArtifact[] = [];
+  summary = { total: 0, deployed: 0, staged: 0, archived: 0 };
 
-  ngOnInit(): void {}
+  registerForm = new FormGroup({
+    version: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(64)] }),
+    channel: new FormControl<'stable' | 'beta' | 'canary'>('stable', { nonNullable: true }),
+    sizeMb: new FormControl<number>(0, { nonNullable: true, validators: [Validators.min(0)] }),
+    rolloutPercentage: new FormControl<number>(0, { nonNullable: true, validators: [Validators.min(0), Validators.max(100)] }),
+    sha256: new FormControl('', { nonNullable: true }),
+    changelogText: new FormControl('', { nonNullable: true })
+  });
 
-  checkForUpdates(): void {
-    this.isChecking = true;
-    setTimeout(() => {
-      this.isChecking = false;
-    }, 1200);
+  async ngOnInit(): Promise<void> {
+    await this.checkForUpdates(false);
   }
 
-  promoteRelease(rel: ReleaseArtifact): void {
-    this.deployingChannel = rel.version;
-    setTimeout(() => {
-      rel.rolloutPercentage = 100;
-      rel.status = 'DEPLOYED';
-      this.currentVersion = rel.version;
-      this.deployingChannel = null;
-    }, 2000);
+  async checkForUpdates(showToast = true): Promise<void> {
+    if (this.isChecking) return;
+    this.isChecking = true;
+    this.errorMessage = '';
+    if (showToast) this.successMessage = '';
+    try {
+      const res = await firstValueFrom(this.http.get<ReleasesResponse>('/api/superadmin/releases'));
+      this.releases = res?.releases || [];
+      this.currentVersion = res?.currentVersion || '—';
+      this.lastCheckedAt = res?.checkedAt || new Date().toISOString();
+      this.summary = res?.summary || this.summary;
+      if (showToast) {
+        this.successMessage = `Release registry synced (${this.releases.length} artifact${this.releases.length === 1 ? '' : 's'}).`;
+      }
+    } catch (err: unknown) {
+      this.errorMessage = this.extractError(err, 'Failed to load release registry.');
+    } finally {
+      this.isChecking = false;
+    }
+  }
+
+  openRegisterModal(): void {
+    this.registerForm.reset({
+      version: '',
+      channel: 'stable',
+      sizeMb: 0,
+      rolloutPercentage: 0,
+      sha256: '',
+      changelogText: ''
+    });
+    this.errorMessage = '';
+    this.isRegisterModalOpen = true;
+  }
+
+  closeRegisterModal(): void {
+    this.isRegisterModalOpen = false;
+  }
+
+  async registerRelease(): Promise<void> {
+    if (this.registerForm.invalid || this.isSaving) {
+      this.errorMessage = 'Please enter a valid release version (e.g. v2.1.0).';
+      return;
+    }
+    this.isSaving = true;
+    this.errorMessage = '';
+    this.successMessage = '';
+    try {
+      const v = this.registerForm.getRawValue();
+      const changelog = v.changelogText
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const res = await firstValueFrom(
+        this.http.post<{ ok: boolean; release: ReleaseArtifact }>('/api/superadmin/releases', {
+          version: v.version.trim(),
+          channel: v.channel,
+          sizeMb: Number(v.sizeMb || 0),
+          rolloutPercentage: Number(v.rolloutPercentage || 0),
+          sha256: v.sha256.trim() || undefined,
+          changelog,
+          status: v.rolloutPercentage === 100 ? 'DEPLOYED' : v.channel === 'canary' ? 'CANARY' : 'STAGED'
+        })
+      );
+      this.successMessage = `Release ${res.release.version} registered in ${res.release.channel} channel.`;
+      this.closeRegisterModal();
+      await this.checkForUpdates(false);
+    } catch (err: unknown) {
+      this.errorMessage = this.extractError(err, 'Failed to register release.');
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
+  async promoteRelease(rel: ReleaseArtifact): Promise<void> {
+    if (this.promotingId) return;
+    this.promotingId = rel.id;
+    this.errorMessage = '';
+    this.successMessage = '';
+    try {
+      await firstValueFrom(
+        this.http.post<{ ok: boolean; release: ReleaseArtifact }>(
+          `/api/superadmin/releases/${encodeURIComponent(rel.id)}/promote`,
+          {}
+        )
+      );
+      this.successMessage = `Release ${rel.version} promoted to 100% DEPLOYED (${rel.channel}). Previous deployed release in this channel was archived.`;
+      await this.checkForUpdates(false);
+    } catch (err: unknown) {
+      this.errorMessage = this.extractError(err, 'Failed to promote release.');
+    } finally {
+      this.promotingId = null;
+    }
+  }
+
+  private extractError(err: unknown, fallback: string): string {
+    const e = err as { error?: { message?: string }; message?: string };
+    return e?.error?.message || e?.message || fallback;
   }
 }

@@ -1,306 +1,580 @@
-<div class="p-6 md:p-8 space-y-8 animate-fade-in pb-24">
-  <!-- School-Grade Executive Frosted 3D Hero -->
-  <div class="relative overflow-hidden rounded-[28px] border border-white/80 bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl p-6 sm:p-7 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)]">
-    <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
-    <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
-    <div class="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-      <div class="flex items-start sm:items-center gap-4">
-        <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-lg shadow-indigo-500/30 flex items-center justify-center shrink-0">
-          <lucide-icon [name]="icons.Network" class="w-7 h-7"></lucide-icon>
-        </div>
-        <div>
-          <div class="flex flex-wrap items-center gap-2 mb-1">
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200/80">
-              Event Dispatch Bus
-            </span>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100/90 text-emerald-800 border border-emerald-200/80">
-              v2.4 Core
-            </span>
-          </div>
-          <h2 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">Developer Hub & Outgoing Webhooks</h2>
-          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Configure HMAC-signed event subscriptions, test real-time HTTP dispatches, and inspect deliveries.</p>
-        </div>
+<div class="space-y-6 p-6">
+  <!-- Header -->
+  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-600">
+        <lucide-icon [img]="icons.Network" class="h-4 w-4"></lucide-icon>
+        Event Integrations
       </div>
+      <h1 class="mt-1 text-2xl font-bold text-slate-900">Webhook Endpoints & Delivery Logs</h1>
+      <p class="mt-1 text-sm text-slate-500">
+        Manage persisted outbound HTTP webhooks signed with HMAC-SHA256 (<code class="rounded bg-slate-100 px-1 py-0.5 text-xs">X-SCS-Signature-256</code>).
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        (click)="loadAll()"
+        [disabled]="isLoading"
+        class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"
+      >
+        <lucide-icon [img]="icons.RefreshCcw" class="h-4 w-4" [class.animate-spin]="isLoading"></lucide-icon>
+        Refresh
+      </button>
+      <button
+        type="button"
+        (click)="openTestModal()"
+        [disabled]="endpoints.length === 0"
+        class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"
+      >
+        <lucide-icon [img]="icons.Send" class="h-4 w-4"></lucide-icon>
+        Send Test Event
+      </button>
+      <button
+        type="button"
+        (click)="openCreateModal()"
+        class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
+      >
+        <lucide-icon [img]="icons.Plus" class="h-4 w-4"></lucide-icon>
+        Add Endpoint
+      </button>
+    </div>
+  </div>
 
-      <div class="flex flex-wrap items-center gap-3 shrink-0">
-        <button (click)="openTestModal()" class="px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 shadow-xs rounded-xl text-xs font-extrabold transition-all flex items-center gap-2">
-          <lucide-icon [name]="icons.Send" class="w-4 h-4 text-indigo-600"></lucide-icon>
-          Send Test Event
-        </button>
-        <button (click)="openCreateModal()" class="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white shadow-md shadow-indigo-600/25 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2">
-          <lucide-icon [name]="icons.Plus" class="w-4 h-4"></lucide-icon>
-          New Endpoint
+  <!-- One-Time Signing Secret Reveal Banner -->
+  @if (revealedSecret) {
+    <div class="rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm">
+      <div class="flex items-start justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 text-sm font-semibold text-amber-900">
+            <lucide-icon [img]="icons.KeyRound" class="h-4 w-4"></lucide-icon>
+            One-Time Signing Secret ({{ revealedSecret.action === 'created' ? 'New Endpoint' : 'Rotated' }}: {{ revealedSecret.endpointName }})
+          </div>
+          <p class="text-xs text-amber-800">
+            Save this secret in your receiver service now. For security, only the last 4 characters are shown after you dismiss this banner.
+          </p>
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <code class="break-all rounded-lg border border-amber-200 bg-white px-3 py-1.5 font-mono text-xs font-semibold text-slate-900">
+              {{ revealedSecret.secret }}
+            </code>
+            <button
+              type="button"
+              (click)="copyRevealedSecret()"
+              class="inline-flex items-center gap-1.5 rounded-lg bg-amber-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-800"
+            >
+              <lucide-icon [img]="icons.Copy" class="h-3.5 w-3.5"></lucide-icon>
+              {{ copiedRevealed ? 'Copied!' : 'Copy Secret' }}
+            </button>
+          </div>
+        </div>
+        <button type="button" (click)="dismissRevealedSecret()" class="rounded-lg p-1 text-amber-700 hover:bg-amber-100">
+          <lucide-icon [img]="icons.X" class="h-4 w-4"></lucide-icon>
         </button>
       </div>
+    </div>
+  }
+
+  <!-- Alerts -->
+  @if (errorMessage) {
+    <div class="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+      <div class="flex items-center gap-2">
+        <lucide-icon [img]="icons.AlertTriangle" class="h-4 w-4 shrink-0"></lucide-icon>
+        <span>{{ errorMessage }}</span>
+      </div>
+      <button type="button" (click)="errorMessage = ''" class="text-rose-600 hover:text-rose-900">
+        <lucide-icon [img]="icons.X" class="h-4 w-4"></lucide-icon>
+      </button>
+    </div>
+  }
+  @if (successMessage) {
+    <div class="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+      <div class="flex items-center gap-2">
+        <lucide-icon [img]="icons.CheckCircle2" class="h-4 w-4 shrink-0"></lucide-icon>
+        <span>{{ successMessage }}</span>
+      </div>
+      <button type="button" (click)="successMessage = ''" class="text-emerald-600 hover:text-emerald-900">
+        <lucide-icon [img]="icons.X" class="h-4 w-4"></lucide-icon>
+      </button>
+    </div>
+  }
+
+  <!-- KPI Summary -->
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="text-xs font-medium text-slate-500">Registered Endpoints</div>
+      <div class="mt-2 text-2xl font-bold text-slate-900">{{ summary.total }}</div>
+      <div class="mt-1 text-xs text-slate-500">{{ summary.active }} active · {{ summary.paused }} paused</div>
+    </div>
+    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="text-xs font-medium text-slate-500">Total Deliveries</div>
+      <div class="mt-2 text-2xl font-bold text-slate-900">{{ summary.totalDeliveries }}</div>
+      <div class="mt-1 text-xs text-slate-500">Persisted in database</div>
+    </div>
+    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="text-xs font-medium text-slate-500">Successful (2xx)</div>
+      <div class="mt-2 text-2xl font-bold text-emerald-600">{{ summary.successfulDeliveries }}</div>
+      <div class="mt-1 text-xs text-slate-500">Signed HMAC-SHA256</div>
+    </div>
+    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="text-xs font-medium text-slate-500">Success Rate</div>
+      <div class="mt-2 text-2xl font-bold text-slate-900">
+        {{ summary.totalDeliveries > 0 ? (summary.successRatePct + '%') : '—' }}
+      </div>
+      <div class="mt-1 text-xs text-slate-500">Across recorded dispatches</div>
     </div>
   </div>
 
   <!-- Endpoints List -->
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-    <div class="lg:col-span-2 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-sm font-black text-slate-900">Configured Endpoints ({{ endpoints.length }})</h3>
-        <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-black uppercase tracking-wider">HMAC-SHA256 Signed</span>
-      </div>
+  <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <h2 class="text-base font-semibold text-slate-900">Configured Endpoints</h2>
+      <span class="text-xs text-slate-500">{{ endpoints.length }} total</span>
+    </div>
 
-      <div *ngFor="let ep of endpoints" class="scs-tile-3d rounded-[22px] p-5 transition-all space-y-3">
-        <div class="flex items-start justify-between">
-          <div class="space-y-1">
-            <div class="flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full" [class.bg-emerald-500]="ep.status === 'active'" [class.bg-rose-500]="ep.status === 'failing'" [class.bg-amber-400]="ep.status === 'paused'"></span>
-              <h4 class="font-bold text-slate-900 text-sm">{{ ep.name }}</h4>
-              <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">{{ ep.method }}</span>
+    @if (isLoading && endpoints.length === 0) {
+      <div class="p-8 text-center text-sm text-slate-500">Loading webhook endpoints…</div>
+    } @else if (endpoints.length === 0) {
+      <div class="p-10 text-center">
+        <lucide-icon [img]="icons.Network" class="mx-auto h-10 w-10 text-slate-300"></lucide-icon>
+        <p class="mt-3 text-sm font-medium text-slate-700">No webhook endpoints configured yet</p>
+        <p class="mt-1 text-xs text-slate-500">Add a public HTTPS endpoint to receive real-time signed platform events.</p>
+        <button
+          type="button"
+          (click)="openCreateModal()"
+          class="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+        >
+          <lucide-icon [img]="icons.Plus" class="h-4 w-4"></lucide-icon>
+          Add First Endpoint
+        </button>
+      </div>
+    } @else {
+      <div class="divide-y divide-slate-100">
+        @for (ep of endpoints; track ep.id) {
+          <div class="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
+            <div class="min-w-0 flex-1 space-y-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-semibold text-slate-900">{{ ep.name }}</span>
+                <span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">{{ ep.method }}</span>
+                <span
+                  class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold"
+                  [class.bg-emerald-50]="ep.status === 'active'"
+                  [class.text-emerald-700]="ep.status === 'active'"
+                  [class.bg-slate-100]="ep.status === 'paused'"
+                  [class.text-slate-600]="ep.status === 'paused'"
+                >
+                  {{ ep.status === 'active' ? 'ACTIVE' : 'PAUSED' }}
+                </span>
+                @if (ep.lastStatusCode !== null) {
+                  <span
+                    class="rounded px-2 py-0.5 font-mono text-[11px]"
+                    [class.bg-emerald-50]="ep.lastStatusCode >= 200 && ep.lastStatusCode < 300"
+                    [class.text-emerald-700]="ep.lastStatusCode >= 200 && ep.lastStatusCode < 300"
+                    [class.bg-rose-50]="ep.lastStatusCode < 200 || ep.lastStatusCode >= 300"
+                    [class.text-rose-700]="ep.lastStatusCode < 200 || ep.lastStatusCode >= 300"
+                  >
+                    Last HTTP {{ ep.lastStatusCode || 'ERR' }}
+                  </span>
+                }
+              </div>
+              <div class="truncate font-mono text-xs text-slate-600">{{ ep.url }}</div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                @for (topic of ep.topics; track topic) {
+                  <span class="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-700">{{ topic }}</span>
+                }
+              </div>
+              <div class="flex flex-wrap items-center gap-4 text-xs text-slate-500">
+                <span class="inline-flex items-center gap-1">
+                  <lucide-icon [img]="icons.ShieldCheck" class="h-3.5 w-3.5 text-emerald-600"></lucide-icon>
+                  Secret: <code class="font-mono text-slate-700">{{ ep.secretKey }}</code>
+                </span>
+                <span>Deliveries: <strong class="text-slate-700">{{ ep.totalDeliveries }}</strong> ({{ ep.totalDeliveries > 0 ? ep.successRate + '%' : 'no runs' }})</span>
+                @if (ep.lastDeliveredAt) {
+                  <span class="inline-flex items-center gap-1">
+                    <lucide-icon [img]="icons.Clock" class="h-3.5 w-3.5"></lucide-icon>
+                    {{ ep.lastDeliveredAt | date:'short' }}
+                  </span>
+                }
+              </div>
             </div>
-            <p class="text-xs font-mono text-slate-500 break-all select-all">{{ ep.url }}</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <button (click)="openTestModal(ep.id)" title="Send test ping" class="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
-              <lucide-icon [name]="icons.Send" class="w-4 h-4"></lucide-icon>
-            </button>
-            <button (click)="copySecret(ep.secretKey, ep.id)" title="Copy signing secret" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors">
-              <lucide-icon [name]="icons.Copy" class="w-4 h-4"></lucide-icon>
-            </button>
-          </div>
-        </div>
 
-        <div class="flex flex-wrap items-center gap-1.5 pt-1">
-          <span *ngFor="let topic of ep.topics" class="text-[11px] font-mono text-slate-600 bg-white border border-slate-200/80 px-2 py-0.5 rounded">
-            {{ topic }}
-          </span>
-        </div>
-
-        <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-500 font-medium">
-          <div class="flex items-center gap-4">
-            <span>Calls: <strong class="text-slate-800 font-mono">{{ ep.callsPerDay }}/day</strong></span>
-            <span>Success: <strong [class.text-emerald-600]="ep.successRate >= 95" [class.text-rose-600]="ep.successRate < 95" class="font-mono">{{ ep.successRate }}%</strong></span>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                (click)="openTestModal(ep.id)"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <lucide-icon [img]="icons.Send" class="h-3.5 w-3.5"></lucide-icon>
+                Test
+              </button>
+              <button
+                type="button"
+                (click)="rotateSecret(ep)"
+                [disabled]="rotatingSecretId === ep.id"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                <lucide-icon [img]="icons.KeyRound" class="h-3.5 w-3.5"></lucide-icon>
+                Rotate Secret
+              </button>
+              <button
+                type="button"
+                (click)="toggleEndpointStatus(ep)"
+                [disabled]="togglingStatusId === ep.id"
+                class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                <lucide-icon [img]="ep.status === 'active' ? icons.Pause : icons.Play" class="h-3.5 w-3.5"></lucide-icon>
+                {{ ep.status === 'active' ? 'Pause' : 'Resume' }}
+              </button>
+              @if (confirmDeleteId === ep.id) {
+                <button
+                  type="button"
+                  (click)="deleteEndpoint(ep)"
+                  [disabled]="deletingId === ep.id"
+                  class="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                >
+                  {{ deletingId === ep.id ? 'Deleting…' : 'Confirm Delete' }}
+                </button>
+                <button
+                  type="button"
+                  (click)="confirmDeleteId = null"
+                  class="rounded-lg border border-slate-200 px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  (click)="confirmDeleteId = ep.id"
+                  class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                >
+                  <lucide-icon [img]="icons.Trash2" class="h-3.5 w-3.5"></lucide-icon>
+                  Delete
+                </button>
+              }
+            </div>
           </div>
-          <span *ngIf="copiedSecretId === ep.id" class="text-indigo-600 font-semibold text-xs">Secret Copied!</span>
-          <span *ngIf="copiedSecretId !== ep.id" class="text-slate-400">Created {{ ep.createdAt }}</span>
-        </div>
+        }
       </div>
-    </div>
-
-    <!-- Topics Summary & Fast Metrics -->
-    <div class="space-y-6">
-      <div class="scs-surface-3d rounded-2xl p-6 space-y-4">
-        <h3 class="text-sm font-semibold text-slate-900">Standard Event Topics</h3>
-        <p class="text-xs text-slate-500 leading-relaxed">Subscriptions listen to enterprise system events triggered by the multi-tenant core.</p>
-
-        <div class="space-y-2.5 pt-1">
-          <div *ngFor="let top of availableTopics" class="flex items-center justify-between text-xs py-1 border-b border-slate-50">
-            <span class="font-mono text-slate-700 font-medium">{{ top.key }}</span>
-            <span class="text-slate-400 font-mono text-[11px]">JSON 2.0</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="rounded-[24px] scs-surface-3d text-slate-900 p-6 space-y-3">
-        <div class="flex items-center justify-between">
-          <h4 class="text-xs font-black uppercase tracking-wider text-emerald-700">Security Guarantee</h4>
-          <lucide-icon [name]="icons.ShieldCheck" class="w-4 h-4 text-emerald-600"></lucide-icon>
-        </div>
-        <p class="text-xs text-slate-600 leading-relaxed">
-          Every HTTP payload contains an <code class="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/70 font-mono">X-SCS-Signature</code> header generated using SHA-256 HMAC for origin verification.
-        </p>
-      </div>
-    </div>
+    }
   </div>
 
-  <!-- Recent Delivery History Table -->
-  <div class="scs-surface-3d rounded-[24px] overflow-hidden space-y-0">
-    <div class="p-5 border-b border-slate-200/80 flex items-center justify-between bg-white">
-      <div>
-        <h3 class="text-sm font-black text-slate-900">Recent Webhook Deliveries</h3>
-        <p class="text-xs text-slate-500">Live delivery audits and response statuses from the last 24 hours.</p>
-      </div>
-      <button (click)="openTestModal()" class="px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100 text-xs font-extrabold transition-colors cursor-pointer">
-        Simulate Event →
-      </button>
+  <!-- Delivery Logs -->
+  <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <h2 class="text-base font-semibold text-slate-900">Recent Delivery Logs</h2>
+      <span class="text-xs text-slate-500">{{ deliveryLogs.length }} recorded</span>
     </div>
 
-    <div class="overflow-x-auto">
-      <table class="w-full text-left text-xs">
-        <thead class="bg-white text-slate-700 border-b border-slate-200/80 uppercase text-[10px] font-black tracking-wider">
-          <tr>
-            <th class="py-3.5 px-4">Status</th>
-            <th class="py-3.5 px-4">Event Topic</th>
-            <th class="py-3.5 px-4">Target Endpoint</th>
-            <th class="py-3.5 px-4">Latency</th>
-            <th class="py-3.5 px-4">Timestamp</th>
-            <th class="py-3.5 px-4 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100">
-          <tr *ngFor="let log of paginatedDeliveryLogs" class="hover:bg-slate-50/60 transition-colors">
-            <td class="py-3 px-4">
-              <span *ngIf="log.status === 200 || log.status === 201" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-50 text-emerald-700">
-                <lucide-icon [name]="icons.CheckCircle2" class="w-3 h-3"></lucide-icon>
-                {{ log.status }} OK
-              </span>
-              <span *ngIf="log.status >= 400" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-rose-50 text-rose-700">
-                <lucide-icon [name]="icons.XCircle" class="w-3 h-3"></lucide-icon>
-                {{ log.status }} FAIL
-              </span>
-            </td>
-            <td class="py-3 px-4 font-mono font-semibold text-slate-800">{{ log.topic }}</td>
-            <td class="py-3 px-4 text-slate-600">{{ log.endpointName }}</td>
-            <td class="py-3 px-4 font-mono text-slate-500">{{ log.durationMs }}ms</td>
-            <td class="py-3 px-4 text-slate-400">{{ log.timestamp }}</td>
-            <td class="py-3 px-4 text-right space-x-2">
-              <button (click)="viewLog(log)" class="text-indigo-600 hover:text-indigo-800 font-medium">Inspect</button>
-              <button *ngIf="log.status >= 400" (click)="retryDelivery(log)" class="text-rose-600 hover:text-rose-800 font-medium">Retry</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <app-pagination-bar
-      *ngIf="deliveryLogs.length > 0"
-      [page]="deliveriesPage"
-      [pageSize]="deliveriesPageSize"
-      [totalItems]="deliveryLogs.length"
-      itemLabel="deliveries"
-      (pageChange)="deliveriesPage = $event">
-    </app-pagination-bar>
+    @if (deliveryLogs.length === 0) {
+      <div class="p-8 text-center text-sm text-slate-500">
+        No deliveries recorded yet. Trigger a test event on any endpoint to inspect live signed requests and responses.
+      </div>
+    } @else {
+      <div class="overflow-x-auto">
+        <table class="min-w-full divide-y divide-slate-100 text-left text-xs">
+          <thead class="bg-slate-50 text-slate-500">
+            <tr>
+              <th class="px-5 py-3 font-semibold">Status</th>
+              <th class="px-5 py-3 font-semibold">Endpoint</th>
+              <th class="px-5 py-3 font-semibold">Topic</th>
+              <th class="px-5 py-3 font-semibold">Attempt</th>
+              <th class="px-5 py-3 font-semibold">Duration</th>
+              <th class="px-5 py-3 font-semibold">Time</th>
+              <th class="px-5 py-3 text-right font-semibold">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (log of paginatedDeliveryLogs; track log.id) {
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-5 py-3">
+                  <span
+                    class="inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono font-semibold"
+                    [class.bg-emerald-50]="log.ok"
+                    [class.text-emerald-700]="log.ok"
+                    [class.bg-rose-50]="!log.ok"
+                    [class.text-rose-700]="!log.ok"
+                  >
+                    <lucide-icon [img]="log.ok ? icons.CheckCircle2 : icons.XCircle" class="h-3.5 w-3.5"></lucide-icon>
+                    {{ log.statusCode || 'ERR' }}
+                  </span>
+                </td>
+                <td class="px-5 py-3 font-medium text-slate-900">{{ log.endpointName }}</td>
+                <td class="px-5 py-3 font-mono text-slate-600">{{ log.topic }}</td>
+                <td class="px-5 py-3 text-slate-600">#{{ log.attemptNumber }}</td>
+                <td class="px-5 py-3 font-mono text-slate-600">{{ log.durationMs }} ms</td>
+                <td class="px-5 py-3 text-slate-500">{{ log.createdAt | date:'short' }}</td>
+                <td class="px-5 py-3 text-right">
+                  <div class="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      (click)="viewLog(log)"
+                      class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      Inspect
+                    </button>
+                    <button
+                      type="button"
+                      (click)="retryDelivery(log)"
+                      [disabled]="retryingDeliveryId === log.id"
+                      class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                    >
+                      <lucide-icon [img]="icons.RefreshCcw" class="h-3 w-3" [class.animate-spin]="retryingDeliveryId === log.id"></lucide-icon>
+                      Retry
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="border-t border-slate-100 px-5 py-3">
+        <app-pagination-bar
+          [currentPage]="deliveriesPage"
+          [pageSize]="deliveriesPageSize"
+          [totalItems]="deliveryLogs.length"
+          (pageChange)="deliveriesPage = $event"
+        ></app-pagination-bar>
+      </div>
+    }
   </div>
 
   <!-- Create Endpoint Modal -->
-  <div *ngIf="isCreateModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-xs">
-    <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-6 shadow-xl space-y-5 animate-scale-up">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <div>
-          <h3 class="text-base font-bold text-slate-900">Add New Webhook Endpoint</h3>
-          <p class="text-xs text-slate-500">Destination must support HTTPS and acknowledge with 2xx.</p>
-        </div>
-        <button (click)="closeCreateModal()" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
-          <lucide-icon [name]="icons.X" class="w-5 h-5"></lucide-icon>
-        </button>
-      </div>
-
-      <div class="space-y-4">
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Endpoint Name</label>
-          <input type="text" [value]="newEndpoint.name" (input)="newEndpoint.name = $any($event.target).value" placeholder="e.g. Production Billing Sync" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600">
+  @if (isCreateModalOpen) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+      <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h3 class="text-base font-semibold text-slate-900">Register Webhook Endpoint</h3>
+          <button type="button" (click)="closeCreateModal()" class="rounded-lg p-1 text-slate-500 hover:bg-slate-100">
+            <lucide-icon [img]="icons.X" class="h-4 w-4"></lucide-icon>
+          </button>
         </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Payload URL (HTTPS Required)</label>
-          <input type="text" [value]="newEndpoint.url" (input)="newEndpoint.url = $any($event.target).value" placeholder="https://api.yourdomain.com/webhooks" class="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600">
-        </div>
+        <form [formGroup]="createForm" (ngSubmit)="saveEndpoint()" class="mt-4 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700">Endpoint Name</label>
+            <input
+              type="text"
+              formControlName="name"
+              placeholder="e.g. Billing ERP Sync"
+              class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+            />
+          </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-2">Subscribe to Events</label>
-          <div class="grid grid-cols-2 gap-2">
-            <button *ngFor="let topic of availableTopics" type="button" (click)="toggleTopic(topic.key)" class="flex items-center gap-2 p-2 rounded-lg border text-left text-xs transition-colors" [class.border-indigo-600]="newEndpoint.topics.includes(topic.key)" [class.bg-indigo-50/50]="newEndpoint.topics.includes(topic.key)" [class.text-indigo-900]="newEndpoint.topics.includes(topic.key)" [class.border-slate-200]="!newEndpoint.topics.includes(topic.key)">
-              <div class="w-3.5 h-3.5 rounded border flex items-center justify-center" [class.bg-indigo-600]="newEndpoint.topics.includes(topic.key)" [class.border-indigo-600]="newEndpoint.topics.includes(topic.key)">
-                <span *ngIf="newEndpoint.topics.includes(topic.key)" class="text-white text-[9px] font-bold">✓</span>
-              </div>
-              <span class="font-mono text-[11px] truncate">{{ topic.key }}</span>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <div class="sm:col-span-1">
+              <label class="block text-xs font-semibold text-slate-700">Method</label>
+              <select
+                formControlName="method"
+                class="mt-1 w-full rounded-xl border border-slate-200 px-2.5 py-2 text-sm focus:border-slate-900 focus:outline-none"
+              >
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+              </select>
+            </div>
+            <div class="sm:col-span-3">
+              <label class="block text-xs font-semibold text-slate-700">Destination URL (Public HTTPS/HTTP)</label>
+              <input
+                type="url"
+                formControlName="url"
+                placeholder="https://hooks.example.com/softcode"
+                class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500">
+            Private network, localhost, loopback, and internal metadata URLs are blocked automatically.
+          </p>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700">Subscribed Event Topics</label>
+            <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              @for (topic of availableTopics; track topic) {
+                <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs hover:bg-slate-50">
+                  <input
+                    type="checkbox"
+                    [checked]="selectedTopics.includes(topic)"
+                    (change)="toggleTopic(topic)"
+                    class="rounded border-slate-300"
+                  />
+                  <span class="font-mono text-slate-700">{{ topic }}</span>
+                </label>
+              }
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <button
+              type="button"
+              (click)="closeCreateModal()"
+              class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              [disabled]="isSaving"
+              class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              {{ isSaving ? 'Saving…' : 'Create Endpoint' }}
             </button>
           </div>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-        <button (click)="closeCreateModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800">Cancel</button>
-        <button (click)="saveEndpoint()" [disabled]="!newEndpoint.name || !newEndpoint.url" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg shadow-xs transition-all">Create Endpoint</button>
+        </form>
       </div>
     </div>
-  </div>
+  }
 
-  <!-- Send Test Event Modal -->
-  <div *ngIf="isTestModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-xs">
-    <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-6 shadow-xl space-y-5 animate-scale-up">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <div>
-          <h3 class="text-base font-bold text-slate-900">Send Test Webhook Event</h3>
-          <p class="text-xs text-slate-500">Dispatch a sample payload to verify endpoint connectivity.</p>
+  <!-- Send Test Modal -->
+  @if (isTestModalOpen) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+      <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h3 class="text-base font-semibold text-slate-900">Dispatch Signed Test Event</h3>
+          <button type="button" (click)="closeTestModal()" class="rounded-lg p-1 text-slate-500 hover:bg-slate-100">
+            <lucide-icon [img]="icons.X" class="h-4 w-4"></lucide-icon>
+          </button>
         </div>
-        <button (click)="closeTestModal()" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
-          <lucide-icon [name]="icons.X" class="w-5 h-5"></lucide-icon>
-        </button>
+
+        <form [formGroup]="testForm" (ngSubmit)="sendTestEvent()" class="mt-4 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700">Target Endpoint</label>
+            <select
+              formControlName="endpointId"
+              class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+            >
+              @for (ep of endpoints; track ep.id) {
+                <option [value]="ep.id">{{ ep.name }} ({{ ep.status }})</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700">Event Topic</label>
+            <select
+              formControlName="topic"
+              class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-xs focus:border-slate-900 focus:outline-none"
+            >
+              @for (topic of availableTopics; track topic) {
+                <option [value]="topic">{{ topic }}</option>
+              }
+            </select>
+          </div>
+
+          @if (testResult) {
+            <div
+              class="rounded-xl border p-3 text-xs"
+              [class.border-emerald-200]="testResult.ok"
+              [class.bg-emerald-50]="testResult.ok"
+              [class.text-emerald-800]="testResult.ok"
+              [class.border-rose-200]="!testResult.ok"
+              [class.bg-rose-50]="!testResult.ok"
+              [class.text-rose-800]="!testResult.ok"
+            >
+              <div class="font-semibold">{{ testResult.message }}</div>
+              @if (testResult.signatureHeader) {
+                <div class="mt-1 truncate font-mono text-[10px] opacity-80">Sig: {{ testResult.signatureHeader }}</div>
+              }
+            </div>
+          }
+
+          <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <button
+              type="button"
+              (click)="closeTestModal()"
+              class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Close
+            </button>
+            <button
+              type="submit"
+              [disabled]="isSendingTest"
+              class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              <lucide-icon [img]="icons.Send" class="h-4 w-4"></lucide-icon>
+              {{ isSendingTest ? 'Dispatching…' : 'Send Real Request' }}
+            </button>
+          </div>
+        </form>
       </div>
+    </div>
+  }
 
-      <div class="space-y-4">
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Destination Endpoint</label>
-          <select [value]="testSelectedEndpointId" (change)="testSelectedEndpointId = $any($event.target).value" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg outline-none focus:border-indigo-600">
-            <option *ngFor="let ep of endpoints" [value]="ep.id">{{ ep.name }} ({{ ep.status }})</option>
-          </select>
+  <!-- Inspect Delivery Log Modal -->
+  @if (isLogModalOpen && selectedLog) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+      <div class="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-semibold text-slate-900">Delivery Inspection</h3>
+            <p class="font-mono text-xs text-slate-500">{{ selectedLog.id }} · Attempt #{{ selectedLog.attemptNumber }}</p>
+          </div>
+          <button type="button" (click)="closeLogModal()" class="rounded-lg p-1 text-slate-500 hover:bg-slate-100">
+            <lucide-icon [img]="icons.X" class="h-4 w-4"></lucide-icon>
+          </button>
         </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Event Topic</label>
-          <select [value]="testTopic" (change)="testTopic = $any($event.target).value" class="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg outline-none focus:border-indigo-600">
-            <option *ngFor="let t of availableTopics" [value]="t.key">{{ t.key }}</option>
-          </select>
-        </div>
+        <div class="mt-4 space-y-4 text-xs">
+          <div class="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-4">
+            <div>
+              <div class="text-slate-500">HTTP Status</div>
+              <div class="mt-0.5 font-mono font-semibold text-slate-900">{{ selectedLog.statusCode || 'ERR' }}</div>
+            </div>
+            <div>
+              <div class="text-slate-500">Duration</div>
+              <div class="mt-0.5 font-mono font-semibold text-slate-900">{{ selectedLog.durationMs }} ms</div>
+            </div>
+            <div>
+              <div class="text-slate-500">Topic</div>
+              <div class="mt-0.5 font-mono font-semibold text-slate-900">{{ selectedLog.topic }}</div>
+            </div>
+            <div>
+              <div class="text-slate-500">Time</div>
+              <div class="mt-0.5 text-slate-900">{{ selectedLog.createdAt | date:'short' }}</div>
+            </div>
+          </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Payload Simulation</label>
-          <div class="bg-white text-slate-800 border border-slate-200/80 p-3 rounded-xl font-mono text-[11px] overflow-x-auto shadow-2xs">
-            <pre>&#123;
-  "event": "{{ testTopic }}",
-  "timestamp": "2026-09-25T12:00:00Z",
-  "tenant_id": "tenant-demo-881"
-&#125;</pre>
+          @if (selectedLog.signatureHeader) {
+            <div>
+              <div class="font-semibold text-slate-700">X-SCS-Signature-256</div>
+              <code class="mt-1 block break-all rounded-lg bg-slate-100 p-2 font-mono text-[11px] text-slate-800">{{ selectedLog.signatureHeader }}</code>
+            </div>
+          }
+
+          @if (selectedLog.errorMessage) {
+            <div class="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-rose-800">
+              <strong>Error:</strong> {{ selectedLog.errorMessage }}
+            </div>
+          }
+
+          <div>
+            <div class="font-semibold text-slate-700">Request Payload</div>
+            <pre class="mt-1 max-h-44 overflow-auto rounded-xl bg-slate-900 p-3 font-mono text-[11px] text-emerald-300">{{ formatPayload(selectedLog.requestPayload) }}</pre>
+          </div>
+
+          <div>
+            <div class="font-semibold text-slate-700">Response Body (capped at 4,000 chars)</div>
+            <pre class="mt-1 max-h-44 overflow-auto rounded-xl bg-slate-100 p-3 font-mono text-[11px] text-slate-800">{{ selectedLog.responseBody || '(empty response body)' }}</pre>
           </div>
         </div>
 
-        <!-- Result Card -->
-        <div *ngIf="testResult" class="p-3.5 rounded-lg border text-xs" [class.bg-emerald-50]="testResult.ok" [class.border-emerald-200]="testResult.ok" [class.text-emerald-800]="testResult.ok" [class.bg-rose-50]="!testResult.ok" [class.border-rose-200]="!testResult.ok" [class.text-rose-800]="!testResult.ok">
-          <div class="flex items-center gap-2 font-bold mb-1">
-            <lucide-icon [name]="testResult.ok ? icons.CheckCircle2 : icons.XCircle" class="w-4 h-4"></lucide-icon>
-            <span>{{ testResult.ok ? 'Delivery Succeeded' : 'Delivery Failed' }}</span>
-          </div>
-          <p class="text-[11px] font-mono">{{ testResult.message }}</p>
+        <div class="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-4">
+          <button
+            type="button"
+            (click)="retryDelivery(selectedLog)"
+            [disabled]="retryingDeliveryId === selectedLog.id"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <lucide-icon [img]="icons.RefreshCcw" class="h-3.5 w-3.5"></lucide-icon>
+            Retry Delivery
+          </button>
+          <button
+            type="button"
+            (click)="closeLogModal()"
+            class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+          >
+            Close
+          </button>
         </div>
-      </div>
-
-      <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-        <button (click)="closeTestModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800">Close</button>
-        <button (click)="sendTestEvent()" [disabled]="isSendingTest" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg shadow-xs transition-all flex items-center gap-2">
-          <lucide-icon *ngIf="!isSendingTest" [name]="icons.Send" class="w-3.5 h-3.5"></lucide-icon>
-          <span *ngIf="isSendingTest">Dispatching...</span>
-          <span *ngIf="!isSendingTest">Dispatch Payload</span>
-        </button>
       </div>
     </div>
-  </div>
-
-  <!-- Delivery Inspector Modal -->
-  <div *ngIf="isLogModalOpen && selectedLog" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-xs">
-    <div class="bg-white rounded-2xl border border-slate-200 max-w-xl w-full p-6 shadow-xl space-y-4 animate-scale-up">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <div>
-          <div class="flex items-center gap-2">
-            <h3 class="text-base font-bold text-slate-900">Delivery Inspector</h3>
-            <span class="font-mono text-xs px-2 py-0.5 rounded" [class.bg-emerald-50]="selectedLog.status < 400" [class.text-emerald-700]="selectedLog.status < 400" [class.bg-rose-50]="selectedLog.status >= 400" [class.text-rose-700]="selectedLog.status >= 400">
-              HTTP {{ selectedLog.status }}
-            </span>
-          </div>
-          <p class="text-xs text-slate-500 font-mono mt-0.5">{{ selectedLog.topic }} · {{ selectedLog.durationMs }}ms</p>
-        </div>
-        <button (click)="closeLogModal()" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
-          <lucide-icon [name]="icons.X" class="w-5 h-5"></lucide-icon>
-        </button>
-      </div>
-
-      <div class="space-y-3">
-        <div>
-          <span class="text-xs font-semibold text-slate-700 block mb-1">Request Payload</span>
-          <pre class="bg-white text-slate-800 border border-slate-200/80 p-3 rounded-xl font-mono text-[11px] overflow-x-auto max-h-48 shadow-2xs">{{ selectedLog.payload }}</pre>
-        </div>
-        <div>
-          <span class="text-xs font-semibold text-slate-700 block mb-1">Response Body</span>
-          <pre class="bg-white text-slate-800 border border-slate-200/80 p-3 rounded-lg font-mono text-[11px] overflow-x-auto max-h-32">{{ selectedLog.response }}</pre>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-end pt-3 border-t border-slate-100">
-        <button (click)="closeLogModal()" class="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold rounded-xl shadow-sm">Done</button>
-      </div>
-    </div>
-  </div>
+  }
 </div>

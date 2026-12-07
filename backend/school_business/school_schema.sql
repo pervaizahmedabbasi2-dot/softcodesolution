@@ -1222,4 +1222,98 @@ CREATE INDEX IF NOT EXISTS idx_school_payroll_staff ON local_school_payroll (ten
 CREATE INDEX IF NOT EXISTS idx_school_alumni_scope ON local_school_alumni (tenant_id, branch_id, wing_id, batch_year);
 CREATE INDEX IF NOT EXISTS idx_school_alumni_slc ON local_school_alumni (tenant_id, slc_number);
 
+-- Step 3.4: Academic Year Rollover & Automated Fee-Defaulter Reminders
+CREATE TABLE IF NOT EXISTS local_school_promotion_batches (
+  id TEXT NOT NULL,
+  tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+  branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+  wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+  from_session TEXT NOT NULL DEFAULT '',
+  to_session TEXT NOT NULL DEFAULT '',
+  from_grade TEXT DEFAULT '',
+  to_grade TEXT DEFAULT '',
+  to_section TEXT DEFAULT '',
+  action TEXT NOT NULL DEFAULT 'promote',
+  carry_forward_dues INTEGER DEFAULT 1,
+  students_count INTEGER DEFAULT 0,
+  total_carried_due REAL DEFAULT 0,
+  graduated_count INTEGER DEFAULT 0,
+  executed_by TEXT DEFAULT 'School Owner',
+  executed_by_role TEXT DEFAULT 'owner',
+  notes TEXT DEFAULT '',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (tenant_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS local_school_promotion_logs (
+  id TEXT NOT NULL,
+  tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+  batch_id TEXT NOT NULL,
+  branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+  wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+  student_id TEXT NOT NULL,
+  roll_no TEXT DEFAULT '',
+  student_name TEXT DEFAULT '',
+  from_grade TEXT DEFAULT '',
+  from_section TEXT DEFAULT '',
+  to_grade TEXT DEFAULT '',
+  to_section TEXT DEFAULT '',
+  action TEXT NOT NULL DEFAULT 'promote',
+  previous_due_bakaya REAL DEFAULT 0,
+  unpaid_fees_added REAL DEFAULT 0,
+  carried_due_bakaya REAL DEFAULT 0,
+  previous_fee_amount REAL DEFAULT 0,
+  new_fee_amount REAL DEFAULT 0,
+  alumni_id TEXT DEFAULT '',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (tenant_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS local_school_fee_reminder_schedules (
+  tenant_id TEXT PRIMARY KEY,
+  branch_id TEXT NOT NULL DEFAULT 'ALL',
+  wing_id TEXT NOT NULL DEFAULT 'ALL',
+  enabled INTEGER DEFAULT 0,
+  channel TEXT NOT NULL DEFAULT 'WHATSAPP',
+  day_of_month INTEGER DEFAULT 10,
+  min_due_amount REAL DEFAULT 1,
+  cooldown_days INTEGER DEFAULT 7,
+  message_template TEXT DEFAULT '',
+  last_run_at TEXT DEFAULT '',
+  last_run_summary_json TEXT DEFAULT '{}',
+  updated_by TEXT DEFAULT 'School Owner',
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_fee_reminder_logs (
+  id TEXT NOT NULL,
+  tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+  batch_id TEXT NOT NULL,
+  branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+  wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+  student_id TEXT NOT NULL,
+  roll_no TEXT DEFAULT '',
+  student_name TEXT DEFAULT '',
+  grade TEXT DEFAULT '',
+  recipient TEXT DEFAULT '',
+  channel TEXT NOT NULL DEFAULT 'WHATSAPP',
+  due_amount REAL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'FAILED',
+  provider TEXT DEFAULT '',
+  provider_message_id TEXT DEFAULT '',
+  error_code TEXT DEFAULT '',
+  error_message TEXT DEFAULT '',
+  triggered_by TEXT DEFAULT 'School Owner',
+  triggered_by_role TEXT DEFAULT 'owner',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (tenant_id, id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_school_promo_batches_tenant ON local_school_promotion_batches (tenant_id, branch_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_school_promo_logs_batch ON local_school_promotion_logs (tenant_id, batch_id);
+CREATE INDEX IF NOT EXISTS idx_school_promo_logs_student ON local_school_promotion_logs (tenant_id, student_id);
+CREATE INDEX IF NOT EXISTS idx_school_fee_rem_logs_tenant ON local_school_fee_reminder_logs (tenant_id, branch_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_school_fee_rem_logs_student ON local_school_fee_reminder_logs (tenant_id, student_id, status, created_at);
+
+
 

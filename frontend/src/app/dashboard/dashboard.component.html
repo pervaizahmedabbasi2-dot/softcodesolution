@@ -1140,79 +1140,103 @@
     <div id="scs-main-scroll-canvas" class="flex-1 overflow-y-auto scs-canvas-3d h-full flex flex-col">
       <!-- SCS_DASHBOARD_OVERVIEW_HOST_V1 -->
       <!-- SCS_DASHBOARD_OVERVIEW_HOST_V1 -->
-      <app-dashboard-overview
-        [activeView]="activeView"
-        [userRole]="userRole"
-        [userName]="userName"
-        [clientTotals]="clientTotals"
-        [autoRefreshCountdown]="autoRefreshCountdown"
-        [categories]="categories"
-        [icons]="icons"
-        [isClientsLoading]="isClientsLoading"
-        [allSuperadminClients]="allSuperadminClients"
-        [lastRefreshedAt]="lastRefreshedAt"
-        [tripleBackupSummary]="tripleBackupSummary"
-      [activityFeed]="dashboardViewModel.activityFeed"
-      [systemHealth]="dashboardViewModel.systemHealth"
-      [favoriteModules]="dashboardViewModel.favorites"
-      [modules]="dashboardViewModel.modules"
-        [quickActions]="dashboardViewModel.quickActions.modules"
-        [getGreeting]="overviewGetGreeting"
-        [getInitials]="overviewGetInitials"
-        (navigate)="navigateTo($event)"
-        (manageModules)="openModuleManager()"
-        (moduleChangedUp)="syncModuleRegistry()"
-        (statusTabChange)="changeClientStatusTab($event)"
-        [allBusinesses]="allBusinessesCatalog"
-        (businessLaunch)="launchBusinessWithRole($event, 'owner')"
-        (clientOpen)="openClientDetail($event)">
-      </app-dashboard-overview>
-      
-
+      @if (activeView === 'home') {
+        @defer (on immediate) {
+          <app-dashboard-overview
+            [activeView]="activeView"
+            [userRole]="userRole"
+            [userName]="userName"
+            [clientTotals]="clientTotals"
+            [autoRefreshCountdown]="autoRefreshCountdown"
+            [categories]="categories"
+            [icons]="icons"
+            [isClientsLoading]="isClientsLoading"
+            [allSuperadminClients]="allSuperadminClients"
+            [lastRefreshedAt]="lastRefreshedAt"
+            [tripleBackupSummary]="tripleBackupSummary"
+            [activityFeed]="dashboardViewModel.activityFeed"
+            [systemHealth]="dashboardViewModel.systemHealth"
+            [favoriteModules]="dashboardViewModel.favorites"
+            [modules]="dashboardViewModel.modules"
+            [quickActions]="dashboardViewModel.quickActions.modules"
+            [getGreeting]="overviewGetGreeting"
+            [getInitials]="overviewGetInitials"
+            (navigate)="navigateTo($event)"
+            (manageModules)="openModuleManager()"
+            (moduleChangedUp)="syncModuleRegistry()"
+            (statusTabChange)="changeClientStatusTab($event)"
+            [allBusinesses]="allBusinessesCatalog"
+            (businessLaunch)="launchBusinessWithRole($event, 'owner')"
+            (clientOpen)="openClientDetail($event)">
+          </app-dashboard-overview>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading overview...
+          </div>
+        }
+      }
 
       <!-- SCS_DASHBOARD_ALL_CLIENTS_HOST_V1 -->
-      <app-dashboard-all-clients
-        [activeView]="activeView"
-        [userRole]="userRole"
-        [lastRefreshedAt]="lastRefreshedAt"
-        [autoRefreshCountdown]="autoRefreshCountdown"
-        [clientTotals]="clientTotals"
-        [clientStatusTab]="clientStatusTab"
-        [actionMessage]="actionMessage"
-        [actionSuccess]="actionSuccess"
-        [popupOpen]="popupOpen"
-        [clientSearch]="clientSearch"
-        [isClientsLoading]="isClientsLoading"
-        [allSuperadminClients]="allSuperadminClients"
-        [superadminClients]="superadminClients"
-        [isClientActionBusy]="isClientActionBusy"
-        [clientTotal]="clientTotal"
-        [clientLimit]="clientLimit"
-        [clientPage]="clientPage"
-        [clientTotalPages]="clientTotalPages"
-        [icons]="icons"
-        [getInitials]="allClientsGetInitials"
-        (statusTabChange)="changeClientStatusTab($event)"
-        (searchChange)="searchClients($event)"
-        (reloadClients)="loadSuperadminClients(true)"
-        (clientOpen)="openClientDetail($event)"
-        (approveClient)="requestApproveClient($event)"
-        (rejectClient)="requestRejectClient($event)"
-        (bulkApprove)="bulkApproveClients($event)"
-        (bulkSuspend)="bulkSuspendClients($event)"
-        (previousPage)="previousClientPage()"
-        (nextPage)="nextClientPage()"
-        (pageSelect)="allClientsSelectPage($event)">
-      </app-dashboard-all-clients>
+      @if (activeView === 'all-tenants' && userRole === 'SUPER_ADMIN') {
+        @defer (on immediate) {
+          <app-dashboard-all-clients
+            [activeView]="activeView"
+            [userRole]="userRole"
+            [lastRefreshedAt]="lastRefreshedAt"
+            [autoRefreshCountdown]="autoRefreshCountdown"
+            [clientTotals]="clientTotals"
+            [clientStatusTab]="clientStatusTab"
+            [actionMessage]="actionMessage"
+            [actionSuccess]="actionSuccess"
+            [popupOpen]="popupOpen"
+            [clientSearch]="clientSearch"
+            [isClientsLoading]="isClientsLoading"
+            [allSuperadminClients]="allSuperadminClients"
+            [superadminClients]="superadminClients"
+            [isClientActionBusy]="isClientActionBusy"
+            [clientTotal]="clientTotal"
+            [clientLimit]="clientLimit"
+            [clientPage]="clientPage"
+            [clientTotalPages]="clientTotalPages"
+            [icons]="icons"
+            [getInitials]="allClientsGetInitials"
+            (statusTabChange)="changeClientStatusTab($event)"
+            (searchChange)="searchClients($event)"
+            (reloadClients)="loadSuperadminClients(true)"
+            (clientOpen)="openClientDetail($event)"
+            (approveClient)="requestApproveClient($event)"
+            (rejectClient)="requestRejectClient($event)"
+            (bulkApprove)="bulkApproveClients($event)"
+            (bulkSuspend)="bulkSuspendClients($event)"
+            (previousPage)="previousClientPage()"
+            (nextPage)="nextClientPage()"
+            (pageSelect)="allClientsSelectPage($event)">
+          </app-dashboard-all-clients>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading clients...
+          </div>
+        }
+      }
 
       <!-- SCS_SUPERADMIN_PLATFORM_EXPANSION_PAGES_START -->
       <!-- SCS_DASHBOARD_SYSTEM_HEALTH_HOST_V1 -->
-      <app-dashboard-system-health
-        *ngIf="activeView === 'system-health'"
-        [page]="superadminSaasPages[activeView]"
-        [userRole]="userRole"
-        (navigateView)="navigateTo($event)">
-      </app-dashboard-system-health>
+      @if (activeView === 'system-health') {
+        @defer (on immediate) {
+          <app-dashboard-system-health
+            [page]="superadminSaasPages[activeView]"
+            [userRole]="userRole"
+            (navigateView)="navigateTo($event)">
+          </app-dashboard-system-health>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading system health...
+          </div>
+        }
+      }
 
       <!-- Shared renderer remains locked for other pages -->
       <ng-container *ngIf="activeView !== 'system-health'">
@@ -1269,73 +1293,91 @@
           <!-- SAAS_CONTROL_REAL_PANEL -->
           <!-- SCS_SAAS_BUSINESS_ASSIGNMENT_UI_V1_START -->
           <!-- SCS_DASHBOARD_SAAS_CONTROL_HOST_V1 -->
-          <app-dashboard-saas-control
-            [activeView]="activeView"
-            [selectedClient]="selectedClient"
-            [superadminClients]="superadminClients"
-            [tenantSubscription]="tenantSubscription"
-            [saasClientBillingCycle]="saasClientBillingCycle"
-            [saasClientPlanLoading]="saasClientPlanLoading"
-            [saasClientPlanSaving]="saasClientPlanSaving"
-            [saasClientPlanMessage]="saasClientPlanMessage"
-            [saasClientPlanOk]="saasClientPlanOk"
-            [saasClientSelectedPlanId]="saasClientSelectedPlanId"
-            [scsSuperModuleSearch]="scsSuperModuleSearch"
-            [scsSuperModuleCategory]="scsSuperModuleCategory"
-            [isModulesLoading]="isModulesLoading"
-            [businessLabelFn]="saasControlBusinessLabel"
-            [enabledCountFn]="saasControlEnabledCount"
-            [assignablePlansFn]="saasControlAssignablePlans"
-            [businessPlanPriceFn]="saasControlBusinessPlanPrice"
-            [businessPlanModuleCountFn]="saasControlBusinessPlanModuleCount"
-            [businessPlanModuleNamesFn]="saasControlBusinessPlanModuleNames"
-            [selectedPackageTotalFn]="saasControlSelectedPackageTotal"
-            [categoriesFn]="saasControlSuperCategories"
-            [moduleCategoryLabelFn]="saasControlModuleCategoryLabel"
-            [visibleModulesFn]="saasControlSuperVisibleModules"
-            [trackModuleFn]="saasControlSuperTrackModule"
-            [moduleSavingFn]="saasControlSuperModuleSaving"
-            [isModuleEnabledFn]="saasControlSuperIsModuleEnabled"
-            [modulePriceFn]="saasControlSuperModulePrice"
-            (clientSelect)="saasControlSelectClient($event)"
-            (billingCycleChange)="saasControlSetBillingCycle($event)"
-            (planSelect)="saasControlSelectPlan($event)"
-            (assignPlan)="saasControlAssignPlan()"
-            (moduleSearchChange)="saasControlSetModuleSearch($event)"
-            (moduleCategoryChange)="saasControlSetModuleCategory($event)"
-            (moduleEnabledChange)="saasControlSetModuleEnabled($event)">
-          </app-dashboard-saas-control>
+          @if (activeView === 'saas-control') {
+            @defer (on immediate) {
+              <app-dashboard-saas-control
+                [activeView]="activeView"
+                [selectedClient]="selectedClient"
+                [superadminClients]="superadminClients"
+                [tenantSubscription]="tenantSubscription"
+                [saasClientBillingCycle]="saasClientBillingCycle"
+                [saasClientPlanLoading]="saasClientPlanLoading"
+                [saasClientPlanSaving]="saasClientPlanSaving"
+                [saasClientPlanMessage]="saasClientPlanMessage"
+                [saasClientPlanOk]="saasClientPlanOk"
+                [saasClientSelectedPlanId]="saasClientSelectedPlanId"
+                [scsSuperModuleSearch]="scsSuperModuleSearch"
+                [scsSuperModuleCategory]="scsSuperModuleCategory"
+                [isModulesLoading]="isModulesLoading"
+                [businessLabelFn]="saasControlBusinessLabel"
+                [enabledCountFn]="saasControlEnabledCount"
+                [assignablePlansFn]="saasControlAssignablePlans"
+                [businessPlanPriceFn]="saasControlBusinessPlanPrice"
+                [businessPlanModuleCountFn]="saasControlBusinessPlanModuleCount"
+                [businessPlanModuleNamesFn]="saasControlBusinessPlanModuleNames"
+                [selectedPackageTotalFn]="saasControlSelectedPackageTotal"
+                [categoriesFn]="saasControlSuperCategories"
+                [moduleCategoryLabelFn]="saasControlModuleCategoryLabel"
+                [visibleModulesFn]="saasControlSuperVisibleModules"
+                [trackModuleFn]="saasControlSuperTrackModule"
+                [moduleSavingFn]="saasControlSuperModuleSaving"
+                [isModuleEnabledFn]="saasControlSuperIsModuleEnabled"
+                [modulePriceFn]="saasControlSuperModulePrice"
+                (clientSelect)="saasControlSelectClient($event)"
+                (billingCycleChange)="saasControlSetBillingCycle($event)"
+                (planSelect)="saasControlSelectPlan($event)"
+                (assignPlan)="saasControlAssignPlan()"
+                (moduleSearchChange)="saasControlSetModuleSearch($event)"
+                (moduleCategoryChange)="saasControlSetModuleCategory($event)"
+                (moduleEnabledChange)="saasControlSetModuleEnabled($event)">
+              </app-dashboard-saas-control>
+            } @loading (after 100ms; minimum 150ms) {
+              <div class="p-8 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+                <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+                Loading SaaS control...
+              </div>
+            }
+          }
           <!-- SCS_SAAS_BUSINESS_ASSIGNMENT_UI_V1_END -->
 
-                    <!-- SCS_PLAN_BUILDER_REAL_START -->
+          <!-- SCS_PLAN_BUILDER_REAL_START -->
           <!-- SCS_DASHBOARD_PLANS_PRICING_HOST_V1 -->
-          <app-dashboard-plans-pricing
-            [activeView]="activeView"
-            [businessPlanLoading]="businessPlanLoading"
-            [businessPlanMessage]="businessPlanMessage"
-            [businessPlanOk]="businessPlanOk"
-            [businessPlanPlans]="businessPlanPlans"
-            [businessPlanSaving]="businessPlanSaving"
-            [businessPlanSelectedInfo]="businessPlanSelectedInfo"
-            [businessPlanSelectedType]="businessPlanSelectedType"
-            [businessPlanTypes]="businessPlanTypes"
-            [planBuilderDraft]="planBuilderDraft"
-            [planBuilderSearch]="planBuilderSearch"
-            [planBuilderSelectedPlanId]="planBuilderSelectedPlanId"
-            [filteredBusinessPlanModules]="filteredBusinessPlanModules"
-            [businessPlanIsCustomFn]="plansPricingIsCustom"
-            [businessPlanModuleScopeFn]="plansPricingModuleScope"
-            [formatModuleCategoryFn]="plansPricingFormatModuleCategory"
-            [isPlanBuilderModuleSelectedFn]="plansPricingIsModuleSelected"
-            [planBuilderModuleCountFn]="plansPricingModuleCount"
-            (ensureLoaded)="businessPlanEnsureLoaded()"
-            (businessTypeSelect)="selectBusinessPlanType($event)"
-            (planOpen)="openBusinessPlanMatrixPlan($event)"
-            (draftFieldChange)="plansPricingSetDraftField($event)"
-            (savePlan)="saveBusinessPlanMatrix()"
-            (searchChange)="plansPricingSetSearch($event)"
-            (moduleToggle)="togglePlanBuilderModule($event)">
-          </app-dashboard-plans-pricing>
+          @if (activeView === 'plans-pricing') {
+            @defer (on immediate) {
+              <app-dashboard-plans-pricing
+                [activeView]="activeView"
+                [businessPlanLoading]="businessPlanLoading"
+                [businessPlanMessage]="businessPlanMessage"
+                [businessPlanOk]="businessPlanOk"
+                [businessPlanPlans]="businessPlanPlans"
+                [businessPlanSaving]="businessPlanSaving"
+                [businessPlanSelectedInfo]="businessPlanSelectedInfo"
+                [businessPlanSelectedType]="businessPlanSelectedType"
+                [businessPlanTypes]="businessPlanTypes"
+                [planBuilderDraft]="planBuilderDraft"
+                [planBuilderSearch]="planBuilderSearch"
+                [planBuilderSelectedPlanId]="planBuilderSelectedPlanId"
+                [filteredBusinessPlanModules]="filteredBusinessPlanModules"
+                [businessPlanIsCustomFn]="plansPricingIsCustom"
+                [businessPlanModuleScopeFn]="plansPricingModuleScope"
+                [formatModuleCategoryFn]="plansPricingFormatModuleCategory"
+                [isPlanBuilderModuleSelectedFn]="plansPricingIsModuleSelected"
+                [planBuilderModuleCountFn]="plansPricingModuleCount"
+                (ensureLoaded)="businessPlanEnsureLoaded()"
+                (businessTypeSelect)="selectBusinessPlanType($event)"
+                (planOpen)="openBusinessPlanMatrixPlan($event)"
+                (draftFieldChange)="plansPricingSetDraftField($event)"
+                (savePlan)="saveBusinessPlanMatrix()"
+                (searchChange)="plansPricingSetSearch($event)"
+                (moduleToggle)="togglePlanBuilderModule($event)">
+              </app-dashboard-plans-pricing>
+            } @loading (after 100ms; minimum 150ms) {
+              <div class="p-8 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+                <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+                Loading plans & pricing...
+              </div>
+            }
+          }
           <!-- SCS_PLAN_BUILDER_REAL_END -->
 
           <div *ngIf="activeView !== 'module-catalog' && activeView !== 'saas-control' && activeView !== 'plans-pricing'" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
@@ -1370,8 +1412,51 @@
           </div>
 
           <!-- SCS_DASHBOARD_MODULE_CATALOG_PANEL_HOST_V1 -->
+          @if (activeView !== 'saas-control' && activeView !== 'plans-pricing') {
+            @defer (on immediate) {
+              <app-dashboard-module-catalog
+                mode="panel"
+                [activeView]="activeView"
+                [moduleCatalog]="moduleCatalog"
+                [moduleCatalogCategories]="moduleCatalogCategories"
+                [filteredModuleCatalog]="filteredModuleCatalog"
+                [moduleCatalogCategory]="moduleCatalogCategory"
+                [moduleCatalogSearch]="moduleCatalogSearch"
+                [moduleCatalogEditorOpen]="moduleCatalogEditorOpen"
+                [moduleCatalogEditorMode]="moduleCatalogEditorMode"
+                [moduleCatalogEditorBusy]="moduleCatalogEditorBusy"
+                [moduleCatalogEditorMessage]="moduleCatalogEditorMessage"
+                [moduleCatalogEditorOk]="moduleCatalogEditorOk"
+                [moduleCatalogDraft]="moduleCatalogDraft"
+                [countModulesByCategoryFn]="moduleCatalogCountByCategory"
+                [formatModuleCategoryFn]="moduleCatalogFormatCategory"
+                [editorTitleFn]="moduleCatalogEditorTitleFn"
+                (categoryChange)="moduleCatalogSetCategory($event)"
+                (searchChange)="moduleCatalogSetSearch($event)"
+                (createModule)="openModuleCatalogCreate()"
+                (reloadCatalog)="loadModuleCatalogForSuperadmin()"
+                (editModule)="openModuleCatalogEdit($event)"
+                (closeEditor)="closeModuleCatalogEditor()"
+                (draftFieldChange)="moduleCatalogSetDraftField($event)"
+                (saveEditor)="saveModuleCatalogEditor()"
+                (releaseAllModules)="releaseAllEnterpriseModules()"
+              ></app-dashboard-module-catalog>
+            } @loading (after 100ms; minimum 150ms) {
+              <div class="p-8 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+                <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+                Loading module catalog...
+              </div>
+            }
+          }
+        </div>
+      </ng-container>
+      </ng-container>
+
+      <!-- SCS_DASHBOARD_MODULE_CATALOG_MODAL_HOST_V1 -->
+      @if (moduleCatalogEditorOpen) {
+        @defer (on immediate) {
           <app-dashboard-module-catalog
-            mode="panel"
+            mode="modal"
             [activeView]="activeView"
             [moduleCatalog]="moduleCatalog"
             [moduleCatalogCategories]="moduleCatalogCategories"
@@ -1397,72 +1482,74 @@
             (saveEditor)="saveModuleCatalogEditor()"
             (releaseAllModules)="releaseAllEnterpriseModules()"
           ></app-dashboard-module-catalog>
-        </div>
-      </ng-container>
-      </ng-container>
+        }
+      }
 
-      <!-- SCS_DASHBOARD_MODULE_CATALOG_MODAL_HOST_V1 -->
-      <app-dashboard-module-catalog
-        mode="modal"
-        [activeView]="activeView"
-        [moduleCatalog]="moduleCatalog"
-        [moduleCatalogCategories]="moduleCatalogCategories"
-        [filteredModuleCatalog]="filteredModuleCatalog"
-        [moduleCatalogCategory]="moduleCatalogCategory"
-        [moduleCatalogSearch]="moduleCatalogSearch"
-        [moduleCatalogEditorOpen]="moduleCatalogEditorOpen"
-        [moduleCatalogEditorMode]="moduleCatalogEditorMode"
-        [moduleCatalogEditorBusy]="moduleCatalogEditorBusy"
-        [moduleCatalogEditorMessage]="moduleCatalogEditorMessage"
-        [moduleCatalogEditorOk]="moduleCatalogEditorOk"
-        [moduleCatalogDraft]="moduleCatalogDraft"
-        [countModulesByCategoryFn]="moduleCatalogCountByCategory"
-        [formatModuleCategoryFn]="moduleCatalogFormatCategory"
-        [editorTitleFn]="moduleCatalogEditorTitleFn"
-        (categoryChange)="moduleCatalogSetCategory($event)"
-        (searchChange)="moduleCatalogSetSearch($event)"
-        (createModule)="openModuleCatalogCreate()"
-        (reloadCatalog)="loadModuleCatalogForSuperadmin()"
-        (editModule)="openModuleCatalogEdit($event)"
-        (closeEditor)="closeModuleCatalogEditor()"
-        (draftFieldChange)="moduleCatalogSetDraftField($event)"
-        (saveEditor)="saveModuleCatalogEditor()"
-        (releaseAllModules)="releaseAllEnterpriseModules()"
-      ></app-dashboard-module-catalog>
-
-
-
-<!-- SCS_MODULE_MANAGER_MOUNT_V1 -->
-<!-- SCS_PHASE642_SINGLE_MODULE_STATE -->
-
-<app-module-manager
-  *ngIf="showModuleManager"
-  [modules]="dashboardViewModel.modules"
-  (close)="closeModuleManager()"
-        (moduleChanged)="syncModuleRegistry()">
-</app-module-manager>
-
-
+      <!-- SCS_MODULE_MANAGER_MOUNT_V1 -->
+      <!-- SCS_PHASE642_SINGLE_MODULE_STATE -->
+      @if (showModuleManager) {
+        @defer (on immediate) {
+          <app-module-manager
+            [modules]="dashboardViewModel.modules"
+            (close)="closeModuleManager()"
+            (moduleChanged)="syncModuleRegistry()">
+          </app-module-manager>
+        }
+      }
 
       <!-- Data Protection Engine -->
-      <app-dashboard-data-protection *ngIf="activeView === 'data-protection'"></app-dashboard-data-protection>
+      @if (activeView === 'data-protection') {
+        @defer (on immediate) {
+          <app-dashboard-data-protection></app-dashboard-data-protection>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading data protection...
+          </div>
+        }
+      }
 
       <!-- Disaster Recovery & Backup Manager -->
-      <app-dashboard-backup-manager *ngIf="activeView === 'backup-manager'"></app-dashboard-backup-manager>
+      @if (activeView === 'backup-manager') {
+        @defer (on immediate) {
+          <app-dashboard-backup-manager></app-dashboard-backup-manager>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading backup manager...
+          </div>
+        }
+      }
 
       <!-- Support, Live Chat, Auto-Bot & Promotional Email Studio -->
-      <app-support-comms
-        *ngIf="activeView === 'support-desk'"
-        (unreadCountChanged)="onSupportUnreadChanged($event)">
-      </app-support-comms>
+      @if (activeView === 'support-desk') {
+        @defer (on immediate) {
+          <app-support-comms
+            (unreadCountChanged)="onSupportUnreadChanged($event)">
+          </app-support-comms>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading support desk...
+          </div>
+        }
+      }
 
       <!-- License Key Generation & Tracking -->
-      <app-dashboard-license 
-        *ngIf="activeView === 'license-list'"
-        [activeView]="activeView"
-        [icons]="icons"
-        (navigate)="navigateTo($event)">
-      </app-dashboard-license>
+      @if (activeView === 'license-list') {
+        @defer (on immediate) {
+          <app-dashboard-license
+            [activeView]="activeView"
+            [icons]="icons"
+            (navigate)="navigateTo($event)">
+          </app-dashboard-license>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading license console...
+          </div>
+        }
+      }
 
       <!-- Global Enterprise Settings Console -->
       <div *ngIf="activeView === 'settings-list'" class="px-4 sm:px-6 lg:px-8 py-6 max-w-[98rem] mx-auto space-y-6 animate-fade-in">
@@ -1673,12 +1760,16 @@
 
           <!-- Personal Account Passkey Security -->
           <div class="pt-4 border-t border-slate-100">
-            <app-passkey-manager
-              [email]="userEmail"
-              [fullName]="userName"
-              [tenantId]="tenantId || 'tenant-root-platform'"
-              [role]="backendRole || (userRole === 'SUPER_ADMIN' ? 'super_admin' : 'client_admin')"
-              [portalType]="userRole === 'SUPER_ADMIN' ? 'superadmin' : (isSchoolPreviewActive ? 'school_owner' : 'platform')" />
+            @defer (on immediate) {
+              <app-passkey-manager
+                [email]="userEmail"
+                [fullName]="userName"
+                [tenantId]="tenantId || 'tenant-root-platform'"
+                [role]="backendRole || (userRole === 'SUPER_ADMIN' ? 'super_admin' : 'client_admin')"
+                [portalType]="userRole === 'SUPER_ADMIN' ? 'superadmin' : (isSchoolPreviewActive ? 'school_owner' : 'platform')" />
+            } @loading (after 100ms; minimum 150ms) {
+              <div class="py-4 text-xs font-semibold text-slate-500">Loading passkey manager...</div>
+            }
           </div>
         </div>
 
@@ -1990,84 +2081,339 @@
       </div>
 
       <!-- SCS_DASHBOARD_RBAC_HOST_V1 -->
-      <app-dashboard-rbac 
-        *ngIf="activeView === 'rbac'" 
-        [activeView]="activeView" 
-        [userRole]="userRole" 
-        [icons]="icons" 
-        (navigate)="navigateTo($event)">
-      </app-dashboard-rbac>
+      @if (activeView === 'rbac') {
+        @defer (on immediate) {
+          <app-dashboard-rbac
+            [activeView]="activeView"
+            [userRole]="userRole"
+            [icons]="icons"
+            (navigate)="navigateTo($event)">
+          </app-dashboard-rbac>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading RBAC...
+          </div>
+        }
+      }
 
       <!-- SCS_DASHBOARD_API_GATEWAY_HOST_V1 -->
-      <app-dashboard-api-gateway
-        *ngIf="activeView === 'api-gate-list'"
-        [activeView]="activeView"
-        [icons]="icons"
-        (navigate)="navigateTo($event)">
-      </app-dashboard-api-gateway>
+      @if (activeView === 'api-gate-list') {
+        @defer (on immediate) {
+          <app-dashboard-api-gateway
+            [activeView]="activeView"
+            [icons]="icons"
+            (navigate)="navigateTo($event)">
+          </app-dashboard-api-gateway>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading API gateway...
+          </div>
+        }
+      }
 
       <!-- SCS_DASHBOARD_PAYMENTS_HOST_V1 -->
-      <app-dashboard-payments
-        *ngIf="activeView === 'payments-sys-list'"
-        [activeView]="activeView"
-        [icons]="icons"
-        (navigate)="navigateTo($event)">
-      </app-dashboard-payments>
-      
-      
+      @if (activeView === 'payments-sys-list') {
+        @defer (on immediate) {
+          <app-dashboard-payments
+            [activeView]="activeView"
+            [icons]="icons"
+            (navigate)="navigateTo($event)">
+          </app-dashboard-payments>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading payments & billing...
+          </div>
+        }
+      }
+
       <!-- Advanced Enterprise Views -->
-      <app-dashboard-global-edge *ngIf="activeView === 'global-edge'" [activeView]="activeView"></app-dashboard-global-edge>
-      <app-dashboard-analytics *ngIf="activeView === 'analytics'"></app-dashboard-analytics>
+      @if (activeView === 'global-edge') {
+        @defer (on immediate) {
+          <app-dashboard-global-edge [activeView]="activeView"></app-dashboard-global-edge>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading global edge...
+          </div>
+        }
+      }
+      @if (activeView === 'analytics') {
+        @defer (on immediate) {
+          <app-dashboard-analytics></app-dashboard-analytics>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading analytics...
+          </div>
+        }
+      }
 
       <!-- Enterprise SaaS Modules -->
-
-      <app-dashboard-security *ngIf="activeView === 'security'"></app-dashboard-security>
-      <app-dashboard-feature-flags *ngIf="activeView === 'feature-flags'"></app-dashboard-feature-flags>
-      <app-dashboard-compliance *ngIf="activeView === 'compliance'"></app-dashboard-compliance>
-      <app-dashboard-webhooks *ngIf="activeView === 'webhooks'"></app-dashboard-webhooks>
+      @if (activeView === 'security') {
+        @defer (on immediate) {
+          <app-dashboard-security></app-dashboard-security>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading security...
+          </div>
+        }
+      }
+      @if (activeView === 'feature-flags') {
+        @defer (on immediate) {
+          <app-dashboard-feature-flags></app-dashboard-feature-flags>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading feature flags...
+          </div>
+        }
+      }
+      @if (activeView === 'compliance') {
+        @defer (on immediate) {
+          <app-dashboard-compliance></app-dashboard-compliance>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading compliance...
+          </div>
+        }
+      }
+      @if (activeView === 'webhooks') {
+        @defer (on immediate) {
+          <app-dashboard-webhooks></app-dashboard-webhooks>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading webhooks...
+          </div>
+        }
+      }
 
       <!-- Newly Integrated Full Enterprise Modules -->
-      <app-dashboard-teams *ngIf="activeView === 'teams-list' || activeView === 'teams'"></app-dashboard-teams>
-      <app-dashboard-services-catalog *ngIf="activeView === 'services-list' || activeView === 'services'"></app-dashboard-services-catalog>
-      <app-dashboard-admins *ngIf="activeView === 'admins-list' || activeView === 'admins'"></app-dashboard-admins>
-      <app-dashboard-updater *ngIf="activeView === 'updater-list' || activeView === 'updater'"></app-dashboard-updater>
-      <app-dashboard-knowledge-base *ngIf="activeView === 'blogs-list' || activeView === 'blogs'"></app-dashboard-knowledge-base>
+      @if (activeView === 'teams-list' || activeView === 'teams') {
+        @defer (on immediate) {
+          <app-dashboard-teams></app-dashboard-teams>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading teams...
+          </div>
+        }
+      }
+      @if (activeView === 'services-list' || activeView === 'services') {
+        @defer (on immediate) {
+          <app-dashboard-services-catalog></app-dashboard-services-catalog>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading services catalog...
+          </div>
+        }
+      }
+      @if (activeView === 'admins-list' || activeView === 'admins') {
+        @defer (on immediate) {
+          <app-dashboard-admins></app-dashboard-admins>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading admins...
+          </div>
+        }
+      }
+      @if (activeView === 'updater-list' || activeView === 'updater') {
+        @defer (on immediate) {
+          <app-dashboard-updater></app-dashboard-updater>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading updater...
+          </div>
+        }
+      }
+      @if (activeView === 'blogs-list' || activeView === 'blogs') {
+        @defer (on immediate) {
+          <app-dashboard-knowledge-base></app-dashboard-knowledge-base>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading knowledge base...
+          </div>
+        }
+      }
 
-      <!-- Business Operations Hubs -->
-      <app-dashboard-property-hub *ngIf="activeView === 'property-management' || activeView === 'properties' || activeView === 'property-units' || activeView === 'property-leases' || activeView === 'property-ledger' || activeView === 'property-maintenance'"></app-dashboard-property-hub>
+      <!-- Business Operations Hubs (each lazy-loaded on demand) -->
+      @if (activeView === 'property-management' || activeView === 'properties' || activeView === 'property-units' || activeView === 'property-leases' || activeView === 'property-ledger' || activeView === 'property-maintenance') {
+        @defer (on immediate) {
+          <app-dashboard-property-hub></app-dashboard-property-hub>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading property hub...
+          </div>
+        }
+      }
 
-      <app-dashboard-retail-pos *ngIf="activeView === 'retail-pos' || activeView === 'retail-store' || activeView === 'pos' || activeView === 'retail-inventory' || activeView === 'retail-orders' || activeView === 'retail-crm'"></app-dashboard-retail-pos>
+      @if (activeView === 'retail-pos' || activeView === 'retail-store' || activeView === 'pos' || activeView === 'retail-inventory' || activeView === 'retail-orders' || activeView === 'retail-crm') {
+        @defer (on immediate) {
+          <app-dashboard-retail-pos></app-dashboard-retail-pos>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading retail POS...
+          </div>
+        }
+      }
 
-      <app-dashboard-restaurant-hub *ngIf="activeView === 'restaurant-hub' || activeView === 'restaurant-fnb' || activeView === 'restaurant-tables' || activeView === 'restaurant-menu' || activeView === 'restaurant-kds' || activeView === 'restaurant-billing'"></app-dashboard-restaurant-hub>
+      @if (activeView === 'restaurant-hub' || activeView === 'restaurant-fnb' || activeView === 'restaurant-tables' || activeView === 'restaurant-menu' || activeView === 'restaurant-kds' || activeView === 'restaurant-billing') {
+        @defer (on immediate) {
+          <app-dashboard-restaurant-hub></app-dashboard-restaurant-hub>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading restaurant hub...
+          </div>
+        }
+      }
 
-      <app-school-dashboard *ngIf="activeView === 'school-hub' || activeView.startsWith('school-') || activeView === 'school_college'" [activeTab]="activePreviewSubModule" (tabChanged)="activePreviewSubModule = $event"></app-school-dashboard>
-      <app-dashboard-institutional-hub *ngIf="activeView === 'institutional-hub'" [activeTab]="activePreviewSubModule"></app-dashboard-institutional-hub>
+      @if (activeView === 'school-hub' || activeView.startsWith('school-') || activeView === 'school_college') {
+        @defer (on immediate) {
+          <app-school-dashboard [activeTab]="activePreviewSubModule" (tabChanged)="activePreviewSubModule = $event"></app-school-dashboard>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-12 flex flex-col items-center justify-center gap-3 text-xs font-bold text-slate-500">
+            <span class="w-6 h-6 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
+            Loading School ERP workspace...
+          </div>
+        }
+      }
+      @if (activeView === 'institutional-hub') {
+        @defer (on immediate) {
+          <app-dashboard-institutional-hub [activeTab]="activePreviewSubModule"></app-dashboard-institutional-hub>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading institutional hub...
+          </div>
+        }
+      }
 
-      <app-dashboard-clinic-hub *ngIf="activeView === 'clinic-hub' || activeView === 'clinic' || activeView === 'clinic-appointments' || activeView === 'clinic-patients' || activeView === 'clinic-prescriptions' || activeView === 'appointments'"></app-dashboard-clinic-hub>
+      @if (activeView === 'clinic-hub' || activeView === 'clinic' || activeView === 'clinic-appointments' || activeView === 'clinic-patients' || activeView === 'clinic-prescriptions' || activeView === 'appointments') {
+        @defer (on immediate) {
+          <app-dashboard-clinic-hub></app-dashboard-clinic-hub>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading clinic hub...
+          </div>
+        }
+      }
 
-      <app-dashboard-ngo-hub *ngIf="activeView === 'ngo-hub' || activeView === 'ngo' || activeView === 'ngo-campaigns' || activeView === 'ngo-donations' || activeView === 'ngo-beneficiaries'"></app-dashboard-ngo-hub>
+      @if (activeView === 'ngo-hub' || activeView === 'ngo' || activeView === 'ngo-campaigns' || activeView === 'ngo-donations' || activeView === 'ngo-beneficiaries') {
+        @defer (on immediate) {
+          <app-dashboard-ngo-hub></app-dashboard-ngo-hub>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading NGO hub...
+          </div>
+        }
+      }
 
-      <app-dashboard-travel-hub *ngIf="activeView === 'travel-hub' || activeView === 'travel' || activeView === 'travel-visas' || activeView === 'travel-hotels' || activeView === 'travel-vouchers' || activeView === 'travel-hotel-bookings' || activeView === 'travel-packages' || activeView === 'travel-bookings' || activeView === 'visas'"></app-dashboard-travel-hub>
+      @if (activeView === 'travel-hub' || activeView === 'travel' || activeView === 'travel-visas' || activeView === 'travel-hotels' || activeView === 'travel-vouchers' || activeView === 'travel-hotel-bookings' || activeView === 'travel-packages' || activeView === 'travel-bookings' || activeView === 'visas') {
+        @defer (on immediate) {
+          <app-dashboard-travel-hub></app-dashboard-travel-hub>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading travel hub...
+          </div>
+        }
+      }
 
-      <app-dashboard-hotel-hub *ngIf="activeView === 'hotel-hub' || activeView === 'hotel' || activeView === 'hotel-rooms' || activeView === 'hotel-frontdesk' || activeView === 'hotel-housekeeping'"></app-dashboard-hotel-hub>
+      @if (activeView === 'hotel-hub' || activeView === 'hotel' || activeView === 'hotel-rooms' || activeView === 'hotel-frontdesk' || activeView === 'hotel-housekeeping') {
+        @defer (on immediate) {
+          <app-dashboard-hotel-hub></app-dashboard-hotel-hub>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading hotel hub...
+          </div>
+        }
+      }
 
-      <app-dashboard-pharmacy-hub *ngIf="activeView === 'pharmacy-hub' || activeView === 'pharmacy' || activeView === 'pharmacy-pos' || activeView === 'pharmacy-medicines' || activeView === 'pharmacy-batches'"></app-dashboard-pharmacy-hub>
+      @if (activeView === 'pharmacy-hub' || activeView === 'pharmacy' || activeView === 'pharmacy-pos' || activeView === 'pharmacy-medicines' || activeView === 'pharmacy-batches') {
+        @defer (on immediate) {
+          <app-dashboard-pharmacy-hub></app-dashboard-pharmacy-hub>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading pharmacy hub...
+          </div>
+        }
+      }
 
-      <app-dashboard-gym-hub *ngIf="activeView === 'gym-hub' || activeView === 'gym' || activeView === 'gym-members' || activeView === 'gym-trainers' || activeView === 'gym-attendance'"></app-dashboard-gym-hub>
+      @if (activeView === 'gym-hub' || activeView === 'gym' || activeView === 'gym-members' || activeView === 'gym-trainers' || activeView === 'gym-attendance') {
+        @defer (on immediate) {
+          <app-dashboard-gym-hub></app-dashboard-gym-hub>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading gym hub...
+          </div>
+        }
+      }
 
-      <app-dashboard-auto-hub *ngIf="activeView === 'auto-hub' || activeView === 'auto' || activeView === 'auto-jobs' || activeView === 'auto-inventory' || activeView === 'auto-vehicles'"></app-dashboard-auto-hub>
+      @if (activeView === 'auto-hub' || activeView === 'auto' || activeView === 'auto-jobs' || activeView === 'auto-inventory' || activeView === 'auto-vehicles') {
+        @defer (on immediate) {
+          <app-dashboard-auto-hub></app-dashboard-auto-hub>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading auto workshop hub...
+          </div>
+        }
+      }
 
-      <app-dashboard-salon-hub *ngIf="activeView === 'salon-hub' || activeView === 'salon' || activeView === 'salon-appointments' || activeView === 'salon-services' || activeView === 'salon-stylists'"></app-dashboard-salon-hub>
+      @if (activeView === 'salon-hub' || activeView === 'salon' || activeView === 'salon-appointments' || activeView === 'salon-services' || activeView === 'salon-stylists') {
+        @defer (on immediate) {
+          <app-dashboard-salon-hub></app-dashboard-salon-hub>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading salon hub...
+          </div>
+        }
+      }
 
-      <app-dashboard-legal-hub *ngIf="activeView === 'legal-hub' || activeView === 'legal' || activeView === 'legal-cases' || activeView === 'legal-clients' || activeView === 'legal-documents'"></app-dashboard-legal-hub>
+      @if (activeView === 'legal-hub' || activeView === 'legal' || activeView === 'legal-cases' || activeView === 'legal-clients' || activeView === 'legal-documents') {
+        @defer (on immediate) {
+          <app-dashboard-legal-hub></app-dashboard-legal-hub>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading legal hub...
+          </div>
+        }
+      }
 
       <!-- 35 Enterprise Business Suites Hub (All 35 Platform Business Verticals) -->
-      <app-dashboard-business-suites
-        *ngIf="activeView === 'business-suites'"
-        [initialBusinessId]="selectedBusinessSuiteId"
-        [activeRole]="activeSimulatedRole"
-        (navigate)="navigateTo($event)">
-      </app-dashboard-business-suites>
+      @if (activeView === 'business-suites') {
+        @defer (on immediate) {
+          <app-dashboard-business-suites
+            [initialBusinessId]="selectedBusinessSuiteId"
+            [activeRole]="activeSimulatedRole"
+            (navigate)="navigateTo($event)">
+          </app-dashboard-business-suites>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+            Loading business suites...
+          </div>
+        }
+      }
 
       <!-- SCS_SUPERADMIN_PLATFORM_EXPANSION_PAGES_END -->
 
@@ -2879,12 +3225,16 @@
       </div>
     </div>
 
-    <app-passkey-manager
-      [email]="userEmail"
-      [fullName]="userName"
-      [tenantId]="tenantId || 'tenant-root-platform'"
-      [role]="backendRole || (userRole === 'SUPER_ADMIN' ? 'super_admin' : 'client_admin')"
-      [portalType]="userRole === 'SUPER_ADMIN' ? 'superadmin' : (isSchoolPreviewActive ? 'school_owner' : 'platform')" />
+    @defer (on immediate) {
+      <app-passkey-manager
+        [email]="userEmail"
+        [fullName]="userName"
+        [tenantId]="tenantId || 'tenant-root-platform'"
+        [role]="backendRole || (userRole === 'SUPER_ADMIN' ? 'super_admin' : 'client_admin')"
+        [portalType]="userRole === 'SUPER_ADMIN' ? 'superadmin' : (isSchoolPreviewActive ? 'school_owner' : 'platform')" />
+    } @loading (after 100ms; minimum 150ms) {
+      <div class="py-4 text-xs font-semibold text-slate-500">Loading passkey manager...</div>
+    }
   </div>
 </div>
 

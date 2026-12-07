@@ -1,6 +1,26 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LucideAngularModule, Plus, Network, Send, CheckCircle2, XCircle, RefreshCcw, Copy, ExternalLink, X, Clock, ShieldCheck, AlertTriangle } from 'lucide-angular';
+import { HttpClient } from '@angular/common/http';
+import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
+import {
+  LucideAngularModule,
+  Plus,
+  Network,
+  Send,
+  CheckCircle2,
+  XCircle,
+  RefreshCcw,
+  Copy,
+  X,
+  Clock,
+  ShieldCheck,
+  AlertTriangle,
+  KeyRound,
+  Trash2,
+  Pause,
+  Play
+} from 'lucide-angular';
 import { PaginationBarComponent } from '../../components/pagination-bar/pagination-bar.component';
 
 export interface WebhookEndpoint {
@@ -8,35 +28,55 @@ export interface WebhookEndpoint {
   name: string;
   url: string;
   method: 'POST' | 'PUT';
-  status: 'active' | 'failing' | 'paused';
-  eventsCount: number;
-  successRate: number;
-  callsPerDay: string;
+  status: 'active' | 'paused';
   topics: string[];
   secretKey: string;
+  secretConfigured: boolean;
+  totalDeliveries: number;
+  successfulDeliveries: number;
+  successRate: number;
+  lastStatusCode: number | null;
+  lastDeliveredAt: string | null;
+  createdBy: string | null;
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface WebhookDeliveryLog {
   id: string;
+  endpointId: string;
   endpointName: string;
   topic: string;
-  status: number;
+  targetUrl: string;
+  statusCode: number;
+  ok: boolean;
   durationMs: number;
-  timestamp: string;
-  payload: string;
-  response: string;
+  requestPayload: unknown;
+  responseBody: string;
+  signatureHeader: string;
+  attemptNumber: number;
+  errorMessage: string | null;
+  createdAt: string;
+}
+
+interface WebhooksSummary {
+  total: number;
+  active: number;
+  paused: number;
+  totalDeliveries: number;
+  successfulDeliveries: number;
+  successRatePct: number;
 }
 
 @Component({
   selector: 'app-dashboard-webhooks',
-  standalone: true,
-  imports: [CommonModule, LucideAngularModule, PaginationBarComponent],
+  imports: [CommonModule, ReactiveFormsModule, LucideAngularModule, PaginationBarComponent],
   templateUrl: './webhooks.component.html'
 })
-export class WebhooksComponent {
-  // Icons reference
-  icons = {
+export class WebhooksComponent implements OnInit {
+  private readonly http = inject(HttpClient);
+
+  readonly icons = {
     Plus,
     Network,
     Send,
@@ -44,87 +84,40 @@ export class WebhooksComponent {
     XCircle,
     RefreshCcw,
     Copy,
-    ExternalLink,
     X,
     Clock,
     ShieldCheck,
-    AlertTriangle
+    AlertTriangle,
+    KeyRound,
+    Trash2,
+    Pause,
+    Play
   };
 
-  endpoints: WebhookEndpoint[] = [
-    {
-      id: 'ep_sf_01',
-      name: 'Salesforce Enterprise Sync',
-      url: 'https://api.salesforce.com/services/data/v60.0/sobjects/Account',
-      method: 'POST',
-      status: 'active',
-      eventsCount: 4,
-      successRate: 99.9,
-      callsPerDay: '14.2k',
-      topics: ['tenant.created', 'subscription.updated'],
-      secretKey: 'whsec_sf_9201948102948',
-      createdAt: '2026-03-12'
-    },
-    {
-      id: 'ep_erp_02',
-      name: 'Legacy ERP Notification Gateway',
-      url: 'https://erp.internal.acme.corp/webhooks/billing_update',
-      method: 'POST',
-      status: 'failing',
-      eventsCount: 2,
-      successRate: 82.1,
-      callsPerDay: '840',
-      topics: ['payment.failed', 'invoice.paid'],
-      secretKey: 'whsec_erp_44820192841',
-      createdAt: '2026-06-20'
-    },
-    {
-      id: 'ep_zap_03',
-      name: 'Zapier Automation Relay',
-      url: 'https://hooks.zapier.com/hooks/catch/91284/b9d28s/',
-      method: 'POST',
-      status: 'active',
-      eventsCount: 3,
-      successRate: 100.0,
-      callsPerDay: '3.6k',
-      topics: ['tenant.created', 'user.invited', 'license.assigned'],
-      secretKey: 'whsec_zap_8830192419',
-      createdAt: '2026-08-01'
-    }
-  ];
+  endpoints: WebhookEndpoint[] = [];
+  deliveryLogs: WebhookDeliveryLog[] = [];
+  summary: WebhooksSummary = {
+    total: 0,
+    active: 0,
+    paused: 0,
+    totalDeliveries: 0,
+    successfulDeliveries: 0,
+    successRatePct: 0
+  };
 
-  deliveryLogs: WebhookDeliveryLog[] = [
-    {
-      id: 'del_9901',
-      endpointName: 'Salesforce Enterprise Sync',
-      topic: 'tenant.created',
-      status: 200,
-      durationMs: 142,
-      timestamp: 'Just now',
-      payload: '{\n  "event": "tenant.created",\n  "tenant_id": "tenant-89102",\n  "company": "Apex Dynamics Ltd",\n  "plan": "Enterprise Scale"\n}',
-      response: '{\n  "success": true,\n  "salesforce_id": "0015g00000XyZ12"\n}'
-    },
-    {
-      id: 'del_9902',
-      endpointName: 'Legacy ERP Notification Gateway',
-      topic: 'payment.failed',
-      status: 502,
-      durationMs: 4120,
-      timestamp: '4 minutes ago',
-      payload: '{\n  "event": "payment.failed",\n  "invoice_id": "inv_88219",\n  "amount": 2400,\n  "currency": "USD"\n}',
-      response: 'Bad Gateway: ERP endpoint connection timeout'
-    },
-    {
-      id: 'del_9903',
-      endpointName: 'Zapier Automation Relay',
-      topic: 'user.invited',
-      status: 200,
-      durationMs: 88,
-      timestamp: '18 minutes ago',
-      payload: '{\n  "event": "user.invited",\n  "email": "sarah.cto@apex.io",\n  "role": "admin"\n}',
-      response: '{\n  "status": "received",\n  "zap_id": "z_11209"\n}'
-    }
-  ];
+  isLoading = false;
+  isSaving = false;
+  isSendingTest = false;
+  retryingDeliveryId: string | null = null;
+  rotatingSecretId: string | null = null;
+  togglingStatusId: string | null = null;
+  confirmDeleteId: string | null = null;
+  deletingId: string | null = null;
+
+  errorMessage = '';
+  successMessage = '';
+  revealedSecret: { endpointName: string; secret: string; action: 'created' | 'rotated' } | null = null;
+  copiedRevealed = false;
 
   deliveriesPage = 1;
   readonly deliveriesPageSize = 5;
@@ -136,156 +129,284 @@ export class WebhooksComponent {
     return this.deliveryLogs.slice(start, start + this.deliveriesPageSize);
   }
 
-  // Modals state
   isCreateModalOpen = false;
   isTestModalOpen = false;
   isLogModalOpen = false;
 
-  // Create form draft
-  newEndpoint = {
-    name: '',
-    url: '',
-    topics: ['tenant.created', 'subscription.updated']
-  };
+  selectedTopics: string[] = ['tenant.created'];
+  createForm = new FormGroup({
+    name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(160)] }),
+    url: new FormControl('https://', { nonNullable: true, validators: [Validators.required] }),
+    method: new FormControl<'POST' | 'PUT'>('POST', { nonNullable: true })
+  });
 
-  // Test event state
-  testSelectedEndpointId = 'ep_sf_01';
-  testTopic = 'tenant.created';
-  isSendingTest = false;
-  testResult: { ok: boolean; status: number; duration: number; message: string } | null = null;
+  testForm = new FormGroup({
+    endpointId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    topic: new FormControl('tenant.created', { nonNullable: true, validators: [Validators.required] })
+  });
 
-  // Selected Log state
+  testResult: { ok: boolean; statusCode: number; durationMs: number; message: string; signatureHeader?: string } | null = null;
   selectedLog: WebhookDeliveryLog | null = null;
-  copiedSecretId: string | null = null;
 
-  availableTopics = [
-    { key: 'tenant.created', label: 'tenant.created' },
-    { key: 'subscription.updated', label: 'subscription.updated' },
-    { key: 'payment.failed', label: 'payment.failed' },
-    { key: 'invoice.paid', label: 'invoice.paid' },
-    { key: 'user.invited', label: 'user.invited' },
-    { key: 'security.threat_alert', label: 'security.threat_alert' }
+  readonly availableTopics = [
+    'tenant.created',
+    'subscription.updated',
+    'payment.failed',
+    'invoice.paid',
+    'user.invited',
+    'license.assigned',
+    'security.threat_alert'
   ];
 
-  openCreateModal() {
-    this.newEndpoint = {
-      name: '',
-      url: 'https://',
-      topics: ['tenant.created']
-    };
+  async ngOnInit(): Promise<void> {
+    await this.loadAll();
+  }
+
+  async loadAll(): Promise<void> {
+    this.isLoading = true;
+    this.errorMessage = '';
+    try {
+      const [whRes, delivRes] = await Promise.all([
+        firstValueFrom(this.http.get<{ ok: boolean; webhooks: WebhookEndpoint[]; summary: WebhooksSummary }>('/api/superadmin/webhooks')),
+        firstValueFrom(this.http.get<{ ok: boolean; deliveries: WebhookDeliveryLog[] }>('/api/superadmin/webhooks/deliveries?limit=100'))
+      ]);
+      this.endpoints = whRes?.webhooks || [];
+      this.summary = whRes?.summary || this.summary;
+      this.deliveryLogs = delivRes?.deliveries || [];
+    } catch (err: unknown) {
+      this.errorMessage = this.extractError(err, 'Failed to load webhooks from backend.');
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  openCreateModal(): void {
+    this.createForm.reset({ name: '', url: 'https://', method: 'POST' });
+    this.selectedTopics = ['tenant.created'];
+    this.errorMessage = '';
     this.isCreateModalOpen = true;
   }
 
-  closeCreateModal() {
+  closeCreateModal(): void {
     this.isCreateModalOpen = false;
   }
 
-  toggleTopic(topicKey: string) {
-    if (this.newEndpoint.topics.includes(topicKey)) {
-      this.newEndpoint.topics = this.newEndpoint.topics.filter(t => t !== topicKey);
+  toggleTopic(topic: string): void {
+    if (this.selectedTopics.includes(topic)) {
+      this.selectedTopics = this.selectedTopics.filter((t) => t !== topic);
     } else {
-      this.newEndpoint.topics.push(topicKey);
+      this.selectedTopics = [...this.selectedTopics, topic];
     }
   }
 
-  saveEndpoint() {
-    if (!this.newEndpoint.name || !this.newEndpoint.url) return;
-    const created: WebhookEndpoint = {
-      id: 'ep_' + Date.now().toString(36),
-      name: this.newEndpoint.name,
-      url: this.newEndpoint.url,
-      method: 'POST',
-      status: 'active',
-      eventsCount: this.newEndpoint.topics.length,
-      successRate: 100.0,
-      callsPerDay: '0',
-      topics: [...this.newEndpoint.topics],
-      secretKey: 'whsec_' + Math.random().toString(36).substring(2, 14),
-      createdAt: new Date().toISOString().split('T')[0]
-    };
-    this.endpoints.unshift(created);
-    this.closeCreateModal();
+  async saveEndpoint(): Promise<void> {
+    if (this.createForm.invalid || this.selectedTopics.length === 0 || this.isSaving) {
+      this.errorMessage = 'Please provide a name, valid public https:// URL, and at least one event topic.';
+      return;
+    }
+    this.isSaving = true;
+    this.errorMessage = '';
+    this.successMessage = '';
+    try {
+      const val = this.createForm.getRawValue();
+      const res = await firstValueFrom(
+        this.http.post<{ ok: boolean; webhook: WebhookEndpoint; signingSecret: string }>('/api/superadmin/webhooks', {
+          name: val.name.trim(),
+          url: val.url.trim(),
+          method: val.method,
+          topics: this.selectedTopics
+        })
+      );
+      this.revealedSecret = {
+        endpointName: res.webhook.name,
+        secret: res.signingSecret,
+        action: 'created'
+      };
+      this.copiedRevealed = false;
+      this.successMessage = `Webhook "${res.webhook.name}" created. Copy the signing secret now — it will only be shown once.`;
+      this.closeCreateModal();
+      await this.loadAll();
+    } catch (err: unknown) {
+      this.errorMessage = this.extractError(err, 'Failed to create webhook endpoint.');
+    } finally {
+      this.isSaving = false;
+    }
   }
 
-  openTestModal(endpointId?: string) {
-    if (endpointId) {
-      this.testSelectedEndpointId = endpointId;
-    } else if (this.endpoints.length > 0) {
-      this.testSelectedEndpointId = this.endpoints[0].id;
+  async toggleEndpointStatus(ep: WebhookEndpoint): Promise<void> {
+    if (this.togglingStatusId) return;
+    this.togglingStatusId = ep.id;
+    this.errorMessage = '';
+    this.successMessage = '';
+    const nextStatus: 'active' | 'paused' = ep.status === 'active' ? 'paused' : 'active';
+    try {
+      await firstValueFrom(this.http.put(`/api/superadmin/webhooks/${encodeURIComponent(ep.id)}`, { status: nextStatus }));
+      this.successMessage = `Webhook "${ep.name}" set to ${nextStatus}.`;
+      await this.loadAll();
+    } catch (err: unknown) {
+      this.errorMessage = this.extractError(err, 'Failed to update webhook status.');
+    } finally {
+      this.togglingStatusId = null;
     }
+  }
+
+  async rotateSecret(ep: WebhookEndpoint): Promise<void> {
+    if (this.rotatingSecretId) return;
+    this.rotatingSecretId = ep.id;
+    this.errorMessage = '';
+    this.successMessage = '';
+    try {
+      const res = await firstValueFrom(
+        this.http.post<{ ok: boolean; webhook: WebhookEndpoint; signingSecret: string }>(
+          `/api/superadmin/webhooks/${encodeURIComponent(ep.id)}/rotate-secret`,
+          {}
+        )
+      );
+      this.revealedSecret = {
+        endpointName: ep.name,
+        secret: res.signingSecret,
+        action: 'rotated'
+      };
+      this.copiedRevealed = false;
+      this.successMessage = `Signing secret rotated for "${ep.name}". Copy and update your receiver immediately.`;
+      await this.loadAll();
+    } catch (err: unknown) {
+      this.errorMessage = this.extractError(err, 'Failed to rotate webhook secret.');
+    } finally {
+      this.rotatingSecretId = null;
+    }
+  }
+
+  async deleteEndpoint(ep: WebhookEndpoint): Promise<void> {
+    if (this.deletingId) return;
+    this.deletingId = ep.id;
+    this.errorMessage = '';
+    this.successMessage = '';
+    try {
+      await firstValueFrom(this.http.delete(`/api/superadmin/webhooks/${encodeURIComponent(ep.id)}`));
+      this.confirmDeleteId = null;
+      this.successMessage = `Webhook "${ep.name}" deleted.`;
+      await this.loadAll();
+    } catch (err: unknown) {
+      this.errorMessage = this.extractError(err, 'Failed to delete webhook endpoint.');
+    } finally {
+      this.deletingId = null;
+    }
+  }
+
+  openTestModal(endpointId?: string): void {
+    const targetId = endpointId || this.endpoints[0]?.id || '';
+    const target = this.endpoints.find((e) => e.id === targetId);
+    this.testForm.reset({
+      endpointId: targetId,
+      topic: target?.topics?.[0] || 'tenant.created'
+    });
     this.testResult = null;
     this.isTestModalOpen = true;
   }
 
-  closeTestModal() {
+  closeTestModal(): void {
     this.isTestModalOpen = false;
     this.testResult = null;
   }
 
-  sendTestEvent() {
+  async sendTestEvent(): Promise<void> {
+    const { endpointId, topic } = this.testForm.getRawValue();
+    if (!endpointId || this.isSendingTest) return;
     this.isSendingTest = true;
     this.testResult = null;
-
-    setTimeout(() => {
-      this.isSendingTest = false;
-      const target = this.endpoints.find(e => e.id === this.testSelectedEndpointId);
-      const isFailing = target?.status === 'failing';
-      const status = isFailing ? 502 : 200;
-      const duration = Math.floor(Math.random() * 80) + 70;
-
+    this.errorMessage = '';
+    try {
+      const res = await firstValueFrom(
+        this.http.post<{ ok: boolean; delivery: WebhookDeliveryLog }>(
+          `/api/superadmin/webhooks/${encodeURIComponent(endpointId)}/test`,
+          { topic }
+        )
+      );
+      const d = res.delivery;
       this.testResult = {
-        ok: !isFailing,
-        status: status,
-        duration: duration,
-        message: isFailing
-          ? 'Destination returned HTTP 502 Bad Gateway (Upstream Server Timeout)'
-          : `HTTP ${status} OK — Webhook acknowledged in ${duration}ms`
+        ok: d.ok,
+        statusCode: d.statusCode,
+        durationMs: d.durationMs,
+        signatureHeader: d.signatureHeader,
+        message: d.ok
+          ? `HTTP ${d.statusCode} OK — signed delivery acknowledged in ${d.durationMs}ms.`
+          : d.errorMessage || `Delivery failed with HTTP ${d.statusCode} in ${d.durationMs}ms.`
       };
-
-      // Add to delivery logs
-      this.deliveryLogs.unshift({
-        id: 'del_' + Date.now().toString(36),
-        endpointName: target ? target.name : 'Unknown Endpoint',
-        topic: this.testTopic,
-        status: status,
-        durationMs: duration,
-        timestamp: 'Just now',
-        payload: JSON.stringify({
-          event: this.testTopic,
-          timestamp: new Date().toISOString(),
-          simulation: true,
-          tenant: 'tenant-demo-881'
-        }, null, 2),
-        response: isFailing
-          ? '502 Bad Gateway: Connection refused on port 443'
-          : '{\n  "received": true,\n  "status": "ack"\n}'
-      });
       this.deliveriesPage = 1;
-    }, 600);
+      await this.loadAll();
+    } catch (err: unknown) {
+      this.testResult = {
+        ok: false,
+        statusCode: 0,
+        durationMs: 0,
+        message: this.extractError(err, 'Test dispatch failed.')
+      };
+    } finally {
+      this.isSendingTest = false;
+    }
   }
 
-  retryDelivery(log: WebhookDeliveryLog) {
-    log.status = 200;
-    log.durationMs = 94;
-    log.timestamp = 'Just now (Retried)';
-    log.response = '{\n  "status": "success",\n  "retry": true\n}';
+  async retryDelivery(log: WebhookDeliveryLog): Promise<void> {
+    if (this.retryingDeliveryId) return;
+    this.retryingDeliveryId = log.id;
+    this.errorMessage = '';
+    this.successMessage = '';
+    try {
+      const res = await firstValueFrom(
+        this.http.post<{ ok: boolean; delivery: WebhookDeliveryLog }>(
+          `/api/superadmin/webhooks/deliveries/${encodeURIComponent(log.id)}/retry`,
+          {}
+        )
+      );
+      const d = res.delivery;
+      this.successMessage = d.ok
+        ? `Retry attempt #${d.attemptNumber} succeeded (HTTP ${d.statusCode} in ${d.durationMs}ms).`
+        : `Retry attempt #${d.attemptNumber} recorded failure: ${d.errorMessage || 'HTTP ' + d.statusCode}.`;
+      this.deliveriesPage = 1;
+      await this.loadAll();
+    } catch (err: unknown) {
+      this.errorMessage = this.extractError(err, 'Failed to retry webhook delivery.');
+    } finally {
+      this.retryingDeliveryId = null;
+    }
   }
 
-  viewLog(log: WebhookDeliveryLog) {
+  viewLog(log: WebhookDeliveryLog): void {
     this.selectedLog = log;
     this.isLogModalOpen = true;
   }
 
-  closeLogModal() {
+  closeLogModal(): void {
     this.isLogModalOpen = false;
     this.selectedLog = null;
   }
 
-  copySecret(secret: string, id: string) {
-    navigator.clipboard?.writeText(secret);
-    this.copiedSecretId = id;
+  formatPayload(payload: unknown): string {
+    if (payload === null || payload === undefined) return '{}';
+    if (typeof payload === 'string') return payload;
+    try {
+      return JSON.stringify(payload, null, 2);
+    } catch {
+      return String(payload);
+    }
+  }
+
+  copyRevealedSecret(): void {
+    if (!this.revealedSecret) return;
+    navigator.clipboard?.writeText(this.revealedSecret.secret);
+    this.copiedRevealed = true;
     setTimeout(() => {
-      this.copiedSecretId = null;
-    }, 2000);
+      this.copiedRevealed = false;
+    }, 2500);
+  }
+
+  dismissRevealedSecret(): void {
+    this.revealedSecret = null;
+  }
+
+  private extractError(err: unknown, fallback: string): string {
+    const e = err as { error?: { message?: string }; message?: string };
+    return e?.error?.message || e?.message || fallback;
   }
 }

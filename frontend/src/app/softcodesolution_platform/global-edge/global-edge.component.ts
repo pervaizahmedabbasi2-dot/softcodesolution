@@ -1,32 +1,142 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { LucideAngularModule } from 'lucide-angular';
-import { Activity, Globe, Server, Zap, Shield, ChevronRight, ActivitySquare, Database, CloudRain, ShieldAlert } from 'lucide-angular';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import {
+  LucideAngularModule,
+  Activity,
+  Globe,
+  Server,
+  Zap,
+  Shield,
+  Database,
+  RefreshCcw,
+  AlertTriangle,
+  CheckCircle2,
+  Clock
+} from 'lucide-angular';
+
+export interface EdgeTelemetrySnapshot {
+  ok: boolean;
+  mode: string;
+  timestamp: string;
+  service: string;
+  node: {
+    hostname: string;
+    platform: string;
+    nodeVersion: string;
+    cpuCount: number;
+    loadAvg1m: number;
+    loadAvg5m: number;
+    loadAvg15m: number;
+    uptimeSeconds: number;
+    rssMb: number;
+    heapUsedMb: number;
+    heapTotalMb: number;
+    systemTotalMemMb: number;
+    systemFreeMemMb: number;
+    status: 'HEALTHY' | 'DEGRADED';
+  };
+  traffic: {
+    totalRequests: number;
+    activeRequests: number;
+    avgReqPerSec: number;
+    statusCounts: { '2xx': number; '3xx': number; '4xx': number; '5xx': number };
+    errorRate5xxPct: number;
+  };
+  latencyMs: {
+    samples: number;
+    avg: number;
+    p50: number;
+    p95: number;
+    p99: number;
+    max: number;
+  };
+  database: {
+    engine: string;
+    mode: string;
+    sizeBytes: number;
+    sizeMb: number;
+    tableCount: number;
+    tenantCount: number;
+    userCount: number;
+    activeWebhooks: number;
+    pendingSyncCount: number;
+  };
+  alerting: {
+    webhookConfigured: boolean;
+    sentryConfigured: boolean;
+  };
+  topRoutes: Array<{
+    route: string;
+    count: number;
+    errors5xx: number;
+    avgMs: number;
+  }>;
+  recentErrors: Array<{
+    timestamp?: string;
+    method?: string;
+    path?: string;
+    status?: number;
+    message?: string;
+  }>;
+}
 
 @Component({
   selector: 'app-dashboard-global-edge',
-  standalone: true,
   imports: [CommonModule, LucideAngularModule],
   templateUrl: './global-edge.component.html'
 })
-export class GlobalEdgeComponent {
+export class GlobalEdgeComponent implements OnInit {
+  private readonly http = inject(HttpClient);
+
   @Input() activeView = '';
 
   readonly icons = {
-    Globe, Server, Zap, Activity, Shield, ChevronRight, ActivitySquare, Database, CloudRain, ShieldAlert
+    Globe,
+    Server,
+    Zap,
+    Activity,
+    Shield,
+    Database,
+    RefreshCcw,
+    AlertTriangle,
+    CheckCircle2,
+    Clock
   };
 
-  regions = [
-    { name: 'us-east-1', location: 'N. Virginia', latency: 12, status: 'healthy', load: 45, users: '1.2M' },
-    { name: 'eu-west-1', location: 'Ireland', latency: 18, status: 'healthy', load: 38, users: '850K' },
-    { name: 'ap-southeast-1', location: 'Singapore', latency: 24, status: 'healthy', load: 62, users: '2.1M' },
-    { name: 'sa-east-1', location: 'São Paulo', latency: 45, status: 'warning', load: 85, users: '420K' }
-  ];
+  telemetry: EdgeTelemetrySnapshot | null = null;
+  isLoading = false;
+  errorMessage = '';
 
-  metrics = [
-    { label: 'Global Request Rate', value: '45,231', unit: 'req/s', trend: '+12%', positive: true },
-    { label: 'Avg Edge Latency', value: '28', unit: 'ms', trend: '-5ms', positive: true },
-    { label: 'Threats Blocked', value: '1.2M', unit: '/hr', trend: '+2%', positive: false },
-    { label: 'Active Replicas', value: '128', unit: 'nodes', trend: 'stable', positive: true }
-  ];
+  async ngOnInit(): Promise<void> {
+    await this.loadTelemetry();
+  }
+
+  async loadTelemetry(): Promise<void> {
+    this.isLoading = true;
+    this.errorMessage = '';
+    try {
+      this.telemetry = await firstValueFrom(
+        this.http.get<EdgeTelemetrySnapshot>('/api/superadmin/edge-telemetry')
+      );
+    } catch (err: unknown) {
+      const e = err as { error?: { message?: string }; message?: string };
+      this.errorMessage = e?.error?.message || e?.message || 'Failed to load live runtime telemetry.';
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  formatUptime(seconds: number): string {
+    const s = Math.max(0, Math.floor(seconds || 0));
+    const days = Math.floor(s / 86400);
+    const hrs = Math.floor((s % 86400) / 3600);
+    const mins = Math.floor((s % 3600) / 60);
+    const rem = s % 60;
+    if (days > 0) return `${days}d ${hrs}h ${mins}m`;
+    if (hrs > 0) return `${hrs}h ${mins}m ${rem}s`;
+    if (mins > 0) return `${mins}m ${rem}s`;
+    return `${rem}s`;
+  }
 }

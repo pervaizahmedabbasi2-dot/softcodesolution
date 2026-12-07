@@ -760,7 +760,7 @@ const vaultFor = (domainKey) => cryptoVault.createDomainVaultMiddleware(domainKe
 const sessionAuth = createSessionAuth(sqliteDb);
 const { requireAuthSession, requireSuperAdmin } = sessionAuth;
 
-mountSoftCodePlatform(app, { sqliteDb, db, sqliteDbPath: SQLITE_DB_PATH, getCollectionDocs, sessionAuth });
+mountSoftCodePlatform(app, { sqliteDb, db, sqliteDbPath: SQLITE_DB_PATH, getCollectionDocs, sessionAuth, observability, fetchImpl: options.fetchImpl });
 
 const authRouter = createAuthRouter(sqliteDb, db, sessionAuth);
 app.use('/api/auth', authRouter);

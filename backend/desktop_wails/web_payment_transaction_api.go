@@ -489,4 +489,6 @@ func registerPaymentHTTPRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/client/billing", handleClientBilling)
 	registerPlatformCheckoutHTTPRoutes(mux)
 	registerPlatformNotificationHTTPRoutesGo(mux)
+	registerSuperAdminOpsHTTPRoutesGo(mux)
+	registerBusinessTypesLaunchRoutesGo(mux)
 }

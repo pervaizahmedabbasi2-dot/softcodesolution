@@ -5366,38 +5366,45 @@
 
       <!-- TAB 5: UNIFIED CAMERA FACE VERIFICATION ATTENDANCE & OWNER SETUP HUB -->
       @if (vm.currentTab === 'attendance') {
-        <app-school-attendance-hub
-          [portalContext]="'owner'"
-          [schoolName]="vm.schoolName"
-          [students]="vm.scopedActiveStudents"
-          [teachers]="vm.scopedTeachers"
-          [staff]="vm.scopedStaff"
-          [principals]="vm.scopedPrincipals"
-          [faceProfiles]="vm.scopedFaceProfiles"
-          [fingerprintProfiles]="vm.scopedFingerprintProfiles"
-          [policy]="vm.ownerAttendancePolicy"
-          [verificationLogs]="vm.scopedFaceVerificationLogs"
-          [pendingSyncCount]="vm.offlineAttendanceQueue.length"
-          [currentActorName]="'School Owner'"
-          [activeBranchScope]="vm.effectiveBranchScope"
-          [activeWingScope]="vm.effectiveWingScope"
-          [activeBranchLabel]="vm.activeScopeSummaryLabel"
-          (policySaved)="vm.onAttendancePolicySaved($event)"
-          (faceEnrolled)="vm.onFaceProfileEnrolled($event)"
-          (faceRemoved)="vm.onFaceProfileRemoved($event)"
-          (fingerprintEnrolled)="vm.onFingerprintProfileEnrolled($event)"
-          (fingerprintRemoved)="vm.onFingerprintProfileRemoved($event)"
-          (attendanceRecorded)="vm.onHubAttendanceRecorded($event)"
-          (staffCreated)="vm.onHubStaffCreated($event)"
-          (staffDeleted)="vm.onHubStaffDeleted($event)"
-          (principalCreated)="vm.onHubPrincipalCreated($event)"
-          (principalDeleted)="vm.onHubPrincipalDeleted($event)"
-          (absentAlertRequested)="vm.onHubAbsentAlertRequested($event)"
-          (idCardRequested)="vm.onHubIdCardRequested($event)"
-          (toast)="vm.onAttendanceHubToast($event)"
-          (switchToOwnerPortal)="vm.switchPortal('owner')"
-          (syncRequested)="vm.flushOfflineSyncQueue()"
-        />
+        @defer (on immediate) {
+          <app-school-attendance-hub
+            [portalContext]="'owner'"
+            [schoolName]="vm.schoolName"
+            [students]="vm.scopedActiveStudents"
+            [teachers]="vm.scopedTeachers"
+            [staff]="vm.scopedStaff"
+            [principals]="vm.scopedPrincipals"
+            [faceProfiles]="vm.scopedFaceProfiles"
+            [fingerprintProfiles]="vm.scopedFingerprintProfiles"
+            [policy]="vm.ownerAttendancePolicy"
+            [verificationLogs]="vm.scopedFaceVerificationLogs"
+            [pendingSyncCount]="vm.offlineAttendanceQueue.length"
+            [currentActorName]="'School Owner'"
+            [activeBranchScope]="vm.effectiveBranchScope"
+            [activeWingScope]="vm.effectiveWingScope"
+            [activeBranchLabel]="vm.activeScopeSummaryLabel"
+            (policySaved)="vm.onAttendancePolicySaved($event)"
+            (faceEnrolled)="vm.onFaceProfileEnrolled($event)"
+            (faceRemoved)="vm.onFaceProfileRemoved($event)"
+            (fingerprintEnrolled)="vm.onFingerprintProfileEnrolled($event)"
+            (fingerprintRemoved)="vm.onFingerprintProfileRemoved($event)"
+            (attendanceRecorded)="vm.onHubAttendanceRecorded($event)"
+            (staffCreated)="vm.onHubStaffCreated($event)"
+            (staffDeleted)="vm.onHubStaffDeleted($event)"
+            (principalCreated)="vm.onHubPrincipalCreated($event)"
+            (principalDeleted)="vm.onHubPrincipalDeleted($event)"
+            (absentAlertRequested)="vm.onHubAbsentAlertRequested($event)"
+            (idCardRequested)="vm.onHubIdCardRequested($event)"
+            (toast)="vm.onAttendanceHubToast($event)"
+            (switchToOwnerPortal)="vm.switchPortal('owner')"
+            (syncRequested)="vm.flushOfflineSyncQueue()"
+          />
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
+            Loading attendance hub...
+          </div>
+        }
       }
 
       <!-- TAB 6: FEES, FINANCIAL LEDGER & KHATA MANAGEMENT -->
@@ -7172,7 +7179,9 @@
           </div>
         </div>
       }
-      <app-school-owner-modules [vm]="vm" />
+      @defer (on idle) {
+        <app-school-owner-modules [vm]="vm" />
+      }
         </div>
       </div>
     </main>

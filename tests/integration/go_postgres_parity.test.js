@@ -392,5 +392,122 @@ test('Go/PostgreSQL parity: Step 3.3 normalized school workspace tables & RLS po
   assert.match(goParityTests, /func TestStep33NormalizedSchoolWorkspaceTablesParity\(/);
 });
 
+test('Go/PostgreSQL parity: Step 3.4 academic year rollover & real fee-defaulter reminders', () => {
+  const goRollover = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_rollover_reminders_api.go'), 'utf8');
+  const goSchoolApi = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_api.go'), 'utf8');
+  const pgSchoolSchema = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_postgres_schema.sql'), 'utf8');
+  const sqliteSchoolSchema = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_schema.sql'), 'utf8');
+  const goParityTests = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/parity_test.go'), 'utf8');
+
+  const tables = [
+    'local_school_promotion_batches',
+    'local_school_promotion_logs',
+    'local_school_fee_reminder_schedules',
+    'local_school_fee_reminder_logs'
+  ];
+  for (const tbl of tables) {
+    assert.equal(sqliteSchoolSchema.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), true, `school_schema.sql missing ${tbl}`);
+    assert.equal(pgSchoolSchema.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), true, `school_postgres_schema.sql missing ${tbl}`);
+    assert.equal(pgSchoolSchema.includes(`ALTER TABLE ${tbl} ENABLE ROW LEVEL SECURITY`), true, `school_postgres_schema.sql missing RLS for ${tbl}`);
+    assert.equal(goRollover.includes(tbl), true, `web_school_rollover_reminders_api.go missing ${tbl}`);
+  }
+
+  assert.match(goSchoolApi, /registerSchoolRolloverRemindersHTTPRoutesGo\(mux\)/);
+  for (const sym of [
+    'registerSchoolRolloverRemindersHTTPRoutesGo',
+    'ensureSchoolRolloverReminderSchemaGo',
+    'handleSchoolStudentsPromoteBatchGo',
+    'handleSchoolFeeReminderDispatchGo',
+    'dispatchNotificationMessageGo',
+    'CARRIED_FORWARD'
+  ]) {
+    assert.equal(goRollover.includes(sym), true, `web_school_rollover_reminders_api.go missing ${sym}`);
+  }
+  assert.match(goParityTests, /func TestStep34AcademicRolloverAndFeeRemindersParity\(/);
+});
+
+test('Step 6.1 Go, PostgreSQL & SQLite Parity: SuperAdmin Live Ops (Webhooks, Edge Telemetry, Releases, Restore Verification)', () => {
+  const cloudSQL = fs.readFileSync(path.join(ROOT, 'backend/auth/database/cloud_schema.sql'), 'utf8');
+  const platformSQL = fs.readFileSync(path.join(ROOT, 'backend/softcodesolution_platform/platform_schema.sql'), 'utf8');
+  const goOps = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_superadmin_ops_api.go'), 'utf8');
+  const goPayTxn = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_payment_transaction_api.go'), 'utf8');
+  const goParityTests = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/parity_test.go'), 'utf8');
+
+  for (const tbl of [
+    'platform_webhooks',
+    'platform_webhook_deliveries',
+    'platform_releases',
+    'platform_backup_verifications'
+  ]) {
+    assert.equal(platformSQL.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), true, `platform_schema.sql missing ${tbl}`);
+    assert.equal(cloudSQL.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), true, `cloud_schema.sql missing ${tbl}`);
+    assert.equal(goOps.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), true, `web_superadmin_ops_api.go missing ${tbl}`);
+  }
+
+  assert.match(goPayTxn, /registerSuperAdminOpsHTTPRoutesGo\(mux\)/);
+  for (const route of [
+    '/api/superadmin/webhooks',
+    '/api/superadmin/edge-telemetry',
+    '/api/superadmin/releases',
+    '/api/superadmin/backups/restore-verification',
+    '/api/superadmin/backups/verify-restore'
+  ]) {
+    assert.equal(goOps.includes(route), true, `web_superadmin_ops_api.go missing route ${route}`);
+  }
+
+  for (const sym of [
+    'ensureSuperAdminOpsSchemaGo',
+    'isSafeWebhookURLGo',
+    'maskWebhookSecretGo',
+    'signWebhookPayloadGo',
+    'dispatchSignedWebhookGo',
+    'handleSuperAdminWebhooksRootGo',
+    'handleSuperAdminWebhooksSubGo',
+    'handleSuperAdminEdgeTelemetryGo',
+    'handleSuperAdminReleasesGo',
+    'handleSuperAdminBackupRestoreVerificationGo',
+    'X-SCS-Signature-256'
+  ]) {
+    assert.equal(goOps.includes(sym), true, `web_superadmin_ops_api.go missing ${sym}`);
+  }
+
+  assert.match(goParityTests, /func TestStep61SuperAdminLiveOpsParity\(/);
+});
+
+test('Step S1 Go, PostgreSQL & SQLite Parity: School-Only Launch Mode (Non-Destructive Business Catalog Flags)', () => {
+  const cloudSQL = fs.readFileSync(path.join(ROOT, 'backend/auth/database/cloud_schema.sql'), 'utf8');
+  const platformSQL = fs.readFileSync(path.join(ROOT, 'backend/softcodesolution_platform/platform_schema.sql'), 'utf8');
+  const goBiz = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_business_types_api.go'), 'utf8');
+  const goPayTxn = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_payment_transaction_api.go'), 'utf8');
+  const goParityTests = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/parity_test.go'), 'utf8');
+
+  assert.equal(platformSQL.includes('CREATE TABLE IF NOT EXISTS platform_business_types'), true);
+  assert.equal(cloudSQL.includes('CREATE TABLE IF NOT EXISTS platform_business_types'), true);
+  assert.equal(platformSQL.includes('launch_status'), true);
+  assert.equal(cloudSQL.includes('is_public_visible'), true);
+
+  assert.match(goPayTxn, /registerBusinessTypesLaunchRoutesGo\(mux\)/);
+  for (const sym of [
+    'isValidBusinessLaunchStatusGo',
+    'summarizeBusinessTypesGo',
+    'queryAllBusinessTypesGo',
+    'handlePublicBusinessTypes',
+    'handleSuperAdminBusinessTypesGo',
+    'handleSuperAdminBusinessTypesSubGo',
+    'registerBusinessTypesLaunchRoutesGo',
+    '/api/superadmin/business-types',
+    'launch_status',
+    'is_public_visible',
+    'school_only'
+  ]) {
+    assert.equal(goBiz.includes(sym), true, `web_business_types_api.go missing ${sym}`);
+  }
+
+  assert.match(goParityTests, /func TestStepS1SchoolOnlyLaunchModeParity\(/);
+});
+
+
+
+
 
 

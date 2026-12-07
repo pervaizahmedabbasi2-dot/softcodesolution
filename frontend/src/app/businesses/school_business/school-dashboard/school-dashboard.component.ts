@@ -1,74 +1,34 @@
 import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, inject, ChangeDetectorRef, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { dashboardIcons } from '../../../dashboard/dashboard.component';
-import { DataTableComponent } from '../../../components/data-table/data-table.component';
-import { AuditReconciliationTrendsComponent } from '../../../components/audit-reconciliation-trends/audit-reconciliation-trends.component';
-import { AnalyticsDashboardComponent } from '../../../components/analytics-dashboard/analytics-dashboard.component';
-import {
-  LucideAngularModule,
-  Users,
-  GraduationCap,
-  Users2,
-  Heart,
-  Calendar,
-  Search,
-  Plus,
-  Filter,
-  MoreVertical,
-  ChevronRight,
-  ChevronLeft,
-  TrendingUp,
-  Clock,
-  ShieldCheck,
-  CreditCard,
-  MessageSquare,
+import { dashboardIcons } from '../../../dashboard/dashboard-icons';
+const {
   LayoutDashboard,
-  BookOpen,
-  Backpack,
-  Trophy,
   Activity,
-  Bell,
-  Settings,
-  FileText,
-  DollarSign,
-  CheckCircle2,
-  AlertCircle,
-  Sparkles,
-  Download,
-  Send,
-  UserCheck,
-  UserPlus,
-  UserX,
-  PhoneCall,
-  Mail,
+  MessageSquare,
+  Trophy,
+  Users,
   Award,
-  Building2,
-  Printer,
-  Smartphone,
+  GraduationCap,
+  BookOpen,
   Layers,
-  ArrowUpRight,
-  ArrowDownRight,
-  SlidersHorizontal,
-  Trash2,
-  Pencil,
-  Eye,
-  Check,
-  QrCode,
-  WalletCards,
+  Clock,
+  CreditCard,
   Receipt,
-  Bus,
+  WalletCards,
+  FileText,
+  Calendar,
   Library,
-  ClipboardCheck,
-  MessageSquareWarning
-} from 'lucide-angular';
-import { MatIconModule } from '@angular/material/icon';
+  Bus,
+  Building2,
+  ShieldCheck,
+  Printer,
+  QrCode,
+  Settings,
+} = dashboardIcons;
 import jsQR from 'jsqr';
 import { DomSanitizer, SafeUrl, SafeResourceUrl } from '@angular/platform-browser';
 import { FirebaseDbService } from '../../../services/firebase-db.service';
 import { BackendService } from '../../../services/backend.service';
-import { SchoolAttendanceHubComponent } from '../components/school-attendance-hub/school-attendance-hub.component';
-import { SchoolAttendanceAnalyticsComponent } from '../components/school-attendance-analytics/school-attendance-analytics.component';
 import {
   AttendanceMemberCategory,
   AttendanceMemberView,
@@ -83,11 +43,6 @@ import {
   StaffMemberRecord,
   createDefaultOwnerAttendancePolicy
 } from '../models/school-attendance.models';
-import { SchoolTableDirective } from '../directives/school-table.directive';
-import { SchoolTableColumnModalComponent } from '../components/school-table-column-modal/school-table-column-modal.component';
-import { SchoolTableStatementModalComponent } from '../components/school-table-statement-modal/school-table-statement-modal.component';
-import { SchoolCustomFormFieldsComponent } from '../components/school-custom-form-fields/school-custom-form-fields.component';
-import { SchoolBarcodeComponent, SchoolQrCodeComponent } from '../components/school-barcode/school-barcode.component';
 import {
   BarcodeStickerItem,
   EscPosRasterBitmap,
@@ -106,16 +61,19 @@ import {
 import { SchoolTableSchemaService, SchoolCustomColumn, TableColumnPositionOption } from '../services/school-table-schema.service';
 import { StatementDataset, buildSchoolStatementA4Html, buildSchoolStatementCardHtml } from '../utils/school-statement-print.util';
 import { PdfGenericCardEntry, PdfStudentCardEntry, downloadStudentsCardsPdf, downloadStudentsTablePdf, downloadTableCardsPdf } from '../services/school-pdf-export.util';
-import { PasskeyManagerComponent } from '../../../auth_security/passkey-manager/passkey-manager.component';
-import { SchoolInternationalComplianceComponent, SchoolComplianceProfileState } from '../components/school-international-compliance/school-international-compliance.component';
+import type { SchoolComplianceProfileState } from '../components/school-international-compliance/school-international-compliance.component';
 import { RegionProfileService } from '../../../services/region-profile.service';
 import { LocalizationService } from '../../../services/localization.service';
-import { SchoolPrintStudioComponent } from '../components/school-print-studio/school-print-studio.component';
-import {
+import type {
   QrScannerAccessPolicy,
-  QrScannerJumpRequest,
-  SchoolQrScannerComponent
+  QrScannerJumpRequest
 } from '../components/school-qr-scanner/school-qr-scanner.component';
+import {
+  SchoolStudentsStore,
+  SchoolFeesStore,
+  SchoolAttendanceStore,
+  SchoolAcademicsStore
+} from '../stores';
 import {
   DEFAULT_PRINT_SECTION_ORDER,
   DEFAULT_SCHOOL_PRINT_BRANDING,
@@ -152,10 +110,6 @@ import {
 
 import { SchoolLiveRoomService } from '../services/school-live-room.service';
 import { UltraFastDownloadService } from '../services/ultra-fast-download.service';
-import { SchoolLiveStageComponent } from '../components/school-live-stage/school-live-stage.component';
-import { SavedWhiteboardModalComponent } from '../components/saved-whiteboard-modal/saved-whiteboard-modal.component';
-import { OfflineRecordingsVaultComponent } from '../components/offline-recordings-vault/offline-recordings-vault.component';
-import { CourseTimetableComponent } from '../components/course-timetable/course-timetable.component';
 import {
   LiveAccessGrantRecord,
   LiveCampusOperatingMode,
@@ -260,9 +214,36 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   readonly fastDownload = inject(UltraFastDownloadService);
   readonly regionProfile = inject(RegionProfileService);
   readonly loc = inject(LocalizationService);
+  readonly studentsStore = inject(SchoolStudentsStore);
+  readonly feesStore = inject(SchoolFeesStore);
+  readonly attendanceStore = inject(SchoolAttendanceStore);
+  readonly academicsStore = inject(SchoolAcademicsStore);
+  readonly rolloverForm = this.studentsStore.createRolloverForm();
+  readonly feeReminderScheduleForm = this.feesStore.createReminderScheduleForm();
   private avatarCache = new Map<string, SafeUrl>();
   readonly Math = Math;
   icons = dashboardIcons;
+
+  /** Syncs reactive domain signal stores with current workspace arrays. */
+  syncDomainStores(): void {
+    this.studentsStore.syncSnapshot(this.activeStudents, this.admissionsList);
+    this.feesStore.syncSnapshot(this.finances);
+    this.attendanceStore.syncSnapshot(
+      this.scopedFaceVerificationLogs.map((l) => ({
+        id: l.id,
+        studentId: l.memberId,
+        status: l.status,
+        date: l.timestamp?.slice(0, 10),
+      })),
+      this.offlineAttendanceQueue.length
+    );
+    this.academicsStore.syncSnapshot({
+      exams: this.examsList,
+      homework: this.teacherHomeworks,
+      studyMaterials: this.teacherStudyMaterials,
+      timetables: this.timetables,
+    });
+  }
 
   complianceProfile: SchoolComplianceProfileState | null = null;
   showAllRegionGateways: boolean = false;
@@ -28778,14 +28759,44 @@ INSTRUCTIONS:
     this.showToast(`🚨 Instant SMS & WhatsApp notifications successfully queued for ${absentees.length} absent students (${names}) to guardians.`, 'success');
   }
 
-  broadcastFeeOverdueWhatsAppReminders(): void {
-    const overdueInvoices = this.masterInvoices.filter(i => i.status === 'Overdue' || i.status === 'Pending');
-    if (overdueInvoices.length === 0) {
-      this.showToast('Great! All fee challans are cleared and paid.', 'success');
+  async broadcastFeeOverdueWhatsAppReminders(channel: 'WHATSAPP' | 'SMS' | 'EMAIL' = 'WHATSAPP'): Promise<void> {
+    if (!this.assertRoleAllowed(['owner', 'principal', 'accountant'], 'Dispatching automated fee/overdue reminders')) return;
+    const res = await this.backend.dispatchSchoolFeeReminders({ channel, minDue: 1, respectCooldown: true });
+    if (res.matchedCount === 0 && res.ok) {
+      this.showToast('Great! All active student fee balances are cleared.', 'success');
       return;
     }
-    const totalPending = overdueInvoices.reduce((sum, i) => sum + i.netPayable, 0);
-    this.showToast(`💬 Dispatched 1-Click WhatsApp fee recovery reminders to ${overdueInvoices.length} students/guardians (Total PKR ${this.formatCurrency(totalPending)}).`, 'success');
+    if (res.status === 503 || res.error === 'PROVIDER_NOT_CONFIGURED') {
+      this.showToast(`${channel} provider is not configured on the server yet (${res.failedCount || 0} logged as failed). Configure live API keys to send messages.`, 'warning');
+      return;
+    }
+    if (res.sentCount > 0) {
+      this.showToast(`Sent ${res.sentCount} ${channel} fee reminder(s)${res.failedCount ? `, ${res.failedCount} failed` : ''}${res.skippedCount ? `, ${res.skippedCount} skipped` : ''}.`, res.failedCount ? 'warning' : 'success');
+      return;
+    }
+    this.showToast(res.message || `No ${channel} reminders were delivered (${res.failedCount || 0} failed, ${res.skippedCount || 0} skipped).`, 'warning');
+  }
+
+  async runAcademicYearRollover(payload: {
+    fromSession: string;
+    toSession: string;
+    fromGrade?: string;
+    toGrade?: string;
+    toSection?: string;
+    action?: 'promote' | 'retain' | 'graduate';
+    studentIds?: string[];
+    carryForwardDueBakaya?: boolean;
+    newMonthlyFee?: number;
+    dryRun?: boolean;
+  }) {
+    if (!this.assertRoleAllowed(['owner', 'principal'], 'Executing academic year student promotion rollover')) return { ok: false };
+    const res = await this.backend.promoteSchoolStudentsBatch(payload);
+    if (res.ok && !payload.dryRun) {
+      this.showToast(`Rollover complete: ${res.batch?.studentsCount || 0} student(s) processed (carried dues: PKR ${this.formatCurrency(res.batch?.totalCarriedDue || 0)}).`, 'success');
+    } else if (!res.ok) {
+      this.showToast(res.message || 'Academic year rollover failed.', 'warning');
+    }
+    return res;
   }
 
   // --- CERTIFICATE GENERATOR MODAL ---

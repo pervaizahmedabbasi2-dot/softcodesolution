@@ -137,5 +137,237 @@
                 </button>
               </div>
             </div>
+
+            <!-- STEP S1: iOS/HiOS 3D Frosted Business Verticals Launch Control (Zero-Deletion) -->
+            <div class="rounded-[28px] p-5 sm:p-7 border border-white/80 shadow-[0_20px_50px_-14px_rgba(15,23,42,0.12),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-slate-50/90 to-emerald-50/30 backdrop-blur-2xl space-y-5">
+              <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-200/70 pb-5">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                    <span class="px-2.5 py-0.5 rounded-lg bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest">
+                      Zero-Deletion Launch Control
+                    </span>
+                    <span
+                      class="px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-widest border"
+                      [class.bg-emerald-50]="launchSummary.school_only_mode"
+                      [class.text-emerald-700]="launchSummary.school_only_mode"
+                      [class.border-emerald-200]="launchSummary.school_only_mode"
+                      [class.bg-indigo-50]="!launchSummary.school_only_mode"
+                      [class.text-indigo-700]="!launchSummary.school_only_mode"
+                      [class.border-indigo-200]="!launchSummary.school_only_mode">
+                      {{ launchSummary.school_only_mode ? 'School-Only Mode Active' : (launchSummary.live + ' Verticals Public Live') }}
+                    </span>
+                  </div>
+                  <h3 class="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
+                    Public Catalog & Registration Visibility
+                  </h3>
+                  <p class="mt-1 text-xs sm:text-sm font-medium text-slate-600">
+                    Toggle any of the {{ launchSummary.total || 35 }} preserved business verticals between <strong>Live</strong>, <strong>Coming Soon</strong>, and <strong>Hidden</strong>. Nothing is ever deleted.
+                  </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    [disabled]="launchPresetSaving || launchLoading"
+                    (click)="applyLaunchPreset('school_only')"
+                    class="rounded-2xl px-4 py-2.5 text-xs font-black tracking-wide transition-all shadow-sm border cursor-pointer disabled:opacity-50"
+                    [class.bg-emerald-600]="launchSummary.school_only_mode"
+                    [class.text-white]="launchSummary.school_only_mode"
+                    [class.border-emerald-600]="launchSummary.school_only_mode"
+                    [class.shadow-emerald-600/25]="launchSummary.school_only_mode"
+                    [class.bg-white]="!launchSummary.school_only_mode"
+                    [class.text-slate-800]="!launchSummary.school_only_mode"
+                    [class.border-slate-200]="!launchSummary.school_only_mode"
+                    [class.hover:bg-emerald-50]="!launchSummary.school_only_mode">
+                    {{ launchPresetSaving ? 'Updating…' : 'School-Only Mode' }}
+                  </button>
+                  <button
+                    type="button"
+                    [disabled]="launchPresetSaving || launchLoading"
+                    (click)="applyLaunchPreset('enable_all')"
+                    class="rounded-2xl px-4 py-2.5 text-xs font-black tracking-wide bg-white text-slate-800 border border-slate-200 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all shadow-sm cursor-pointer disabled:opacity-50">
+                    Enable All {{ launchSummary.total || 35 }}
+                  </button>
+                  <button
+                    type="button"
+                    [disabled]="launchLoading"
+                    (click)="loadLaunchVerticals()"
+                    class="rounded-2xl px-3.5 py-2.5 text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all cursor-pointer disabled:opacity-50">
+                    Refresh
+                  </button>
+                </div>
+              </div>
+
+              <!-- KPI Mini Tiles -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="rounded-2xl bg-white/90 border border-slate-200/80 p-3.5 shadow-sm">
+                  <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Preserved Total</div>
+                  <div class="mt-1 text-2xl font-black text-slate-900 tabular-nums">{{ launchSummary.total }}</div>
+                </div>
+                <div class="rounded-2xl bg-emerald-50/70 border border-emerald-200/80 p-3.5 shadow-sm">
+                  <div class="text-[10px] font-black uppercase tracking-wider text-emerald-700">Live (Public)</div>
+                  <div class="mt-1 text-2xl font-black text-emerald-700 tabular-nums">{{ launchSummary.live }}</div>
+                </div>
+                <div class="rounded-2xl bg-amber-50/70 border border-amber-200/80 p-3.5 shadow-sm">
+                  <div class="text-[10px] font-black uppercase tracking-wider text-amber-700">Coming Soon</div>
+                  <div class="mt-1 text-2xl font-black text-amber-700 tabular-nums">{{ launchSummary.coming_soon }}</div>
+                </div>
+                <div class="rounded-2xl bg-slate-100/80 border border-slate-200/80 p-3.5 shadow-sm">
+                  <div class="text-[10px] font-black uppercase tracking-wider text-slate-500">Hidden</div>
+                  <div class="mt-1 text-2xl font-black text-slate-700 tabular-nums">{{ launchSummary.hidden }}</div>
+                </div>
+              </div>
+
+              <!-- Feedback Banners -->
+              @if (launchNotice) {
+                <div class="rounded-2xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 text-xs font-semibold text-emerald-800 flex items-center justify-between gap-3">
+                  <span>{{ launchNotice }}</span>
+                  <button type="button" (click)="launchNotice = ''" class="text-emerald-700 font-black hover:underline cursor-pointer">Dismiss</button>
+                </div>
+              }
+              @if (launchError) {
+                <div class="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-xs font-semibold text-rose-800 flex items-center justify-between gap-3">
+                  <span>{{ launchError }}</span>
+                  <button type="button" (click)="launchError = ''" class="text-rose-700 font-black hover:underline cursor-pointer">Dismiss</button>
+                </div>
+              }
+
+              <!-- Filter Bar (iOS Segmented Style) -->
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="inline-flex rounded-2xl bg-slate-200/70 p-1 gap-1 self-start backdrop-blur">
+                  <button
+                    type="button"
+                    (click)="setLaunchFilter('all')"
+                    class="rounded-xl px-3 py-1.5 text-xs font-black transition-all cursor-pointer"
+                    [class.bg-white]="launchFilter === 'all'"
+                    [class.text-slate-900]="launchFilter === 'all'"
+                    [class.shadow-sm]="launchFilter === 'all'"
+                    [class.text-slate-600]="launchFilter !== 'all'">
+                    All ({{ launchSummary.total }})
+                  </button>
+                  <button
+                    type="button"
+                    (click)="setLaunchFilter('live')"
+                    class="rounded-xl px-3 py-1.5 text-xs font-black transition-all cursor-pointer"
+                    [class.bg-white]="launchFilter === 'live'"
+                    [class.text-emerald-700]="launchFilter === 'live'"
+                    [class.shadow-sm]="launchFilter === 'live'"
+                    [class.text-slate-600]="launchFilter !== 'live'">
+                    Live ({{ launchSummary.live }})
+                  </button>
+                  <button
+                    type="button"
+                    (click)="setLaunchFilter('coming_soon')"
+                    class="rounded-xl px-3 py-1.5 text-xs font-black transition-all cursor-pointer"
+                    [class.bg-white]="launchFilter === 'coming_soon'"
+                    [class.text-amber-700]="launchFilter === 'coming_soon'"
+                    [class.shadow-sm]="launchFilter === 'coming_soon'"
+                    [class.text-slate-600]="launchFilter !== 'coming_soon'">
+                    Coming Soon ({{ launchSummary.coming_soon }})
+                  </button>
+                  <button
+                    type="button"
+                    (click)="setLaunchFilter('hidden')"
+                    class="rounded-xl px-3 py-1.5 text-xs font-black transition-all cursor-pointer"
+                    [class.bg-white]="launchFilter === 'hidden'"
+                    [class.text-slate-900]="launchFilter === 'hidden'"
+                    [class.shadow-sm]="launchFilter === 'hidden'"
+                    [class.text-slate-600]="launchFilter !== 'hidden'">
+                    Hidden ({{ launchSummary.hidden }})
+                  </button>
+                </div>
+
+                <input
+                  type="search"
+                  [value]="launchSearch"
+                  (input)="onLaunchSearchInput($any($event.target).value)"
+                  placeholder="Search vertical by name or category…"
+                  class="w-full sm:w-72 rounded-2xl border border-slate-200 bg-white/90 px-4 py-2 text-xs font-semibold text-slate-800 placeholder:text-slate-400 outline-none focus:border-slate-900 focus:ring-4 focus:ring-slate-900/10 shadow-sm"
+                />
+              </div>
+
+              <!-- Verticals Grid -->
+              @if (launchLoading && launchVerticals.length === 0) {
+                <div class="p-8 text-center text-xs font-semibold text-slate-500">
+                  Loading business vertical visibility registry…
+                </div>
+              } @else if (filteredLaunchVerticals.length === 0) {
+                <div class="p-8 text-center text-xs font-semibold text-slate-500">
+                  No business verticals match the selected filter.
+                </div>
+              } @else {
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 max-h-[480px] overflow-y-auto pr-1">
+                  @for (v of filteredLaunchVerticals; track v.id) {
+                    <div
+                      class="rounded-2xl p-4 border bg-white/90 shadow-sm transition-all flex flex-col justify-between gap-3"
+                      [class.border-emerald-300]="v.launch_status === 'live'"
+                      [class.ring-1]="v.launch_status === 'live'"
+                      [class.ring-emerald-200]="v.launch_status === 'live'"
+                      [class.border-slate-200]="v.launch_status !== 'live'">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                          <div class="text-sm font-black text-slate-900 truncate">{{ v.name }}</div>
+                          <div class="mt-0.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            <span>{{ v.module_category }}</span>
+                            <span>·</span>
+                            <span class="font-mono lowercase">{{ v.id }}</span>
+                          </div>
+                        </div>
+                        <span
+                          class="shrink-0 rounded-lg px-2 py-0.5 text-[10px] font-black uppercase tracking-wider"
+                          [class.bg-emerald-100]="v.launch_status === 'live'"
+                          [class.text-emerald-800]="v.launch_status === 'live'"
+                          [class.bg-amber-100]="v.launch_status === 'coming_soon'"
+                          [class.text-amber-800]="v.launch_status === 'coming_soon'"
+                          [class.bg-slate-200]="v.launch_status === 'hidden'"
+                          [class.text-slate-600]="v.launch_status === 'hidden'">
+                          {{ v.launch_status === 'coming_soon' ? 'Soon' : v.launch_status }}
+                        </span>
+                      </div>
+
+                      <!-- 3-Way iOS Segmented Switch -->
+                      <div class="grid grid-cols-3 rounded-xl bg-slate-100 p-1 gap-1">
+                        <button
+                          type="button"
+                          [disabled]="launchSavingId === v.id"
+                          (click)="setVerticalLaunchStatus(v, 'live')"
+                          class="rounded-lg py-1.5 text-[11px] font-black transition-all cursor-pointer disabled:opacity-50"
+                          [class.bg-emerald-600]="v.launch_status === 'live'"
+                          [class.text-white]="v.launch_status === 'live'"
+                          [class.shadow-sm]="v.launch_status === 'live'"
+                          [class.text-slate-600]="v.launch_status !== 'live'"
+                          [class.hover:bg-white]="v.launch_status !== 'live'">
+                          Live
+                        </button>
+                        <button
+                          type="button"
+                          [disabled]="launchSavingId === v.id"
+                          (click)="setVerticalLaunchStatus(v, 'coming_soon')"
+                          class="rounded-lg py-1.5 text-[11px] font-black transition-all cursor-pointer disabled:opacity-50"
+                          [class.bg-amber-500]="v.launch_status === 'coming_soon'"
+                          [class.text-white]="v.launch_status === 'coming_soon'"
+                          [class.shadow-sm]="v.launch_status === 'coming_soon'"
+                          [class.text-slate-600]="v.launch_status !== 'coming_soon'"
+                          [class.hover:bg-white]="v.launch_status !== 'coming_soon'">
+                          Soon
+                        </button>
+                        <button
+                          type="button"
+                          [disabled]="launchSavingId === v.id"
+                          (click)="setVerticalLaunchStatus(v, 'hidden')"
+                          class="rounded-lg py-1.5 text-[11px] font-black transition-all cursor-pointer disabled:opacity-50"
+                          [class.bg-slate-800]="v.launch_status === 'hidden'"
+                          [class.text-white]="v.launch_status === 'hidden'"
+                          [class.shadow-sm]="v.launch_status === 'hidden'"
+                          [class.text-slate-600]="v.launch_status !== 'hidden'"
+                          [class.hover:bg-white]="v.launch_status !== 'hidden'">
+                          Hidden
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
           </div>
 <!-- SCS_DASHBOARD_PLANS_PRICING_COMPONENT_V1_END -->

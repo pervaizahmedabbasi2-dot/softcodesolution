@@ -329,16 +329,9 @@ export class RegisterComponent implements OnInit {
       }
 
     } catch (error: any) {
-      // Fallback for AI Studio preview without backend
+      // Offline fallback keeps School-Only Launch Mode consistent when backend is unreachable
       this.businessTypes = [
-        { id: 'retail_store', name: 'Retail / General Store', module_category: 'COMMERCE', pricing_weight: 1, sort_order: 1 },
-        { id: 'restaurant_cafe', name: 'Restaurant & Fine Dine', module_category: 'HOSPITALITY', pricing_weight: 1.2, sort_order: 2 },
-        { id: 'pizza_fastfood', name: 'Pizza & Fast Food POS', module_category: 'HOSPITALITY', pricing_weight: 1.2, sort_order: 3 },
-        { id: 'clinic_healthcare', name: 'Clinic & Healthcare Center', module_category: 'HEALTHCARE', pricing_weight: 1.3, sort_order: 4 },
-        { id: 'hospital_management', name: 'Hospital Management', module_category: 'HEALTHCARE', pricing_weight: 1.6, sort_order: 5 },
-        { id: 'hotel_hospitality', name: 'Hotel & Hospitality Management', module_category: 'HOSPITALITY', pricing_weight: 1.5, sort_order: 6 },
-        { id: 'school_college', name: 'School & College Management', module_category: 'EDUCATION', pricing_weight: 1.5, sort_order: 7 },
-        { id: 'pharmacy_medical', name: 'Pharmacy & Medical Store', module_category: 'HEALTHCARE', pricing_weight: 1.3, sort_order: 8 }
+        { id: 'school_college', name: 'School & College Management', module_category: 'EDUCATION', pricing_weight: 1.5, sort_order: 5 }
       ];
       this.businessTypesError = '';
     } finally {
@@ -351,7 +344,12 @@ export class RegisterComponent implements OnInit {
   private applyPreselectedBusinessType(): void {
     const targetSlug = this.pendingSuite.toLowerCase();
     const targetName = this.pendingPlan.toLowerCase();
-    if (!targetSlug && !targetName) return;
+    if (!targetSlug && !targetName) {
+      if (this.businessTypes.length === 1) {
+        this.registerForm?.patchValue({ businessType: this.businessTypes[0].id });
+      }
+      return;
+    }
 
     let match = this.businessTypes.find(b => b.id.toLowerCase() === targetSlug);
     if (!match && targetName) {

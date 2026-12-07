@@ -1,4 +1,5 @@
 import { ensureNormalizedWorkspaceTables, migrateAllLegacyWorkspaces } from './workspace-normalizer.js';
+import { ensureRolloverReminderTables } from '../routes/rollover-reminders.routes.js';
 
 export function ensureColumnMigrations(sqliteDb) {
   if (!sqliteDb) return;
@@ -765,5 +766,6 @@ export function ensureColumnMigrations(sqliteDb) {
 
     ensureNormalizedWorkspaceTables(sqliteDb);
     migrateAllLegacyWorkspaces(sqliteDb);
+    ensureRolloverReminderTables(sqliteDb);
   } catch {}
 }

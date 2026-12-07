@@ -806,3 +806,95 @@ CREATE TABLE IF NOT EXISTS platform_notification_logs (
 
 CREATE INDEX IF NOT EXISTS idx_pg_platform_notif_tenant ON platform_notification_logs(tenant_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_pg_platform_notif_msg ON platform_notification_logs(provider_message_id);
+
+-- =============================================================================
+-- STEP 6.1: SUPERADMIN LIVE OPS (WEBHOOKS, OTA RELEASES, RESTORE VERIFICATION)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS platform_webhooks (
+    id VARCHAR(128) PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    url TEXT NOT NULL,
+    method VARCHAR(16) NOT NULL DEFAULT 'POST',
+    topics_json TEXT NOT NULL DEFAULT '[]',
+    status VARCHAR(32) NOT NULL DEFAULT 'active',
+    secret_key TEXT NOT NULL,
+    total_deliveries INTEGER NOT NULL DEFAULT 0,
+    successful_deliveries INTEGER NOT NULL DEFAULT 0,
+    last_status_code INTEGER,
+    last_delivered_at TIMESTAMP WITH TIME ZONE,
+    created_by VARCHAR(128),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_platform_webhooks_status ON platform_webhooks(status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS platform_webhook_deliveries (
+    id VARCHAR(128) PRIMARY KEY,
+    endpoint_id VARCHAR(128) NOT NULL,
+    endpoint_name VARCHAR(255) NOT NULL,
+    topic VARCHAR(128) NOT NULL,
+    target_url TEXT NOT NULL,
+    status_code INTEGER NOT NULL DEFAULT 0,
+    ok BOOLEAN NOT NULL DEFAULT FALSE,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    request_payload TEXT,
+    response_body TEXT,
+    signature_header VARCHAR(128),
+    attempt_number INTEGER NOT NULL DEFAULT 1,
+    error_message TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_platform_wh_deliv_ep ON platform_webhook_deliveries(endpoint_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS platform_releases (
+    id VARCHAR(128) PRIMARY KEY,
+    version VARCHAR(64) NOT NULL UNIQUE,
+    channel VARCHAR(32) NOT NULL DEFAULT 'stable',
+    release_date VARCHAR(64) NOT NULL,
+    sha256 VARCHAR(128),
+    size_mb DOUBLE PRECISION NOT NULL DEFAULT 0,
+    rollout_percentage INTEGER NOT NULL DEFAULT 0,
+    changelog_json TEXT NOT NULL DEFAULT '[]',
+    status VARCHAR(32) NOT NULL DEFAULT 'STAGED',
+    deployed_by VARCHAR(128),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_platform_releases_channel ON platform_releases(channel, status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS platform_backup_verifications (
+    id VARCHAR(128) PRIMARY KEY,
+    backup_id VARCHAR(128),
+    status VARCHAR(32) NOT NULL,
+    integrity_check TEXT NOT NULL,
+    table_count INTEGER NOT NULL DEFAULT 0,
+    row_sample_count INTEGER NOT NULL DEFAULT 0,
+    sha256 VARCHAR(128),
+    size_bytes BIGINT NOT NULL DEFAULT 0,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    error_message TEXT,
+    verified_by VARCHAR(128),
+    verified_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_platform_backup_verif_time ON platform_backup_verifications(verified_at DESC);
+
+-- =============================================================================
+-- STEP S1: SCHOOL-ONLY LAUNCH MODE (NON-DESTRUCTIVE BUSINESS CATALOG FLAGS)
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS platform_business_types (
+    id VARCHAR(128) PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    module_category VARCHAR(128) NOT NULL,
+    pricing_weight DOUBLE PRECISION NOT NULL DEFAULT 1.0,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    launch_status VARCHAR(32) NOT NULL DEFAULT 'coming_soon' CHECK (launch_status IN ('live', 'coming_soon', 'hidden')),
+    is_public_visible BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_by VARCHAR(128),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_platform_biz_types_launch ON platform_business_types(launch_status, is_public_visible, sort_order);

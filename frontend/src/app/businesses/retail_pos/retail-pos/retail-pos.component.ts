@@ -23,7 +23,6 @@ import {
   Usb
 } from 'lucide-angular';
 import { BackendService } from '../../../services/backend.service';
-import { CurrencyLanguageSelectorComponent } from '../../../components/currency-language-selector/currency-language-selector.component';
 import { LocalizationService } from '../../../services/localization.service';
 import { HardwareDeviceService } from '../../../shared/hardware/hardware-device.service';
 import { SharedBarcodeComponent, SharedQrCodeComponent } from '../../../shared/hardware/barcode.component';
@@ -44,7 +43,6 @@ export interface CartItem {
     CommonModule,
     FormsModule,
     LucideAngularModule,
-    CurrencyLanguageSelectorComponent,
     SharedBarcodeComponent,
     SharedQrCodeComponent,
     TableRecordDetailsDirective

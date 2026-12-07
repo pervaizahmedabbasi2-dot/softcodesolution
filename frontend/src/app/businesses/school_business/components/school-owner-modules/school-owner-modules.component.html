@@ -3246,10 +3246,17 @@
 
       <!-- TAB: REPORTS & VISUAL INTELLIGENCE -->
       @if (vm.currentTab === 'reports') {
-        <app-school-owner-reports
-          [vm]="vm"
-          [scopeKey]="vm.effectiveBranchScope + '|' + vm.effectiveWingScope + '|' + vm.feeChartRange + '|' + vm.feeChartMode + '|' + vm.activeStudents.length + '|' + vm.finances.length + '|' + vm.schoolExpenses.length + '|' + vm.admissionsList.length + '|' + vm.feeReconciliations.length + '|' + vm.pendingOwnerClosingsCount + '|' + vm.schoolPaymentTransactions.length + '|' + vm.masterInvoices.length + '|' + vm.facultyAppraisalList.length + '|' + vm.complianceAuditList.length + '|' + vm.disciplinaryIncidents.length + '|' + vm.schoolEventsList.length">
-        </app-school-owner-reports>
+        @defer (on immediate) {
+          <app-school-owner-reports
+            [vm]="vm"
+            [scopeKey]="vm.effectiveBranchScope + '|' + vm.effectiveWingScope + '|' + vm.feeChartRange + '|' + vm.feeChartMode + '|' + vm.activeStudents.length + '|' + vm.finances.length + '|' + vm.schoolExpenses.length + '|' + vm.admissionsList.length + '|' + vm.feeReconciliations.length + '|' + vm.pendingOwnerClosingsCount + '|' + vm.schoolPaymentTransactions.length + '|' + vm.masterInvoices.length + '|' + vm.facultyAppraisalList.length + '|' + vm.complianceAuditList.length + '|' + vm.disciplinaryIncidents.length + '|' + vm.schoolEventsList.length">
+          </app-school-owner-reports>
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
+            Loading reports...
+          </div>
+        }
       }
 
       <!-- TAB: HOSTEL & BOARDING MANAGEMENT (FEATURE 4) -->
@@ -4127,39 +4134,46 @@
 
       <!-- TAB 9B: PRINT & HARDWARE STUDIO (SCHOOL OWNER ONLY) -->
       @if (vm.currentTab === 'print_studio' && vm.canManagePrintStudio) {
-        <app-school-print-studio
-          [branding]="vm.printBranding"
-          [schoolName]="vm.schoolName"
-          [branchLabel]="vm.activeScopeSummaryLabel"
-          [sampleStudent]="vm.scopedActiveStudents[0] || vm.activeStudents[0]"
-          [sampleStaff]="vm.teachers[0] || vm.schoolStaff[0]"
-          [sampleTransaction]="vm.schoolPaymentTransactions[0]"
-          [serialThermalConnected]="vm.serialThermalConnected"
-          [serialThermalLabel]="vm.serialThermalLabel"
-          [isWebSerialSupported]="vm.isWebSerialSupported"
-          [hardwarePrinterPaper]="vm.hardwarePrinterPaper"
-          [bankGatewayName]="vm.primaryVoucherBankGateway?.bankName || 'Meezan Bank Ltd'"
-          [bankBranchCode]="vm.primaryVoucherBankGateway?.branchCode || '0102'"
-          [bankAccountNumber]="vm.primaryVoucherBankGateway?.accountNumber || '0102-0105829102'"
-          [bankIban]="vm.primaryVoucherBankGateway?.iban || 'PK36MEZN0001020105829102'"
-          [oneBillPrefix]="vm.schoolGatewaySettings.oneBillPrefix || '10089'"
-          [lateFeeFinePkr]="vm.schoolGatewaySettings.lateFeeFinePkr || 500"
-          [initialFormat]="vm.printStudioJumpFormat"
-          [initialTableScope]="vm.printStudioJumpTableScope"
-          [initialJumpSeq]="vm.printStudioJumpSeq"
-          (saveBranding)="vm.savePrintBranding($event)"
-          (resetBranding)="vm.resetPrintBranding()"
-          (paperSizeChange)="vm.onStudioPaperSizeChange($event)"
-          (printThermalTest)="vm.printHardwareTestPage($event)"
-          (printStickers)="vm.printBarcodeStickerSheet()"
-          (printStaffStickers)="vm.printPersonnelBarcodeStickerSheet()"
-          (printBulkIdCards)="vm.printBulkStudentIdCards()"
-          (connectSerialPrinter)="vm.connectWebSerialThermalPrinter()"
-          (disconnectSerialPrinter)="vm.disconnectWebSerialThermalPrinter()"
-          (openHardwareTerminal)="vm.openHardwareTerminalModal($event)"
-          (openQrScanner)="vm.setTab('qr_scanner')"
-          (navigateToTab)="vm.setTab($event)"
-          (toast)="vm.showToast($event.message, $event.type)" />
+        @defer (on immediate) {
+          <app-school-print-studio
+            [branding]="vm.printBranding"
+            [schoolName]="vm.schoolName"
+            [branchLabel]="vm.activeScopeSummaryLabel"
+            [sampleStudent]="vm.scopedActiveStudents[0] || vm.activeStudents[0]"
+            [sampleStaff]="vm.teachers[0] || vm.schoolStaff[0]"
+            [sampleTransaction]="vm.schoolPaymentTransactions[0]"
+            [serialThermalConnected]="vm.serialThermalConnected"
+            [serialThermalLabel]="vm.serialThermalLabel"
+            [isWebSerialSupported]="vm.isWebSerialSupported"
+            [hardwarePrinterPaper]="vm.hardwarePrinterPaper"
+            [bankGatewayName]="vm.primaryVoucherBankGateway?.bankName || 'Meezan Bank Ltd'"
+            [bankBranchCode]="vm.primaryVoucherBankGateway?.branchCode || '0102'"
+            [bankAccountNumber]="vm.primaryVoucherBankGateway?.accountNumber || '0102-0105829102'"
+            [bankIban]="vm.primaryVoucherBankGateway?.iban || 'PK36MEZN0001020105829102'"
+            [oneBillPrefix]="vm.schoolGatewaySettings.oneBillPrefix || '10089'"
+            [lateFeeFinePkr]="vm.schoolGatewaySettings.lateFeeFinePkr || 500"
+            [initialFormat]="vm.printStudioJumpFormat"
+            [initialTableScope]="vm.printStudioJumpTableScope"
+            [initialJumpSeq]="vm.printStudioJumpSeq"
+            (saveBranding)="vm.savePrintBranding($event)"
+            (resetBranding)="vm.resetPrintBranding()"
+            (paperSizeChange)="vm.onStudioPaperSizeChange($event)"
+            (printThermalTest)="vm.printHardwareTestPage($event)"
+            (printStickers)="vm.printBarcodeStickerSheet()"
+            (printStaffStickers)="vm.printPersonnelBarcodeStickerSheet()"
+            (printBulkIdCards)="vm.printBulkStudentIdCards()"
+            (connectSerialPrinter)="vm.connectWebSerialThermalPrinter()"
+            (disconnectSerialPrinter)="vm.disconnectWebSerialThermalPrinter()"
+            (openHardwareTerminal)="vm.openHardwareTerminalModal($event)"
+            (openQrScanner)="vm.setTab('qr_scanner')"
+            (navigateToTab)="vm.setTab($event)"
+            (toast)="vm.showToast($event.message, $event.type)" />
+        } @loading (after 100ms; minimum 150ms) {
+          <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+            <span class="w-4 h-4 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
+            Loading print studio...
+          </div>
+        }
       }
 
       <!-- TAB 9C: ANDROID QR & ANTI-FAKE DOCUMENT SCANNER -->
@@ -4197,12 +4211,19 @@
 
           <!-- Embedded Active Video Stage -->
           @if (vm.liveRoomService.activeRoom()) {
-            <app-school-live-stage
-              [context]="vm.getLiveRequestContext()"
-              (switchToVisible)="vm.onSwitchToVisibleCoHost($event)"
-              (attendanceCommitted)="vm.onLiveAttendanceCommitted($event)"
-              (recordingArchived)="vm.onLiveRecordingArchived()"
-              (roomClosed)="vm.onLiveRoomClosed()" />
+            @defer (on immediate) {
+              <app-school-live-stage
+                [context]="vm.getLiveRequestContext()"
+                (switchToVisible)="vm.onSwitchToVisibleCoHost($event)"
+                (attendanceCommitted)="vm.onLiveAttendanceCommitted($event)"
+                (recordingArchived)="vm.onLiveRecordingArchived()"
+                (roomClosed)="vm.onLiveRoomClosed()" />
+            } @loading (after 100ms; minimum 150ms) {
+              <div class="p-8 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+                <span class="w-4 h-4 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
+                Loading live class stage...
+              </div>
+            }
           }
 
           <!-- Owner Live Header & Mode Switcher -->
@@ -4963,9 +4984,11 @@
         </div>
 
         <div class="max-w-5xl mt-6">
-          <app-school-international-compliance
-            [students]="vm.scopedActiveStudents"
-            (profileUpdated)="vm.onComplianceProfileUpdated($event)" />
+          @defer (on immediate) {
+            <app-school-international-compliance
+              [students]="vm.scopedActiveStudents"
+              (profileUpdated)="vm.onComplianceProfileUpdated($event)" />
+          }
         </div>
       }
 
@@ -5616,9 +5639,11 @@
 
           <!-- SUBTAB 7: REGULATORY COMPLIANCE -->
           @if (vm.auditSubTab === 'compliance') {
-            <app-school-international-compliance
-              [students]="vm.scopedActiveStudents"
-              (profileUpdated)="vm.onComplianceProfileUpdated($event)" />
+            @defer (on immediate) {
+              <app-school-international-compliance
+                [students]="vm.scopedActiveStudents"
+                (profileUpdated)="vm.onComplianceProfileUpdated($event)" />
+            }
             <div class="apple-card rounded-2xl p-6 scs-surface-3d space-y-4">
               <div class="flex items-center justify-between flex-wrap gap-3">
                 <div>

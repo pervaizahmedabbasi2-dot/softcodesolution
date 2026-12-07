@@ -8,9 +8,14 @@
       <p>Manage verified PostgreSQL and SQLite backup points.</p>
     </div>
 
-    <button type="button" class="primary-button" [disabled]="creating" (click)="createBackup()">
-      {{ creating ? 'Creating…' : 'Create Backup' }}
-    </button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <button type="button" class="primary-button" [disabled]="runningRestoreDrill" (click)="runRestoreVerificationDrill()">
+        {{ runningRestoreDrill ? 'Verifying Restore…' : 'Verify Restore Drill' }}
+      </button>
+      <button type="button" class="primary-button" [disabled]="creating" (click)="createBackup()">
+        {{ creating ? 'Creating…' : 'Create Backup' }}
+      </button>
+    </div>
   </header>
 
   <div *ngIf="errorMessage" class="message error">
@@ -406,14 +411,38 @@
             be restored.
           </p>
 
-          <span class="triple-layer-status unavailable">
+          <span
+            class="triple-layer-status"
+            [class.verified]="restoreVerificationStatus === 'VERIFIED'"
+            [class.unavailable]="restoreVerificationStatus !== 'VERIFIED'"
+          >
             {{ restoreVerificationStatus }}
           </span>
 
-          <small>
-            Scheduled restore verification is not
-            implemented yet.
+          <small *ngIf="latestRestoreVerification; else noDrillYet">
+            Checked {{ latestRestoreVerification.verifiedAt | date:'short' }} ·
+            {{ latestRestoreVerification.tableCount }} tables ·
+            {{ latestRestoreVerification.durationMs }}ms ·
+            integrity: {{ latestRestoreVerification.integrityCheck }}
+            <span *ngIf="latestRestoreVerification.sha256">
+              · SHA: {{ latestRestoreVerification.sha256 | slice:0:12 }}…
+            </span>
           </small>
+          <ng-template #noDrillYet>
+            <small>
+              No restore drill executed yet. Click "Verify Restore Drill" to copy and validate the active SQLite database.
+            </small>
+          </ng-template>
+
+          <button
+            type="button"
+            class="primary-button"
+            style="margin-top:8px;"
+            [disabled]="runningRestoreDrill"
+            (click)="runRestoreVerificationDrill()"
+          >
+            {{ runningRestoreDrill ? 'Running Drill…' : 'Run Restore Drill' }}
+          </button>
 
         </div>
 

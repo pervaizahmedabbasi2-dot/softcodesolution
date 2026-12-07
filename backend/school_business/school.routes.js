@@ -13,6 +13,7 @@ import { registerLiveClassesRoutes } from './routes/live-classes.routes.js';
 import { registerComplianceRoutes } from './routes/compliance.routes.js';
 import { registerPortalUsersRoutes } from './routes/portal-users.routes.js';
 import { registerWorkspaceNormalizedRoutes } from './routes/workspace-normalized.routes.js';
+import { registerRolloverRemindersRoutes } from './routes/rollover-reminders.routes.js';
 
 export {
   SCHOOL_STUDENTS,
@@ -41,6 +42,7 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
 
   registerBranchesWingsRoutes(router, ctx);
   registerPortalUsersRoutes(router, ctx);
+  registerRolloverRemindersRoutes(router, ctx);
   registerStudentsAdmissionsRoutes(router, ctx);
   registerFeesFinanceRoutes(router, ctx);
   registerStaffAttendanceRoutes(router, ctx);

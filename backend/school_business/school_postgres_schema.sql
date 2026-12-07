@@ -512,4 +512,117 @@ DROP POLICY IF EXISTS isolate_tenant_school_alumni ON local_school_alumni;
 CREATE POLICY isolate_tenant_school_alumni ON local_school_alumni
     USING (tenant_id = current_setting('app.current_tenant_id', true));
 
+-- Step 3.4: Academic Year Rollover & Automated Fee-Defaulter Reminders (PostgreSQL + RLS parity)
+CREATE TABLE IF NOT EXISTS local_school_promotion_batches (
+    id VARCHAR(128) NOT NULL,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) NOT NULL DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) NOT NULL DEFAULT 'WNG-LHR-SR',
+    from_session VARCHAR(64) NOT NULL DEFAULT '',
+    to_session VARCHAR(64) NOT NULL DEFAULT '',
+    from_grade VARCHAR(128) DEFAULT '',
+    to_grade VARCHAR(128) DEFAULT '',
+    to_section VARCHAR(64) DEFAULT '',
+    action VARCHAR(32) NOT NULL DEFAULT 'promote',
+    carry_forward_dues INTEGER DEFAULT 1,
+    students_count INTEGER DEFAULT 0,
+    total_carried_due DOUBLE PRECISION DEFAULT 0,
+    graduated_count INTEGER DEFAULT 0,
+    executed_by VARCHAR(255) DEFAULT 'School Owner',
+    executed_by_role VARCHAR(64) DEFAULT 'owner',
+    notes TEXT DEFAULT '',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (tenant_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS local_school_promotion_logs (
+    id VARCHAR(128) NOT NULL,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    batch_id VARCHAR(128) NOT NULL,
+    branch_id VARCHAR(128) NOT NULL DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) NOT NULL DEFAULT 'WNG-LHR-SR',
+    student_id VARCHAR(128) NOT NULL,
+    roll_no VARCHAR(64) DEFAULT '',
+    student_name VARCHAR(255) DEFAULT '',
+    from_grade VARCHAR(128) DEFAULT '',
+    from_section VARCHAR(64) DEFAULT '',
+    to_grade VARCHAR(128) DEFAULT '',
+    to_section VARCHAR(64) DEFAULT '',
+    action VARCHAR(32) NOT NULL DEFAULT 'promote',
+    previous_due_bakaya DOUBLE PRECISION DEFAULT 0,
+    unpaid_fees_added DOUBLE PRECISION DEFAULT 0,
+    carried_due_bakaya DOUBLE PRECISION DEFAULT 0,
+    previous_fee_amount DOUBLE PRECISION DEFAULT 0,
+    new_fee_amount DOUBLE PRECISION DEFAULT 0,
+    alumni_id VARCHAR(128) DEFAULT '',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (tenant_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS local_school_fee_reminder_schedules (
+    tenant_id VARCHAR(128) PRIMARY KEY,
+    branch_id VARCHAR(128) NOT NULL DEFAULT 'ALL',
+    wing_id VARCHAR(128) NOT NULL DEFAULT 'ALL',
+    enabled INTEGER DEFAULT 0,
+    channel VARCHAR(32) NOT NULL DEFAULT 'WHATSAPP',
+    day_of_month INTEGER DEFAULT 10,
+    min_due_amount DOUBLE PRECISION DEFAULT 1,
+    cooldown_days INTEGER DEFAULT 7,
+    message_template TEXT DEFAULT '',
+    last_run_at VARCHAR(64) DEFAULT '',
+    last_run_summary_json TEXT DEFAULT '{}',
+    updated_by VARCHAR(255) DEFAULT 'School Owner',
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS local_school_fee_reminder_logs (
+    id VARCHAR(128) NOT NULL,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    batch_id VARCHAR(128) NOT NULL,
+    branch_id VARCHAR(128) NOT NULL DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) NOT NULL DEFAULT 'WNG-LHR-SR',
+    student_id VARCHAR(128) NOT NULL,
+    roll_no VARCHAR(64) DEFAULT '',
+    student_name VARCHAR(255) DEFAULT '',
+    grade VARCHAR(128) DEFAULT '',
+    recipient VARCHAR(255) DEFAULT '',
+    channel VARCHAR(32) NOT NULL DEFAULT 'WHATSAPP',
+    due_amount DOUBLE PRECISION DEFAULT 0,
+    status VARCHAR(32) NOT NULL DEFAULT 'FAILED',
+    provider VARCHAR(64) DEFAULT '',
+    provider_message_id VARCHAR(255) DEFAULT '',
+    error_code VARCHAR(64) DEFAULT '',
+    error_message TEXT DEFAULT '',
+    triggered_by VARCHAR(255) DEFAULT 'School Owner',
+    triggered_by_role VARCHAR(64) DEFAULT 'owner',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (tenant_id, id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_pg_school_promo_batches_tenant ON local_school_promotion_batches(tenant_id, branch_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pg_school_promo_logs_batch ON local_school_promotion_logs(tenant_id, batch_id);
+CREATE INDEX IF NOT EXISTS idx_pg_school_fee_rem_logs_tenant ON local_school_fee_reminder_logs(tenant_id, branch_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pg_school_fee_rem_logs_student ON local_school_fee_reminder_logs(tenant_id, student_id, status, created_at DESC);
+
+ALTER TABLE local_school_promotion_batches ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_promo_batches ON local_school_promotion_batches;
+CREATE POLICY isolate_tenant_school_promo_batches ON local_school_promotion_batches
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_promotion_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_promo_logs ON local_school_promotion_logs;
+CREATE POLICY isolate_tenant_school_promo_logs ON local_school_promotion_logs
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_fee_reminder_schedules ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_fee_rem_sched ON local_school_fee_reminder_schedules;
+CREATE POLICY isolate_tenant_school_fee_rem_sched ON local_school_fee_reminder_schedules
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+ALTER TABLE local_school_fee_reminder_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_fee_rem_logs ON local_school_fee_reminder_logs;
+CREATE POLICY isolate_tenant_school_fee_rem_logs ON local_school_fee_reminder_logs
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+
 

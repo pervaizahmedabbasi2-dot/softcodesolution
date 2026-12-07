@@ -219,16 +219,211 @@ export const DEFAULT_PLANS = [
 export const TENANT_MODULE_OVERRIDES = new Map();
 export const TENANT_SUBSCRIPTIONS = new Map();
 
+export const DEFAULT_LIVE_BUSINESS_IDS = new Set(['school_college']);
+const ALLOWED_LAUNCH_STATUSES = new Set(['live', 'coming_soon', 'hidden']);
+
+export function ensureBusinessTypesTable(sqliteDb) {
+  if (!sqliteDb) return;
+  sqliteDb.exec(`
+    CREATE TABLE IF NOT EXISTS platform_business_types (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      module_category TEXT NOT NULL,
+      pricing_weight REAL NOT NULL DEFAULT 1.0,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      launch_status TEXT NOT NULL DEFAULT 'coming_soon' CHECK (launch_status IN ('live', 'coming_soon', 'hidden')),
+      is_public_visible INTEGER NOT NULL DEFAULT 0,
+      updated_by TEXT,
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_platform_biz_types_launch ON platform_business_types(launch_status, is_public_visible, sort_order);
+  `);
+  const insertStmt = sqliteDb.prepare(`
+    INSERT OR IGNORE INTO platform_business_types (
+      id, name, module_category, pricing_weight, sort_order,
+      launch_status, is_public_visible, updated_by, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'system-seed', datetime('now'))
+  `);
+  for (const bt of DEFAULT_BUSINESS_TYPES) {
+    const isLive = DEFAULT_LIVE_BUSINESS_IDS.has(bt.id);
+    insertStmt.run(
+      bt.id,
+      bt.name,
+      bt.module_category,
+      Number(bt.pricing_weight || 1),
+      Number(bt.sort_order || 0),
+      isLive ? 'live' : 'coming_soon',
+      isLive ? 1 : 0
+    );
+  }
+}
+
+function listAllBusinessTypes(sqliteDb) {
+  if (!sqliteDb) {
+    return DEFAULT_BUSINESS_TYPES.map((bt) => {
+      const isLive = DEFAULT_LIVE_BUSINESS_IDS.has(bt.id);
+      return {
+        ...bt,
+        launch_status: isLive ? 'live' : 'coming_soon',
+        is_public_visible: isLive,
+        updated_by: 'system-default',
+        updated_at: null
+      };
+    });
+  }
+  const rows = sqliteDb
+    .prepare('SELECT * FROM platform_business_types ORDER BY sort_order ASC, name ASC')
+    .all();
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    module_category: r.module_category,
+    pricing_weight: Number(r.pricing_weight || 1),
+    sort_order: Number(r.sort_order || 0),
+    launch_status: r.launch_status || 'coming_soon',
+    is_public_visible: Boolean(r.is_public_visible),
+    updated_by: r.updated_by || null,
+    updated_at: r.updated_at || null
+  }));
+}
+
+function summarizeBusinessTypes(allRows) {
+  const live = allRows.filter((b) => b.launch_status === 'live' && b.is_public_visible);
+  const comingSoon = allRows.filter((b) => b.launch_status === 'coming_soon');
+  const hidden = allRows.filter((b) => b.launch_status === 'hidden');
+  return {
+    total: allRows.length,
+    live: live.length,
+    coming_soon: comingSoon.length,
+    hidden: hidden.length,
+    school_only_mode: live.length === 1 && live[0].id === 'school_college'
+  };
+}
+
 export function createCatalogRouter(sqliteDb, db, existingSessionAuth = null) {
   const router = express.Router();
   const { requireAuthSession, requireSuperAdmin } = existingSessionAuth || createSessionAuth(sqliteDb);
 
+  ensureBusinessTypesTable(sqliteDb);
+
+  // Public catalog returns ONLY live, public-visible verticals by default (School-Only Launch Mode).
+  // Pass ?includeComingSoon=true to include 'coming_soon' badges (never exposes 'hidden' rows).
   router.get(['/business-types', '/public/business-types'], (req, res) => {
-    res.json({ ok: true, business_types: DEFAULT_BUSINESS_TYPES });
+    const all = listAllBusinessTypes(sqliteDb);
+    const summary = summarizeBusinessTypes(all);
+    const includeComingSoon = String(req.query?.includeComingSoon || '').toLowerCase() === 'true';
+    const filtered = includeComingSoon
+      ? all.filter((b) => (b.launch_status === 'live' && b.is_public_visible) || b.launch_status === 'coming_soon')
+      : all.filter((b) => b.launch_status === 'live' && b.is_public_visible);
+
+    res.json({
+      ok: true,
+      business_types: filtered,
+      count: filtered.length,
+      total_catalog_count: summary.total,
+      live_count: summary.live,
+      coming_soon_count: summary.coming_soon,
+      school_only_mode: summary.school_only_mode
+    });
   });
 
+  // SuperAdmin sees ALL 35 preserved verticals (zero deletion) with live launch_status metadata.
   router.get('/superadmin/business-types', requireSuperAdmin, (req, res) => {
-    res.json({ ok: true, business_types: DEFAULT_BUSINESS_TYPES });
+    const all = listAllBusinessTypes(sqliteDb);
+    const summary = summarizeBusinessTypes(all);
+    res.json({
+      ok: true,
+      business_types: all,
+      count: all.length,
+      summary
+    });
+  });
+
+  // SuperAdmin 1-click launch status toggle for any single business vertical
+  router.put('/superadmin/business-types/:id/launch-status', requireSuperAdmin, (req, res) => {
+    if (!sqliteDb) {
+      return res.status(503).json({ ok: false, message: 'Database unavailable.' });
+    }
+    const id = String(req.params.id || '').trim();
+    const launchStatus = String(req.body?.launch_status || '').trim().toLowerCase();
+    if (!ALLOWED_LAUNCH_STATUSES.has(launchStatus)) {
+      return res.status(400).json({
+        ok: false,
+        code: 'INVALID_LAUNCH_STATUS',
+        message: 'launch_status must be live, coming_soon, or hidden.'
+      });
+    }
+    const existing = sqliteDb.prepare('SELECT id FROM platform_business_types WHERE id = ?').get(id);
+    if (!existing) {
+      return res.status(404).json({ ok: false, message: `Business vertical "${id}" not found.` });
+    }
+    const isPublicVisible = launchStatus === 'live' ? 1 : 0;
+    const actor = req.authSession?.email || req.user?.email || 'superadmin';
+    const now = new Date().toISOString();
+
+    sqliteDb.prepare(`
+      UPDATE platform_business_types
+      SET launch_status = ?, is_public_visible = ?, updated_by = ?, updated_at = ?
+      WHERE id = ?
+    `).run(launchStatus, isPublicVisible, actor, now, id);
+
+    const all = listAllBusinessTypes(sqliteDb);
+    const updated = all.find((b) => b.id === id);
+    return res.json({
+      ok: true,
+      business_type: updated,
+      summary: summarizeBusinessTypes(all)
+    });
+  });
+
+  // SuperAdmin 1-click preset switch: 'school_only' or 'enable_all' (atomic, zero deletion)
+  router.post('/superadmin/business-types/preset', requireSuperAdmin, (req, res) => {
+    if (!sqliteDb) {
+      return res.status(503).json({ ok: false, message: 'Database unavailable.' });
+    }
+    const mode = String(req.body?.mode || '').trim().toLowerCase();
+    if (mode !== 'school_only' && mode !== 'enable_all') {
+      return res.status(400).json({
+        ok: false,
+        code: 'INVALID_PRESET_MODE',
+        message: 'mode must be school_only or enable_all.'
+      });
+    }
+    const actor = req.authSession?.email || req.user?.email || 'superadmin';
+    const now = new Date().toISOString();
+
+    sqliteDb.exec('BEGIN IMMEDIATE');
+    try {
+      if (mode === 'school_only') {
+        sqliteDb.prepare(`
+          UPDATE platform_business_types
+          SET launch_status = CASE WHEN id = 'school_college' THEN 'live' ELSE 'coming_soon' END,
+              is_public_visible = CASE WHEN id = 'school_college' THEN 1 ELSE 0 END,
+              updated_by = ?,
+              updated_at = ?
+        `).run(actor, now);
+      } else {
+        sqliteDb.prepare(`
+          UPDATE platform_business_types
+          SET launch_status = 'live',
+              is_public_visible = 1,
+              updated_by = ?,
+              updated_at = ?
+        `).run(actor, now);
+      }
+      sqliteDb.exec('COMMIT');
+    } catch (err) {
+      try { sqliteDb.exec('ROLLBACK'); } catch {}
+      return res.status(500).json({ ok: false, message: String(err?.message || 'Preset update failed.') });
+    }
+
+    const all = listAllBusinessTypes(sqliteDb);
+    return res.json({
+      ok: true,
+      mode,
+      business_types: all,
+      summary: summarizeBusinessTypes(all)
+    });
   });
 
   router.get('/superadmin/modules', requireSuperAdmin, (req, res) => {
@@ -422,10 +617,12 @@ export function createCatalogRouter(sqliteDb, db, existingSessionAuth = null) {
   });
 
   router.get('/superadmin/business-plan-matrix', requireSuperAdmin, (req, res) => {
+    const all = listAllBusinessTypes(sqliteDb);
     res.json({
       ok: true,
-      businesses: DEFAULT_BUSINESS_TYPES,
-      plans: DEFAULT_PLANS
+      businesses: all,
+      plans: DEFAULT_PLANS,
+      summary: summarizeBusinessTypes(all)
     });
   });
 

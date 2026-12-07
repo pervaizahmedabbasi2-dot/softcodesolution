@@ -1835,6 +1835,115 @@ export class BackendService {
     } catch { return { ok: false }; }
   }
 
+  async promoteSchoolStudentsBatch(payload: {
+    fromSession?: string;
+    toSession?: string;
+    fromGrade?: string;
+    toGrade?: string;
+    toSection?: string;
+    action?: 'promote' | 'retain' | 'graduate';
+    studentIds?: string[];
+    carryForwardDueBakaya?: boolean;
+    rollUnpaidChallans?: boolean;
+    createCarryForwardChallan?: boolean;
+    newMonthlyFee?: number;
+    dryRun?: boolean;
+    notes?: string;
+  }) {
+    try {
+      const res = await fetch('/api/school/students/promote-batch', {
+        method: 'POST',
+        headers: this.getSchoolHeaders(),
+        body: JSON.stringify(payload),
+        credentials: 'include'
+      });
+      const data = await res.json().catch(() => ({ ok: false }));
+      return { status: res.status, ...data };
+    } catch { return { ok: false, status: 0 }; }
+  }
+
+  async getSchoolPromotionHistory(batchId?: string) {
+    try {
+      const res = await fetch(`/api/school/students/promotions${this.buildSchoolQuery({ batchId })}`, {
+        headers: this.getSchoolHeaders(false),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false, batches: [], logs: [] }));
+    } catch { return { ok: false, batches: [], logs: [] }; }
+  }
+
+  async getSchoolFeeDefaulters(params?: { grade?: string; minDue?: number; limit?: number }) {
+    try {
+      const res = await fetch(`/api/school/fees/defaulters${this.buildSchoolQuery(params)}`, {
+        headers: this.getSchoolHeaders(false),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false, defaulters: [], count: 0, totalArrears: 0 }));
+    } catch { return { ok: false, defaulters: [], count: 0, totalArrears: 0 }; }
+  }
+
+  async getSchoolFeeReminderSchedule() {
+    try {
+      const res = await fetch('/api/school/fees/reminders/schedule', {
+        headers: this.getSchoolHeaders(false),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false }));
+    } catch { return { ok: false }; }
+  }
+
+  async saveSchoolFeeReminderSchedule(payload: {
+    enabled: boolean;
+    channel: 'WHATSAPP' | 'SMS' | 'EMAIL';
+    dayOfMonth: number;
+    minDueAmount: number;
+    cooldownDays: number;
+    messageTemplate?: string;
+  }) {
+    try {
+      const res = await fetch('/api/school/fees/reminders/schedule', {
+        method: 'PUT',
+        headers: this.getSchoolHeaders(),
+        body: JSON.stringify(payload),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false }));
+    } catch { return { ok: false }; }
+  }
+
+  async dispatchSchoolFeeReminders(payload: {
+    channel?: 'WHATSAPP' | 'SMS' | 'EMAIL';
+    studentIds?: string[];
+    grade?: string;
+    minDue?: number;
+    messageTemplate?: string;
+    respectCooldown?: boolean;
+    cooldownDays?: number;
+    dryRun?: boolean;
+    limit?: number;
+  }) {
+    try {
+      const res = await fetch('/api/school/fees/reminders/dispatch', {
+        method: 'POST',
+        headers: this.getSchoolHeaders(),
+        body: JSON.stringify(payload),
+        credentials: 'include'
+      });
+      const data = await res.json().catch(() => ({ ok: false }));
+      return { status: res.status, ...data };
+    } catch { return { ok: false, status: 0 }; }
+  }
+
+  async getSchoolFeeReminderLogs(limit = 100) {
+    try {
+      const res = await fetch(`/api/school/fees/reminders/logs${this.buildSchoolQuery({ limit })}`, {
+        headers: this.getSchoolHeaders(false),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false, logs: [] }));
+    } catch { return { ok: false, logs: [] }; }
+  }
+
   async getSchoolPrintBranding() {
     try {
       const res = await fetch('/api/school/print-branding', {
