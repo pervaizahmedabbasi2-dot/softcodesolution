@@ -18471,7 +18471,8 @@ INSTRUCTIONS:
 
   getGatewayVerificationLabel(mode?: string): string {
     switch (mode) {
-      case 'auto_instant': return 'Instant API';
+      case 'webhook_verified':
+      case 'auto_instant': return 'Webhook Verified';
       case 'counter_cash': return 'Cash Counter';
       default: return 'Slip Review';
     }

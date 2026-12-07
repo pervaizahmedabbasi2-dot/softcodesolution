@@ -10,7 +10,8 @@ export function registerStudentsAdmissionsRoutes(router, ctx) {
     mapBranchRow, mapWingRow, ensureTenantBranchesAndWings, getBranchWingNameMaps, recordAudit,
     mapStudentRow, mapFeeRow, mapTeacherRow, mapStaffRow, mapPrincipalRow, mapPaymentTransactionRow,
     sanitizeTurnUrlsString, getDefaultLiveClassPolicy, mergeLiveClassPolicy, resolveLiveMediaConfig,
-    sanitizeLivePolicyForClient, readLiveClassPolicy, saveLiveClassPolicy
+    sanitizeLivePolicyForClient, readLiveClassPolicy, saveLiveClassPolicy,
+    resolveRowIsolation
   } = ctx;
 
   router.get('/students', async (req, res) => {
@@ -48,6 +49,12 @@ export function registerStudentsAdmissionsRoutes(router, ctx) {
           };
         })
         .filter((r) => (!scope.branchFilter || r.branchId === scope.branchFilter) && (!scope.wingFilter || r.wingId === scope.wingFilter));
+    }
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictSelfStudentOrParent) {
+      list = list.filter((s) => iso.isStudentAllowed(s.id, s.rollNo));
+    } else if (iso.isStrictTeacher) {
+      list = list.filter((s) => iso.isGradeAllowedForTeacher(s.grade));
     }
     res.json({ ok: true, tenantId: tid, branchId: scope.branchFilter || 'ALL', wingId: scope.wingFilter || 'ALL', students: list });
   });
@@ -393,6 +400,14 @@ export function registerStudentsAdmissionsRoutes(router, ctx) {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictSelfStudentOrParent || iso.isStrictTeacher) {
+      return res.status(403).json({
+        ok: false,
+        error: 'ROLE_FORBIDDEN',
+        message: 'Only School Owner, Principal, or Accountant can view campus admission applications.'
+      });
+    }
     const nameMaps = getBranchWingNameMaps(tid);
     let list = [];
     if (sqliteDb) {

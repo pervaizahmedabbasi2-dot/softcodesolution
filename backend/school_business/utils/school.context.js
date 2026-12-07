@@ -84,9 +84,11 @@ export function createSchoolContext(sqliteDb, db, getCollectionDocs, memorySeedD
   const resolveBranchWingScope = (req) => {
     const role = resolveUserRole(req);
     const isOwner = !role || OWNER_ROLES.has(role);
-    const assignedBranchId = normalizeScopeVal(req?.headers?.['x-branch-id']);
-    const assignedWingId = normalizeScopeVal(req?.headers?.['x-wing-id']);
-    const wingLocked = isWingLockedHeader(req);
+    const userBranchId = !isOwner ? normalizeScopeVal(req?.user?.branchId) : '';
+    const userWingId = !isOwner ? normalizeScopeVal(req?.user?.wingId) : '';
+    const assignedBranchId = userBranchId || normalizeScopeVal(req?.headers?.['x-branch-id']);
+    const assignedWingId = userWingId || normalizeScopeVal(req?.headers?.['x-wing-id']);
+    const wingLocked = (!isOwner && Boolean(req?.user?.wingScopeLocked)) || isWingLockedHeader(req);
     const queryBranchId = normalizeScopeVal(req?.query?.branch_id ?? req?.query?.branchId);
     const queryWingId = normalizeScopeVal(req?.query?.wing_id ?? req?.query?.wingId);
     const bodyBranchId = normalizeScopeVal(req?.body?.branchId ?? req?.body?.branch_id);
@@ -526,7 +528,7 @@ export function createSchoolContext(sqliteDb, db, getCollectionDocs, memorySeedD
       totalAmount: Number(r.total_amount || 0),
       currency: r.currency || 'PKR',
       status: r.status || 'PENDING_VERIFICATION',
-      verificationMode: r.verification_mode || 'slip_review',
+      verificationMode: String(r.verification_mode || 'slip_review').toLowerCase() === 'auto_instant' ? 'webhook_verified' : (r.verification_mode || 'slip_review'),
       proofReference: r.proof_reference || '',
       proofNotes: r.proof_notes || '',
       proofScreenshot: r.proof_screenshot || '',
@@ -537,6 +539,9 @@ export function createSchoolContext(sqliteDb, db, getCollectionDocs, memorySeedD
       verifiedAt: r.verified_at || '',
       rejectionReason: r.rejection_reason || '',
       linkedFeeId: r.linked_fee_id || '',
+      providerSessionId: r.provider_session_id || '',
+      checkoutUrl: r.checkout_url || '',
+      checkoutMode: r.checkout_mode || 'manual_slip',
       customFields,
       createdAt: r.created_at,
       updatedAt: r.updated_at

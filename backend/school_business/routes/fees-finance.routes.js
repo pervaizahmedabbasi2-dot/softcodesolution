@@ -10,7 +10,8 @@ export function registerFeesFinanceRoutes(router, ctx) {
     mapBranchRow, mapWingRow, ensureTenantBranchesAndWings, getBranchWingNameMaps, recordAudit,
     mapStudentRow, mapFeeRow, mapTeacherRow, mapStaffRow, mapPrincipalRow, mapPaymentTransactionRow,
     sanitizeTurnUrlsString, getDefaultLiveClassPolicy, mergeLiveClassPolicy, resolveLiveMediaConfig,
-    sanitizeLivePolicyForClient, readLiveClassPolicy, saveLiveClassPolicy
+    sanitizeLivePolicyForClient, readLiveClassPolicy, saveLiveClassPolicy,
+    resolveRowIsolation
   } = ctx;
 
   router.get('/fees', async (req, res) => {
@@ -39,6 +40,12 @@ export function registerFeesFinanceRoutes(router, ctx) {
         })
         .filter((f) => (!scope.branchFilter || f.branchId === scope.branchFilter) && (!scope.wingFilter || f.wingId === scope.wingFilter));
     }
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictSelfStudentOrParent) {
+      list = list.filter((f) => iso.isStudentAllowed(f.studentId, f.rollNo));
+    } else if (iso.isStrictTeacher) {
+      list = list.filter((f) => iso.isGradeAllowedForTeacher(f.grade));
+    }
     res.json({ ok: true, tenantId: tid, fees: list });
   });
 
@@ -46,6 +53,10 @@ export function registerFeesFinanceRoutes(router, ctx) {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictTeacher) {
+      return res.status(403).json({ ok: false, error: 'ROLE_FORBIDDEN', message: 'Teachers are not authorized to generate fee challans.' });
+    }
     const nameMaps = getBranchWingNameMaps(tid);
     const f = req.body || {};
     const studentName = String(f.studentName || '').trim();
@@ -143,6 +154,10 @@ export function registerFeesFinanceRoutes(router, ctx) {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictTeacher) {
+      return res.status(403).json({ ok: false, error: 'ROLE_FORBIDDEN', message: 'Teachers are not authorized to bulk-generate fee challans.' });
+    }
     const nameMaps = getBranchWingNameMaps(tid);
     const body = req.body || {};
     const month = body.month || 'April 2026';
@@ -762,6 +777,10 @@ export function registerFeesFinanceRoutes(router, ctx) {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
     if (scope.errorStatus) return sendScopeError(res, scope);
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictTeacher) {
+      return res.status(403).json({ ok: false, error: 'ROLE_FORBIDDEN', message: 'Teachers are not authorized to view campus-wide finance monitoring.' });
+    }
     const nameMaps = getBranchWingNameMaps(tid);
     const daysParam = Math.min(90, Math.max(7, Number(req.query?.days || 14)));
     let fees = [];

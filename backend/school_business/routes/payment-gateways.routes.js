@@ -16,8 +16,212 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
     mapBranchRow, mapWingRow, ensureTenantBranchesAndWings, getBranchWingNameMaps, recordAudit,
     mapStudentRow, mapFeeRow, mapTeacherRow, mapStaffRow, mapPrincipalRow, mapPaymentTransactionRow,
     sanitizeTurnUrlsString, getDefaultLiveClassPolicy, mergeLiveClassPolicy, resolveLiveMediaConfig,
-    sanitizeLivePolicyForClient, readLiveClassPolicy, saveLiveClassPolicy
+    sanitizeLivePolicyForClient, readLiveClassPolicy, saveLiveClassPolicy,
+    resolveRowIsolation
   } = ctx;
+
+  const ONLINE_CHECKOUT_PROVIDERS = new Set(['stripe', 'paypal', 'jazzcash', 'easypaisa']);
+
+  const normalizeVerificationMode = (raw, fallback = 'slip_review') => {
+    const clean = String(raw || '').trim().toLowerCase();
+    if (clean === 'auto_instant' || clean === 'webhook_verified') return 'webhook_verified';
+    if (clean === 'counter_cash') return 'counter_cash';
+    if (clean === 'slip_review') return 'slip_review';
+    return fallback;
+  };
+
+  const getSafeEnv = (key) => String(process.env[key] || '').trim();
+
+  const isLocalPrivateHost = (hostname) => {
+    const h = String(hostname || '').trim().toLowerCase();
+    return (
+      h === 'localhost' ||
+      h === '127.0.0.1' ||
+      h === '::1' ||
+      h === '0.0.0.0' ||
+      h === '169.254.169.254' ||
+      h.startsWith('10.') ||
+      h.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(h)
+    );
+  };
+
+  const validateSafeReturnUrl = (raw, fallback) => {
+    const clean = String(raw || '').trim();
+    if (!clean) return fallback;
+    try {
+      const parsed = new URL(clean);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return null;
+      }
+      return parsed.toString();
+    } catch {
+      return null;
+    }
+  };
+
+  const computeGatewaySurcharge = (gwRow, baseAmount) => {
+    let gatewayFee = 0;
+    const feeVal = Number(gwRow?.fee_value || 0);
+    if (gwRow?.fee_type === 'percent' && feeVal > 0) {
+      gatewayFee = Math.round((baseAmount * feeVal) / 100);
+    } else if (gwRow?.fee_type === 'fixed' && feeVal > 0) {
+      gatewayFee = Math.round(feeVal);
+    }
+    return { gatewayFee, totalAmount: baseAmount + gatewayFee };
+  };
+
+  const runAtomicSqliteTx = (fn) => {
+    if (!sqliteDb) return fn();
+    sqliteDb.exec('BEGIN IMMEDIATE');
+    try {
+      const result = fn();
+      sqliteDb.exec('COMMIT');
+      return result;
+    } catch (err) {
+      try { sqliteDb.exec('ROLLBACK'); } catch {}
+      throw err;
+    }
+  };
+
+  const resolveProviderCheckoutConfig = (gwRow, tid) => {
+    const providerKey = String(gwRow?.provider_key || '').trim().toLowerCase();
+    const rowMerchantId = String(gwRow?.merchant_id || '').trim();
+    const rowSecret = gwRow?.merchant_secret_enc ? String(dec(tid, gwRow.merchant_secret_enc) || '').trim() : '';
+    const rowSalt = gwRow?.integrity_salt_enc ? String(dec(tid, gwRow.integrity_salt_enc) || '').trim() : '';
+
+    if (providerKey === 'stripe') {
+      const secretKey = rowSecret.startsWith('sk_') || rowSecret.startsWith('rk_')
+        ? rowSecret
+        : getSafeEnv('STRIPE_SECRET_KEY');
+      const webhookSecret = rowSalt.startsWith('whsec_')
+        ? rowSalt
+        : (rowSalt || getSafeEnv('STRIPE_WEBHOOK_SECRET'));
+      return {
+        providerKey,
+        supported: true,
+        configured: Boolean(secretKey),
+        secretKey,
+        webhookSecret,
+        apiBaseUrl: 'https://api.stripe.com'
+      };
+    }
+    if (providerKey === 'paypal') {
+      const clientId = (rowMerchantId && rowMerchantId !== 'PP-EDU-9912' ? rowMerchantId : '') || getSafeEnv('PAYPAL_CLIENT_ID');
+      const clientSecret = rowSecret || getSafeEnv('PAYPAL_CLIENT_SECRET');
+      const mode = getSafeEnv('PAYPAL_MODE').toLowerCase() === 'live' ? 'live' : 'sandbox';
+      const customBase = getSafeEnv('PAYPAL_API_BASE_URL');
+      const apiBaseUrl = customBase && (customBase.startsWith('https://api-m.paypal.com') || customBase.startsWith('https://api-m.sandbox.paypal.com'))
+        ? customBase.replace(/\/+$/, '')
+        : (mode === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com');
+      return {
+        providerKey,
+        supported: true,
+        configured: Boolean(clientId && clientSecret),
+        clientId,
+        clientSecret,
+        webhookSecret: rowSalt || getSafeEnv('PAYPAL_WEBHOOK_ID') || clientSecret,
+        apiBaseUrl
+      };
+    }
+    if (providerKey === 'jazzcash') {
+      const merchantId = (rowMerchantId && !rowMerchantId.startsWith('JC-DEMO') ? rowMerchantId : '') || getSafeEnv('JAZZCASH_MERCHANT_ID');
+      const password = rowSecret || getSafeEnv('JAZZCASH_PASSWORD');
+      const integritySalt = rowSalt || getSafeEnv('JAZZCASH_INTEGRITY_SALT');
+      const rawUrl = getSafeEnv('JAZZCASH_CHECKOUT_URL') || 'https://sandbox.jazzcash.com.pk/CustomerPortal/transactionmanagement/merchantform/';
+      let actionUrl = 'https://sandbox.jazzcash.com.pk/CustomerPortal/transactionmanagement/merchantform/';
+      try {
+        const u = new URL(rawUrl);
+        if (u.protocol === 'https:' && !isLocalPrivateHost(u.hostname)) actionUrl = u.toString();
+      } catch {}
+      return {
+        providerKey,
+        supported: true,
+        configured: Boolean(merchantId && password && integritySalt),
+        merchantId,
+        password,
+        integritySalt,
+        actionUrl
+      };
+    }
+    if (providerKey === 'easypaisa') {
+      const storeId = (rowMerchantId && !rowMerchantId.startsWith('EP-DEMO') ? rowMerchantId : '') || getSafeEnv('EASYPAISA_STORE_ID');
+      const hashKey = rowSalt || rowSecret || getSafeEnv('EASYPAISA_HASH_KEY');
+      const rawUrl = getSafeEnv('EASYPAISA_CHECKOUT_URL') || 'https://easypay.easypaisa.com.pk/easypay/Index.jsf';
+      let actionUrl = 'https://easypay.easypaisa.com.pk/easypay/Index.jsf';
+      try {
+        const u = new URL(rawUrl);
+        if (u.protocol === 'https:' && !isLocalPrivateHost(u.hostname)) actionUrl = u.toString();
+      } catch {}
+      return {
+        providerKey,
+        supported: true,
+        configured: Boolean(storeId && hashKey),
+        storeId,
+        hashKey,
+        actionUrl
+      };
+    }
+    return {
+      providerKey,
+      supported: false,
+      configured: false
+    };
+  };
+
+  const formatGatewayTimestamp = (date) => {
+    const pad = (n) => String(n).padStart(2, '0');
+    return (
+      date.getUTCFullYear().toString() +
+      pad(date.getUTCMonth() + 1) +
+      pad(date.getUTCDate()) +
+      pad(date.getUTCHours()) +
+      pad(date.getUTCMinutes()) +
+      pad(date.getUTCSeconds())
+    );
+  };
+
+  const signJazzCashFields = (fields, integritySalt) => {
+    const sortedKeys = Object.keys(fields)
+      .filter((k) => k.startsWith('pp_') && k !== 'pp_SecureHash' && String(fields[k] ?? '').trim() !== '')
+      .sort();
+    const parts = [integritySalt, ...sortedKeys.map((k) => String(fields[k]))];
+    return crypto.createHmac('sha256', integritySalt).update(parts.join('&')).digest('hex').toUpperCase();
+  };
+
+  const signEasyPaisaFields = (fields, hashKey) => {
+    const canonical = Object.keys(fields)
+      .filter((k) => k !== 'merchantHashedReq' && String(fields[k] ?? '').trim() !== '')
+      .sort()
+      .map((k) => `${k}=${fields[k]}`)
+      .join('&');
+    return crypto.createHmac('sha256', hashKey).update(canonical).digest('hex').toUpperCase();
+  };
+
+  const verifyStripeSignatureHeader = (sigHeader, rawPayload, webhookSecret) => {
+    if (!sigHeader || !webhookSecret) return false;
+    const parts = String(sigHeader).split(',').map((s) => s.trim());
+    let timestamp = '';
+    const v1Sigs = [];
+    for (const part of parts) {
+      const idx = part.indexOf('=');
+      if (idx <= 0) continue;
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      if (k === 't') timestamp = v;
+      if (k === 'v1' && v) v1Sigs.push(v.toLowerCase());
+    }
+    const tsNum = Number(timestamp);
+    if (!Number.isFinite(tsNum) || v1Sigs.length === 0) return false;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (Math.abs(nowSec - tsNum) > 300) return false;
+    const signedPayload = `${timestamp}.${rawPayload}`;
+    const expected = crypto.createHmac('sha256', webhookSecret).update(signedPayload).digest('hex').toLowerCase();
+    return v1Sigs.some((sig) =>
+      sig.length === expected.length &&
+      crypto.timingSafeEqual(Buffer.from(sig, 'utf8'), Buffer.from(expected, 'utf8'))
+    );
+  };
 
   const validateGatewayWebhookUrl = (raw) => {
     const clean = String(raw || '').trim();
@@ -157,7 +361,9 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
       webhookUrl: isOwner ? (r.webhook_url || '') : '',
       feeType: r.fee_type || 'none',
       feeValue: Number(r.fee_value || 0),
-      verificationMode: r.verification_mode || 'slip_review',
+      verificationMode: normalizeVerificationMode(r.verification_mode, 'slip_review'),
+      supportsOnlineCheckout: ONLINE_CHECKOUT_PROVIDERS.has(String(r.provider_key || '').trim().toLowerCase()),
+      checkoutConfigured: resolveProviderCheckoutConfig(r, tid).configured,
       instructions: r.instructions || '',
       allowedPortals,
       customFields,
@@ -366,9 +572,7 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
     if (!Number.isFinite(feeValue)) {
       return res.status(400).json({ ok: false, message: 'Fee value must be a valid non-negative number.' });
     }
-    const verificationMode = ['slip_review', 'auto_instant', 'counter_cash'].includes(String(b.verificationMode || 'slip_review'))
-      ? String(b.verificationMode || 'slip_review')
-      : 'slip_review';
+    const verificationMode = normalizeVerificationMode(b.verificationMode, 'slip_review');
     const urlCheck = validateGatewayWebhookUrl(b.webhookUrl);
     if (!urlCheck.ok) return res.status(400).json({ ok: false, message: urlCheck.message });
 
@@ -466,8 +670,8 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
     if (!Number.isFinite(feeValue)) return res.status(400).json({ ok: false, message: 'Invalid fee value.' });
 
     const verificationMode = b.verificationMode !== undefined
-      ? (['slip_review', 'auto_instant', 'counter_cash'].includes(String(b.verificationMode)) ? String(b.verificationMode) : existing.verification_mode)
-      : existing.verification_mode;
+      ? normalizeVerificationMode(b.verificationMode, normalizeVerificationMode(existing.verification_mode, 'slip_review'))
+      : normalizeVerificationMode(existing.verification_mode, 'slip_review');
 
     const isDefault = b.isDefault !== undefined ? Boolean(b.isDefault) : existing.is_default === 1;
     if (isDefault) {
@@ -680,11 +884,19 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
     const filterStudentId = String(req.query?.studentId || '').trim();
     const filterQ = String(req.query?.q || '').trim().toLowerCase();
 
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictTeacher) {
+      return res.status(403).json({ ok: false, error: 'ROLE_FORBIDDEN', message: 'Teachers are not authorized to view school payment gateway transactions.' });
+    }
+
     let transactions = [];
     if (sqliteDb) {
       const scopeSql = buildScopeSql(scope);
       const rows = sqliteDb.prepare(`SELECT * FROM local_school_payment_transactions WHERE tenant_id = ?${scopeSql.sql} ORDER BY created_at DESC`).all(tid, ...scopeSql.params);
       transactions = rows.map((r) => mapPaymentTransactionRow(r, tid, nameMaps));
+    }
+    if (iso.isStrictSelfStudentOrParent) {
+      transactions = transactions.filter((tx) => iso.isStudentAllowed(tx.studentId, tx.rollNo));
     }
 
     const filtered = transactions.filter((tx) => {
@@ -808,6 +1020,14 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
 
     const challanNo = String(b.challanNo || `CH-2026-${b.rollNo || Date.now().toString().slice(-4)}`).trim();
     const targetStudentId = String(b.studentId || '').trim();
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictSelfStudentOrParent && (targetStudentId || b.rollNo) && !iso.isStudentAllowed(targetStudentId, b.rollNo || '')) {
+      return res.status(403).json({
+        ok: false,
+        error: 'ROW_SCOPE_FORBIDDEN',
+        message: 'You can only submit fee payment transactions for your own linked student profile.'
+      });
+    }
     const allowDuplicate = Boolean(b.allowDuplicate);
 
     if (!allowDuplicate) {
@@ -854,26 +1074,23 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
       }
     }
 
-    let gatewayFee = 0;
-    const feeVal = Number(gwRow.fee_value || 0);
-    if (gwRow.fee_type === 'percent' && feeVal > 0) {
-      gatewayFee = Math.round((baseAmount * feeVal) / 100);
-    } else if (gwRow.fee_type === 'fixed' && feeVal > 0) {
-      gatewayFee = Math.round(feeVal);
-    }
-    const totalAmount = baseAmount + gatewayFee;
+    const { gatewayFee, totalAmount } = computeGatewaySurcharge(gwRow, baseAmount);
+    const normalizedMode = normalizeVerificationMode(gwRow.verification_mode, 'slip_review');
 
+    // Step 3.2 Security Lock: Disable unsafe self-portal `auto_instant` verification.
+    // Students, parents, and teachers can NEVER mark a fee transaction VERIFIED/SETTLED on submission.
+    // Only verified gateway webhooks, verified server-to-server status checks, or authenticated
+    // Owner / Principal / Accountant staff may settle a transaction.
     let resolvedStatus = 'PENDING_VERIFICATION';
-    if (isSelfPortal) {
-      resolvedStatus = gwRow.verification_mode === 'auto_instant' ? 'VERIFIED' : 'PENDING_VERIFICATION';
-    } else {
+    const canStaffVerify = !isSelfPortal && reqRole !== 'teacher' && (isOwner || reqRole === 'principal' || reqRole === 'accountant');
+    if (canStaffVerify) {
       const requested = String(b.status || '').trim().toUpperCase();
       if (requested === 'VERIFIED' || requested === 'SETTLED') {
         resolvedStatus = requested;
       } else if (requested === 'PENDING_VERIFICATION') {
         resolvedStatus = 'PENDING_VERIFICATION';
       } else {
-        resolvedStatus = gwRow.verification_mode === 'slip_review' && !b.markVerified ? 'PENDING_VERIFICATION' : 'VERIFIED';
+        resolvedStatus = (normalizedMode === 'counter_cash' || Boolean(b.markVerified)) ? 'VERIFIED' : 'PENDING_VERIFICATION';
       }
     }
 
@@ -886,33 +1103,35 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
     const verifiedBy = (resolvedStatus === 'VERIFIED' || resolvedStatus === 'SETTLED') ? submittedByName : '';
     const verifiedAt = (resolvedStatus === 'VERIFIED' || resolvedStatus === 'SETTLED') ? now : '';
 
-    sqliteDb.prepare(`
-      INSERT INTO local_school_payment_transactions (
-        id, tenant_id, branch_id, wing_id, txn_ref, challan_no, gateway_id, gateway_name, provider_key,
-        student_id, student_name, roll_no, grade, guardian_name, payer_phone, payer_account_title,
-        month, base_amount, gateway_fee, total_amount, currency, status, verification_mode,
-        proof_reference, proof_notes, proof_screenshot, submitted_by_name, submitted_by_role, verified_by, verified_at,
-        rejection_reason, linked_fee_id, custom_fields_json, is_synced, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, 0, ?, ?)
-    `).run(
-      id, tid, branchId, wingId, txnRef, challanNo, gwRow.id, gwRow.display_name, gwRow.provider_key,
-      targetStudentId, enc(tid, studentName), String(b.rollNo || ''), String(b.grade || 'Campus'),
-      enc(tid, String(b.guardianName || '')), enc(tid, String(b.payerPhone || '')), enc(tid, String(b.payerAccountTitle || '')),
-      String(b.month || 'Current Session Fee'), baseAmount, gatewayFee, totalAmount, String(settings.currency || 'PKR'),
-      resolvedStatus, gwRow.verification_mode, proofReference, String(b.proofNotes || ''), screenshotCheck.value,
-      submittedByName, reqRole, verifiedBy, verifiedAt,
-      JSON.stringify(b.customFields && typeof b.customFields === 'object' ? b.customFields : {}),
-      now, now
-    );
-
     let linkedFeeId = '';
-    if (resolvedStatus === 'VERIFIED' || resolvedStatus === 'SETTLED') {
-      const inserted = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(id, tid);
-      linkedFeeId = settleFeeForGatewayTransaction(tid, inserted, verifiedBy || submittedByName, reqRole, scope);
-      if (linkedFeeId) {
-        sqliteDb.prepare('UPDATE local_school_payment_transactions SET linked_fee_id = ?, is_synced = 0 WHERE id = ? AND tenant_id = ?').run(linkedFeeId, id, tid);
+    runAtomicSqliteTx(() => {
+      sqliteDb.prepare(`
+        INSERT INTO local_school_payment_transactions (
+          id, tenant_id, branch_id, wing_id, txn_ref, challan_no, gateway_id, gateway_name, provider_key,
+          student_id, student_name, roll_no, grade, guardian_name, payer_phone, payer_account_title,
+          month, base_amount, gateway_fee, total_amount, currency, status, verification_mode,
+          proof_reference, proof_notes, proof_screenshot, submitted_by_name, submitted_by_role, verified_by, verified_at,
+          rejection_reason, linked_fee_id, provider_session_id, checkout_url, checkout_mode, custom_fields_json, is_synced, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', '', '', 'manual_slip', ?, 0, ?, ?)
+      `).run(
+        id, tid, branchId, wingId, txnRef, challanNo, gwRow.id, gwRow.display_name, gwRow.provider_key,
+        targetStudentId, enc(tid, studentName), String(b.rollNo || ''), String(b.grade || 'Campus'),
+        enc(tid, String(b.guardianName || '')), enc(tid, String(b.payerPhone || '')), enc(tid, String(b.payerAccountTitle || '')),
+        String(b.month || 'Current Session Fee'), baseAmount, gatewayFee, totalAmount, String(gwRow.currency || settings.currency || 'PKR'),
+        resolvedStatus, normalizedMode, proofReference, String(b.proofNotes || ''), screenshotCheck.value,
+        submittedByName, reqRole, verifiedBy, verifiedAt,
+        JSON.stringify(b.customFields && typeof b.customFields === 'object' ? b.customFields : {}),
+        now, now
+      );
+
+      if (resolvedStatus === 'VERIFIED' || resolvedStatus === 'SETTLED') {
+        const inserted = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(id, tid);
+        linkedFeeId = settleFeeForGatewayTransaction(tid, inserted, verifiedBy || submittedByName, reqRole, scope);
+        if (linkedFeeId) {
+          sqliteDb.prepare('UPDATE local_school_payment_transactions SET linked_fee_id = ?, is_synced = 0 WHERE id = ? AND tenant_id = ?').run(linkedFeeId, id, tid);
+        }
       }
-    }
+    });
 
     const finalRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(id, tid);
     const transaction = mapPaymentTransactionRow(finalRow, tid, nameMaps);
@@ -948,6 +1167,430 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
     res.status(201).json({ ok: true, transaction, linkedFeeId });
   });
 
+  // Step 3.2: Real Outbound School Fee Gateway Checkout Initiation (Stripe / PayPal / JazzCash / EasyPaisa)
+  router.post('/payment-transactions/checkout', async (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const nameMaps = getBranchWingNameMaps(tid);
+    ensureTenantPaymentGatewaysSeeded(tid);
+
+    const settings = loadTenantGatewaySettings(tid);
+    const reqRole = resolveUserRole(req) || 'owner';
+    const isOwner = OWNER_ROLES.has(reqRole);
+    const isSelfPortal = reqRole === 'student' || reqRole === 'parent';
+
+    if (reqRole === 'teacher') {
+      return res.status(403).json({ ok: false, error: 'ROLE_FORBIDDEN', message: 'Teachers are not authorized to initiate student fee checkouts.' });
+    }
+    if (reqRole === 'student' && !settings.allowOnlineStudentPayment) {
+      return res.status(403).json({ ok: false, error: 'STUDENT_ONLINE_PAY_DISABLED', message: 'Online fee payments are currently disabled for the Student Portal.' });
+    }
+    if (reqRole === 'parent' && !settings.allowOnlineParentPayment) {
+      return res.status(403).json({ ok: false, error: 'PARENT_ONLINE_PAY_DISABLED', message: 'Online fee payments are currently disabled for the Parent Portal.' });
+    }
+
+    const b = req.body || {};
+    const gatewayId = String(b.gatewayId || '').trim();
+    const providerParam = String(b.providerKey || '').trim().toLowerCase();
+    const gwRow = gatewayId
+      ? sqliteDb.prepare('SELECT * FROM local_school_payment_gateways WHERE id = ? AND tenant_id = ?').get(gatewayId, tid)
+      : (providerParam
+        ? sqliteDb.prepare('SELECT * FROM local_school_payment_gateways WHERE LOWER(provider_key) = ? AND tenant_id = ? LIMIT 1').get(providerParam, tid)
+        : null);
+
+    if (!gwRow) return res.status(404).json({ ok: false, error: 'GATEWAY_NOT_FOUND', message: 'Selected payment gateway not found.' });
+    if (gwRow.is_enabled === 0) return res.status(400).json({ ok: false, error: 'GATEWAY_DISABLED', message: `${gwRow.display_name} is currently disabled by the School Owner.` });
+
+    let allowedPortals = ['owner', 'principal', 'accountant', 'student', 'parent'];
+    try {
+      const parsed = JSON.parse(gwRow.allowed_portals_json || '[]');
+      if (Array.isArray(parsed) && parsed.length > 0) allowedPortals = parsed;
+    } catch {}
+    if (!isOwner && !allowedPortals.includes(reqRole)) {
+      return res.status(403).json({ ok: false, error: 'PORTAL_GATEWAY_RESTRICTED', message: `${gwRow.display_name} is not enabled for the ${reqRole} portal.` });
+    }
+
+    const studentName = String(b.studentName || '').trim();
+    const baseAmount = Number(b.baseAmount ?? b.amount ?? 0);
+    if (!studentName || !Number.isFinite(baseAmount) || baseAmount <= 0) {
+      return res.status(400).json({ ok: false, error: 'INVALID_AMOUNT', message: 'Valid studentName and positive baseAmount are required.' });
+    }
+
+    const targetStudentId = String(b.studentId || '').trim();
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictSelfStudentOrParent && (targetStudentId || b.rollNo) && !iso.isStudentAllowed(targetStudentId, b.rollNo || '')) {
+      return res.status(403).json({
+        ok: false,
+        error: 'ROW_SCOPE_FORBIDDEN',
+        message: 'You can only initiate fee checkout for your own linked student profile.'
+      });
+    }
+
+    const challanNo = String(b.challanNo || `CH-2026-${b.rollNo || Date.now().toString().slice(-4)}`).trim();
+    if (!b.allowDuplicate && challanNo) {
+      const existingPaidTxn = sqliteDb.prepare(
+        "SELECT id, txn_ref FROM local_school_payment_transactions WHERE tenant_id = ? AND challan_no = ? AND UPPER(status) IN ('VERIFIED', 'SETTLED') LIMIT 1"
+      ).get(tid, challanNo);
+      const existingPaidFee = sqliteDb.prepare(
+        "SELECT id FROM local_school_fees WHERE tenant_id = ? AND challan_no = ? AND UPPER(status) = 'PAID' LIMIT 1"
+      ).get(tid, challanNo);
+      if (existingPaidTxn || existingPaidFee) {
+        return res.status(409).json({
+          ok: false,
+          error: 'ALREADY_PAID',
+          message: `Fee challan #${challanNo} is already paid. Duplicate checkout is blocked.`
+        });
+      }
+    }
+
+    const providerCfg = resolveProviderCheckoutConfig(gwRow, tid);
+    if (!providerCfg.supported) {
+      return res.status(400).json({
+        ok: false,
+        error: 'CHECKOUT_NOT_SUPPORTED',
+        message: `${gwRow.display_name} uses manual slip/biller submission. Submit your payment reference via POST /api/school/payment-transactions for Accountant or webhook verification.`
+      });
+    }
+    if (!providerCfg.configured) {
+      return res.status(503).json({
+        ok: false,
+        error: 'GATEWAY_NOT_CONFIGURED',
+        message: `${gwRow.display_name} live merchant credentials are not configured on the server. Configure gateway credentials or use manual slip review.`
+      });
+    }
+
+    const publicBase = getSafeEnv('SCS_PUBLIC_APP_URL') || `${req.protocol || 'https'}://${req.get('host') || 'localhost:3000'}`;
+    const defaultReturn = `${publicBase.replace(/\/+$/, '')}/dashboard?feeCheckout=return`;
+    const defaultCancel = `${publicBase.replace(/\/+$/, '')}/dashboard?feeCheckout=cancel`;
+    const returnUrl = validateSafeReturnUrl(b.returnUrl, defaultReturn);
+    const cancelUrl = validateSafeReturnUrl(b.cancelUrl, defaultCancel);
+    if (!returnUrl || !cancelUrl) {
+      return res.status(400).json({ ok: false, error: 'INVALID_RETURN_URL', message: 'returnUrl and cancelUrl must use http:// or https://.' });
+    }
+
+    const { gatewayFee, totalAmount } = computeGatewaySurcharge(gwRow, baseAmount);
+    const currency = String(b.currency || gwRow.currency || settings.currency || (providerCfg.providerKey === 'stripe' || providerCfg.providerKey === 'paypal' ? 'USD' : 'PKR')).trim().toUpperCase().slice(0, 8);
+    const id = 'PGTX-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900);
+    const txnRef = `${providerCfg.providerKey.toUpperCase().slice(0, 4)}-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const branchId = String(b.branchId || scope.writeBranchId || DEFAULT_BRANCH_ID);
+    const wingId = String(b.wingId || scope.writeWingId || DEFAULT_WING_ID);
+    const submittedByName = String(b.submittedByName || req.user?.fullName || req.headers['x-user-name'] || studentName).trim();
+    const monthLabel = String(b.month || 'Current Session Fee').trim();
+
+    let checkoutMode = 'redirect_url';
+    let checkoutUrl = '';
+    let providerSessionId = '';
+    let redirectForm = null;
+
+    try {
+      if (providerCfg.providerKey === 'stripe') {
+        const unitAmountMinor = Math.round(totalAmount * 100);
+        const form = new URLSearchParams();
+        form.set('mode', 'payment');
+        form.set('success_url', `${returnUrl}${returnUrl.includes('?') ? '&' : '?'}txnId=${encodeURIComponent(id)}&session_id={CHECKOUT_SESSION_ID}`);
+        form.set('cancel_url', `${cancelUrl}${cancelUrl.includes('?') ? '&' : '?'}txnId=${encodeURIComponent(id)}`);
+        form.set('client_reference_id', txnRef);
+        form.set('line_items[0][price_data][currency]', currency.toLowerCase());
+        form.set('line_items[0][price_data][unit_amount]', String(unitAmountMinor));
+        form.set('line_items[0][price_data][product_data][name]', `School Fee · ${studentName} (${challanNo})`);
+        form.set('line_items[0][price_data][product_data][description]', `${monthLabel}${gatewayFee > 0 ? ` (incl. ${currency} ${gatewayFee} gateway fee)` : ''}`);
+        form.set('line_items[0][quantity]', '1');
+        form.set('metadata[tenant_id]', tid);
+        form.set('metadata[txn_id]', id);
+        form.set('metadata[txn_ref]', txnRef);
+        form.set('metadata[challan_no]', challanNo);
+        if (targetStudentId) form.set('metadata[student_id]', targetStudentId);
+
+        const stripeRes = await fetch(`${providerCfg.apiBaseUrl}/v1/checkout/sessions`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${providerCfg.secretKey}`,
+            'Content-Type': 'application/x-www-form-urlencoded'
+          },
+          body: form.toString()
+        });
+        const stripeJson = await stripeRes.json().catch(() => ({}));
+        if (!stripeRes.ok || !stripeJson?.url || !stripeJson?.id) {
+          return res.status(502).json({
+            ok: false,
+            error: 'GATEWAY_UPSTREAM_ERROR',
+            message: stripeJson?.error?.message || `Stripe Checkout session creation failed (${stripeRes.status}).`
+          });
+        }
+        checkoutMode = 'redirect_url';
+        checkoutUrl = String(stripeJson.url);
+        providerSessionId = String(stripeJson.id);
+      } else if (providerCfg.providerKey === 'paypal') {
+        const basicAuth = Buffer.from(`${providerCfg.clientId}:${providerCfg.clientSecret}`).toString('base64');
+        const tokRes = await fetch(`${providerCfg.apiBaseUrl}/v1/oauth2/token`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Basic ${basicAuth}`,
+            'Content-Type': 'application/x-www-form-urlencoded'
+          },
+          body: 'grant_type=client_credentials'
+        });
+        const tokJson = await tokRes.json().catch(() => ({}));
+        if (!tokRes.ok || !tokJson?.access_token) {
+          return res.status(502).json({
+            ok: false,
+            error: 'GATEWAY_UPSTREAM_ERROR',
+            message: tokJson?.error_description || 'PayPal OAuth2 token acquisition failed.'
+          });
+        }
+        const orderRes = await fetch(`${providerCfg.apiBaseUrl}/v2/checkout/orders`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${tokJson.access_token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            intent: 'CAPTURE',
+            purchase_units: [{
+              reference_id: challanNo,
+              invoice_id: txnRef,
+              custom_id: `${tid}:${id}`,
+              description: `School Fee ${studentName} (${challanNo})`,
+              amount: {
+                currency_code: currency,
+                value: totalAmount.toFixed(2)
+              }
+            }],
+            application_context: {
+              return_url: `${returnUrl}${returnUrl.includes('?') ? '&' : '?'}txnId=${encodeURIComponent(id)}`,
+              cancel_url: `${cancelUrl}${cancelUrl.includes('?') ? '&' : '?'}txnId=${encodeURIComponent(id)}`
+            }
+          })
+        });
+        const orderJson = await orderRes.json().catch(() => ({}));
+        const approveLink = Array.isArray(orderJson?.links)
+          ? orderJson.links.find((l) => l && (l.rel === 'approve' || l.rel === 'payer-action'))?.href
+          : '';
+        if (!orderRes.ok || !orderJson?.id || !approveLink) {
+          return res.status(502).json({
+            ok: false,
+            error: 'GATEWAY_UPSTREAM_ERROR',
+            message: orderJson?.message || `PayPal order creation failed (${orderRes.status}).`
+          });
+        }
+        checkoutMode = 'redirect_url';
+        checkoutUrl = String(approveLink);
+        providerSessionId = String(orderJson.id);
+      } else if (providerCfg.providerKey === 'jazzcash') {
+        const nowDate = new Date();
+        const expiryDate = new Date(nowDate.getTime() + 60 * 60 * 1000);
+        const fields = {
+          pp_Version: '1.1',
+          pp_TxnType: 'MWALLET',
+          pp_Language: 'EN',
+          pp_MerchantID: providerCfg.merchantId,
+          pp_Password: providerCfg.password,
+          pp_TxnRefNo: txnRef.replace(/[^A-Za-z0-9]/g, '').slice(0, 20),
+          pp_Amount: String(Math.round(totalAmount * 100)),
+          pp_TxnCurrency: 'PKR',
+          pp_TxnDateTime: formatGatewayTimestamp(nowDate),
+          pp_BillReference: challanNo.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || 'FEE',
+          pp_Description: `School Fee ${challanNo}`.slice(0, 80),
+          pp_TxnExpiryDateTime: formatGatewayTimestamp(expiryDate),
+          pp_ReturnURL: returnUrl,
+          ppmpf_1: tid,
+          ppmpf_2: id
+        };
+        fields.pp_SecureHash = signJazzCashFields(fields, providerCfg.integritySalt);
+        checkoutMode = 'redirect_form';
+        checkoutUrl = providerCfg.actionUrl;
+        providerSessionId = fields.pp_TxnRefNo;
+        redirectForm = { method: 'POST', actionUrl: providerCfg.actionUrl, fields };
+      } else if (providerCfg.providerKey === 'easypaisa') {
+        const expiryDate = new Date(Date.now() + 60 * 60 * 1000);
+        const fields = {
+          storeId: providerCfg.storeId,
+          amount: totalAmount.toFixed(1),
+          postBackURL: returnUrl,
+          orderRefNum: txnRef,
+          expiryDate: formatGatewayTimestamp(expiryDate),
+          merchantPaymentMethod: '',
+          autoRedirect: '1',
+          emailAddr: String(b.payerEmail || req.user?.email || '').trim(),
+          mobileNum: String(b.payerPhone || '').trim()
+        };
+        fields.merchantHashedReq = signEasyPaisaFields(fields, providerCfg.hashKey);
+        checkoutMode = 'redirect_form';
+        checkoutUrl = providerCfg.actionUrl;
+        providerSessionId = txnRef;
+        redirectForm = { method: 'POST', actionUrl: providerCfg.actionUrl, fields };
+      }
+    } catch (err) {
+      return res.status(502).json({
+        ok: false,
+        error: 'GATEWAY_NETWORK_ERROR',
+        message: `Could not reach ${gwRow.display_name} checkout service: ${err?.message || 'network error'}`
+      });
+    }
+
+    const now = new Date().toISOString();
+    sqliteDb.prepare(`
+      INSERT INTO local_school_payment_transactions (
+        id, tenant_id, branch_id, wing_id, txn_ref, challan_no, gateway_id, gateway_name, provider_key,
+        student_id, student_name, roll_no, grade, guardian_name, payer_phone, payer_account_title,
+        month, base_amount, gateway_fee, total_amount, currency, status, verification_mode,
+        proof_reference, proof_notes, proof_screenshot, submitted_by_name, submitted_by_role, verified_by, verified_at,
+        rejection_reason, linked_fee_id, provider_session_id, checkout_url, checkout_mode, custom_fields_json, is_synced, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_VERIFICATION', 'webhook_verified', ?, ?, '', ?, ?, '', '', '', '', ?, ?, ?, ?, 0, ?, ?)
+    `).run(
+      id, tid, branchId, wingId, txnRef, challanNo, gwRow.id, gwRow.display_name, gwRow.provider_key,
+      targetStudentId, enc(tid, studentName), String(b.rollNo || ''), String(b.grade || 'Campus'),
+      enc(tid, String(b.guardianName || '')), enc(tid, String(b.payerPhone || '')), enc(tid, String(b.payerAccountTitle || '')),
+      monthLabel, baseAmount, gatewayFee, totalAmount, currency,
+      providerSessionId || txnRef,
+      `Online checkout initiated via ${gwRow.display_name}. Awaiting verified webhook settlement.`,
+      submittedByName, reqRole,
+      providerSessionId, checkoutUrl, checkoutMode,
+      JSON.stringify(b.customFields && typeof b.customFields === 'object' ? b.customFields : {}),
+      now, now
+    );
+
+    const savedRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(id, tid);
+    const transaction = mapPaymentTransactionRow(savedRow, tid, nameMaps);
+
+    recordAudit(tid, {
+      branchId,
+      wingId,
+      operatorName: submittedByName,
+      operatorRole: isSelfPortal ? `${reqRole.toUpperCase()} Portal` : reqRole,
+      actionType: 'Fee Checkout Initiated',
+      category: 'Financial',
+      entityId: txnRef,
+      entityDescription: `${studentName} (${transaction.grade}) via ${gwRow.display_name}`,
+      details: `Initiated real ${providerCfg.providerKey} checkout for ${currency} ${totalAmount} (Base ${baseAmount} + Fee ${gatewayFee}) · Session: ${providerSessionId}. Status: PENDING_VERIFICATION.`,
+      severity: 'Normal Audit'
+    });
+
+    res.status(201).json({
+      ok: true,
+      checkoutMode,
+      checkoutUrl,
+      providerSessionId,
+      redirectForm,
+      transaction
+    });
+  });
+
+  // Step 3.2: Server-to-Server Payment Status Check (Stripe / PayPal verification + atomic settlement)
+  router.get('/payment-transactions/:id/status', async (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictTeacher) {
+      return res.status(403).json({ ok: false, error: 'ROLE_FORBIDDEN', message: 'Teachers cannot inspect student fee gateway transaction status.' });
+    }
+    const id = req.params.id;
+    let txRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(id, tid);
+    if (!txRow) return res.status(404).json({ ok: false, error: 'TXN_NOT_FOUND', message: 'Payment transaction not found.' });
+    const scopeErr = assertRecordScopeAllowed(scope, txRow);
+    if (scopeErr) return res.status(scopeErr.status).json({ ok: false, error: scopeErr.error, message: scopeErr.message });
+    if (iso.isStrictSelfStudentOrParent && !iso.isStudentAllowed(txRow.student_id, txRow.roll_no)) {
+      return res.status(403).json({ ok: false, error: 'ROW_SCOPE_FORBIDDEN', message: 'You can only view payment status for your own linked student profile.' });
+    }
+
+    const nameMaps = getBranchWingNameMaps(tid);
+    const currentStatus = String(txRow.status || '').toUpperCase();
+    let providerVerified = currentStatus === 'VERIFIED' || currentStatus === 'SETTLED';
+
+    if (!providerVerified && txRow.provider_session_id) {
+      const gwRow = sqliteDb.prepare('SELECT * FROM local_school_payment_gateways WHERE id = ? AND tenant_id = ?').get(txRow.gateway_id, tid);
+      const cfg = gwRow ? resolveProviderCheckoutConfig(gwRow, tid) : { configured: false };
+      try {
+        if (cfg.configured && cfg.providerKey === 'stripe') {
+          const sRes = await fetch(`${cfg.apiBaseUrl}/v1/checkout/sessions/${encodeURIComponent(txRow.provider_session_id)}`, {
+            headers: { Authorization: `Bearer ${cfg.secretKey}` }
+          });
+          if (sRes.ok) {
+            const sess = await sRes.json();
+            const paidMinor = Number(sess?.amount_total ?? -1);
+            const expectedMinor = Math.round(Number(txRow.total_amount || 0) * 100);
+            if (sess?.payment_status === 'paid' && sess?.status === 'complete') {
+              if (Math.abs(paidMinor - expectedMinor) > 1) {
+                return res.status(400).json({ ok: false, error: 'AMOUNT_MISMATCH', message: 'Stripe paid amount does not match fee transaction total.' });
+              }
+              const now = new Date().toISOString();
+              const verifierLabel = `${gwRow.display_name} API Status`;
+              runAtomicSqliteTx(() => {
+                const fresh = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(id, tid);
+                if (!fresh || fresh.status === 'VERIFIED' || fresh.status === 'SETTLED') return;
+                const linkedFeeId = fresh.linked_fee_id || settleFeeForGatewayTransaction(tid, { ...fresh, proof_reference: sess.payment_intent || fresh.provider_session_id }, verifierLabel, 'gateway_webhook', scope);
+                sqliteDb.prepare(`
+                  UPDATE local_school_payment_transactions
+                  SET status = 'VERIFIED', proof_reference = ?, verified_by = ?, verified_at = ?, linked_fee_id = ?, is_synced = 0, updated_at = ?
+                  WHERE id = ? AND tenant_id = ?
+                `).run(String(sess.payment_intent || fresh.provider_session_id), verifierLabel, now, linkedFeeId, now, id, tid);
+              });
+              txRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(id, tid);
+              providerVerified = true;
+            }
+          }
+        } else if (cfg.configured && cfg.providerKey === 'paypal') {
+          const basicAuth = Buffer.from(`${cfg.clientId}:${cfg.clientSecret}`).toString('base64');
+          const tokRes = await fetch(`${cfg.apiBaseUrl}/v1/oauth2/token`, {
+            method: 'POST',
+            headers: { Authorization: `Basic ${basicAuth}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'grant_type=client_credentials'
+          });
+          const tokJson = await tokRes.json().catch(() => ({}));
+          if (tokRes.ok && tokJson?.access_token) {
+            const shouldCapture = String(req.query?.capture || '').toLowerCase() === 'true';
+            const checkUrl = shouldCapture
+              ? `${cfg.apiBaseUrl}/v2/checkout/orders/${encodeURIComponent(txRow.provider_session_id)}/capture`
+              : `${cfg.apiBaseUrl}/v2/checkout/orders/${encodeURIComponent(txRow.provider_session_id)}`;
+            const oRes = await fetch(checkUrl, {
+              method: shouldCapture ? 'POST' : 'GET',
+              headers: { Authorization: `Bearer ${tokJson.access_token}`, 'Content-Type': 'application/json' }
+            });
+            if (oRes.ok) {
+              const ord = await oRes.json();
+              const pu = Array.isArray(ord?.purchase_units) ? ord.purchase_units[0] : null;
+              const paidVal = Number(pu?.payments?.captures?.[0]?.amount?.value ?? pu?.amount?.value ?? -1);
+              if (ord?.status === 'COMPLETED') {
+                if (paidVal >= 0 && Math.abs(paidVal - Number(txRow.total_amount || 0)) > 0.01) {
+                  return res.status(400).json({ ok: false, error: 'AMOUNT_MISMATCH', message: 'PayPal captured amount does not match fee transaction total.' });
+                }
+                const now = new Date().toISOString();
+                const verifierLabel = `${gwRow.display_name} API Status`;
+                const captureId = String(pu?.payments?.captures?.[0]?.id || txRow.provider_session_id);
+                runAtomicSqliteTx(() => {
+                  const fresh = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(id, tid);
+                  if (!fresh || fresh.status === 'VERIFIED' || fresh.status === 'SETTLED') return;
+                  const linkedFeeId = fresh.linked_fee_id || settleFeeForGatewayTransaction(tid, { ...fresh, proof_reference: captureId }, verifierLabel, 'gateway_webhook', scope);
+                  sqliteDb.prepare(`
+                    UPDATE local_school_payment_transactions
+                    SET status = 'VERIFIED', proof_reference = ?, verified_by = ?, verified_at = ?, linked_fee_id = ?, is_synced = 0, updated_at = ?
+                    WHERE id = ? AND tenant_id = ?
+                  `).run(captureId, verifierLabel, now, linkedFeeId, now, id, tid);
+                });
+                txRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(id, tid);
+                providerVerified = true;
+              }
+            }
+          }
+        }
+      } catch {
+        // Non-fatal upstream poll failure; return current persisted status truthfully
+      }
+    }
+
+    res.json({
+      ok: true,
+      verified: providerVerified,
+      status: txRow.status,
+      linkedFeeId: txRow.linked_fee_id || '',
+      transaction: mapPaymentTransactionRow(txRow, tid, nameMaps)
+    });
+  });
+
   router.put('/payment-transactions/:id/verify', rejectRestrictedRole(['student', 'parent', 'teacher']), async (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
@@ -973,18 +1616,22 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
     const now = new Date().toISOString();
 
     let linkedFeeId = row.linked_fee_id || '';
-    if ((nextStatus === 'VERIFIED' || nextStatus === 'SETTLED') && !linkedFeeId) {
-      const settings = loadTenantGatewaySettings(tid);
-      if (settings.autoIssueReceiptOnVerify !== false) {
-        linkedFeeId = settleFeeForGatewayTransaction(tid, row, verifierName, reqRole, scope);
+    const settings = loadTenantGatewaySettings(tid);
+    runAtomicSqliteTx(() => {
+      const fresh = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(id, tid);
+      if (!fresh) return;
+      linkedFeeId = fresh.linked_fee_id || '';
+      if ((nextStatus === 'VERIFIED' || nextStatus === 'SETTLED') && !linkedFeeId) {
+        if (settings.autoIssueReceiptOnVerify !== false) {
+          linkedFeeId = settleFeeForGatewayTransaction(tid, fresh, verifierName, reqRole, scope);
+        }
       }
-    }
-
-    sqliteDb.prepare(`
-      UPDATE local_school_payment_transactions
-      SET status = ?, verified_by = ?, verified_at = ?, rejection_reason = ?, linked_fee_id = ?, is_synced = 0, updated_at = ?
-      WHERE id = ? AND tenant_id = ?
-    `).run(nextStatus, verifierName, now, rejectionReason, linkedFeeId, now, id, tid);
+      sqliteDb.prepare(`
+        UPDATE local_school_payment_transactions
+        SET status = ?, verified_by = ?, verified_at = ?, rejection_reason = ?, linked_fee_id = ?, is_synced = 0, updated_at = ?
+        WHERE id = ? AND tenant_id = ?
+      `).run(nextStatus, verifierName, now, rejectionReason, linkedFeeId, now, id, tid);
+    });
 
     const updated = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(id, tid);
     const transaction = mapPaymentTransactionRow(updated, tid, nameMaps);
@@ -1107,19 +1754,53 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
     if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database unavailable' });
     const b = req.body || {};
     const providerKeyParam = String(req.params?.providerKey || b.providerKey || b.provider || '').trim().toLowerCase();
-    const txnRef = String(b.txnRef || b.transactionRef || b.pp_TxnRefNo || b.orderId || '').trim();
-    const txnId = String(b.transactionId || b.id || '').trim();
-    let tid = String(req.headers['x-tenant-id'] || b.tenantId || b.tenant_id || '').trim();
+
+    // Extract fields for Stripe Event payloads as well as JazzCash/EasyPaisa/PayPal/generic IPN payloads
+    const isStripeEvent = Boolean(providerKeyParam === 'stripe' && b.type && b.data?.object);
+    const stripeObj = isStripeEvent ? b.data.object : null;
+    const isPayPalEvent = Boolean(providerKeyParam === 'paypal' && b.event_type && b.resource);
+    const ppRes = isPayPalEvent ? b.resource : null;
+
+    const txnRef = String(
+      b.txnRef ||
+      b.transactionRef ||
+      b.pp_TxnRefNo ||
+      b.orderRefNum ||
+      b.orderId ||
+      stripeObj?.metadata?.txn_ref ||
+      stripeObj?.client_reference_id ||
+      ppRes?.invoice_id ||
+      ''
+    ).trim();
+    const txnId = String(
+      b.transactionId ||
+      (isStripeEvent ? (stripeObj?.metadata?.txn_id || '') : (isPayPalEvent ? '' : (b.id || ''))) ||
+      b.ppmpf_2 ||
+      ''
+    ).trim();
+    const sessionLookupId = String(stripeObj?.id || ppRes?.id || b.providerSessionId || '').trim();
+    let tid = String(
+      req.headers['x-tenant-id'] ||
+      b.tenantId ||
+      b.tenant_id ||
+      stripeObj?.metadata?.tenant_id ||
+      b.ppmpf_1 ||
+      ''
+    ).trim();
 
     let txRow = null;
     if (txnId && tid) {
       txRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(txnId, tid);
     } else if (txnRef && tid) {
-      txRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE txn_ref = ? AND tenant_id = ?').get(txnRef, tid);
+      txRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE (txn_ref = ? OR provider_session_id = ?) AND tenant_id = ?').get(txnRef, txnRef, tid);
+    } else if (sessionLookupId && tid) {
+      txRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE provider_session_id = ? AND tenant_id = ?').get(sessionLookupId, tid);
     } else if (txnId) {
       txRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? LIMIT 1').get(txnId);
     } else if (txnRef) {
-      txRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE txn_ref = ? LIMIT 1').get(txnRef);
+      txRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE txn_ref = ? OR provider_session_id = ? LIMIT 1').get(txnRef, txnRef);
+    } else if (sessionLookupId) {
+      txRow = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE provider_session_id = ? LIMIT 1').get(sessionLookupId);
     }
 
     if (!txRow) {
@@ -1140,66 +1821,172 @@ export function registerPaymentGatewaysRoutes(router, ctx) {
 
     const integritySalt = gwRow.integrity_salt_enc ? dec(tid, gwRow.integrity_salt_enc) : '';
     const merchantSecret = gwRow.merchant_secret_enc ? dec(tid, gwRow.merchant_secret_enc) : '';
-    const signingSecret = integritySalt || merchantSecret || '';
+    const envWebhookSecret = resolvedProvider === 'stripe'
+      ? getSafeEnv('STRIPE_WEBHOOK_SECRET')
+      : (resolvedProvider === 'jazzcash'
+        ? getSafeEnv('JAZZCASH_INTEGRITY_SALT')
+        : (resolvedProvider === 'easypaisa'
+          ? getSafeEnv('EASYPAISA_HASH_KEY')
+          : (resolvedProvider === 'paypal' ? getSafeEnv('PAYPAL_WEBHOOK_ID') : '')));
+    const signingSecret = integritySalt || merchantSecret || envWebhookSecret || '';
+
+    const allowUnsigned = String(process.env.SCS_ALLOW_UNSIGNED_WEBHOOKS || '').toLowerCase() === 'true' && process.env.NODE_ENV !== 'production';
+    if (!signingSecret && !allowUnsigned) {
+      return res.status(401).json({
+        ok: false,
+        error: 'WEBHOOK_SECRET_REQUIRED',
+        message: 'Gateway integrity salt or webhook signing secret is required for webhook verification.'
+      });
+    }
 
     if (signingSecret) {
-      const incomingSig = String(
-        req.headers['x-webhook-signature'] ||
-        req.headers['x-signature'] ||
-        b.signature ||
-        b.pp_SecureHash ||
-        ''
-      ).trim().toLowerCase();
-      const canonicalPayload = JSON.stringify({
-        txnRef: txRow.txn_ref,
-        amount: Number(b.amount ?? txRow.total_amount ?? 0),
-        status: String(b.status || b.paymentStatus || 'PAID').trim().toUpperCase(),
-        providerKey: resolvedProvider
-      });
-      const expectedSig = crypto.createHmac('sha256', signingSecret).update(canonicalPayload).digest('hex').toLowerCase();
-      const altPayload = JSON.stringify(b);
-      const expectedAltSig = crypto.createHmac('sha256', signingSecret).update(altPayload).digest('hex').toLowerCase();
+      const stripeSigHeader = String(req.headers['stripe-signature'] || '').trim();
+      const rawBodyStr = typeof req.rawBody === 'string'
+        ? req.rawBody
+        : (Buffer.isBuffer(req.rawBody) ? req.rawBody.toString('utf8') : JSON.stringify(b));
 
-      const sigValid = incomingSig.length === expectedSig.length && (
-        crypto.timingSafeEqual(Buffer.from(incomingSig, 'utf8'), Buffer.from(expectedSig, 'utf8')) ||
-        crypto.timingSafeEqual(Buffer.from(incomingSig, 'utf8'), Buffer.from(expectedAltSig, 'utf8'))
-      );
+      let sigValid = false;
+      if (resolvedProvider === 'stripe' && stripeSigHeader) {
+        sigValid = verifyStripeSignatureHeader(stripeSigHeader, rawBodyStr, signingSecret);
+      } else if (resolvedProvider === 'jazzcash' && b.pp_SecureHash) {
+        const expectedJc = signJazzCashFields(b, signingSecret).toLowerCase();
+        const incomingJc = String(b.pp_SecureHash).trim().toLowerCase();
+        sigValid = incomingJc.length === expectedJc.length &&
+          crypto.timingSafeEqual(Buffer.from(incomingJc, 'utf8'), Buffer.from(expectedJc, 'utf8'));
+      } else if (resolvedProvider === 'easypaisa' && b.merchantHashedReq) {
+        const expectedEp = signEasyPaisaFields(b, signingSecret).toLowerCase();
+        const incomingEp = String(b.merchantHashedReq).trim().toLowerCase();
+        sigValid = incomingEp.length === expectedEp.length &&
+          crypto.timingSafeEqual(Buffer.from(incomingEp, 'utf8'), Buffer.from(expectedEp, 'utf8'));
+      } else {
+        const incomingSig = String(
+          req.headers['x-webhook-signature'] ||
+          req.headers['x-signature'] ||
+          b.signature ||
+          b.pp_SecureHash ||
+          ''
+        ).trim().toLowerCase();
+        const canonicalPayload = JSON.stringify({
+          txnRef: txRow.txn_ref,
+          amount: Number(b.amount ?? txRow.total_amount ?? 0),
+          status: String(b.status || b.paymentStatus || 'PAID').trim().toUpperCase(),
+          providerKey: resolvedProvider
+        });
+        const expectedSig = crypto.createHmac('sha256', signingSecret).update(canonicalPayload).digest('hex').toLowerCase();
+        const expectedAltSig = crypto.createHmac('sha256', signingSecret).update(JSON.stringify(b)).digest('hex').toLowerCase();
+
+        sigValid = incomingSig.length === expectedSig.length && (
+          crypto.timingSafeEqual(Buffer.from(incomingSig, 'utf8'), Buffer.from(expectedSig, 'utf8')) ||
+          crypto.timingSafeEqual(Buffer.from(incomingSig, 'utf8'), Buffer.from(expectedAltSig, 'utf8'))
+        );
+      }
 
       if (!sigValid) {
         return res.status(401).json({ ok: false, error: 'INVALID_WEBHOOK_SIGNATURE', message: 'Merchant webhook HMAC signature verification failed.' });
       }
-    } else if (!process.env.SCS_ALLOW_UNSIGNED_WEBHOOKS && String(req.headers['x-webhook-secret'] || '') !== String(gwRow.merchant_id || '')) {
-      return res.status(401).json({ ok: false, error: 'WEBHOOK_SECRET_REQUIRED', message: 'Gateway integrity salt or merchant secret is required for webhook verification.' });
     }
 
-    const rawEventStatus = String(b.status || b.paymentStatus || 'PAID').trim().toUpperCase();
-    const isPaidEvent = ['PAID', 'SUCCESS', 'SUCCEEDED', 'VERIFIED', 'SETTLED', 'COMPLETED', '000'].includes(rawEventStatus);
-    const isFailedEvent = ['FAILED', 'REJECTED', 'CANCELLED', 'DECLINED'].includes(rawEventStatus);
+    // Resolve event status across Stripe, PayPal, JazzCash, EasyPaisa, and generic payloads
+    let rawEventStatus = String(b.status || b.paymentStatus || b.pp_ResponseCode || '').trim().toUpperCase();
+    if (isStripeEvent) {
+      if (b.type === 'checkout.session.completed' && stripeObj?.payment_status === 'paid') rawEventStatus = 'PAID';
+      else if (b.type === 'checkout.session.expired' || b.type === 'payment_intent.payment_failed') rawEventStatus = 'FAILED';
+      else rawEventStatus = String(stripeObj?.payment_status || 'PENDING').toUpperCase();
+    } else if (isPayPalEvent) {
+      if (b.event_type === 'PAYMENT.CAPTURE.COMPLETED' || b.event_type === 'CHECKOUT.ORDER.COMPLETED') rawEventStatus = 'PAID';
+      else if (b.event_type === 'PAYMENT.CAPTURE.DENIED' || b.event_type === 'PAYMENT.CAPTURE.REFUNDED') rawEventStatus = 'FAILED';
+    }
+    if (!rawEventStatus) rawEventStatus = 'PAID';
+
+    const isPaidEvent = ['PAID', 'SUCCESS', 'SUCCEEDED', 'VERIFIED', 'SETTLED', 'COMPLETED', '000', '0000'].includes(rawEventStatus);
+    const isFailedEvent = ['FAILED', 'REJECTED', 'CANCELLED', 'DECLINED', 'EXPIRED'].includes(rawEventStatus);
     const nextStatus = isPaidEvent ? 'VERIFIED' : (isFailedEvent ? 'REJECTED' : txRow.status);
+
+    // Amount mismatch guard on paid events
+    let reportedAmount = null;
+    if (isStripeEvent && stripeObj?.amount_total !== undefined) {
+      reportedAmount = Number(stripeObj.amount_total) / 100;
+    } else if (isPayPalEvent && ppRes?.amount?.value !== undefined) {
+      reportedAmount = Number(ppRes.amount.value);
+    } else if (b.pp_Amount !== undefined && String(b.pp_Amount).trim() !== '') {
+      reportedAmount = Number(b.pp_Amount) / 100;
+    } else if (b.amount !== undefined && String(b.amount).trim() !== '') {
+      reportedAmount = Number(b.amount);
+    }
+    if (isPaidEvent && reportedAmount !== null) {
+      const expectedTotal = Number(txRow.total_amount || 0);
+      if (!Number.isFinite(reportedAmount) || Math.abs(reportedAmount - expectedTotal) > 0.01) {
+        return res.status(400).json({
+          ok: false,
+          error: 'AMOUNT_MISMATCH',
+          message: `Webhook paid amount (${reportedAmount}) does not match expected transaction total (${expectedTotal}).`
+        });
+      }
+    }
+
+    // Replay idempotency check
+    const rawEventId = String(
+      b.eventId ||
+      (isStripeEvent ? b.id : '') ||
+      (isPayPalEvent ? b.id : '') ||
+      req.headers['x-webhook-event-id'] ||
+      ''
+    ).trim();
+    const webhookEventKey = rawEventId
+      ? `${resolvedProvider}:${rawEventId}`
+      : `${resolvedProvider}:${txRow.id}:${nextStatus}:${String(b.gatewayRef || b.pp_RetreivalReferenceNo || '').trim() || 'default'}`;
+
+    const existingEvent = sqliteDb.prepare('SELECT event_id FROM local_school_webhook_events WHERE event_id = ?').get(webhookEventKey);
+    if (existingEvent && (txRow.status === nextStatus || txRow.linked_fee_id)) {
+      const nameMaps = getBranchWingNameMaps(tid);
+      return res.json({
+        ok: true,
+        idempotent: true,
+        status: txRow.status,
+        linkedFeeId: txRow.linked_fee_id || '',
+        transaction: mapPaymentTransactionRow(txRow, tid, nameMaps)
+      });
+    }
+
     const now = new Date().toISOString();
     const verifierLabel = `${gwRow.display_name} Webhook`;
-    const proofRef = String(b.gatewayRef || b.pp_RetreivalReferenceNo || txRow.proof_reference || txRow.txn_ref).trim();
+    const proofRef = String(
+      b.gatewayRef ||
+      b.pp_RetreivalReferenceNo ||
+      stripeObj?.payment_intent ||
+      ppRes?.id ||
+      txRow.proof_reference ||
+      txRow.txn_ref
+    ).trim();
 
     let linkedFeeId = txRow.linked_fee_id || '';
-    if (nextStatus === 'VERIFIED' && !linkedFeeId) {
-      linkedFeeId = settleFeeForGatewayTransaction(tid, { ...txRow, proof_reference: proofRef }, verifierLabel, 'gateway_webhook', null);
-    }
-
-    sqliteDb.prepare(`
-      UPDATE local_school_payment_transactions
-      SET status = ?, proof_reference = ?, verified_by = ?, verified_at = ?, rejection_reason = ?, linked_fee_id = ?, is_synced = 0, updated_at = ?
-      WHERE id = ? AND tenant_id = ?
-    `).run(
-      nextStatus,
-      proofRef,
-      nextStatus === 'VERIFIED' ? verifierLabel : (txRow.verified_by || ''),
-      nextStatus === 'VERIFIED' ? now : (txRow.verified_at || ''),
-      nextStatus === 'REJECTED' ? String(b.failureReason || b.message || 'Gateway reported failed transaction.') : (txRow.rejection_reason || ''),
-      linkedFeeId,
-      now,
-      txRow.id,
-      tid
-    );
+    runAtomicSqliteTx(() => {
+      const fresh = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(txRow.id, tid);
+      if (!fresh) return;
+      linkedFeeId = fresh.linked_fee_id || '';
+      if (nextStatus === 'VERIFIED' && !linkedFeeId) {
+        linkedFeeId = settleFeeForGatewayTransaction(tid, { ...fresh, proof_reference: proofRef }, verifierLabel, 'gateway_webhook', null);
+      }
+      sqliteDb.prepare(`
+        UPDATE local_school_payment_transactions
+        SET status = ?, proof_reference = ?, verified_by = ?, verified_at = ?, rejection_reason = ?, linked_fee_id = ?, is_synced = 0, updated_at = ?
+        WHERE id = ? AND tenant_id = ?
+      `).run(
+        nextStatus,
+        proofRef,
+        nextStatus === 'VERIFIED' ? verifierLabel : (fresh.verified_by || ''),
+        nextStatus === 'VERIFIED' ? now : (fresh.verified_at || ''),
+        nextStatus === 'REJECTED' ? String(b.failureReason || b.message || b.pp_ResponseMessage || 'Gateway reported failed transaction.') : (fresh.rejection_reason || ''),
+        linkedFeeId,
+        now,
+        txRow.id,
+        tid
+      );
+      sqliteDb.prepare(`
+        INSERT OR IGNORE INTO local_school_webhook_events (event_id, tenant_id, provider_key, txn_id, txn_ref, event_status, amount, processed_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(webhookEventKey, tid, resolvedProvider, txRow.id, txRow.txn_ref, nextStatus, reportedAmount ?? Number(txRow.total_amount || 0), now);
+    });
 
     const updated = sqliteDb.prepare('SELECT * FROM local_school_payment_transactions WHERE id = ? AND tenant_id = ?').get(txRow.id, tid);
     const nameMaps = getBranchWingNameMaps(tid);

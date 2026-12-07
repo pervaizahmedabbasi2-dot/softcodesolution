@@ -6,6 +6,10 @@ import {
   SCHOOL_AUDIT_LOGS,
   SCHOOL_COMPLIANCE_ITEMS
 } from '../models/school.seed.js';
+import {
+  syncNormalizedCollectionsFromWorkspace,
+  hydrateWorkspaceWithNormalizedCollections
+} from '../services/workspace-normalizer.js';
 
 export function registerTableWorkspaceRoutes(router, ctx) {
   const {
@@ -15,6 +19,7 @@ export function registerTableWorkspaceRoutes(router, ctx) {
     normalizeScopeVal, isWingLockedHeader, resolveBranchWingScope, sendScopeError, assertRecordScopeAllowed, buildScopeSql,
     mapBranchRow, mapWingRow, ensureTenantBranchesAndWings, getBranchWingNameMaps, recordAudit,
     mapStudentRow, mapFeeRow, mapTeacherRow, mapStaffRow, mapPrincipalRow, mapPaymentTransactionRow,
+    resolveRowIsolation,
     sanitizeTurnUrlsString, getDefaultLiveClassPolicy, mergeLiveClassPolicy, resolveLiveMediaConfig,
     sanitizeLivePolicyForClient, readLiveClassPolicy, saveLiveClassPolicy
   } = ctx;
@@ -1014,6 +1019,19 @@ export function registerTableWorkspaceRoutes(router, ctx) {
         }
       } catch {}
     }
+    const role = resolveUserRole(req);
+    const isOwner = !role || OWNER_ROLES.has(role);
+    const scope = resolveBranchWingScope(req);
+    const scopeSql = scope.errorStatus ? { sql: '', params: [] } : buildScopeSql(scope);
+    const rowIso = resolveRowIsolation ? resolveRowIsolation(req, tid) : null;
+
+    workspace = hydrateWorkspaceWithNormalizedCollections(sqliteDb, tid, workspace, {
+      role,
+      isOwner,
+      scopeSql,
+      rowIso
+    });
+
     if (workspace) {
       workspace.tableSchemas = tableSchemas;
     } else if (Object.keys(tableSchemas).length > 0) {
@@ -1077,7 +1095,17 @@ export function registerTableWorkspaceRoutes(router, ctx) {
     }
 
     const schoolName = String(workspacePayload.schoolName || '');
-    const serialized = JSON.stringify(workspacePayload);
+    const isTeacherOrAccountant = role === 'teacher' || role === 'accountant';
+    const scope = resolveBranchWingScope(req);
+    const { leanPayload, synced } = syncNormalizedCollectionsFromWorkspace(sqliteDb, tid, workspacePayload, {
+      allowTimetables: isOwner || role === 'principal',
+      allowPayroll: isOwner,
+      allowGeneral: isOwner || role === 'principal' || !isTeacherOrAccountant,
+      defaultBranchId: scope?.writeBranchId || DEFAULT_BRANCH_ID,
+      defaultWingId: scope?.writeWingId || DEFAULT_WING_ID
+    });
+
+    const serialized = JSON.stringify(leanPayload);
     if (sqliteDb) {
       sqliteDb.prepare(`
         INSERT OR REPLACE INTO local_school_workspaces (tenant_id, school_name, payload_json, updated_at)
@@ -1092,27 +1120,27 @@ export function registerTableWorkspaceRoutes(router, ctx) {
           const existingSnap = await getDoc(ref);
           if (existingSnap.exists()) {
             await updateDoc(ref, {
-              ...workspacePayload,
+              ...leanPayload,
               tableSchemas: incomingSchemas,
               tenant_id: tid,
               updatedAt: now
             });
           } else {
             await setDoc(ref, {
-              ...workspacePayload,
+              ...leanPayload,
               tenant_id: tid,
               updatedAt: now
             }, { merge: true });
           }
         } else {
           await setDoc(ref, {
-            ...workspacePayload,
+            ...leanPayload,
             tenant_id: tid,
             updatedAt: now
           }, { merge: true });
         }
       } catch {}
     }
-    res.json({ ok: true, tenantId: tid, ownerProtected: !isOwner });
+    res.json({ ok: true, tenantId: tid, ownerProtected: !isOwner, normalizedSynced: synced });
   });
 }

@@ -770,10 +770,25 @@ CREATE TABLE IF NOT EXISTS local_school_payment_transactions (
   verified_at TEXT,
   rejection_reason TEXT,
   linked_fee_id TEXT,
+  provider_session_id TEXT DEFAULT '',
+  checkout_url TEXT DEFAULT '',
+  checkout_mode TEXT DEFAULT 'manual_slip',
   custom_fields_json TEXT DEFAULT '{}',
   is_synced INTEGER DEFAULT 0,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- School Payment Gateway Webhook Replay Idempotency Registry (Step 3.2)
+CREATE TABLE IF NOT EXISTS local_school_webhook_events (
+  event_id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+  provider_key TEXT NOT NULL,
+  txn_id TEXT DEFAULT '',
+  txn_ref TEXT DEFAULT '',
+  event_status TEXT DEFAULT '',
+  amount REAL DEFAULT 0,
+  processed_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Multi-Branch & Wing Query Indexes
@@ -788,6 +803,8 @@ CREATE INDEX IF NOT EXISTS idx_school_petty_branch ON local_school_petty_voucher
 CREATE INDEX IF NOT EXISTS idx_school_pg_gateways_tenant ON local_school_payment_gateways (tenant_id, sort_order);
 CREATE INDEX IF NOT EXISTS idx_school_pg_txns_tenant_status ON local_school_payment_transactions (tenant_id, status, created_at);
 CREATE INDEX IF NOT EXISTS idx_school_pg_txns_student ON local_school_payment_transactions (tenant_id, student_id);
+CREATE INDEX IF NOT EXISTS idx_school_pg_txns_session ON local_school_payment_transactions (tenant_id, provider_session_id);
+CREATE INDEX IF NOT EXISTS idx_school_pg_webhooks_tenant ON local_school_webhook_events (tenant_id, provider_key, processed_at);
 
 -- QR Print Verification Ledger (Anti-Fake / Anti-Tamper Cryptographic Print Registry)
 CREATE TABLE IF NOT EXISTS local_school_print_verifications (
@@ -1035,4 +1052,174 @@ CREATE TABLE IF NOT EXISTS local_school_academic_doc_issuances (
 
 CREATE INDEX IF NOT EXISTS idx_school_acad_doc_tenant_type ON local_school_academic_doc_issuances (tenant_id, doc_type, created_at);
 CREATE INDEX IF NOT EXISTS idx_school_acad_doc_tenant_student ON local_school_academic_doc_issuances (tenant_id, student_id, doc_type);
+
+-- Step 3.3: Normalized School Workspace Tables (migrated out of local_school_workspaces.payload_json)
+CREATE TABLE IF NOT EXISTS local_school_timetables (
+  id TEXT NOT NULL,
+  tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+  branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+  wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+  period TEXT DEFAULT '',
+  time_slot TEXT DEFAULT '',
+  day_of_week TEXT DEFAULT 'Monday',
+  subject TEXT NOT NULL DEFAULT '',
+  teacher_id TEXT DEFAULT '',
+  teacher_name TEXT DEFAULT '',
+  room TEXT DEFAULT '',
+  grade TEXT DEFAULT '',
+  section TEXT DEFAULT '',
+  topic TEXT DEFAULT '',
+  delivery_mode TEXT DEFAULT 'auto',
+  last_held_date TEXT DEFAULT '',
+  is_synced INTEGER DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (tenant_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS local_school_transport_routes (
+  id TEXT NOT NULL,
+  tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+  branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+  wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+  route_name TEXT NOT NULL DEFAULT '',
+  vehicle_no TEXT DEFAULT '',
+  driver_name TEXT DEFAULT '',
+  driver_phone TEXT DEFAULT '',
+  monthly_fee REAL DEFAULT 0,
+  capacity INTEGER DEFAULT 0,
+  enrolled_students INTEGER DEFAULT 0,
+  status TEXT DEFAULT 'Active',
+  notes TEXT DEFAULT '',
+  is_synced INTEGER DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (tenant_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS local_school_library_books (
+  id TEXT NOT NULL,
+  tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+  branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+  wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+  isbn TEXT DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  author TEXT DEFAULT '',
+  category TEXT DEFAULT 'General',
+  genre TEXT DEFAULT '',
+  subject TEXT DEFAULT '',
+  academic_grade_level TEXT DEFAULT '',
+  tags_json TEXT DEFAULT '[]',
+  total_copies INTEGER DEFAULT 1,
+  available_copies INTEGER DEFAULT 1,
+  rack_no TEXT DEFAULT '',
+  is_synced INTEGER DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (tenant_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS local_school_library_circulation (
+  id TEXT NOT NULL,
+  tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+  branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+  wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+  issue_no TEXT DEFAULT '',
+  book_id TEXT NOT NULL DEFAULT '',
+  book_title TEXT DEFAULT '',
+  isbn TEXT DEFAULT '',
+  borrower_type TEXT DEFAULT 'Student',
+  borrower_name TEXT NOT NULL DEFAULT '',
+  borrower_id TEXT DEFAULT '',
+  grade_or_dept TEXT DEFAULT '',
+  issue_date TEXT DEFAULT '',
+  due_date TEXT DEFAULT '',
+  return_date TEXT DEFAULT '',
+  status TEXT DEFAULT 'Issued',
+  overdue_days INTEGER DEFAULT 0,
+  fine_amount REAL DEFAULT 0,
+  condition_notes TEXT DEFAULT '',
+  is_synced INTEGER DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (tenant_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS local_school_hostel_rooms (
+  id TEXT NOT NULL,
+  tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+  branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+  wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+  room_no TEXT NOT NULL DEFAULT '',
+  floor TEXT DEFAULT '',
+  capacity INTEGER DEFAULT 0,
+  occupied INTEGER DEFAULT 0,
+  warden TEXT DEFAULT '',
+  phone TEXT DEFAULT '',
+  mess_fee REAL DEFAULT 0,
+  status TEXT DEFAULT 'Available',
+  resident_students_json TEXT DEFAULT '[]',
+  is_synced INTEGER DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (tenant_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS local_school_payroll (
+  id TEXT NOT NULL,
+  tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+  branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+  wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+  staff_id TEXT DEFAULT '',
+  staff_name TEXT NOT NULL DEFAULT '',
+  role_title TEXT DEFAULT '',
+  month TEXT NOT NULL DEFAULT '',
+  base_salary REAL DEFAULT 0,
+  allowances REAL DEFAULT 0,
+  deductions REAL DEFAULT 0,
+  net_payable REAL DEFAULT 0,
+  status TEXT DEFAULT 'Processing',
+  payment_method TEXT DEFAULT 'Bank Transfer',
+  disbursed_date TEXT DEFAULT '',
+  notes TEXT DEFAULT '',
+  is_synced INTEGER DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (tenant_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS local_school_alumni (
+  id TEXT NOT NULL,
+  tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+  branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+  wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+  name TEXT NOT NULL DEFAULT '',
+  roll_no TEXT DEFAULT '',
+  batch_year TEXT DEFAULT '',
+  matric_class TEXT DEFAULT '',
+  slc_number TEXT DEFAULT '',
+  institute TEXT DEFAULT '',
+  phone TEXT DEFAULT '',
+  email TEXT DEFAULT '',
+  achievements TEXT DEFAULT '',
+  gpa TEXT DEFAULT '',
+  is_synced INTEGER DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (tenant_id, id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_school_timetables_scope ON local_school_timetables (tenant_id, branch_id, wing_id, grade, day_of_week);
+CREATE INDEX IF NOT EXISTS idx_school_transport_scope ON local_school_transport_routes (tenant_id, branch_id, wing_id, status);
+CREATE INDEX IF NOT EXISTS idx_school_lib_books_scope ON local_school_library_books (tenant_id, branch_id, wing_id, category);
+CREATE INDEX IF NOT EXISTS idx_school_lib_books_isbn ON local_school_library_books (tenant_id, isbn);
+CREATE INDEX IF NOT EXISTS idx_school_lib_circ_scope ON local_school_library_circulation (tenant_id, branch_id, wing_id, status);
+CREATE INDEX IF NOT EXISTS idx_school_lib_circ_borrower ON local_school_library_circulation (tenant_id, borrower_id);
+CREATE INDEX IF NOT EXISTS idx_school_lib_circ_book ON local_school_library_circulation (tenant_id, book_id);
+CREATE INDEX IF NOT EXISTS idx_school_hostel_scope ON local_school_hostel_rooms (tenant_id, branch_id, wing_id, status);
+CREATE INDEX IF NOT EXISTS idx_school_payroll_scope ON local_school_payroll (tenant_id, branch_id, wing_id, month, status);
+CREATE INDEX IF NOT EXISTS idx_school_payroll_staff ON local_school_payroll (tenant_id, staff_id);
+CREATE INDEX IF NOT EXISTS idx_school_alumni_scope ON local_school_alumni (tenant_id, branch_id, wing_id, batch_year);
+CREATE INDEX IF NOT EXISTS idx_school_alumni_slc ON local_school_alumni (tenant_id, slc_number);
+
 

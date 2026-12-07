@@ -21,6 +21,9 @@ func registerPhase3SchoolHTTPRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/school/payment-transactions", handleSchoolPaymentTransactionsCollection)
 	mux.HandleFunc("/api/school/payment-transactions/", handleSchoolPaymentTransactionItem)
 	mux.HandleFunc("/api/school/barcode-lookup", handleSchoolBarcodeLookup)
+	registerSchoolPortalUsersHTTPRoutesGo(mux)
+	registerSchoolFeeCheckoutHTTPRoutesGo(mux)
+	registerSchoolNormalizedWorkspaceHTTPRoutesGo(mux)
 	registerSchoolLiveClassesHTTPRoutes(mux)
 }
 
@@ -864,10 +867,7 @@ func handleSchoolCreateGateway(w http.ResponseWriter, r *http.Request) {
 	if body.FeeType == "percent" || body.FeeType == "fixed" {
 		feeType = body.FeeType
 	}
-	verMode := "slip_review"
-	if body.VerificationMode == "auto_instant" || body.VerificationMode == "counter_cash" {
-		verMode = body.VerificationMode
-	}
+	verMode := normalizeSchoolVerificationModeGo(body.VerificationMode, "slip_review")
 	webhookURL, urlErr := school.ValidateGatewayWebhookURL(body.WebhookURL)
 	if urlErr != "" {
 		writePhase3Error(w, http.StatusBadRequest, "", urlErr)
@@ -1125,9 +1125,9 @@ func handleSchoolUpdateGateway(w http.ResponseWriter, r *http.Request, id string
 		}
 		feeValue = math.Max(0, *body.FeeValue)
 	}
-	verMode := nullStrVal(existing.verificationMode)
-	if body.VerificationMode != nil && (*body.VerificationMode == "slip_review" || *body.VerificationMode == "auto_instant" || *body.VerificationMode == "counter_cash") {
-		verMode = *body.VerificationMode
+	verMode := normalizeSchoolVerificationModeGo(nullStrVal(existing.verificationMode), "slip_review")
+	if body.VerificationMode != nil {
+		verMode = normalizeSchoolVerificationModeGo(*body.VerificationMode, verMode)
 	}
 
 	isDefault := nullIntVal(existing.isDefault, 0) == 1
@@ -1811,20 +1811,17 @@ func handleSchoolCreateTransaction(w http.ResponseWriter, r *http.Request) {
 	gwFee := school.CalculateGatewayFee(nullStrVal(gwRow.feeType), nullFloatVal(gwRow.feeValue, 0), baseAmount)
 	totalAmount := baseAmount + gwFee
 
-	verMode := firstNonEmpty(nullStrVal(gwRow.verificationMode), "slip_review")
+	verMode := normalizeSchoolVerificationModeGo(nullStrVal(gwRow.verificationMode), "slip_review")
 	resolvedStatus := "PENDING_VERIFICATION"
-	if isSelfPortal {
-		if verMode == "auto_instant" {
-			resolvedStatus = "VERIFIED"
-		}
-	} else {
+	canStaffVerify := !isSelfPortal && reqRole != "teacher" && (schoolOwnerRoles[reqRole] || reqRole == "principal" || reqRole == "accountant")
+	if canStaffVerify {
 		requested := strings.ToUpper(strings.TrimSpace(body.Status))
 		if requested == "VERIFIED" || requested == "SETTLED" || requested == "PENDING_VERIFICATION" {
 			resolvedStatus = requested
-		} else if verMode == "slip_review" && !body.MarkVerified {
-			resolvedStatus = "PENDING_VERIFICATION"
-		} else {
+		} else if verMode == "counter_cash" || body.MarkVerified {
 			resolvedStatus = "VERIFIED"
+		} else {
+			resolvedStatus = "PENDING_VERIFICATION"
 		}
 	}
 
@@ -1930,6 +1927,15 @@ func handleSchoolPaymentTransactionItem(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	parts := strings.Split(rel, "/")
+
+	if len(parts) == 2 && parts[1] == "status" {
+		if r.Method != http.MethodGet {
+			writePhase3Error(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Only GET is allowed.")
+			return
+		}
+		handleSchoolFeeTransactionStatusGo(w, r, parts[0])
+		return
+	}
 
 	if len(parts) == 2 && parts[1] == "verify" {
 		if r.Method != http.MethodPut {

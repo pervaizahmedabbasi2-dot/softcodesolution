@@ -2517,7 +2517,7 @@ test('School Business Payment Gateways: PK native auto-seed, Owner-only governan
     assert.equal(jcTxn.status, 'PENDING_VERIFICATION');
     assert.equal(jcTxn.linkedFeeId || '', '');
 
-    // Student submits 1Bill auto_instant payment -> server settles immediately & adds PKR 50 surcharge
+    // Student submits 1Bill payment -> Step 3.2 disables unsafe auto_instant; stays PENDING_VERIFICATION with PKR 50 surcharge until Accountant/webhook verifies
     const oneBillPayRes = await fetch(`${baseUrl}/api/school/payment-transactions`, {
       method: 'POST',
       headers: studentHeaders,
@@ -2533,11 +2533,21 @@ test('School Business Payment Gateways: PK native auto-seed, Owner-only governan
       })
     });
     assert.equal(oneBillPayRes.status, 201);
-    const oneBillTxn = (await oneBillPayRes.json()).transaction;
+    const oneBillPending = (await oneBillPayRes.json()).transaction;
+    assert.equal(oneBillPending.status, 'PENDING_VERIFICATION');
+    assert.equal(oneBillPending.gatewayFee, 50);
+    assert.equal(oneBillPending.totalAmount, 5050);
+    assert.equal(oneBillPending.linkedFeeId || '', '', 'Self-portal submission must NOT auto-settle without webhook or Accountant approval');
+
+    const oneBillVerifyRes = await fetch(`${baseUrl}/api/school/payment-transactions/${oneBillPending.id}/verify`, {
+      method: 'PUT',
+      headers: accountantHeaders,
+      body: JSON.stringify({ status: 'VERIFIED', verifiedBy: 'Muhammad Rizwan (Accountant)' })
+    });
+    assert.equal(oneBillVerifyRes.status, 200);
+    const oneBillTxn = (await oneBillVerifyRes.json()).transaction;
     assert.equal(oneBillTxn.status, 'VERIFIED');
-    assert.equal(oneBillTxn.gatewayFee, 50);
-    assert.equal(oneBillTxn.totalAmount, 5050);
-    assert.ok(oneBillTxn.linkedFeeId, '1Bill auto_instant payment should create a linked fee receipt');
+    assert.ok(oneBillTxn.linkedFeeId, 'Verified 1Bill payment should create a linked fee receipt');
 
     // 5. Parent/Student CANNOT self-verify pending slip; Accountant verifies JazzCash slip -> settles dues
     const selfVerifyDeny = await fetch(`${baseUrl}/api/school/payment-transactions/${jcTxn.id}/verify`, {

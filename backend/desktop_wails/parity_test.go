@@ -729,5 +729,92 @@ func TestStep23RealWhatsAppSMSNotificationsParity(t *testing.T) {
 	}
 }
 
+func TestStep31SchoolPortalUsersAndRowIsolationParity(t *testing.T) {
+	mux := setupPhase3TestServer(t)
+	ownerHdrs := map[string]string{
+		"X-Tenant-Id": "tenant-school-31",
+		"X-User-Role": "owner",
+	}
+	teacherHdrs := map[string]string{
+		"X-Tenant-Id": "tenant-school-31",
+		"X-User-Role": "teacher",
+	}
+
+	// 1. Provision parent portal user with Argon2id password + linked student IDs
+	recCreate, createBody := doPhase3JSON(t, mux, http.MethodPost, "/api/school/portal-users", map[string]interface{}{
+		"fullName":         "Parent Test Account",
+		"email":            "parent31@school.test",
+		"password":         "StrongPass!2026",
+		"schoolRole":       "parent",
+		"linkedStudentIds": []string{"STD-1001", "STD-1002"},
+		"branchId":         "BR-MAIN",
+	}, ownerHdrs)
+	if recCreate.Code != http.StatusCreated || createBody["ok"] != true {
+		t.Fatalf("expected 201 creating parent portal user, got %d body=%v", recCreate.Code, createBody)
+	}
+
+	// 2. Reject privileged role escalation (super_admin)
+	recEsc, escBody := doPhase3JSON(t, mux, http.MethodPost, "/api/school/portal-users", map[string]interface{}{
+		"fullName":   "Bad Escalation",
+		"email":      "bad31@school.test",
+		"password":   "StrongPass!2026",
+		"schoolRole": "super_admin",
+	}, ownerHdrs)
+	if recEsc.Code != http.StatusForbidden || escBody["error"] != "INVALID_OR_PRIVILEGED_PORTAL_ROLE" {
+		t.Fatalf("expected 403 INVALID_OR_PRIVILEGED_PORTAL_ROLE, got %d body=%v", recEsc.Code, escBody)
+	}
+
+	// 3. Reject non-manager listing portal users
+	recForbid, _ := doPhase3JSON(t, mux, http.MethodGet, "/api/school/portal-users", nil, teacherHdrs)
+	if recForbid.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for teacher listing portal users, got %d", recForbid.Code)
+	}
+
+	// 4. Verify row-isolation class/student helper semantics
+	if !gradeMatchesAssignedGo("Grade 8-A", []string{"Grade 8"}) {
+		t.Fatalf("expected Grade 8-A to match assigned Grade 8")
+	}
+	if gradeMatchesAssignedGo("Grade 10-A", []string{"Grade 8"}) {
+		t.Fatalf("expected Grade 10-A NOT to match assigned Grade 8")
+	}
+}
+
+func TestStep32SchoolFeeGatewayCheckoutAndNoAutoInstantParity(t *testing.T) {
+	if got := normalizeSchoolVerificationModeGo("auto_instant", "slip_review"); got != "webhook_verified" {
+		t.Fatalf("expected auto_instant normalized to webhook_verified, got %q", got)
+	}
+	if _, ok := validateSafeSchoolReturnURLGo("javascript:alert(1)", "https://example.com"); ok {
+		t.Fatalf("expected javascript: returnUrl to be rejected")
+	}
+	salt := "test_salt_32"
+	fields := map[string]string{
+		"pp_Version":    "1.1",
+		"pp_MerchantID": "MC123",
+		"pp_Amount":     "150000",
+		"pp_TxnRefNo":   "TXN32",
+	}
+	sig := signSchoolJazzCashFieldsGo(fields, salt)
+	if len(sig) != 64 {
+		t.Fatalf("expected 64-char SHA256 HMAC for JazzCash, got %d", len(sig))
+	}
+}
+
+func TestStep33NormalizedSchoolWorkspaceTablesParity(t *testing.T) {
+	if isSchoolNormRoleAllowedGo("student", "principal") {
+		t.Fatalf("expected student to be denied write access on normalized school tables")
+	}
+	if !isSchoolNormRoleAllowedGo("principal", "principal") {
+		t.Fatalf("expected principal to be allowed on principal-managed tables")
+	}
+	if isSchoolNormRoleAllowedGo("accountant") {
+		t.Fatalf("expected accountant to be denied owner-only payroll mutation")
+	}
+	id := makeSchoolNormIDGo("TT", "")
+	if !strings.HasPrefix(id, "TT-") {
+		t.Fatalf("expected TT- prefix on generated timetable ID, got %q", id)
+	}
+}
+
+
 
 

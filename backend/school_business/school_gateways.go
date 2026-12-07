@@ -370,7 +370,7 @@ func DefaultSchoolPaymentGateways(tenantID string) []SchoolPaymentGateway {
 			MerchantID:       "KP-10089",
 			FeeType:          "fixed",
 			FeeValue:         50,
-			VerificationMode: "auto_instant",
+			VerificationMode: "webhook_verified",
 			Instructions:     "Pay from any Pakistani bank app via Bill Payment -> 1Bill Invoice / KuickPay using Biller Prefix 10089 + Challan Number.",
 			AllowedPortals:   allPortals,
 			CustomFields:     []CustomFieldKV{{Label: "1Bill Consumer Format", Value: "10089 + Roll / Challan #"}},

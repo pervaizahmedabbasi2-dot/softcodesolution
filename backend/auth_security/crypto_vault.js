@@ -1166,7 +1166,7 @@ export class SoftCodeCryptoVault {
       res.json = (body) => {
         try {
           const reqPath = String(req?.path || '');
-          const isLiveClassesRoute = reqPath.startsWith('/live-classes') || reqPath.startsWith('/academic-docs');
+          const isLiveClassesRoute = reqPath.startsWith('/live-classes') || reqPath.startsWith('/academic-docs') || reqPath.startsWith('/portal-users') || reqPath.startsWith('/my-portal-profile');
           if (body && typeof body === 'object' && body.ok === true) {
             const method = String(req.method || 'GET').toUpperCase();
             const locked = vault.isTenantLocked(tid);
@@ -1197,12 +1197,17 @@ export class SoftCodeCryptoVault {
             } else if (!isLiveClassesRoute && method === 'GET') {
               const queryCategory = String(req?.query?.category || '').trim().toLowerCase();
               const hasFilterQuery = Object.keys(req?.query || {}).some((qk) => qk !== 'tenantId');
+              const ownerRoleSet = new Set(['owner', 'super_admin', 'client_admin', 'school_admin', 'business_owner', 'admin']);
+              const authRole = String(req?.user?.role || '').trim().toLowerCase();
               const roleHeader = String(req?.headers?.['x-user-role'] || '').trim().toLowerCase();
-              const isOwnerRole = !roleHeader || ['owner', 'super_admin', 'client_admin', 'admin'].includes(roleHeader);
-              const headerBranch = !isOwnerRole ? String(req?.headers?.['x-branch-id'] || '').trim() : '';
+              const isRealNonOwner = Boolean(authRole && !ownerRoleSet.has(authRole));
+              const effectiveRole = isRealNonOwner ? authRole : (roleHeader || authRole);
+              const isOwnerRole = !effectiveRole || ownerRoleSet.has(effectiveRole);
+              const skipUnfilteredSchoolMerge = domainKey === 'school_business' && isRealNonOwner;
+              const headerBranch = !isOwnerRole ? String(req?.user?.branchId || req?.headers?.['x-branch-id'] || '').trim() : '';
               const wingLockHeader = String(req?.headers?.['x-wing-scope-locked'] || '').trim().toLowerCase();
-              const isWingLocked = !isOwnerRole && Boolean(headerBranch) && (wingLockHeader === 'true' || wingLockHeader === '1' || wingLockHeader === 'yes');
-              const headerWing = isWingLocked ? String(req?.headers?.['x-wing-id'] || '').trim() : '';
+              const isWingLocked = !isOwnerRole && Boolean(headerBranch) && (Boolean(req?.user?.wingScopeLocked) || wingLockHeader === 'true' || wingLockHeader === '1' || wingLockHeader === 'yes');
+              const headerWing = isWingLocked ? String(req?.user?.wingId || req?.headers?.['x-wing-id'] || '').trim() : '';
               const bodyBranch = String(body.branchId || '').trim();
               const bodyWing = String(body.wingId || '').trim();
               const activeBranchFilter = (bodyBranch && bodyBranch.toUpperCase() !== 'ALL')
@@ -1214,6 +1219,10 @@ export class SoftCodeCryptoVault {
 
               for (const [k, v] of Object.entries(body)) {
                 if (!Array.isArray(v) || SKIP_OBJECT_KEYS.has(k)) continue;
+                if (skipUnfilteredSchoolMerge) {
+                  body[k] = locked ? v.map((item) => vault.maskSensitiveObject(item)) : v;
+                  continue;
+                }
                 let persisted = vault.loadDecryptedDomainRecords(domainKey, k, tid);
                 if (queryCategory) {
                   persisted = persisted.filter((item) =>

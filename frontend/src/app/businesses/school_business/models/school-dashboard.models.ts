@@ -46,7 +46,9 @@ export interface SchoolPaymentGateway {
   webhookUrl: string;
   feeType: 'none' | 'percent' | 'fixed';
   feeValue: number;
-  verificationMode: 'slip_review' | 'auto_instant' | 'counter_cash';
+  verificationMode: 'slip_review' | 'webhook_verified' | 'counter_cash' | 'auto_instant';
+  supportsOnlineCheckout?: boolean;
+  checkoutConfigured?: boolean;
   instructions: string;
   regionScope?: string;
   currency?: string;

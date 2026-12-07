@@ -1,3 +1,5 @@
+import { ensureNormalizedWorkspaceTables, migrateAllLegacyWorkspaces } from './workspace-normalizer.js';
+
 export function ensureColumnMigrations(sqliteDb) {
   if (!sqliteDb) return;
   const safeAddCol = (table, col, def) => {
@@ -77,9 +79,35 @@ export function ensureColumnMigrations(sqliteDb) {
   safeAddCol('local_school_staff', 'fingerprint_enrolled', 'INTEGER DEFAULT 0');
   safeAddCol('local_school_principals', 'fingerprint_enrolled', 'INTEGER DEFAULT 0');
   safeAddCol('local_school_payment_transactions', 'proof_screenshot', "TEXT DEFAULT ''");
+  safeAddCol('local_school_payment_transactions', 'provider_session_id', "TEXT DEFAULT ''");
+  safeAddCol('local_school_payment_transactions', 'checkout_url', "TEXT DEFAULT ''");
+  safeAddCol('local_school_payment_transactions', 'checkout_mode', "TEXT DEFAULT 'manual_slip'");
   safeAddCol('local_school_payment_gateways', 'region_scope', "TEXT DEFAULT 'PK'");
   safeAddCol('local_school_payment_gateways', 'currency', "TEXT DEFAULT 'PKR'");
   safeAddCol('local_school_payment_gateways', 'tax_rate', 'REAL DEFAULT 0');
+
+  try {
+    sqliteDb.exec(`
+      CREATE TABLE IF NOT EXISTS local_school_webhook_events (
+        event_id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        provider_key TEXT NOT NULL,
+        txn_id TEXT DEFAULT '',
+        txn_ref TEXT DEFAULT '',
+        event_status TEXT DEFAULT '',
+        amount REAL DEFAULT 0,
+        processed_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_school_pg_txns_session ON local_school_payment_transactions (tenant_id, provider_session_id);
+      CREATE INDEX IF NOT EXISTS idx_school_pg_webhooks_tenant ON local_school_webhook_events (tenant_id, provider_key, processed_at);
+    `);
+  } catch {}
+
+  try {
+    sqliteDb
+      .prepare("UPDATE local_school_payment_gateways SET verification_mode = 'webhook_verified' WHERE LOWER(COALESCE(verification_mode, '')) = 'auto_instant'")
+      .run();
+  } catch {}
 
   try {
     sqliteDb.exec(`
@@ -734,5 +762,8 @@ export function ensureColumnMigrations(sqliteDb) {
         CREATE INDEX IF NOT EXISTS idx_school_ps_links_student ON local_school_parent_student_links(tenant_id, student_id);
       `);
     } catch {}
+
+    ensureNormalizedWorkspaceTables(sqliteDb);
+    migrateAllLegacyWorkspaces(sqliteDb);
   } catch {}
 }

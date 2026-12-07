@@ -263,4 +263,134 @@ test('Step 2.3 Go, PostgreSQL & SQLite Parity: Real WhatsApp Cloud API, Twilio/C
   assert.match(goParityTests, /func TestStep23RealWhatsAppSMSNotificationsParity\(/);
 });
 
+test('Step 3.1 Go, PostgreSQL & SQLite Parity: Per-User School Portal Credentials & Row-Level Isolation', () => {
+  const cloudSQL = fs.readFileSync(path.join(ROOT, 'backend/auth/database/cloud_schema.sql'), 'utf8');
+  const schoolPgSQL = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_postgres_schema.sql'), 'utf8');
+  const platformSQL = fs.readFileSync(path.join(ROOT, 'backend/softcodesolution_platform/platform_schema.sql'), 'utf8');
+  const goSchool = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_api.go'), 'utf8');
+  const goPortal = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_portal_users_api.go'), 'utf8');
+  const goParityTests = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/parity_test.go'), 'utf8');
+
+  for (const col of [
+    'school_role',
+    'linked_entity_id',
+    'linked_student_ids_json',
+    'assigned_classes_json',
+    'wing_scope_locked'
+  ]) {
+    assert.equal(cloudSQL.includes(col), true, `cloud_schema.sql missing auth_users column ${col}`);
+    assert.equal(platformSQL.includes(col), true, `platform_schema.sql missing auth_users column ${col}`);
+    assert.equal(goPortal.includes(col), true, `web_school_portal_users_api.go missing column ${col}`);
+  }
+
+  assert.match(cloudSQL, /CREATE TABLE IF NOT EXISTS local_school_parent_student_links\b/);
+  assert.match(schoolPgSQL, /CREATE TABLE IF NOT EXISTS local_school_parent_student_links\b/);
+  assert.match(schoolPgSQL, /CREATE POLICY isolate_tenant_school_ps_links ON local_school_parent_student_links/);
+  assert.match(platformSQL, /CREATE TABLE IF NOT EXISTS local_school_parent_student_links\b/);
+
+  for (const route of [
+    '/api/school/portal-users',
+    '/api/school/portal-users/',
+    '/api/school/my-portal-profile'
+  ]) {
+    assert.equal(goPortal.includes(route), true, `web_school_portal_users_api.go missing route ${route}`);
+  }
+  assert.match(goSchool, /registerSchoolPortalUsersHTTPRoutesGo\(mux\)/);
+
+  for (const symbol of [
+    'ensureSchoolPortalUsersSchemaGo',
+    'resolveSchoolRowIsolationGo',
+    'gradeMatchesAssignedGo',
+    'syncParentStudentLinksGo',
+    'handleSchoolPortalUsersCollectionGo',
+    'handleSchoolPortalUserItemGo',
+    'handleSchoolMyPortalProfileGo'
+  ]) {
+    assert.equal(goPortal.includes(symbol), true, `web_school_portal_users_api.go missing ${symbol}`);
+  }
+  assert.match(goPortal, /INVALID_OR_PRIVILEGED_PORTAL_ROLE/);
+  assert.match(goParityTests, /func TestStep31SchoolPortalUsersAndRowIsolationParity\(/);
+});
+
+test('Go/PostgreSQL parity: Step 3.2 real school fee gateway checkout & unsafe auto_instant disabled', () => {
+  const goCheckout = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_fee_checkout_api.go'), 'utf8');
+  const goSchoolApi = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_api.go'), 'utf8');
+  const goGatewaysSeed = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_gateways.go'), 'utf8');
+  const pgSchoolSchema = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_postgres_schema.sql'), 'utf8');
+  const sqliteSchoolSchema = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_schema.sql'), 'utf8');
+  const goParityTests = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/parity_test.go'), 'utf8');
+
+  // Seed files must not use unsafe auto_instant
+  assert.equal(goGatewaysSeed.includes('VerificationMode: "auto_instant"'), false, 'school_gateways.go still seeds auto_instant');
+  assert.equal(goSchoolApi.includes('if verMode == "auto_instant"'), false, 'web_school_api.go still auto-verifies auto_instant');
+  assert.match(goSchoolApi, /registerSchoolFeeCheckoutHTTPRoutesGo\(mux\)/);
+  assert.match(goSchoolApi, /handleSchoolFeeTransactionStatusGo/);
+
+  // Checkout columns & replay-idempotency table in both SQLite and PostgreSQL schemas
+  for (const [name, sql] of [['school_postgres_schema.sql', pgSchoolSchema], ['school_schema.sql', sqliteSchoolSchema]]) {
+    for (const token of ['provider_session_id', 'checkout_url', 'checkout_mode', 'local_school_webhook_events']) {
+      assert.equal(sql.includes(token), true, `${name} missing ${token}`);
+    }
+  }
+  assert.match(pgSchoolSchema, /isolate_tenant_school_webhook_events/);
+
+  // Required Go checkout, status, signature, and replay-protection symbols
+  for (const sym of [
+    'registerSchoolFeeCheckoutHTTPRoutesGo',
+    'normalizeSchoolVerificationModeGo',
+    'ensureSchoolFeeCheckoutSchemaGo',
+    'handleSchoolFeeCheckoutInitiationGo',
+    'handleSchoolFeeTransactionStatusGo',
+    'handleSchoolFeeGatewayWebhookGo',
+    'verifySchoolStripeSigHeaderGo',
+    'signSchoolJazzCashFieldsGo',
+    'signSchoolEasyPaisaFieldsGo',
+    'AMOUNT_MISMATCH',
+    'WEBHOOK_SECRET_REQUIRED',
+    'GATEWAY_NOT_CONFIGURED'
+  ]) {
+    assert.equal(goCheckout.includes(sym), true, `web_school_fee_checkout_api.go missing ${sym}`);
+  }
+  assert.match(goParityTests, /func TestStep32SchoolFeeGatewayCheckoutAndNoAutoInstantParity\(/);
+});
+
+test('Go/PostgreSQL parity: Step 3.3 normalized school workspace tables & RLS policies', () => {
+  const goNorm = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_normalized_workspace_api.go'), 'utf8');
+  const goSchoolApi = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_api.go'), 'utf8');
+  const pgSchoolSchema = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_postgres_schema.sql'), 'utf8');
+  const sqliteSchoolSchema = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_schema.sql'), 'utf8');
+  const goParityTests = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/parity_test.go'), 'utf8');
+
+  const tables = [
+    'local_school_timetables',
+    'local_school_transport_routes',
+    'local_school_library_books',
+    'local_school_library_circulation',
+    'local_school_hostel_rooms',
+    'local_school_payroll',
+    'local_school_alumni'
+  ];
+
+  for (const tbl of tables) {
+    assert.equal(sqliteSchoolSchema.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), true, `school_schema.sql missing ${tbl}`);
+    assert.equal(pgSchoolSchema.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), true, `school_postgres_schema.sql missing ${tbl}`);
+    assert.equal(pgSchoolSchema.includes(`ALTER TABLE ${tbl} ENABLE ROW LEVEL SECURITY`), true, `school_postgres_schema.sql missing RLS for ${tbl}`);
+    assert.equal(goNorm.includes(tbl), true, `web_school_normalized_workspace_api.go missing ${tbl}`);
+  }
+
+  assert.match(goSchoolApi, /registerSchoolNormalizedWorkspaceHTTPRoutesGo\(mux\)/);
+  for (const sym of [
+    'registerSchoolNormalizedWorkspaceHTTPRoutesGo',
+    'ensureSchoolNormalizedWorkspaceSchemaGo',
+    'handleSchoolWorkspaceMigrateNormalizedGo',
+    'handleSchoolWorkspaceNormalizedSummaryGo',
+    'handleSchoolLibraryCirculationGo',
+    'NO_AVAILABLE_COPIES'
+  ]) {
+    assert.equal(goNorm.includes(sym), true, `web_school_normalized_workspace_api.go missing ${sym}`);
+  }
+  assert.match(goParityTests, /func TestStep33NormalizedSchoolWorkspaceTablesParity\(/);
+});
+
+
 

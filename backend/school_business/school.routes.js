@@ -12,6 +12,7 @@ import { registerQrScannerRoutes } from './routes/qr-scanner.routes.js';
 import { registerLiveClassesRoutes } from './routes/live-classes.routes.js';
 import { registerComplianceRoutes } from './routes/compliance.routes.js';
 import { registerPortalUsersRoutes } from './routes/portal-users.routes.js';
+import { registerWorkspaceNormalizedRoutes } from './routes/workspace-normalized.routes.js';
 
 export {
   SCHOOL_STUDENTS,
@@ -45,6 +46,7 @@ export function createSchoolRouter(sqliteDb, db, getCollectionDocs, memorySeedDa
   registerStaffAttendanceRoutes(router, ctx);
   registerAcademicsCommsRoutes(router, ctx);
   registerTableWorkspaceRoutes(router, ctx);
+  registerWorkspaceNormalizedRoutes(router, ctx);
   registerPaymentGatewaysRoutes(router, ctx);
   registerQrScannerRoutes(router, ctx);
   registerLiveClassesRoutes(router, ctx);

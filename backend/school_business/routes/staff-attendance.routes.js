@@ -18,7 +18,8 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     mapBranchRow, mapWingRow, ensureTenantBranchesAndWings, getBranchWingNameMaps, recordAudit,
     mapStudentRow, mapFeeRow, mapTeacherRow, mapStaffRow, mapPrincipalRow, mapPaymentTransactionRow,
     sanitizeTurnUrlsString, getDefaultLiveClassPolicy, mergeLiveClassPolicy, resolveLiveMediaConfig,
-    sanitizeLivePolicyForClient, readLiveClassPolicy, saveLiveClassPolicy
+    sanitizeLivePolicyForClient, readLiveClassPolicy, saveLiveClassPolicy,
+    resolveRowIsolation, redactTeacherForActor, redactStaffForActor
   } = ctx;
 
   router.get('/teachers', async (req, res) => {
@@ -46,6 +47,10 @@ export function registerStaffAttendanceRoutes(router, ctx) {
           return { ...t, branchId, branchName: nameMaps.branchName(branchId), wingId, wingName: nameMaps.wingName(wingId) };
         })
         .filter((t) => (!scope.branchFilter || t.branchId === scope.branchFilter) && (!scope.wingFilter || t.wingId === scope.wingFilter));
+    }
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isRealNonOwner) {
+      list = list.map((t) => redactTeacherForActor(t, iso));
     }
     res.json({ ok: true, tenantId: tid, teachers: list });
   });
@@ -376,6 +381,10 @@ export function registerStaffAttendanceRoutes(router, ctx) {
         })
         .filter((s) => (!scope.branchFilter || s.branchId === scope.branchFilter) && (!scope.wingFilter || s.wingId === scope.wingFilter));
     }
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isRealNonOwner) {
+      staff = staff.map((s) => redactStaffForActor(s, iso));
+    }
     res.json({ ok: true, tenantId: tid, staff });
   });
 
@@ -540,6 +549,16 @@ export function registerStaffAttendanceRoutes(router, ctx) {
           return { ...p, tenantId: tid, branchId, branchName: nameMaps.branchName(branchId), wingId, wingName: nameMaps.wingName(wingId) };
         })
         .filter((p) => (!scope.branchFilter || p.branchId === scope.branchFilter) && (!scope.wingFilter || p.wingId === scope.wingFilter));
+    }
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isRealNonOwner && (iso.isStrictSelfStudentOrParent || iso.isStrictTeacher)) {
+      principals = principals.map((p) => ({
+        ...p,
+        cnic: '',
+        passportNo: '',
+        emergencyContact: '',
+        address: ''
+      }));
     }
     res.json({ ok: true, tenantId: tid, principals });
   });
@@ -1382,6 +1401,19 @@ export function registerStaffAttendanceRoutes(router, ctx) {
         return { ...r, studentName: resolved || r.rollNo || r.studentId || 'Member' };
       });
     }
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictSelfStudentOrParent) {
+      list = list.filter((r) => String(r.memberCategory || 'student').toLowerCase() === 'student' && iso.isStudentAllowed(r.studentId, r.rollNo));
+    } else if (iso.isStrictTeacher) {
+      list = list.filter((r) => {
+        const cat = String(r.memberCategory || 'student').toLowerCase();
+        if (cat === 'student') return iso.isGradeAllowedForTeacher(r.grade);
+        if (cat === 'teacher' && iso.linkedEntityId) {
+          return r.studentId === iso.linkedEntityId || r.rollNo === iso.linkedEntityId;
+        }
+        return false;
+      });
+    }
     res.json({ ok: true, tenantId: tid, attendance: list });
   });
 
@@ -1431,6 +1463,22 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     const branchId = scope.writeBranchId;
     const wingId = scope.writeWingId;
     const grade = String(body.grade || body.gradeOrDept || 'Grade 10');
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictSelfStudentOrParent) {
+      if (memberCategory !== 'student' || !iso.isStudentAllowed(studentId, rollNo)) {
+        return res.status(403).json({
+          ok: false,
+          error: 'ROW_SCOPE_FORBIDDEN',
+          message: 'You can only record attendance for your own linked student profile.'
+        });
+      }
+    } else if (iso.isStrictTeacher && memberCategory === 'student' && !iso.isGradeAllowedForTeacher(grade)) {
+      return res.status(403).json({
+        ok: false,
+        error: 'ROW_SCOPE_FORBIDDEN',
+        message: `Teachers can only mark student attendance for their assigned classes (not '${grade}').`
+      });
+    }
     const status = String(body.status || 'PRESENT').toUpperCase();
     const date = String(body.date || new Date().toISOString().split('T')[0]);
     const punchType = String(body.punchType || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN';

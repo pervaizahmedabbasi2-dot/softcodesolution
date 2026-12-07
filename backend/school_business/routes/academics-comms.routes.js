@@ -9,7 +9,8 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     mapBranchRow, mapWingRow, ensureTenantBranchesAndWings, getBranchWingNameMaps, recordAudit,
     mapStudentRow, mapFeeRow, mapTeacherRow, mapStaffRow, mapPrincipalRow, mapPaymentTransactionRow,
     sanitizeTurnUrlsString, getDefaultLiveClassPolicy, mergeLiveClassPolicy, resolveLiveMediaConfig,
-    sanitizeLivePolicyForClient, readLiveClassPolicy, saveLiveClassPolicy
+    sanitizeLivePolicyForClient, readLiveClassPolicy, saveLiveClassPolicy,
+    resolveRowIsolation
   } = ctx;
 
   router.get('/exams', (req, res) => {
@@ -37,6 +38,12 @@ export function registerAcademicsCommsRoutes(router, ctx) {
         }));
       } catch {}
     }
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictSelfStudentOrParent) {
+      list = list.filter((e) => iso.isGradeAllowedForStudentOrParent(e.grade));
+    } else if (iso.isStrictTeacher) {
+      list = list.filter((e) => iso.isGradeAllowedForTeacher(e.grade));
+    }
     res.json({ ok: true, tenantId: tid, exams: list });
   });
 
@@ -54,6 +61,10 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     const examCode = b.examCode || (`EXM-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`);
     const title = String(b.title || 'Term Examination');
     const grade = String(b.grade || 'Grade 10');
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictTeacher && !iso.isGradeAllowedForTeacher(grade)) {
+      return res.status(403).json({ ok: false, error: 'ROW_SCOPE_FORBIDDEN', message: `Teachers can only create exams for their assigned classes (not '${grade}').` });
+    }
     const subject = String(b.subject || 'General Science');
     const examDate = String(b.examDate || new Date().toISOString().split('T')[0]);
     const branchId = scope.writeBranchId;
@@ -102,6 +113,12 @@ export function registerAcademicsCommsRoutes(router, ctx) {
         }));
       } catch {}
     }
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictSelfStudentOrParent) {
+      list = list.filter((r) => iso.isStudentAllowed(r.studentId, r.rollNo));
+    } else if (iso.isStrictTeacher) {
+      list = list.filter((r) => iso.isGradeAllowedForTeacher(r.grade));
+    }
     res.json({ ok: true, tenantId: tid, results: list });
   });
 
@@ -121,6 +138,10 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     const rollNo = String(b.rollNo || 'SCH-2026-01');
     const studentName = String(b.studentName || '').trim() || 'Student';
     const grade = String(b.grade || 'Grade 10');
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictTeacher && !iso.isGradeAllowedForTeacher(grade)) {
+      return res.status(403).json({ ok: false, error: 'ROW_SCOPE_FORBIDDEN', message: `Teachers can only publish results for their assigned classes (not '${grade}').` });
+    }
     const subject = String(b.subject || 'Mathematics');
     const percentage = Math.round((marksObtained / totalMarks) * 100);
     const gradeLetter = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B' : percentage >= 60 ? 'C' : percentage >= 40 ? 'D' : 'F';
@@ -211,37 +232,41 @@ export function registerAcademicsCommsRoutes(router, ctx) {
         for (const sc of subCounts) countMap.set(sc.homework_id, Number(sc.cnt || 0));
       } catch {}
     }
-    res.json({
-      ok: true,
-      homework: rows.map((r) => ({
-        id: r.id,
-        branchId: r.branch_id || DEFAULT_BRANCH_ID,
-        wingId: r.wing_id || DEFAULT_WING_ID,
-        title: r.title,
-        subject: r.subject,
-        grade: r.grade,
-        section: r.section || 'All Sections',
-        chapterTopic: r.chapter_topic || '',
-        assignedDate: r.assigned_date,
-        dueDate: r.due_date,
-        dueTime: r.due_time || '11:59 PM',
-        submissionMode: r.submission_mode || 'Online Upload + Written',
-        priority: r.priority || 'Normal',
-        estimatedMinutes: Number(r.estimated_minutes ?? 30),
-        externalLink: r.external_link || '',
-        description: r.description,
-        teacherName: r.teacher_name,
-        teacherId: r.teacher_id || '',
-        attachmentName: r.attachment_name || '',
-        attachmentType: r.attachment_type || '',
-        attachmentData: r.attachment_data || '',
-        resourceKind: r.resource_kind || 'Homework',
-        maxMarks: Number(r.max_marks ?? 10),
-        status: r.status || 'Active',
-        submissionsCount: Math.max(Number(r.submissions_count || 0), countMap.get(r.id) || 0),
-        totalCount: Number(r.total_count || 30)
-      }))
-    });
+    const iso = resolveRowIsolation(req, tid);
+    let homework = rows.map((r) => ({
+      id: r.id,
+      branchId: r.branch_id || DEFAULT_BRANCH_ID,
+      wingId: r.wing_id || DEFAULT_WING_ID,
+      title: r.title,
+      subject: r.subject,
+      grade: r.grade,
+      section: r.section || 'All Sections',
+      chapterTopic: r.chapter_topic || '',
+      assignedDate: r.assigned_date,
+      dueDate: r.due_date,
+      dueTime: r.due_time || '11:59 PM',
+      submissionMode: r.submission_mode || 'Online Upload + Written',
+      priority: r.priority || 'Normal',
+      estimatedMinutes: Number(r.estimated_minutes ?? 30),
+      externalLink: r.external_link || '',
+      description: r.description,
+      teacherName: r.teacher_name,
+      teacherId: r.teacher_id || '',
+      attachmentName: r.attachment_name || '',
+      attachmentType: r.attachment_type || '',
+      attachmentData: r.attachment_data || '',
+      resourceKind: r.resource_kind || 'Homework',
+      maxMarks: Number(r.max_marks ?? 10),
+      status: r.status || 'Active',
+      submissionsCount: Math.max(Number(r.submissions_count || 0), countMap.get(r.id) || 0),
+      totalCount: Number(r.total_count || 30)
+    }));
+    if (iso.isStrictSelfStudentOrParent) {
+      homework = homework.filter((h) => iso.isGradeAllowedForStudentOrParent(h.grade));
+    } else if (iso.isStrictTeacher) {
+      homework = homework.filter((h) => iso.isGradeAllowedForTeacher(h.grade));
+    }
+    res.json({ ok: true, homework });
   });
 
   router.post('/homework', rejectRestrictedRole(['student', 'parent', 'accountant']), (req, res) => {
@@ -435,7 +460,14 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     } else {
       rows = sqliteDb.prepare(`SELECT * FROM local_school_homework_submissions WHERE tenant_id = ?${scopeSql.sql} ORDER BY created_at DESC`).all(tid, ...scopeSql.params);
     }
-    res.json({ ok: true, submissions: rows.map((r) => mapSubmissionRow(r, tid)) });
+    const iso = resolveRowIsolation(req, tid);
+    let submissions = rows.map((r) => mapSubmissionRow(r, tid));
+    if (iso.isStrictSelfStudentOrParent) {
+      submissions = submissions.filter((s) => iso.isStudentAllowed(s.studentId, s.rollNo));
+    } else if (iso.isStrictTeacher) {
+      submissions = submissions.filter((s) => !s.grade || iso.isGradeAllowedForTeacher(s.grade));
+    }
+    res.json({ ok: true, submissions });
   });
 
   router.get('/homework/:id/submissions', (req, res) => {
@@ -446,7 +478,15 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     const rows = sqliteDb
       ? sqliteDb.prepare(`SELECT * FROM local_school_homework_submissions WHERE tenant_id = ? AND homework_id = ?${scopeSql.sql} ORDER BY created_at DESC`).all(tid, req.params.id, ...scopeSql.params)
       : [];
-    res.json({ ok: true, submissions: rows.map((r) => mapSubmissionRow(r, tid)) });
+    const iso = resolveRowIsolation(req, tid);
+    let submissions = rows.map((r) => mapSubmissionRow(r, tid));
+    if (iso.isStrictSelfStudentOrParent) {
+      submissions = submissions.filter((s) => iso.isStudentAllowed(s.studentId, s.rollNo));
+    } else if (iso.isStrictTeacher) {
+      const hwMeta = sqliteDb ? sqliteDb.prepare('SELECT grade FROM local_school_homework WHERE id = ? AND tenant_id = ?').get(req.params.id, tid) : null;
+      submissions = submissions.filter((s) => iso.isGradeAllowedForTeacher(s.grade || hwMeta?.grade || ''));
+    }
+    res.json({ ok: true, submissions });
   });
 
   router.post('/homework/:id/submit', rejectRestrictedRole(['accountant']), (req, res) => {
@@ -459,6 +499,10 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     const studentName = String(b.studentName || '').trim();
     if (!homeworkId || !studentId || !studentName) {
       return res.status(400).json({ ok: false, message: 'homeworkId, studentId, and studentName are required.' });
+    }
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictSelfStudentOrParent && !iso.isStudentAllowed(studentId, b.rollNo || '')) {
+      return res.status(403).json({ ok: false, error: 'ROW_SCOPE_FORBIDDEN', message: 'You can only submit homework for your own linked student profile.' });
     }
     if (!String(b.answerText || '').trim() && !String(b.attachmentData || '').trim() && !String(b.externalLink || '').trim()) {
       return res.status(400).json({ ok: false, message: 'Please provide homework text answer, file attachment, or submission link.' });
@@ -587,28 +631,32 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     const rows = sqliteDb
       ? sqliteDb.prepare(`SELECT * FROM local_school_study_materials WHERE tenant_id = ?${scopeSql.sql} ORDER BY created_at DESC`).all(tid, ...scopeSql.params)
       : [];
-    res.json({
-      ok: true,
-      materials: rows.map((r) => ({
-        id: r.id,
-        branchId: r.branch_id || DEFAULT_BRANCH_ID,
-        wingId: r.wing_id || DEFAULT_WING_ID,
-        title: r.title,
-        subject: r.subject,
-        grade: r.grade,
-        materialType: r.material_type || 'Class Notes',
-        description: r.description || '',
-        attachmentName: r.attachment_name || '',
-        attachmentType: r.attachment_type || '',
-        attachmentData: r.attachment_data || '',
-        externalUrl: r.external_url || '',
-        fileSize: r.file_size || '',
-        uploadedBy: r.uploaded_by || 'Faculty',
-        teacherId: r.teacher_id || '',
-        downloadsCount: Number(r.downloads_count || 0),
-        createdAt: r.created_at || ''
-      }))
-    });
+    const iso = resolveRowIsolation(req, tid);
+    let materials = rows.map((r) => ({
+      id: r.id,
+      branchId: r.branch_id || DEFAULT_BRANCH_ID,
+      wingId: r.wing_id || DEFAULT_WING_ID,
+      title: r.title,
+      subject: r.subject,
+      grade: r.grade,
+      materialType: r.material_type || 'Class Notes',
+      description: r.description || '',
+      attachmentName: r.attachment_name || '',
+      attachmentType: r.attachment_type || '',
+      attachmentData: r.attachment_data || '',
+      externalUrl: r.external_url || '',
+      fileSize: r.file_size || '',
+      uploadedBy: r.uploaded_by || 'Faculty',
+      teacherId: r.teacher_id || '',
+      downloadsCount: Number(r.downloads_count || 0),
+      createdAt: r.created_at || ''
+    }));
+    if (iso.isStrictSelfStudentOrParent) {
+      materials = materials.filter((m) => iso.isGradeAllowedForStudentOrParent(m.grade));
+    } else if (iso.isStrictTeacher) {
+      materials = materials.filter((m) => iso.isGradeAllowedForTeacher(m.grade));
+    }
+    res.json({ ok: true, materials });
   });
 
   router.post('/study-materials', rejectRestrictedRole(['student', 'parent', 'accountant']), (req, res) => {
@@ -695,26 +743,33 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     const rows = sqliteDb
       ? sqliteDb.prepare(`SELECT * FROM local_school_messages WHERE tenant_id = ?${scopeSql.sql} ORDER BY created_at DESC`).all(tid, ...scopeSql.params)
       : [];
-    res.json({
-      ok: true,
-      messages: rows.map((r) => ({
-        id: r.id,
-        branchId: r.branch_id || DEFAULT_BRANCH_ID,
-        wingId: r.wing_id || DEFAULT_WING_ID,
-        sender: dec(tid, r.sender),
-        senderRole: r.sender_role || 'parent',
-        recipient: dec(tid, r.recipient),
-        childId: r.child_id || '',
-        studentName: dec(tid, r.student_name),
-        subject: r.subject,
-        message: dec(tid, r.message),
-        date: r.date || '',
-        reply: r.reply ? dec(tid, r.reply) : '',
-        replyBy: r.reply_by || '',
-        replyDate: r.reply_date || '',
-        status: r.status || 'Open'
-      }))
-    });
+    const iso = resolveRowIsolation(req, tid);
+    let messages = rows.map((r) => ({
+      id: r.id,
+      branchId: r.branch_id || DEFAULT_BRANCH_ID,
+      wingId: r.wing_id || DEFAULT_WING_ID,
+      sender: dec(tid, r.sender),
+      senderRole: r.sender_role || 'parent',
+      recipient: dec(tid, r.recipient),
+      childId: r.child_id || '',
+      studentName: dec(tid, r.student_name),
+      subject: r.subject,
+      message: dec(tid, r.message),
+      date: r.date || '',
+      reply: r.reply ? dec(tid, r.reply) : '',
+      replyBy: r.reply_by || '',
+      replyDate: r.reply_date || '',
+      status: r.status || 'Open'
+    }));
+    if (iso.isStrictSelfStudentOrParent) {
+      const selfTokens = new Set([req.user?.fullName, req.user?.email].map((v) => String(v || '').trim().toLowerCase()).filter(Boolean));
+      messages = messages.filter((m) => {
+        if (m.childId && iso.isStudentAllowed(m.childId)) return true;
+        if (!m.childId && selfTokens.size > 0 && selfTokens.has(String(m.sender || '').trim().toLowerCase())) return true;
+        return false;
+      });
+    }
+    res.json({ ok: true, messages });
   });
 
   router.post('/messages', rejectRestrictedRole(['accountant']), (req, res) => {
@@ -742,6 +797,10 @@ export function registerAcademicsCommsRoutes(router, ctx) {
       replyDate: String(b.replyDate || '').trim(),
       status: String(b.reply ? 'Replied' : 'Open')
     };
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictSelfStudentOrParent && item.childId && !iso.isStudentAllowed(item.childId)) {
+      return res.status(403).json({ ok: false, error: 'ROW_SCOPE_FORBIDDEN', message: 'You can only send messages linked to your own student profile.' });
+    }
     if (sqliteDb) {
       sqliteDb.prepare(`
         INSERT OR REPLACE INTO local_school_messages
@@ -783,17 +842,19 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     const rows = sqliteDb
       ? sqliteDb.prepare(`SELECT * FROM local_school_leaves WHERE tenant_id = ?${scopeSql.sql} ORDER BY created_at DESC`).all(tid, ...scopeSql.params)
       : [];
-    res.json({
-      ok: true,
-      leaves: rows.map((r) => ({
-        id: r.id,
-        branchId: r.branch_id || DEFAULT_BRANCH_ID,
-        wingId: r.wing_id || DEFAULT_WING_ID,
-        childId: r.child_id, childName: dec(tid, r.child_name),
-        fromDate: r.from_date, toDate: r.to_date, reason: dec(tid, r.reason),
-        status: r.status, submittedDate: r.submitted_date, leaveType: r.leave_type
-      }))
-    });
+    const iso = resolveRowIsolation(req, tid);
+    let leaves = rows.map((r) => ({
+      id: r.id,
+      branchId: r.branch_id || DEFAULT_BRANCH_ID,
+      wingId: r.wing_id || DEFAULT_WING_ID,
+      childId: r.child_id, childName: dec(tid, r.child_name),
+      fromDate: r.from_date, toDate: r.to_date, reason: dec(tid, r.reason),
+      status: r.status, submittedDate: r.submitted_date, leaveType: r.leave_type
+    }));
+    if (iso.isStrictSelfStudentOrParent) {
+      leaves = leaves.filter((l) => iso.isStudentAllowed(l.childId));
+    }
+    res.json({ ok: true, leaves });
   });
 
   router.post('/leaves', (req, res) => {
@@ -819,6 +880,10 @@ export function registerAcademicsCommsRoutes(router, ctx) {
       submittedDate: String(l.submittedDate || new Date().toISOString().split('T')[0]),
       leaveType: String(l.leaveType || 'Student Leave')
     };
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictSelfStudentOrParent && !iso.isStudentAllowed(item.childId)) {
+      return res.status(403).json({ ok: false, error: 'ROW_SCOPE_FORBIDDEN', message: 'You can only submit leave requests for your own linked student profile.' });
+    }
     if (sqliteDb) {
       sqliteDb.prepare(`
         INSERT OR REPLACE INTO local_school_leaves
@@ -850,19 +915,23 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     const rows = sqliteDb
       ? sqliteDb.prepare(`SELECT * FROM local_school_concessions WHERE tenant_id = ?${scopeSql.sql} ORDER BY created_at DESC`).all(tid, ...scopeSql.params)
       : [];
-    res.json({
-      ok: true,
-      concessions: rows.map((r) => ({
-        id: r.id,
-        branchId: r.branch_id || DEFAULT_BRANCH_ID,
-        wingId: r.wing_id || DEFAULT_WING_ID,
-        studentId: r.student_id, studentName: dec(tid, r.student_name), rollNo: r.roll_no,
-        grade: r.grade, guardianName: dec(tid, r.guardian_name), guardianOccupation: r.guardian_occupation,
-        guardianIncome: r.guardian_income, regularFee: r.regular_fee, revisedFee: r.revised_fee,
-        requestedDiscount: r.requested_discount, category: r.category, reason: r.reason,
-        status: r.status, approvedBy: r.approved_by
-      }))
-    });
+    const iso = resolveRowIsolation(req, tid);
+    let concessions = rows.map((r) => ({
+      id: r.id,
+      branchId: r.branch_id || DEFAULT_BRANCH_ID,
+      wingId: r.wing_id || DEFAULT_WING_ID,
+      studentId: r.student_id, studentName: dec(tid, r.student_name), rollNo: r.roll_no,
+      grade: r.grade, guardianName: dec(tid, r.guardian_name), guardianOccupation: r.guardian_occupation,
+      guardianIncome: r.guardian_income, regularFee: r.regular_fee, revisedFee: r.revised_fee,
+      requestedDiscount: r.requested_discount, category: r.category, reason: r.reason,
+      status: r.status, approvedBy: r.approved_by
+    }));
+    if (iso.isStrictSelfStudentOrParent) {
+      concessions = concessions.filter((c) => iso.isStudentAllowed(c.studentId, c.rollNo));
+    } else if (iso.isStrictTeacher) {
+      concessions = concessions.filter((c) => iso.isGradeAllowedForTeacher(c.grade));
+    }
+    res.json({ ok: true, concessions });
   });
 
   router.post('/concessions', (req, res) => {
@@ -894,6 +963,10 @@ export function registerAcademicsCommsRoutes(router, ctx) {
       status: canApproveConcession ? String(c.status || 'Pending Review') : 'Pending Review',
       approvedBy: canApproveConcession ? String(c.approvedBy || '') : ''
     };
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictSelfStudentOrParent && (item.studentId || item.rollNo) && !iso.isStudentAllowed(item.studentId, item.rollNo)) {
+      return res.status(403).json({ ok: false, error: 'ROW_SCOPE_FORBIDDEN', message: 'You can only request fee concessions for your own linked student profile.' });
+    }
     if (sqliteDb) {
       sqliteDb.prepare(`
         INSERT OR REPLACE INTO local_school_concessions
@@ -940,18 +1013,38 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     const rows = sqliteDb
       ? sqliteDb.prepare(`SELECT * FROM local_school_complaints WHERE tenant_id = ?${scopeSql.sql} ORDER BY created_at DESC`).all(tid, ...scopeSql.params)
       : [];
-    res.json({
-      ok: true,
-      complaints: rows.map((r) => ({
-        id: r.id,
-        branchId: r.branch_id || DEFAULT_BRANCH_ID,
-        wingId: r.wing_id || DEFAULT_WING_ID,
-        parentName: dec(tid, r.parent_name), studentName: dec(tid, r.student_name),
-        category: r.category, subject: r.subject, priority: r.priority,
-        assignedIncharge: r.assigned_incharge, investigationNotes: r.investigation_notes,
-        status: r.status, date: r.date
-      }))
-    });
+    const iso = resolveRowIsolation(req, tid);
+    let complaints = rows.map((r) => ({
+      id: r.id,
+      branchId: r.branch_id || DEFAULT_BRANCH_ID,
+      wingId: r.wing_id || DEFAULT_WING_ID,
+      parentName: dec(tid, r.parent_name), studentName: dec(tid, r.student_name),
+      category: r.category, subject: r.subject, priority: r.priority,
+      assignedIncharge: r.assigned_incharge, investigationNotes: r.investigation_notes,
+      status: r.status, date: r.date
+    }));
+    if (iso.isStrictSelfStudentOrParent) {
+      const allowedNames = new Set();
+      if (req.user?.fullName) allowedNames.add(String(req.user.fullName).trim().toLowerCase());
+      if (sqliteDb && iso.allowedStudentIds.length > 0) {
+        try {
+          const ph = iso.allowedStudentIds.map(() => '?').join(',');
+          const sRows = sqliteDb
+            .prepare(`SELECT full_name FROM local_school_students WHERE tenant_id = ? AND (id IN (${ph}) OR roll_no IN (${ph}))`)
+            .all(tid, ...iso.allowedStudentIds, ...iso.allowedStudentIds);
+          for (const sr of sRows) {
+            const dn = String(dec(tid, sr.full_name) || '').trim().toLowerCase();
+            if (dn) allowedNames.add(dn);
+          }
+        } catch {}
+      }
+      complaints = complaints.filter((c) => {
+        const pn = String(c.parentName || '').trim().toLowerCase();
+        const sn = String(c.studentName || '').trim().toLowerCase();
+        return (pn && allowedNames.has(pn)) || (sn && allowedNames.has(sn));
+      });
+    }
+    res.json({ ok: true, complaints });
   });
 
   router.post('/complaints', (req, res) => {
@@ -1660,6 +1753,12 @@ export function registerAcademicsCommsRoutes(router, ctx) {
         releasedToFamily: r.released_to_family === 1,
         createdAt: r.created_at
       }));
+    }
+    const iso = resolveRowIsolation(req, tid);
+    if (iso.isStrictSelfStudentOrParent) {
+      list = list.filter((d) => iso.isStudentAllowed(d.studentId, d.rollNo));
+    } else if (iso.isStrictTeacher) {
+      list = list.filter((d) => iso.isGradeAllowedForTeacher(d.grade));
     }
     res.json({ ok: true, tenantId: tid, issuances: list });
   });

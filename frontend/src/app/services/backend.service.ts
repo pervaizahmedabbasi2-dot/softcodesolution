@@ -1757,6 +1757,84 @@ export class BackendService {
     } catch { return { ok: false }; }
   }
 
+  private buildSchoolQuery(params?: Record<string, string | number | undefined>): string {
+    if (!params) return '';
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== null && String(v).trim() !== '') {
+        qs.set(k, String(v));
+      }
+    }
+    const s = qs.toString();
+    return s ? `?${s}` : '';
+  }
+
+  async listSchoolNormalizedResource(
+    resource: 'timetables' | 'transport-routes' | 'library-books' | 'library-circulation' | 'hostel-rooms' | 'payroll' | 'alumni',
+    params?: Record<string, string | number | undefined>
+  ) {
+    try {
+      const res = await fetch(`/api/school/${resource}${this.buildSchoolQuery(params)}`, {
+        headers: this.getSchoolHeaders(false),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false, items: [], total: 0 }));
+    } catch { return { ok: false, items: [], total: 0 }; }
+  }
+
+  async saveSchoolNormalizedResource(
+    resource: 'timetables' | 'transport-routes' | 'library-books' | 'library-circulation' | 'hostel-rooms' | 'payroll' | 'alumni',
+    payload: any,
+    id?: string
+  ) {
+    try {
+      const url = id ? `/api/school/${resource}/${encodeURIComponent(id)}` : `/api/school/${resource}`;
+      const res = await fetch(url, {
+        method: id ? 'PUT' : 'POST',
+        headers: this.getSchoolHeaders(),
+        body: JSON.stringify(payload),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false }));
+    } catch { return { ok: false }; }
+  }
+
+  async deleteSchoolNormalizedResource(
+    resource: 'timetables' | 'transport-routes' | 'library-books' | 'library-circulation' | 'hostel-rooms' | 'payroll' | 'alumni',
+    id: string
+  ) {
+    try {
+      const res = await fetch(`/api/school/${resource}/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: this.getSchoolHeaders(false),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false }));
+    } catch { return { ok: false }; }
+  }
+
+  async getSchoolWorkspaceNormalizedSummary() {
+    try {
+      const res = await fetch('/api/school/workspace/normalized-summary', {
+        headers: this.getSchoolHeaders(false),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false }));
+    } catch { return { ok: false }; }
+  }
+
+  async migrateSchoolWorkspaceNormalized() {
+    try {
+      const res = await fetch('/api/school/workspace/migrate-normalized', {
+        method: 'POST',
+        headers: this.getSchoolHeaders(),
+        body: JSON.stringify({}),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false }));
+    } catch { return { ok: false }; }
+  }
+
   async getSchoolPrintBranding() {
     try {
       const res = await fetch('/api/school/print-branding', {
@@ -1972,6 +2050,31 @@ export class BackendService {
         credentials: 'include'
       });
       return await res.json();
+    } catch { return { ok: false }; }
+  }
+
+  async initiateSchoolFeeCheckout(payload: any) {
+    try {
+      const res = await fetch('/api/school/payment-transactions/checkout', {
+        method: 'POST',
+        headers: this.getSchoolHeaders(),
+        body: JSON.stringify(payload),
+        credentials: 'include'
+      });
+      const data = await res.json().catch(() => ({ ok: false }));
+      return { status: res.status, ...data };
+    } catch { return { ok: false, status: 0 }; }
+  }
+
+  async getSchoolPaymentTransactionStatus(id: string, capture = false) {
+    try {
+      const q = capture ? '?capture=true' : '';
+      const res = await fetch(`/api/school/payment-transactions/${encodeURIComponent(id)}/status${q}`, {
+        method: 'GET',
+        headers: this.getSchoolHeaders(),
+        credentials: 'include'
+      });
+      return await res.json().catch(() => ({ ok: false }));
     } catch { return { ok: false }; }
   }
 
