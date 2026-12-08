@@ -164,6 +164,83 @@ export function registerAcademicsCommsRoutes(router, ctx) {
     });
   });
 
+  router.post('/results/bulk', rejectRestrictedRole(['student', 'parent', 'accountant']), (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    const b = req.body || {};
+    const entries = Array.isArray(b.entries) ? b.entries : [];
+    if (!entries.length) {
+      return res.status(400).json({ ok: false, message: 'entries array cannot be empty.' });
+    }
+    const defaultTotalMarks = Number(b.totalMarks ?? 100);
+    const examId = String(b.examId || 'EXM-101');
+    const defaultGrade = String(b.grade || 'Grade 10');
+    const subject = String(b.subject || 'General');
+
+    // Validation pass
+    for (const item of entries) {
+      const tm = Number(item.totalMarks ?? defaultTotalMarks);
+      const mo = Number(item.marksObtained);
+      if (!Number.isFinite(tm) || tm <= 0 || !Number.isFinite(mo) || mo < 0 || mo > tm) {
+        return res.status(400).json({ ok: false, message: `marksObtained must be between 0 and totalMarks (${tm}).` });
+      }
+    }
+
+    const branchId = scope.writeBranchId;
+    const wingId = scope.writeWingId;
+    const savedResults = [];
+
+    if (sqliteDb) {
+      const stmt = sqliteDb.prepare(`
+        INSERT OR REPLACE INTO local_school_results
+        (id, tenant_id, branch_id, wing_id, exam_id, student_id, roll_no, student_name, grade, subject, marks_obtained, total_marks, percentage, grade_letter, remarks, is_synced)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+      `);
+
+      for (let i = 0; i < entries.length; i++) {
+        const item = entries[i];
+        const resId = item.id || ('RES-' + Date.now() + '-' + i + '-' + Math.floor(10 + Math.random() * 90));
+        const studentId = String(item.studentId || `ST-${i + 1}`);
+        const rollNo = String(item.rollNo || `R-${i + 1}`);
+        const studentName = String(item.studentName || 'Student').trim();
+        const grade = String(item.grade || defaultGrade);
+        const marksObtained = Number(item.marksObtained);
+        const totalMarks = Number(item.totalMarks ?? defaultTotalMarks);
+        const percentage = Math.round((marksObtained / totalMarks) * 100);
+        const gradeLetter = percentage >= 90 ? 'A+' : percentage >= 80 ? 'A' : percentage >= 70 ? 'B' : percentage >= 60 ? 'C' : percentage >= 40 ? 'D' : 'F';
+        const remarks = String(item.remarks || (percentage >= 80 ? 'Exemplary Result' : percentage >= 50 ? 'Satisfactory Performance' : 'Requires Extra Coaching'));
+
+        stmt.run(resId, tid, branchId, wingId, examId, studentId, rollNo, enc(tid, studentName), grade, subject, marksObtained, totalMarks, percentage, gradeLetter, remarks);
+
+        savedResults.push({
+          id: resId,
+          tenantId: tid,
+          branchId,
+          wingId,
+          examId,
+          studentId,
+          rollNo,
+          studentName,
+          grade,
+          subject,
+          marksObtained,
+          totalMarks,
+          percentage,
+          gradeLetter,
+          remarks
+        });
+      }
+    }
+
+    res.status(201).json({
+      ok: true,
+      count: savedResults.length,
+      savedCount: savedResults.length,
+      results: savedResults
+    });
+  });
+
   const ALLOWED_ATTACHMENT_MIME = new Set([
     'application/pdf',
     'image/png',

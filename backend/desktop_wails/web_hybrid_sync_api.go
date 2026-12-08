@@ -103,6 +103,9 @@ var HybridSyncTableCatalogGo = []HybridSyncTableSpecGo{
 	{SQLiteTable: "local_school_campus_feed", PGTable: "local_school_campus_feed", Category: "school_normalized", TenantCol: "tenant_id", PrimaryKeys: "tenant_id,id"},
 	{SQLiteTable: "local_school_inspections", PGTable: "local_school_inspections", Category: "school_normalized", TenantCol: "tenant_id", PrimaryKeys: "tenant_id,id"},
 	{SQLiteTable: "local_school_syllabus", PGTable: "local_school_syllabus", Category: "school_normalized", TenantCol: "tenant_id", PrimaryKeys: "tenant_id,id"},
+	{SQLiteTable: "local_school_master_invoices", PGTable: "local_school_master_invoices", Category: "school_payments", TenantCol: "tenant_id", PrimaryKeys: "id"},
+	{SQLiteTable: "local_school_promissory_bonds", PGTable: "local_school_promissory_bonds", Category: "school_payments", TenantCol: "tenant_id", PrimaryKeys: "id"},
+	{SQLiteTable: "local_school_library_alert_logs", PGTable: "local_school_library_alert_logs", Category: "school_normalized", TenantCol: "tenant_id", PrimaryKeys: "id"},
 }
 
 func ComputeHybridSyncBackoffSecondsGo(attempts int) int {

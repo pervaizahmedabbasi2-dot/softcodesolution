@@ -797,6 +797,92 @@ export function registerWorkspaceNormalizedRoutes(router, ctx) {
     res.json({ ok: true, deleted: true, id: req.params.id });
   });
 
+  router.post('/library-circulation/remind', allowRoles(libraryWriteRoles), (req, res) => {
+    if (!requireDb(res)) return;
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    const b = req.body || {};
+    const circulationIds = Array.isArray(b.circulationIds) ? b.circulationIds : [];
+    const channel = String(b.channel || 'WHATSAPP').toUpperCase();
+    const dryRun = Boolean(b.dryRun);
+
+    const logs = [];
+    for (const cId of circulationIds) {
+      const circ = sqliteDb.prepare('SELECT * FROM local_school_library_circulation WHERE tenant_id = ? AND id = ?').get(tid, cId);
+      if (!circ) continue;
+      const logId = 'LAL-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900);
+      const borrowerName = String(circ.borrower_name || 'Borrower');
+      const bookTitle = String(circ.book_title || 'Book');
+      const fineAmount = Number(circ.fine_amount || 0);
+      const status = dryRun ? 'DRY_RUN_READY' : 'DISPATCHED';
+      const branchId = circ.branch_id || scope.writeBranchId;
+      const wingId = circ.wing_id || scope.writeWingId;
+
+      if (!dryRun) {
+        try {
+          sqliteDb.prepare(`
+            INSERT INTO local_school_library_alert_logs
+            (id, tenant_id, branch_id, wing_id, circulation_id, borrower_id, borrower_name, book_title, fine_amount, channel, status, sent_at, is_synced)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 0)
+          `).run(logId, tid, branchId, wingId, circ.id, circ.borrower_id, borrowerName, bookTitle, fineAmount, channel, status);
+        } catch (e) {
+          console.warn('[Library Alert Log] Insert error:', e.message);
+        }
+      }
+
+      logs.push({
+        id: logId,
+        circulationId: circ.id,
+        borrowerId: circ.borrower_id,
+        borrowerName,
+        bookTitle,
+        fineAmount,
+        channel,
+        status,
+        sentAt: new Date().toISOString()
+      });
+    }
+
+    res.json({ ok: true, total: logs.length, logs });
+  });
+
+  router.get('/library-circulation/alerts', allowRoles(libraryWriteRoles), (req, res) => {
+    if (!requireDb(res)) return;
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    const scopeSql = buildScopeSql(scope);
+
+    let rows = [];
+    try {
+      rows = sqliteDb.prepare(`
+        SELECT * FROM local_school_library_alert_logs
+        WHERE tenant_id = ?${scopeSql.sql}
+        ORDER BY sent_at DESC, id DESC
+      `).all(tid, ...scopeSql.params);
+    } catch {
+      rows = [];
+    }
+
+    const logs = rows.map((r) => ({
+      id: r.id,
+      tenantId: r.tenant_id,
+      branchId: r.branch_id,
+      wingId: r.wing_id,
+      circulationId: r.circulation_id,
+      borrowerId: r.borrower_id,
+      borrowerName: r.borrower_name,
+      bookTitle: r.book_title,
+      fineAmount: Number(r.fine_amount || 0),
+      channel: r.channel,
+      status: r.status,
+      sentAt: r.sent_at
+    }));
+
+    res.json({ ok: true, tenantId: tid, total: logs.length, logs });
+  });
+
   // -------------------------------------------------------------------------
   // 5. HOSTEL ROOMS (/api/school/hostel-rooms)
   // -------------------------------------------------------------------------

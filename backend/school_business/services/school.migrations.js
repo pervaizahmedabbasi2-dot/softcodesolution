@@ -881,6 +881,77 @@ export function ensureColumnMigrations(sqliteDb) {
       );
       CREATE INDEX IF NOT EXISTS idx_hybrid_sync_conflicts_tenant ON local_hybrid_sync_conflicts (tenant_id, resolution, created_at);
       CREATE INDEX IF NOT EXISTS idx_hybrid_sync_failures_retry ON local_hybrid_sync_failures (dead_lettered, next_retry_at);
+
+      CREATE TABLE IF NOT EXISTS local_school_master_invoices (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+        wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+        invoice_no TEXT,
+        title TEXT NOT NULL,
+        type TEXT DEFAULT 'General',
+        recipient_name TEXT,
+        recipient_role TEXT DEFAULT 'Vendor',
+        amount REAL DEFAULT 0,
+        discount REAL DEFAULT 0,
+        tax REAL DEFAULT 0,
+        net_payable REAL DEFAULT 0,
+        due_date TEXT,
+        status TEXT DEFAULT 'UNPAID',
+        payment_method TEXT DEFAULT '',
+        transaction_ref TEXT DEFAULT '',
+        line_items_json TEXT DEFAULT '[]',
+        notes TEXT DEFAULT '',
+        version INTEGER DEFAULT 1,
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS local_school_promissory_bonds (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+        wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+        bond_no TEXT,
+        student_id TEXT,
+        roll_no TEXT,
+        student_name TEXT,
+        grade TEXT DEFAULT '',
+        guardian_name TEXT,
+        guardian_phone TEXT,
+        cnic_no TEXT,
+        total_remaining_bakaya REAL DEFAULT 0,
+        down_payment REAL DEFAULT 0,
+        waiver_amount REAL DEFAULT 0,
+        installments_count INTEGER DEFAULT 1,
+        installments_json TEXT DEFAULT '[]',
+        status TEXT DEFAULT 'ACTIVE',
+        notes TEXT DEFAULT '',
+        version INTEGER DEFAULT 1,
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS local_school_library_alert_logs (
+        id TEXT PRIMARY KEY,
+        tenant_id TEXT NOT NULL DEFAULT 'tenant-root-platform',
+        branch_id TEXT NOT NULL DEFAULT 'BR-LHR-01',
+        wing_id TEXT NOT NULL DEFAULT 'WNG-LHR-SR',
+        circulation_id TEXT,
+        borrower_id TEXT,
+        borrower_name TEXT,
+        book_title TEXT,
+        fine_amount REAL DEFAULT 0,
+        channel TEXT DEFAULT 'WHATSAPP',
+        status TEXT DEFAULT 'DISPATCHED',
+        sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        version INTEGER DEFAULT 1,
+        is_synced INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
     `);
   } catch {}
 }

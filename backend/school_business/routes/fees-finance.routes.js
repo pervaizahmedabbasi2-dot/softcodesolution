@@ -1018,4 +1018,364 @@ export function registerFeesFinanceRoutes(router, ctx) {
       }
     });
   });
+
+  // -------------------------------------------------------------------------
+  // Master Invoices (/api/school/master-invoices)
+  // -------------------------------------------------------------------------
+  router.get('/master-invoices', rejectRestrictedRole(['student', 'parent']), (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    const scopeSql = buildScopeSql(scope);
+
+    let rows = [];
+    if (sqliteDb) {
+      try {
+        rows = sqliteDb.prepare(`
+          SELECT * FROM local_school_master_invoices
+          WHERE tenant_id = ?${scopeSql.sql}
+          ORDER BY created_at DESC, id DESC
+        `).all(tid, ...scopeSql.params);
+      } catch {
+        rows = [];
+      }
+    }
+
+    const invoices = rows.map((r) => {
+      let lineItems = [];
+      try {
+        lineItems = JSON.parse(r.line_items_json || '[]');
+      } catch {}
+      return {
+        id: r.id,
+        tenantId: r.tenant_id,
+        branchId: r.branch_id || DEFAULT_BRANCH_ID,
+        wingId: r.wing_id || DEFAULT_WING_ID,
+        invoiceNo: r.invoice_no,
+        title: r.title,
+        type: r.type,
+        recipientName: dec(tid, r.recipient_name),
+        recipientRole: r.recipient_role,
+        amount: Number(r.amount || 0),
+        discount: Number(r.discount || 0),
+        tax: Number(r.tax || 0),
+        netPayable: Number(r.net_payable ?? (Number(r.amount || 0) - Number(r.discount || 0) + Number(r.tax || 0))),
+        dueDate: r.due_date,
+        status: r.status,
+        paymentMethod: r.payment_method,
+        transactionRef: r.transaction_ref,
+        lineItems,
+        notes: r.notes,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at
+      };
+    });
+
+    res.json({ ok: true, tenantId: tid, invoices });
+  });
+
+  router.post('/master-invoices', rejectRestrictedRole(['student', 'parent', 'teacher']), (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    const b = req.body || {};
+    const title = String(b.title || '').trim();
+    if (!title) {
+      return res.status(400).json({ ok: false, message: 'Invoice title is required.' });
+    }
+    const id = b.id || ('INV-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900));
+    const branchId = scope.writeBranchId;
+    const wingId = scope.writeWingId;
+    const type = String(b.type || 'Vendor');
+    const recipientName = String(b.recipientName || 'Recipient').trim();
+    const recipientRole = String(b.recipientRole || 'Vendor');
+    const amount = Number(b.amount || 0);
+    const discount = Number(b.discount || 0);
+    const tax = Number(b.tax || 0);
+    const netPayable = amount - discount + tax;
+    const dueDate = String(b.dueDate || '');
+    const status = String(b.status || 'UNPAID');
+    const paymentMethod = String(b.paymentMethod || '');
+    const transactionRef = String(b.transactionRef || '');
+    const lineItems = Array.isArray(b.lineItems) ? b.lineItems : [];
+    const notes = String(b.notes || '');
+
+    if (sqliteDb) {
+      sqliteDb.prepare(`
+        INSERT INTO local_school_master_invoices
+        (id, tenant_id, branch_id, wing_id, invoice_no, title, type, recipient_name, recipient_role, amount, discount, tax, net_payable, due_date, status, payment_method, transaction_ref, line_items_json, notes, is_synced)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+      `).run(
+        id, tid, branchId, wingId, id, title, type, enc(tid, recipientName), recipientRole,
+        amount, discount, tax, netPayable, dueDate, status, paymentMethod, transactionRef,
+        JSON.stringify(lineItems), notes
+      );
+    }
+
+    res.status(201).json({
+      ok: true,
+      invoice: {
+        id,
+        tenantId: tid,
+        branchId,
+        wingId,
+        invoiceNo: id,
+        title,
+        type,
+        recipientName,
+        recipientRole,
+        amount,
+        discount,
+        tax,
+        netPayable,
+        dueDate,
+        status,
+        paymentMethod,
+        transactionRef,
+        lineItems,
+        notes
+      }
+    });
+  });
+
+  router.put('/master-invoices/:id', rejectRestrictedRole(['student', 'parent', 'teacher']), (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database offline.' });
+
+    const existing = sqliteDb.prepare('SELECT * FROM local_school_master_invoices WHERE tenant_id = ? AND id = ?').get(tid, req.params.id);
+    if (!existing) {
+      return res.status(404).json({ ok: false, message: 'Invoice not found.' });
+    }
+
+    const b = req.body || {};
+    const status = b.status !== undefined ? String(b.status) : existing.status;
+    const paymentMethod = b.paymentMethod !== undefined ? String(b.paymentMethod) : existing.payment_method;
+    const transactionRef = b.transactionRef !== undefined ? String(b.transactionRef) : existing.transaction_ref;
+    const amount = b.amount !== undefined ? Number(b.amount) : existing.amount;
+    const discount = b.discount !== undefined ? Number(b.discount) : existing.discount;
+    const tax = b.tax !== undefined ? Number(b.tax) : existing.tax;
+    const netPayable = amount - discount + tax;
+    const dueDate = b.dueDate !== undefined ? String(b.dueDate) : existing.due_date;
+    const notes = b.notes !== undefined ? String(b.notes) : existing.notes;
+    const lineItems = b.lineItems !== undefined ? JSON.stringify(b.lineItems) : existing.line_items_json;
+
+    sqliteDb.prepare(`
+      UPDATE local_school_master_invoices
+      SET status = ?, payment_method = ?, transaction_ref = ?, amount = ?, discount = ?, tax = ?, net_payable = ?, due_date = ?, notes = ?, line_items_json = ?, updated_at = CURRENT_TIMESTAMP, is_synced = 0
+      WHERE tenant_id = ? AND id = ?
+    `).run(status, paymentMethod, transactionRef, amount, discount, tax, netPayable, dueDate, notes, lineItems, tid, req.params.id);
+
+    const updated = sqliteDb.prepare('SELECT * FROM local_school_master_invoices WHERE tenant_id = ? AND id = ?').get(tid, req.params.id);
+    let parsedItems = [];
+    try { parsedItems = JSON.parse(updated.line_items_json || '[]'); } catch {}
+
+    res.json({
+      ok: true,
+      invoice: {
+        id: updated.id,
+        tenantId: updated.tenant_id,
+        branchId: updated.branch_id,
+        wingId: updated.wing_id,
+        title: updated.title,
+        type: updated.type,
+        recipientName: dec(tid, updated.recipient_name),
+        recipientRole: updated.recipient_role,
+        amount: Number(updated.amount || 0),
+        discount: Number(updated.discount || 0),
+        tax: Number(updated.tax || 0),
+        netPayable: Number(updated.net_payable),
+        dueDate: updated.due_date,
+        status: updated.status,
+        paymentMethod: updated.payment_method,
+        transactionRef: updated.transaction_ref,
+        lineItems: parsedItems,
+        notes: updated.notes
+      }
+    });
+  });
+
+  router.delete('/master-invoices/:id', requireOwnerRole, (req, res) => {
+    const tid = resolveTenantId(req);
+    if (sqliteDb) {
+      sqliteDb.prepare('DELETE FROM local_school_master_invoices WHERE tenant_id = ? AND id = ?').run(tid, req.params.id);
+    }
+    res.json({ ok: true, deleted: true, id: req.params.id });
+  });
+
+  // -------------------------------------------------------------------------
+  // Promissory Bonds (/api/school/promissory-bonds)
+  // -------------------------------------------------------------------------
+  router.get('/promissory-bonds', rejectRestrictedRole(['student', 'parent']), (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    const scopeSql = buildScopeSql(scope);
+
+    let rows = [];
+    if (sqliteDb) {
+      try {
+        rows = sqliteDb.prepare(`
+          SELECT * FROM local_school_promissory_bonds
+          WHERE tenant_id = ?${scopeSql.sql}
+          ORDER BY created_at DESC, id DESC
+        `).all(tid, ...scopeSql.params);
+      } catch {
+        rows = [];
+      }
+    }
+
+    const bonds = rows.map((r) => {
+      let installments = [];
+      try { installments = JSON.parse(r.installments_json || '[]'); } catch {}
+      return {
+        id: r.id,
+        tenantId: r.tenant_id,
+        branchId: r.branch_id || DEFAULT_BRANCH_ID,
+        wingId: r.wing_id || DEFAULT_WING_ID,
+        bondNo: r.bond_no,
+        studentId: r.student_id,
+        rollNo: r.roll_no || r.rollNo,
+        studentName: dec(tid, r.student_name),
+        grade: r.grade,
+        guardianName: dec(tid, r.guardian_name),
+        guardianPhone: dec(tid, r.guardian_phone),
+        cnicNo: dec(tid, r.cnic_no),
+        totalRemainingBakaya: Number(r.total_remaining_bakaya || 0),
+        downPayment: Number(r.down_payment || 0),
+        waiverAmount: Number(r.waiver_amount || 0),
+        installmentsCount: Number(r.installments_count || 1),
+        installments,
+        status: r.status,
+        notes: r.notes,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at
+      };
+    });
+
+    res.json({ ok: true, tenantId: tid, bonds });
+  });
+
+  router.post('/promissory-bonds', rejectRestrictedRole(['student', 'parent', 'teacher']), (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    const b = req.body || {};
+    const id = b.id || ('BND-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900));
+    const branchId = scope.writeBranchId;
+    const wingId = scope.writeWingId;
+    const studentId = String(b.studentId || '');
+    const rollNo = String(b.rollNo || '');
+    const studentName = String(b.studentName || 'Student').trim();
+    const grade = String(b.grade || '');
+    const guardianName = String(b.guardianName || '');
+    const guardianPhone = String(b.guardianPhone || '');
+    const cnicNo = String(b.cnicNo || '');
+    const totalRemainingBakaya = Number(b.totalRemainingBakaya || 0);
+    const downPayment = Number(b.downPayment || 0);
+    const waiverAmount = Number(b.waiverAmount || 0);
+    const installmentsCount = Number(b.installmentsCount || 1);
+    const installments = Array.isArray(b.installments) ? b.installments : [];
+    const status = String(b.status || 'ACTIVE');
+    const notes = String(b.notes || '');
+
+    if (sqliteDb) {
+      sqliteDb.prepare(`
+        INSERT INTO local_school_promissory_bonds
+        (id, tenant_id, branch_id, wing_id, bond_no, student_id, roll_no, student_name, grade, guardian_name, guardian_phone, cnic_no, total_remaining_bakaya, down_payment, waiver_amount, installments_count, installments_json, status, notes, is_synced)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+      `).run(
+        id, tid, branchId, wingId, id, studentId, rollNo, enc(tid, studentName), grade,
+        enc(tid, guardianName), enc(tid, guardianPhone), enc(tid, cnicNo),
+        totalRemainingBakaya, downPayment, waiverAmount, installmentsCount,
+        JSON.stringify(installments), status, notes
+      );
+    }
+
+    res.status(201).json({
+      ok: true,
+      bond: {
+        id,
+        tenantId: tid,
+        branchId,
+        wingId,
+        bondNo: id,
+        studentId,
+        rollNo,
+        studentName,
+        grade,
+        guardianName,
+        guardianPhone,
+        cnicNo,
+        totalRemainingBakaya,
+        downPayment,
+        waiverAmount,
+        installmentsCount,
+        installments,
+        status,
+        notes
+      }
+    });
+  });
+
+  router.put('/promissory-bonds/:id', rejectRestrictedRole(['student', 'parent', 'teacher']), (req, res) => {
+    const tid = resolveTenantId(req);
+    const scope = resolveBranchWingScope(req);
+    if (scope.errorStatus) return sendScopeError(res, scope);
+    if (!sqliteDb) return res.status(503).json({ ok: false, message: 'Database offline.' });
+
+    const existing = sqliteDb.prepare('SELECT * FROM local_school_promissory_bonds WHERE tenant_id = ? AND id = ?').get(tid, req.params.id);
+    if (!existing) {
+      return res.status(404).json({ ok: false, message: 'Bond not found.' });
+    }
+
+    const b = req.body || {};
+    const status = b.status !== undefined ? String(b.status) : existing.status;
+    const notes = b.notes !== undefined ? String(b.notes) : existing.notes;
+    const installments = b.installments !== undefined ? JSON.stringify(b.installments) : existing.installments_json;
+
+    sqliteDb.prepare(`
+      UPDATE local_school_promissory_bonds
+      SET status = ?, notes = ?, installments_json = ?, updated_at = CURRENT_TIMESTAMP, is_synced = 0
+      WHERE tenant_id = ? AND id = ?
+    `).run(status, notes, installments, tid, req.params.id);
+
+    const updated = sqliteDb.prepare('SELECT * FROM local_school_promissory_bonds WHERE tenant_id = ? AND id = ?').get(tid, req.params.id);
+    let parsedInst = [];
+    try { parsedInst = JSON.parse(updated.installments_json || '[]'); } catch {}
+
+    res.json({
+      ok: true,
+      bond: {
+        id: updated.id,
+        tenantId: updated.tenant_id,
+        branchId: updated.branch_id,
+        wingId: updated.wing_id,
+        bondNo: updated.bond_no,
+        studentId: updated.student_id,
+        rollNo: updated.roll_no,
+        studentName: dec(tid, updated.student_name),
+        grade: updated.grade,
+        guardianName: dec(tid, updated.guardian_name),
+        guardianPhone: dec(tid, updated.guardian_phone),
+        cnicNo: dec(tid, updated.cnic_no),
+        totalRemainingBakaya: Number(updated.total_remaining_bakaya || 0),
+        downPayment: Number(updated.down_payment || 0),
+        waiverAmount: Number(updated.waiver_amount || 0),
+        installmentsCount: Number(updated.installments_count || 1),
+        installments: parsedInst,
+        status: updated.status,
+        notes: updated.notes
+      }
+    });
+  });
+
+  router.delete('/promissory-bonds/:id', requireOwnerRole, (req, res) => {
+    const tid = resolveTenantId(req);
+    if (sqliteDb) {
+      sqliteDb.prepare('DELETE FROM local_school_promissory_bonds WHERE tenant_id = ? AND id = ?').run(tid, req.params.id);
+    }
+    res.json({ ok: true, deleted: true, id: req.params.id });
+  });
 }

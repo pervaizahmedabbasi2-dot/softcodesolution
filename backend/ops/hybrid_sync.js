@@ -129,7 +129,10 @@ export const HYBRID_SYNC_TABLE_CATALOG = [
   { sqliteTable: 'local_school_events', pgTable: 'local_school_events', firestoreCollection: 'school_events', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_normalized' },
   { sqliteTable: 'local_school_campus_feed', pgTable: 'local_school_campus_feed', firestoreCollection: 'school_campus_feed', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_normalized' },
   { sqliteTable: 'local_school_inspections', pgTable: 'local_school_inspections', firestoreCollection: 'school_inspections', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_normalized' },
-  { sqliteTable: 'local_school_syllabus', pgTable: 'local_school_syllabus', firestoreCollection: 'school_syllabus', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_normalized' }
+  { sqliteTable: 'local_school_syllabus', pgTable: 'local_school_syllabus', firestoreCollection: 'school_syllabus', primaryKeys: ['tenant_id', 'id'], tenantCol: 'tenant_id', category: 'school_normalized' },
+  { sqliteTable: 'local_school_master_invoices', pgTable: 'local_school_master_invoices', firestoreCollection: 'school_master_invoices', primaryKeys: ['id'], tenantCol: 'tenant_id', category: 'school_payments' },
+  { sqliteTable: 'local_school_promissory_bonds', pgTable: 'local_school_promissory_bonds', firestoreCollection: 'school_promissory_bonds', primaryKeys: ['id'], tenantCol: 'tenant_id', category: 'school_payments' },
+  { sqliteTable: 'local_school_library_alert_logs', pgTable: 'local_school_library_alert_logs', firestoreCollection: 'school_library_alert_logs', primaryKeys: ['id'], tenantCol: 'tenant_id', category: 'school_normalized' }
 ];
 
 const CATALOG_BY_SQLITE_TABLE = new Map(

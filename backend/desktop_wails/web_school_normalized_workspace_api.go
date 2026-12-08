@@ -27,6 +27,8 @@ func registerSchoolNormalizedWorkspaceHTTPRoutesGo(mux *http.ServeMux) {
 	mux.HandleFunc("/api/school/library-books/", handleSchoolLibraryBooksGo)
 	mux.HandleFunc("/api/school/library-circulation", handleSchoolLibraryCirculationGo)
 	mux.HandleFunc("/api/school/library-circulation/", handleSchoolLibraryCirculationGo)
+	mux.HandleFunc("/api/school/library-circulation/alerts", handleSchoolLibraryAlertsGo)
+	mux.HandleFunc("/api/school/library-circulation/remind", handleSchoolLibraryRemindGo)
 	mux.HandleFunc("/api/school/hostel-rooms", handleSchoolHostelRoomsGo)
 	mux.HandleFunc("/api/school/hostel-rooms/", handleSchoolHostelRoomsGo)
 	mux.HandleFunc("/api/school/payroll", handleSchoolPayrollGo)
@@ -834,3 +836,129 @@ func handleSchoolGenericNormalizedGo(w http.ResponseWriter, r *http.Request, tab
 		writePhase3Error(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Unsupported HTTP method.")
 	}
 }
+
+func handleSchoolLibraryRemindGo(w http.ResponseWriter, r *http.Request) {
+	if phase3Begin(w, r) {
+		return
+	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
+		return
+	}
+	if r.Method != http.MethodPost {
+		writePhase3Error(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "POST required.")
+		return
+	}
+	role := resolveSchoolUserRole(r)
+	if role == "student" || role == "parent" {
+		writePhase3Error(w, http.StatusForbidden, "ROLE_FORBIDDEN", "Not authorized to trigger library reminders.")
+		return
+	}
+
+	b := decodeJSONBodyMapGo(r)
+	tid := resolveSchoolTenantID(r, strValGo(b["tenantId"]))
+	channel := strings.ToUpper(strValOrGo(b["channel"], "WHATSAPP"))
+	dryRun := b["dryRun"] == true
+
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	db, err := openSchoolDBWithScopeGo(ctx, tid)
+	if err != nil {
+		writePhase3Error(w, http.StatusServiceUnavailable, "DB_UNAVAILABLE", "Database unavailable.")
+		return
+	}
+	defer db.Close()
+
+	var logs []map[string]interface{}
+	if rawIDs, ok := b["circulationIds"].([]interface{}); ok {
+		for _, rawID := range rawIDs {
+			cID := strValGo(rawID)
+			if cID == "" {
+				continue
+			}
+			var borrowerName, bookTitle string
+			var fineAmount float64
+			var borrowerID sql.NullString
+			err := db.QueryRow(rebindSchoolNormSQLGo(`SELECT borrower_name, book_title, fine_amount, borrower_id FROM local_school_library_circulation WHERE tenant_id = ? AND id = ?`), tid, cID).Scan(&borrowerName, &bookTitle, &fineAmount, &borrowerID)
+			if err != nil {
+				continue
+			}
+			status := "DRY_RUN_READY"
+			if !dryRun {
+				status = "DISPATCHED"
+				logID := fmt.Sprintf("LAL-%d-%s", time.Now().UnixMilli(), randomHexToken(2))
+				_, _ = db.Exec(rebindSchoolNormSQLGo(`INSERT INTO local_school_library_alert_logs (id, tenant_id, branch_id, wing_id, circulation_id, borrower_id, borrower_name, book_title, fine_amount, channel, status, sent_at, is_synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 0)`),
+					logID, tid, school.DefaultBranchID, school.DefaultWingID, cID, borrowerID.String, borrowerName, bookTitle, fineAmount, channel, status)
+				_ = dispatchNotificationMessageGo(r.Context(), db, channel, "CUSTOMER", tid, logID, borrowerName, "", "Library Due Reminder", fmt.Sprintf("Overdue reminder for '%s'. Fine: PKR %.0f", bookTitle, fineAmount), "SCHOOL_LIBRARY_ALERT", "", "en_US", "", cID, fineAmount)
+			}
+			logs = append(logs, map[string]interface{}{
+				"id":            fmt.Sprintf("LAL-%d", time.Now().UnixMilli()),
+				"circulationId": cID,
+				"borrowerName":  borrowerName,
+				"bookTitle":     bookTitle,
+				"fineAmount":    fineAmount,
+				"channel":       channel,
+				"status":        status,
+			})
+		}
+	}
+
+	writePhase3JSON(w, http.StatusOK, map[string]interface{}{
+		"ok":    true,
+		"total": len(logs),
+		"logs":  logs,
+	})
+}
+
+func handleSchoolLibraryAlertsGo(w http.ResponseWriter, r *http.Request) {
+	if phase3Begin(w, r) {
+		return
+	}
+	if !enforceAuthenticatedRequestScopeGo(w, r) {
+		return
+	}
+	tid := resolveSchoolTenantID(r, "")
+	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+	defer cancel()
+	db, err := openSchoolDBWithScopeGo(ctx, tid)
+	if err != nil {
+		writePhase3Error(w, http.StatusServiceUnavailable, "DB_UNAVAILABLE", "Database unavailable.")
+		return
+	}
+	defer db.Close()
+
+	rows, err := db.Query(rebindSchoolNormSQLGo(`SELECT id, tenant_id, branch_id, wing_id, circulation_id, borrower_id, borrower_name, book_title, fine_amount, channel, status, sent_at FROM local_school_library_alert_logs WHERE tenant_id = ? ORDER BY sent_at DESC`), tid)
+	if err != nil {
+		writePhase3JSON(w, http.StatusOK, map[string]interface{}{"ok": true, "total": 0, "logs": []interface{}{}})
+		return
+	}
+	defer rows.Close()
+
+	var logs []map[string]interface{}
+	for rows.Next() {
+		var id, tID, bID, wID, cID, bwID, bName, title, ch, st, sAt string
+		var fine float64
+		if rows.Scan(&id, &tID, &bID, &wID, &cID, &bwID, &bName, &title, &fine, &ch, &st, &sAt) == nil {
+			logs = append(logs, map[string]interface{}{
+				"id":            id,
+				"tenantId":      tID,
+				"branchId":      bID,
+				"wingId":        wID,
+				"circulationId": cID,
+				"borrowerId":    bwID,
+				"borrowerName":  bName,
+				"bookTitle":     title,
+				"fineAmount":    fine,
+				"channel":       ch,
+				"status":        st,
+				"sentAt":        sAt,
+			})
+		}
+	}
+
+	writePhase3JSON(w, http.StatusOK, map[string]interface{}{
+		"ok":    true,
+		"total": len(logs),
+		"logs":  logs,
+	})
+}
+

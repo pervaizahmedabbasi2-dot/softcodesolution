@@ -1762,6 +1762,93 @@ DROP POLICY IF EXISTS isolate_tenant_school_syllabus ON local_school_syllabus;
 CREATE POLICY isolate_tenant_school_syllabus ON local_school_syllabus
     USING (tenant_id = current_setting('app.current_tenant_id', true));
 
+CREATE TABLE IF NOT EXISTS local_school_master_invoices (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) NOT NULL DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) NOT NULL DEFAULT 'WNG-LHR-SR',
+    invoice_no VARCHAR(128),
+    title VARCHAR(255) NOT NULL,
+    type VARCHAR(64) DEFAULT 'General',
+    recipient_name TEXT,
+    recipient_role VARCHAR(64) DEFAULT 'Vendor',
+    amount DOUBLE PRECISION DEFAULT 0,
+    discount DOUBLE PRECISION DEFAULT 0,
+    tax DOUBLE PRECISION DEFAULT 0,
+    net_payable DOUBLE PRECISION DEFAULT 0,
+    due_date VARCHAR(64),
+    status VARCHAR(64) DEFAULT 'UNPAID',
+    payment_method VARCHAR(128) DEFAULT '',
+    transaction_ref VARCHAR(128) DEFAULT '',
+    line_items_json TEXT DEFAULT '[]',
+    notes TEXT DEFAULT '',
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE local_school_master_invoices ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_master_invoices ON local_school_master_invoices;
+CREATE POLICY isolate_tenant_school_master_invoices ON local_school_master_invoices
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+CREATE TABLE IF NOT EXISTS local_school_promissory_bonds (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) NOT NULL DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) NOT NULL DEFAULT 'WNG-LHR-SR',
+    bond_no VARCHAR(128),
+    student_id VARCHAR(128),
+    roll_no VARCHAR(64),
+    student_name TEXT,
+    grade VARCHAR(64) DEFAULT '',
+    guardian_name TEXT,
+    guardian_phone TEXT,
+    cnic_no TEXT,
+    total_remaining_bakaya DOUBLE PRECISION DEFAULT 0,
+    down_payment DOUBLE PRECISION DEFAULT 0,
+    waiver_amount DOUBLE PRECISION DEFAULT 0,
+    installments_count INTEGER DEFAULT 1,
+    installments_json TEXT DEFAULT '[]',
+    status VARCHAR(64) DEFAULT 'ACTIVE',
+    notes TEXT DEFAULT '',
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE local_school_promissory_bonds ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_promissory_bonds ON local_school_promissory_bonds;
+CREATE POLICY isolate_tenant_school_promissory_bonds ON local_school_promissory_bonds
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+CREATE TABLE IF NOT EXISTS local_school_library_alert_logs (
+    id VARCHAR(128) PRIMARY KEY,
+    tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+    branch_id VARCHAR(128) NOT NULL DEFAULT 'BR-LHR-01',
+    wing_id VARCHAR(128) NOT NULL DEFAULT 'WNG-LHR-SR',
+    circulation_id VARCHAR(128),
+    borrower_id VARCHAR(128),
+    borrower_name VARCHAR(255),
+    book_title VARCHAR(255),
+    fine_amount DOUBLE PRECISION DEFAULT 0,
+    channel VARCHAR(32) DEFAULT 'WHATSAPP',
+    status VARCHAR(64) DEFAULT 'DISPATCHED',
+    sent_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    version INTEGER DEFAULT 1,
+    is_synced INTEGER DEFAULT 1,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE local_school_library_alert_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS isolate_tenant_school_library_alert_logs ON local_school_library_alert_logs;
+CREATE POLICY isolate_tenant_school_library_alert_logs ON local_school_library_alert_logs
+    USING (tenant_id = current_setting('app.current_tenant_id', true));
+
+
 
 
 
