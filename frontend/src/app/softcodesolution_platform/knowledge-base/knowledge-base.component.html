@@ -1,22 +1,22 @@
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fade-in">
+<div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5 animate-fade-in">
   
   <!-- School-Grade Executive Frosted 3D Hero -->
-  <div class="relative overflow-hidden rounded-[28px] border border-white/80 bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl p-6 sm:p-8 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] group">
+  <div class="relative overflow-hidden rounded-2xl sm:rounded-[28px] border border-white/80 bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl p-4 sm:p-5 lg:p-6 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] group">
     <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
     <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none group-hover:scale-110 transition-transform duration-700"></div>
     <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
-    <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-      <div class="flex items-start sm:items-center gap-4">
-        <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-indigo-600 via-blue-600 to-violet-600 text-white shadow-lg shadow-indigo-500/30 flex items-center justify-center shrink-0">
-          <lucide-icon [name]="icons.BookOpen" class="w-7 h-7"></lucide-icon>
+    <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="flex items-start sm:items-center gap-3 sm:gap-4">
+        <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-indigo-600 via-blue-600 to-violet-600 text-white shadow-lg shadow-indigo-500/30 flex items-center justify-center shrink-0 border border-white/30">
+          <lucide-icon [name]="icons.BookOpen" class="w-5 h-5 sm:w-7 sm:h-7"></lucide-icon>
         </div>
-        <div>
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-[10px] font-black uppercase tracking-wider mb-2">
+        <div class="min-w-0">
+          <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-[10px] font-black uppercase tracking-wider mb-1">
             <lucide-icon [name]="icons.BookOpen" class="w-3.5 h-3.5"></lucide-icon>
-            Enterprise Knowledge Base & Engineering Runbooks
+            Enterprise Knowledge Base &amp; Engineering Runbooks
           </div>
-          <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">Developer Hub & Architecture Docs</h1>
-          <p class="mt-1 text-slate-500 text-xs sm:text-sm max-w-2xl">
+          <h1 class="text-base sm:text-lg md:text-xl font-black tracking-tight text-slate-900 leading-snug">Developer Hub &amp; Architecture Docs</h1>
+          <p class="mt-0.5 text-slate-600 text-[11px] sm:text-xs font-medium leading-snug max-w-2xl">
             Technical specifications, zero-trust cryptographic implementation guidelines, failover runbooks, and tenant integration standards.
           </p>
         </div>
@@ -25,7 +25,7 @@
   </div>
 
   <!-- Search & Filter Controls -->
-  <div class="scs-surface-3d rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+  <div class="scs-surface-3d rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
     <div class="relative w-full sm:w-80">
       <lucide-icon [name]="icons.Search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></lucide-icon>
       <input 
@@ -44,7 +44,7 @@
         (ngModelChange)="applyFilter()" 
         class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-700 focus:outline-none focus:border-indigo-500">
         <option value="all">All Topics</option>
-        <option value="API & Integration">API & Integration</option>
+        <option value="API & Integration">API &amp; Integration</option>
         <option value="Multi-Tenant Architecture">Multi-Tenant</option>
         <option value="Licensing & Compliance">Licensing</option>
         <option value="Disaster Recovery">Disaster Recovery</option>
@@ -53,8 +53,8 @@
   </div>
 
   <!-- Articles Grid -->
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-    <div *ngFor="let doc of filteredArticles" class="scs-tile-3d rounded-[24px] border-t-4 border-t-indigo-500 p-6 transition-all flex flex-col justify-between">
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+    <div *ngFor="let doc of filteredArticles" class="scs-tile-3d rounded-2xl border border-slate-200/90 p-4 sm:p-5 transition-all flex flex-col justify-between">
       <div>
         <div class="flex items-center justify-between gap-3 mb-3">
           <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-100">

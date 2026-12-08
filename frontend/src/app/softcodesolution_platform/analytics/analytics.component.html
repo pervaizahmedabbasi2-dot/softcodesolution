@@ -1,30 +1,30 @@
-<div class="px-4 sm:px-6 lg:px-8 py-6 max-w-[98rem] mx-auto space-y-6 font-sans animate-fade-in">
+<div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5 font-sans animate-fade-in">
   <!-- Executive 3D Frosted Analytics Hero -->
-  <div class="rounded-[28px] p-5 sm:p-7 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden group">
+  <div class="rounded-2xl sm:rounded-[28px] p-4 sm:p-5 lg:p-6 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden group">
     <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
     <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none group-hover:scale-110 transition-transform duration-700"></div>
     <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
-    <div class="relative z-10 space-y-6">
-      <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
-        <div class="flex items-start gap-4">
-          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-xl shadow-indigo-600/30 flex items-center justify-center shrink-0 border border-white/40 ring-1 ring-indigo-500/20">
-            <lucide-icon [name]="icons.BarChart3" class="w-7 h-7 sm:w-8 sm:h-8"></lucide-icon>
+    <div class="relative z-10 space-y-4">
+      <div class="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 sm:gap-5">
+        <div class="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0 flex-1">
+          <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-[0_12px_28px_-6px_rgba(79,70,229,0.45),inset_0_2px_4px_rgba(255,255,255,0.4)] flex items-center justify-center shrink-0 border border-white/30">
+            <lucide-icon [name]="icons.BarChart3" class="w-5 h-5 sm:w-7 sm:h-7"></lucide-icon>
           </div>
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2 mb-1.5">
-              <span class="px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-black uppercase tracking-widest">
-                Enterprise BI Telemetry
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-base sm:text-lg md:text-xl font-black text-slate-900 tracking-tight leading-snug">
+                Revenue &amp; <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-cyan-600">Growth</span> Analytics
+              </h1>
+              <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-black uppercase tracking-wider">
+                Enterprise BI
               </span>
-              <span class="px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5">
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                Real-Time Stream
+                {{ totalTenantsCount }} Live Tenants · {{ selectedPeriod }}
               </span>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-tight">
-              Revenue &amp; <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-cyan-600">Growth</span> Analytics
-            </h1>
-            <p class="text-xs sm:text-sm text-slate-600 font-medium mt-1 max-w-2xl leading-relaxed">
-              Real-time financial telemetry, MRR expansion, cohort health scoring, and tenant lifecycle performance.
+            <p class="text-[11px] sm:text-xs text-slate-600 font-medium max-w-2xl leading-snug">
+              Live financial telemetry, tenant cohort health scoring, KYC conversion velocity, and multi-vertical adoption metrics.
             </p>
           </div>
         </div>
@@ -44,96 +44,111 @@
               {{ period }}
             </button>
           </div>
-          <button type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-[10px] font-black uppercase tracking-widest shadow-[0_8px_18px_-6px_rgba(16,185,129,0.45)] transition-all cursor-pointer">
+          <button
+            type="button"
+            (click)="exportAnalyticsCsv()"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold shadow-[0_8px_18px_-6px_rgba(16,185,129,0.45)] transition-all cursor-pointer">
             <lucide-icon [name]="icons.Download" class="w-3.5 h-3.5"></lucide-icon>
             Export CSV
           </button>
         </div>
       </div>
+
+      <!-- Operational Signal Bar -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+        <div *ngFor="let sig of operationalSignals" class="flex items-center gap-2.5 rounded-2xl border border-slate-200/80 bg-white/90 px-3.5 py-2.5 text-xs shadow-2xs">
+          <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-700 shrink-0">
+            <lucide-icon [name]="sig.icon" class="w-3.5 h-3.5"></lucide-icon>
+          </div>
+          <div class="min-w-0">
+            <span class="block text-[9px] font-black uppercase tracking-widest text-slate-400">{{ sig.label }}</span>
+            <span class="block truncate font-bold text-slate-800">{{ sig.value }}</span>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- Core Financial KPIs (Compliance Plain White Cards) -->
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-    <!-- Card 1: ARR -->
-    <div class="rounded-2xl p-5 scs-tile-3d border border-slate-200/90 hover:-translate-y-1 transition-all duration-300 ease-out group flex flex-col justify-between">
-      <div>
-        <div class="flex items-center justify-between mb-3">
-          <span class="text-[10px] font-black uppercase tracking-widest text-slate-400 transition-colors">Annual Recurring Rev (ARR)</span>
-          <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/30 group-hover:scale-105 transition-transform border border-white/30 shrink-0">
-            <lucide-icon [name]="icons.TrendingUp" class="w-5 h-5 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-          </div>
-        </div>
-        <h2 class="text-3xl font-black text-slate-900 tracking-tight tabular-nums block leading-none">$12.4M</h2>
+  <!-- Unified 4-Card Financial KPIs -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
+    <!-- Card 1: Revenue Run Rate -->
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-500/25 border border-white/30">
+        <lucide-icon [name]="icons.TrendingUp" class="w-5 h-5 sm:w-6 sm:h-6 text-white stroke-[2.2]"></lucide-icon>
       </div>
-      <div class="flex items-center gap-1.5 mt-3 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 w-fit px-2.5 py-0.5 rounded-lg shadow-2xs">
-        <lucide-icon [name]="icons.ArrowUpRight" class="w-3.5 h-3.5"></lucide-icon> 24.5% YoY
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-indigo-600 block truncate">
+          {{ selectedPeriod === '12 Months' ? 'Annual Run Rate (ARR)' : selectedPeriod + ' Revenue Est.' }}
+        </span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ activePeriodData.headlineRev }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-slate-600 truncate">Recurring Revenue</p>
+          <span class="inline-flex items-center gap-0.5 text-[11px] font-bold text-emerald-700 shrink-0">
+            <lucide-icon [name]="icons.ArrowUpRight" class="w-3 h-3"></lucide-icon>{{ activePeriodData.revTrend }}
+          </span>
+        </div>
       </div>
     </div>
 
-    <!-- Card 2: NRR -->
-    <div class="rounded-2xl p-5 scs-tile-3d border border-slate-200/90 hover:-translate-y-1 transition-all duration-300 ease-out group flex flex-col justify-between">
-      <div>
-        <div class="flex items-center justify-between mb-3">
-          <span class="text-[10px] font-black uppercase tracking-widest text-slate-400 transition-colors">Net Revenue Retention (NRR)</span>
-          <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500 via-cyan-600 to-blue-600 text-white flex items-center justify-center shadow-md shadow-cyan-500/30 group-hover:scale-105 transition-transform border border-white/30 shrink-0">
-            <lucide-icon [name]="icons.Activity" class="w-5 h-5 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-          </div>
-        </div>
-        <h2 class="text-3xl font-black text-slate-900 tracking-tight tabular-nums block leading-none">132%</h2>
+    <!-- Card 2: Tenant Approval / Retention Rate -->
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 via-cyan-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-cyan-500/25 border border-white/30">
+        <lucide-icon [name]="icons.Activity" class="w-5 h-5 sm:w-6 sm:h-6 text-white stroke-[2.2]"></lucide-icon>
       </div>
-      <div class="flex items-center gap-1.5 mt-3 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 w-fit px-2.5 py-0.5 rounded-lg shadow-2xs">
-        <lucide-icon [name]="icons.ArrowUpRight" class="w-3.5 h-3.5"></lucide-icon> Top Quartile
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-cyan-600 block truncate">KYC Activation</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ activePeriodData.approvalRate }}%</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-slate-600 truncate">Approved Tenants</p>
+          <span class="text-[11px] font-bold text-emerald-700 shrink-0 tabular-nums">{{ approvedTenantsCount }}/{{ totalTenantsCount }}</span>
+        </div>
       </div>
     </div>
 
-    <!-- Card 3: Churn Rate -->
-    <div class="rounded-2xl p-5 scs-tile-3d border border-slate-200/90 hover:-translate-y-1 transition-all duration-300 ease-out group flex flex-col justify-between">
-      <div>
-        <div class="flex items-center justify-between mb-3">
-          <span class="text-[10px] font-black uppercase tracking-widest text-slate-400 transition-colors">Gross Churn Rate</span>
-          <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-pink-600 text-white flex items-center justify-center shadow-md shadow-rose-500/30 group-hover:scale-105 transition-transform border border-white/30 shrink-0">
-            <lucide-icon [name]="icons.ArrowDownRight" class="w-5 h-5 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-          </div>
-        </div>
-        <h2 class="text-3xl font-black text-slate-900 tracking-tight tabular-nums block leading-none">1.2%</h2>
+    <!-- Card 3: Gross Churn Rate -->
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-pink-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-rose-500/25 border border-white/30">
+        <lucide-icon [name]="icons.ArrowDownRight" class="w-5 h-5 sm:w-6 sm:h-6 text-white stroke-[2.2]"></lucide-icon>
       </div>
-      <div class="flex items-center gap-1.5 mt-3 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 w-fit px-2.5 py-0.5 rounded-lg shadow-2xs">
-        <lucide-icon [name]="icons.ArrowDownRight" class="w-3.5 h-3.5"></lucide-icon> -0.4% QoQ
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-rose-600 block truncate">Gross Churn Ratio</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ activePeriodData.grossChurnPct }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-slate-600 truncate">Risk Velocity</p>
+          <span class="text-[11px] font-bold text-emerald-700 shrink-0">{{ activePeriodData.churnTrend }}</span>
+        </div>
       </div>
     </div>
 
     <!-- Card 4: ARPA -->
-    <div class="rounded-2xl p-5 scs-tile-3d border border-slate-200/90 hover:-translate-y-1 transition-all duration-300 ease-out group flex flex-col justify-between">
-      <div>
-        <div class="flex items-center justify-between mb-3">
-          <span class="text-[10px] font-black uppercase tracking-widest text-slate-400 transition-colors">Avg Revenue Per Acct (ARPA)</span>
-          <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/30 group-hover:scale-105 transition-transform border border-white/30 shrink-0">
-            <lucide-icon [name]="icons.CreditCard" class="w-5 h-5 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-          </div>
-        </div>
-        <h2 class="text-3xl font-black text-slate-900 tracking-tight tabular-nums block leading-none">$8,450</h2>
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/25 border border-white/30">
+        <lucide-icon [name]="icons.CreditCard" class="w-5 h-5 sm:w-6 sm:h-6 text-white stroke-[2.2]"></lucide-icon>
       </div>
-      <div class="flex items-center gap-1.5 mt-3 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 w-fit px-2.5 py-0.5 rounded-lg shadow-2xs">
-        <lucide-icon [name]="icons.ArrowUpRight" class="w-3.5 h-3.5"></lucide-icon> Expansion Tier
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-emerald-600 block truncate">Avg Rev / Acct</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ activePeriodData.arpaFormatted }}/mo</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-slate-600 truncate">ARPA Benchmark</p>
+          <span class="text-[11px] font-bold text-emerald-700 shrink-0">{{ activePeriodData.arpaBadge }}</span>
+        </div>
       </div>
     </div>
   </div>
 
-  <div class="space-y-6">
+  <div class="space-y-5">
     <!-- Charts Section -->
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
-      
-      <!-- MRR Growth Chart -->
-      <div class="xl:col-span-2 scs-surface-3d rounded-3xl p-6">
-        <div class="flex justify-between items-center mb-6">
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-5">
+      <!-- MRR Growth Chart (Dynamic Period SVG) -->
+      <div class="xl:col-span-2 scs-surface-3d rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap justify-between items-center gap-3 mb-5">
           <div class="flex items-center gap-2.5">
             <div class="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shadow-2xs">
               <lucide-icon [name]="icons.BarChart3" class="w-4 h-4"></lucide-icon>
             </div>
             <div>
-              <h3 class="text-lg font-black text-slate-900 tracking-tight">MRR Growth</h3>
-              <p class="text-xs text-slate-500 font-medium mt-0.5">Monthly Recurring Revenue projection & history</p>
+              <h3 class="text-sm font-black text-slate-900 tracking-tight">MRR &amp; Cohort Growth ({{ selectedPeriod }})</h3>
+              <p class="text-xs text-slate-500 font-medium mt-0.5">Recurring revenue trajectory across tenant lifecycle stages</p>
             </div>
           </div>
           <div class="flex items-center gap-3 text-[10px] font-black uppercase tracking-widest bg-white border border-slate-200/80 px-3 py-1.5 rounded-xl shadow-2xs">
@@ -144,36 +159,27 @@
         </div>
 
         <div class="h-64 relative w-full flex items-end">
-          <!-- Mock Chart SVG -->
           <svg class="w-full h-full" viewBox="0 0 800 200" preserveAspectRatio="none">
-            <!-- Grid Lines -->
             <path d="M0 50 h800 M0 100 h800 M0 150 h800" fill="none" stroke="#f1f5f9" stroke-width="1" />
-            
-            <!-- Churn Bars (Negative, bottom) -->
-            <path d="M40 190 v10 M120 190 v5 M200 190 v15 M280 190 v8 M360 190 v12 M440 190 v6 M520 190 v4 M600 190 v9 M680 190 v5 M760 190 v3" stroke="#fb7185" stroke-width="20" stroke-linecap="round" />
-
-            <!-- New Biz Bars (Indigo) -->
-            <path d="M40 185 v-40 M120 185 v-45 M200 185 v-50 M280 185 v-60 M360 185 v-65 M440 185 v-75 M520 185 v-80 M600 185 v-95 M680 185 v-110 M760 185 v-125" stroke="#6366f1" stroke-width="20" stroke-linecap="round" />
-
-            <!-- Expansion Bars (Cyan, stacked on top - mocked as just higher lines starting from where indigo left off, but we'll cheat visually) -->
-            <path d="M40 140 v-10 M120 135 v-15 M200 130 v-10 M280 120 v-20 M360 115 v-25 M440 105 v-20 M520 100 v-30 M600 85 v-25 M680 70 v-35 M760 55 v-40" stroke="#22d3ee" stroke-width="20" stroke-linecap="round" />
-            
-            <!-- Trend Line -->
-            <path d="M40 135 L 120 115 L 200 110 L 280 95 L 360 85 L 440 80 L 520 65 L 600 55 L 680 30 L 760 10" fill="none" stroke="#334155" stroke-width="3" />
-            <!-- Data Points -->
-            <circle cx="40" cy="135" r="4" fill="#334155" /><circle cx="120" cy="115" r="4" fill="#334155" /><circle cx="200" cy="110" r="4" fill="#334155" /><circle cx="280" cy="95" r="4" fill="#334155" /><circle cx="360" cy="85" r="4" fill="#334155" /><circle cx="440" cy="80" r="4" fill="#334155" /><circle cx="520" cy="65" r="4" fill="#334155" /><circle cx="600" cy="55" r="4" fill="#334155" /><circle cx="680" cy="30" r="4" fill="#334155" /><circle cx="760" cy="10" r="4" fill="#334155" />
+            <g *ngFor="let pt of activePeriodData.chartPoints">
+              <line [attr.x1]="pt.x" y1="188" [attr.x2]="pt.x" [attr.y2]="188 + pt.churnHeight" stroke="#fb7185" stroke-width="18" stroke-linecap="round" />
+              <line [attr.x1]="pt.x" y1="184" [attr.x2]="pt.x" [attr.y2]="184 - pt.newBizHeight" stroke="#6366f1" stroke-width="18" stroke-linecap="round" />
+              <line [attr.x1]="pt.x" [attr.y1]="180 - pt.newBizHeight" [attr.x2]="pt.x" [attr.y2]="180 - pt.newBizHeight - pt.expansionHeight" stroke="#22d3ee" stroke-width="18" stroke-linecap="round" />
+            </g>
+            <path [attr.d]="activePeriodData.trendPolyline" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            <circle *ngFor="let pt of activePeriodData.chartPoints" [attr.cx]="pt.x" [attr.cy]="pt.trendY" r="4.5" fill="#0f172a" stroke="#ffffff" stroke-width="1.5" />
           </svg>
         </div>
-        <div class="flex justify-between items-center mt-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">
-          <span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span>
+        <div class="flex justify-between items-center mt-3 px-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+          <span *ngFor="let pt of activePeriodData.chartPoints">{{ pt.label }}</span>
         </div>
       </div>
 
-      <!-- Cohort Analysis / Tenant Health (Crisp White 3D Card) -->
-      <div class="rounded-3xl scs-surface-3d p-6 text-slate-900 flex flex-col relative overflow-hidden">
-        <div class="flex justify-between items-center mb-6 relative z-10">
+      <!-- Cohort Analysis / Tenant Health -->
+      <div class="rounded-2xl scs-surface-3d p-4 sm:p-5 text-slate-900 flex flex-col relative overflow-hidden">
+        <div class="flex justify-between items-center mb-5 relative z-10">
           <div>
-            <h3 class="text-lg font-black text-slate-900 tracking-tight">Platform Health Index</h3>
+            <h3 class="text-sm font-black text-slate-900 tracking-tight">Platform Health Index</h3>
             <p class="text-xs text-slate-500 font-medium mt-0.5">Tenant Engagement Score (TES)</p>
           </div>
           <div class="w-9 h-9 rounded-xl bg-emerald-100/80 border border-emerald-200 text-emerald-700 flex items-center justify-center shadow-2xs">
@@ -182,36 +188,35 @@
         </div>
 
         <div class="flex-1 flex flex-col justify-center items-center relative z-10">
-          <!-- Circular Progress -->
           <div class="relative w-40 h-40 flex items-center justify-center">
             <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
               <circle cx="50" cy="50" r="45" fill="none" stroke="#d1fae5" stroke-width="8" />
-              <circle cx="50" cy="50" r="45" fill="none" stroke="#10b981" stroke-width="8" stroke-dasharray="283" stroke-dashoffset="34" class="transition-all duration-1000" />
+              <circle cx="50" cy="50" r="45" fill="none" stroke="#10b981" stroke-width="8" stroke-dasharray="283" [attr.stroke-dashoffset]="activePeriodData.tesStrokeOffset" stroke-linecap="round" class="transition-all duration-700" />
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span class="text-4xl font-black text-slate-900">88</span>
-              <span class="text-[9px] font-bold text-emerald-700 uppercase tracking-widest mt-1">Excellent</span>
+              <span class="text-4xl font-black tabular-nums text-slate-900">{{ activePeriodData.tesScore }}</span>
+              <span class="text-[9px] font-bold text-emerald-700 uppercase tracking-widest mt-1">{{ activePeriodData.tesGrade }}</span>
             </div>
           </div>
         </div>
-        
+
         <div class="mt-8 space-y-4 relative z-10">
           <div>
             <div class="flex justify-between text-[10px] font-bold uppercase tracking-widest mb-1.5">
-              <span class="text-slate-500">Power Users (&gt;5h/day)</span>
-              <span class="text-slate-900 font-black">45%</span>
+              <span class="text-slate-500">Approved &amp; Active Ratio</span>
+              <span class="text-slate-900 font-black tabular-nums">{{ activePeriodData.powerAdoptionPct }}%</span>
             </div>
             <div class="w-full h-1.5 bg-emerald-100 rounded-full overflow-hidden">
-              <div class="h-full bg-emerald-500 rounded-full" style="width: 45%"></div>
+              <div class="h-full bg-emerald-500 rounded-full transition-all duration-500" [style.width.%]="activePeriodData.powerAdoptionPct"></div>
             </div>
           </div>
           <div>
             <div class="flex justify-between text-[10px] font-bold uppercase tracking-widest mb-1.5">
-              <span class="text-slate-500">At-Risk Accounts</span>
-              <span class="text-slate-900 font-black">3.2%</span>
+              <span class="text-slate-500">Pending / Review Queue</span>
+              <span class="text-slate-900 font-black tabular-nums">{{ activePeriodData.atRiskPct }}%</span>
             </div>
             <div class="w-full h-1.5 bg-amber-100 rounded-full overflow-hidden">
-              <div class="h-full bg-amber-500 rounded-full" style="width: 15%"></div>
+              <div class="h-full bg-amber-500 rounded-full transition-all duration-500" [style.width.%]="activePeriodData.atRiskPct"></div>
             </div>
           </div>
         </div>

@@ -1,90 +1,102 @@
-<div class="h-full p-4 sm:p-6 lg:p-8 animate-fade-in">
-  <div class="mx-auto max-w-[98rem] space-y-6">
+<div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5 animate-fade-in">
     
     <!-- Executive 3D Frosted Payments Hero -->
-    <div class="rounded-[28px] p-5 sm:p-7 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden">
+    <div class="rounded-2xl sm:rounded-[28px] p-4 sm:p-5 lg:p-6 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden">
       <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
       <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none"></div>
       <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
-      <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-        <div class="flex items-start gap-4">
-          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-emerald-500 via-teal-600 to-indigo-600 text-white shadow-xl shadow-emerald-600/25 flex items-center justify-center shrink-0 border border-white/40 ring-1 ring-emerald-500/20">
-            <lucide-icon [img]="myIcons.WalletCards" [size]="28" [strokeWidth]="2.2"></lucide-icon>
+      <div class="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-4 sm:gap-5">
+        <div class="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0 flex-1">
+          <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-emerald-500 via-teal-600 to-indigo-600 text-white shadow-[0_12px_28px_-6px_rgba(16,185,129,0.45),inset_0_2px_4px_rgba(255,255,255,0.4)] flex items-center justify-center shrink-0 border border-white/30">
+            <lucide-icon [img]="myIcons.WalletCards" [size]="24" [strokeWidth]="2.2"></lucide-icon>
           </div>
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2 mb-1.5">
-              <span class="px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-black uppercase tracking-widest">
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-base sm:text-lg md:text-xl font-black tracking-tight text-slate-900 leading-snug">Payments, Billing &amp; Subscriptions</h1>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-black uppercase tracking-wider">
                 Financial Operations
               </span>
-              <span class="px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5">
+              <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                Multi-Gateway Checkout Live
+                Multi-Gateway Live
               </span>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">Payments, Billing &amp; Subscriptions</h1>
-            <p class="text-xs sm:text-sm font-medium text-slate-600 mt-1 max-w-2xl">Enterprise billing management &mdash; gateway credentials, multi-channel customer receipts, tax invoices, approvals, and revenue telemetry.</p>
+            <p class="text-[11px] sm:text-xs font-medium text-slate-600 max-w-2xl leading-snug">Enterprise billing management &mdash; gateway credentials, multi-channel customer receipts, tax invoices, approvals, and revenue telemetry.</p>
           </div>
         </div>
-        <div class="flex items-center gap-3 shrink-0">
-          <div class="bg-white/90 px-4 py-2.5 rounded-2xl border border-slate-200/80 shadow-xs text-right">
-            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Pending Approvals</span>
-            <span class="text-lg font-black text-amber-600 tabular-nums">{{ pendingApprovals.length }}</span>
+        <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div class="flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-2xl bg-amber-50/90 backdrop-blur-md border border-amber-200/80 shadow-2xs text-[11px] sm:text-xs font-bold text-amber-800 whitespace-nowrap">
+            <span><strong class="font-black tabular-nums">{{ pendingApprovals.length }}</strong> Pending</span>
           </div>
-          <div class="bg-white/90 px-4 py-2.5 rounded-2xl border border-slate-200/80 shadow-xs text-right">
-            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Transactions</span>
-            <span class="text-lg font-black text-slate-900 tabular-nums">{{ transactions.length }}</span>
+          <div class="flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-2xl bg-white/90 backdrop-blur-md border border-white/80 shadow-2xs text-[11px] sm:text-xs font-bold text-slate-700 whitespace-nowrap">
+            <span><strong class="font-black tabular-nums text-slate-900">{{ transactions.length }}</strong> Transactions</span>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Chromatic Invoice KPIs -->
-    <div *ngIf="activeTab === 'invoices'" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <div class="rounded-2xl scs-tile-3d p-5 border-t-4 border-t-indigo-600 flex items-center justify-between gap-4">
-        <div>
-          <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Collected Revenue</p>
-          <p class="text-2xl font-black text-slate-900 tabular-nums mt-1">{{ invoiceSummary?.collectedRevenueDisplay || 'PKR 0' }}</p>
-          <p class="text-[11px] font-bold text-indigo-600 mt-0.5">Verified settlements</p>
+    <!-- Unified 4-Card Invoice KPIs -->
+    <div *ngIf="activeTab === 'invoices'" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
+      <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+        <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-indigo-500 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-500/25 border border-white/30 flex items-center justify-center shrink-0">
+          <lucide-icon [img]="myIcons.Activity" [size]="22" [strokeWidth]="2.2"></lucide-icon>
         </div>
-        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white shadow-md shadow-indigo-500/25 shrink-0">
-          <lucide-icon [img]="myIcons.Activity" [size]="22" [strokeWidth]="2"></lucide-icon>
-        </div>
-      </div>
-      <div class="rounded-2xl scs-tile-3d p-5 border-t-4 border-t-purple-600 flex items-center justify-between gap-4">
-        <div>
-          <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Monthly Recurring</p>
-          <p class="text-2xl font-black text-slate-900 tabular-nums mt-1">{{ invoiceSummary?.monthlyRecurringDisplay || 'PKR 0' }}</p>
-          <p class="text-[11px] font-bold text-purple-600 mt-0.5">Active cycle run-rate</p>
-        </div>
-        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 text-white shadow-md shadow-purple-500/25 shrink-0">
-          <lucide-icon [img]="myIcons.CreditCard" [size]="22" [strokeWidth]="2"></lucide-icon>
+        <div class="min-w-0 flex-1">
+          <span class="text-[9px] font-black uppercase tracking-widest text-indigo-600 block truncate">Verified Settlements</span>
+          <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ invoiceSummary?.collectedRevenueDisplay || 'PKR 0' }}</span>
+          <div class="mt-1 flex items-center justify-between gap-2">
+            <p class="text-xs font-bold text-slate-600 truncate">Collected Revenue</p>
+            <span class="text-[11px] font-bold text-indigo-700 shrink-0">Settled</span>
+          </div>
         </div>
       </div>
-      <div class="rounded-2xl scs-tile-3d p-5 border-t-4 border-t-emerald-500 flex items-center justify-between gap-4">
-        <div>
-          <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Active Subscriptions</p>
-          <p class="text-2xl font-black text-emerald-700 tabular-nums mt-1">{{ invoiceSummary?.activeSubscriptionsCount ?? 0 }}</p>
-          <p class="text-[11px] font-bold text-emerald-600 mt-0.5">Auto-renewal enabled</p>
+
+      <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+        <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-purple-500 via-purple-600 to-indigo-600 text-white shadow-md shadow-purple-500/25 border border-white/30 flex items-center justify-center shrink-0">
+          <lucide-icon [img]="myIcons.CreditCard" [size]="22" [strokeWidth]="2.2"></lucide-icon>
         </div>
-        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/25 shrink-0">
-          <lucide-icon [img]="myIcons.CheckCircle2" [size]="22" [strokeWidth]="2"></lucide-icon>
+        <div class="min-w-0 flex-1">
+          <span class="text-[9px] font-black uppercase tracking-widest text-purple-600 block truncate">Cycle Run-Rate</span>
+          <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ invoiceSummary?.monthlyRecurringDisplay || 'PKR 0' }}</span>
+          <div class="mt-1 flex items-center justify-between gap-2">
+            <p class="text-xs font-bold text-slate-600 truncate">Monthly Recurring</p>
+            <span class="text-[11px] font-bold text-purple-700 shrink-0">MRR</span>
+          </div>
         </div>
       </div>
-      <div class="rounded-2xl scs-tile-3d p-5 border-t-4 border-t-rose-500 flex items-center justify-between gap-4">
-        <div>
-          <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Overdue Invoices</p>
-          <p class="text-2xl font-black text-rose-700 tabular-nums mt-1">{{ invoiceSummary?.overdueDisplay || 'PKR 0' }}</p>
-          <p class="text-[11px] font-bold text-rose-600 mt-0.5">Dunning queued</p>
+
+      <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+        <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-500/25 border border-white/30 flex items-center justify-center shrink-0">
+          <lucide-icon [img]="myIcons.CheckCircle2" [size]="22" [strokeWidth]="2.2"></lucide-icon>
         </div>
-        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-md shadow-rose-500/25 shrink-0">
-          <lucide-icon [img]="myIcons.Clock" [size]="22" [strokeWidth]="2"></lucide-icon>
+        <div class="min-w-0 flex-1">
+          <span class="text-[9px] font-black uppercase tracking-widest text-emerald-600 block truncate">Auto-Renewal Enabled</span>
+          <span class="text-base sm:text-lg 2xl:text-2xl font-black text-emerald-700 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ invoiceSummary?.activeSubscriptionsCount ?? 0 }}</span>
+          <div class="mt-1 flex items-center justify-between gap-2">
+            <p class="text-xs font-bold text-slate-600 truncate">Active Subscriptions</p>
+            <span class="text-[11px] font-bold text-emerald-700 shrink-0">Live</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+        <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-pink-600 text-white shadow-md shadow-rose-500/25 border border-white/30 flex items-center justify-center shrink-0">
+          <lucide-icon [img]="myIcons.Clock" [size]="22" [strokeWidth]="2.2"></lucide-icon>
+        </div>
+        <div class="min-w-0 flex-1">
+          <span class="text-[9px] font-black uppercase tracking-widest text-rose-600 block truncate">Dunning Queued</span>
+          <span class="text-base sm:text-lg 2xl:text-2xl font-black text-rose-700 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ invoiceSummary?.overdueDisplay || 'PKR 0' }}</span>
+          <div class="mt-1 flex items-center justify-between gap-2">
+            <p class="text-xs font-bold text-slate-600 truncate">Overdue Invoices</p>
+            <span class="text-[11px] font-bold text-rose-700 shrink-0">Action</span>
+          </div>
         </div>
       </div>
     </div>
 
     <!-- Main Content -->
-    <div class="rounded-[24px] scs-surface-3d overflow-hidden">
-      <div class="flex flex-col gap-4 border-b border-slate-200/80 p-5 lg:flex-row lg:items-center lg:justify-between bg-white">
+    <div class="rounded-2xl scs-surface-3d overflow-hidden">
+      <div class="flex flex-col gap-4 border-b border-slate-200/80 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between bg-white">
         <div class="flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-white border border-slate-200/80 w-full lg:w-auto">
           <button (click)="setTab('gateways')" [class.bg-white]="activeTab === 'gateways'" [class.shadow-xs]="activeTab === 'gateways'" [class.text-indigo-700]="activeTab === 'gateways'" [class.text-slate-600]="activeTab !== 'gateways'" class="rounded-xl px-3.5 py-2 text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer">
             <lucide-icon [img]="myIcons.Settings" [size]="14"></lucide-icon>
@@ -906,7 +918,6 @@
       </div>
       
     </div>
-  </div>
 
   <!-- Printable Official Tax Invoice Modal -->
   <div *ngIf="selectedInvoiceForModal" class="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 bg-slate-950/70 backdrop-blur-md animate-fade-in" (click)="closeInvoiceModal()">

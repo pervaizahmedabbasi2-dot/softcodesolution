@@ -1,56 +1,97 @@
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fade-in">
+<div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5 animate-fade-in">
   
-  <!-- School-Grade Executive Frosted 3D Hero -->
-  <div class="relative overflow-hidden rounded-[28px] border border-white/80 bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl p-6 sm:p-8 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)]">
+  <!-- Executive Frosted 3D Hero -->
+  <div class="relative overflow-hidden rounded-2xl sm:rounded-[28px] border border-white/80 bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl p-4 sm:p-5 lg:p-6 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)]">
     <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
     <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none"></div>
     <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
-    <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-      <div class="flex items-start sm:items-center gap-4">
-        <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-indigo-600 via-blue-600 to-violet-600 text-white shadow-lg shadow-indigo-500/30 flex items-center justify-center shrink-0">
-          <lucide-icon [name]="icons.Users" class="w-7 h-7"></lucide-icon>
+    <div class="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-4 sm:gap-5">
+      <div class="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0 flex-1">
+        <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-indigo-600 via-blue-600 to-violet-600 text-white shadow-[0_12px_28px_-6px_rgba(79,70,229,0.45),inset_0_2px_4px_rgba(255,255,255,0.4)] border border-white/30 flex items-center justify-center shrink-0">
+          <lucide-icon [name]="icons.Users" class="w-5 h-5 sm:w-7 sm:h-7"></lucide-icon>
         </div>
-        <div>
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-[10px] font-black uppercase tracking-wider mb-2">
-            <lucide-icon [name]="icons.Shield" class="w-3.5 h-3.5"></lucide-icon>
-            Enterprise Organization Directory
+        <div class="min-w-0 flex-1 space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg md:text-xl font-black tracking-tight text-slate-900 leading-snug">Teams &amp; Personnel Control</h1>
+            <span class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-[10px] font-black uppercase tracking-wider">
+              <lucide-icon [name]="icons.Shield" class="w-3 h-3"></lucide-icon>
+              Enterprise Directory
+            </span>
           </div>
-          <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">Teams & Personnel Control</h1>
-          <p class="mt-1 text-slate-500 text-xs sm:text-sm max-w-2xl">
+          <p class="text-[11px] sm:text-xs text-slate-600 font-medium max-w-2xl leading-snug">
             Manage personnel credentials, privileged access levels, hardware-bound MFA enforcement, and tenant administration delegacy.
           </p>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-3 shrink-0">
-        <button (click)="loadMembers()" class="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-extrabold rounded-xl transition-all flex items-center gap-2 shadow-xs">
-          <lucide-icon [name]="icons.RefreshCcw" class="w-4 h-4 text-slate-500" [class.animate-spin]="isLoading"></lucide-icon>
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <button (click)="loadMembers()" class="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-extrabold rounded-xl transition-all flex items-center gap-2 shadow-xs">
+          <lucide-icon [name]="icons.RefreshCcw" class="w-3.5 h-3.5 text-slate-500" [class.animate-spin]="isLoading"></lucide-icon>
           Sync Directory
         </button>
-        <button (click)="openInviteModal()" class="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-extrabold rounded-xl transition-all flex items-center gap-2 shadow-md shadow-indigo-600/25">
-          <lucide-icon [name]="icons.UserPlus" class="w-4 h-4"></lucide-icon>
+        <button (click)="openInviteModal()" class="px-4 py-2 bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-extrabold rounded-xl transition-all flex items-center gap-2 shadow-md shadow-indigo-600/25">
+          <lucide-icon [name]="icons.UserPlus" class="w-3.5 h-3.5"></lucide-icon>
           Provision Team Member
         </button>
       </div>
     </div>
+  </div>
 
-    <!-- Chromatic Quick Telemetry KPIs -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-7 pt-6 border-t border-slate-200/70">
-      <div class="scs-tile-3d rounded-2xl border-t-4 border-t-indigo-600 p-4">
-        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Total Personnel</p>
-        <p class="text-2xl font-black text-slate-900 tabular-nums mt-1">{{ members.length }} <span class="text-xs text-indigo-600 font-bold">Seats</span></p>
+  <!-- Unified 4-Card KPI Row -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-indigo-700 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-500/25 border border-white/30">
+        <lucide-icon [name]="icons.Users" class="w-5 h-5 sm:w-6 sm:h-6 text-white stroke-[2.2]"></lucide-icon>
       </div>
-      <div class="scs-tile-3d rounded-2xl border-t-4 border-t-emerald-500 p-4">
-        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Hardware 2FA / MFA</p>
-        <p class="text-2xl font-black text-emerald-600 tabular-nums mt-1">100% <span class="text-xs text-slate-500 font-semibold">Enforced</span></p>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-indigo-600 block truncate">Organization Seats</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ members.length }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-slate-600 truncate">Total Personnel</p>
+          <span class="text-[11px] font-bold text-indigo-700 shrink-0">Seats</span>
+        </div>
       </div>
-      <div class="scs-tile-3d rounded-2xl border-t-4 border-t-cyan-500 p-4">
-        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Active Sessions</p>
-        <p class="text-2xl font-black text-cyan-700 tabular-nums mt-1">18 <span class="text-xs text-slate-500 font-semibold">Encrypted</span></p>
+    </div>
+
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/25 border border-white/30">
+        <lucide-icon [name]="icons.CheckCircle2" class="w-5 h-5 sm:w-6 sm:h-6 text-white stroke-[2.2]"></lucide-icon>
       </div>
-      <div class="scs-tile-3d rounded-2xl border-t-4 border-t-amber-500 p-4">
-        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Privileged Roles</p>
-        <p class="text-2xl font-black text-amber-600 tabular-nums mt-1">5 <span class="text-xs text-slate-500 font-semibold">Tier-1 Profiles</span></p>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-emerald-600 block truncate">Zero-Trust Auth</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-emerald-700 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">100%</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-slate-600 truncate">Hardware 2FA / MFA</p>
+          <span class="text-[11px] font-bold text-emerald-700 shrink-0">Enforced</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 via-sky-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-cyan-500/25 border border-white/30">
+        <lucide-icon [name]="icons.Shield" class="w-5 h-5 sm:w-6 sm:h-6 text-white stroke-[2.2]"></lucide-icon>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-cyan-600 block truncate">Live Telemetry</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-cyan-700 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">18</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-slate-600 truncate">Active Sessions</p>
+          <span class="text-[11px] font-bold text-cyan-700 shrink-0">Encrypted</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-500 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/25 border border-white/30">
+        <lucide-icon [name]="icons.UserPlus" class="w-5 h-5 sm:w-6 sm:h-6 text-white stroke-[2.2]"></lucide-icon>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-amber-600 block truncate">Access Profiles</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-amber-700 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">5</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-slate-600 truncate">Privileged Roles</p>
+          <span class="text-[11px] font-bold text-amber-700 shrink-0">Tier-1</span>
+        </div>
       </div>
     </div>
   </div>
@@ -85,7 +126,7 @@
   </div>
 
   <!-- Members Table -->
-  <div class="scs-surface-3d rounded-[24px] overflow-hidden">
+  <div class="scs-surface-3d rounded-2xl overflow-hidden">
     <!-- Mobile Personnel Cards (Mobile View) -->
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 md:hidden">
       <div *ngFor="let member of paginatedMembers" class="apple-card rounded-2xl scs-tile-3d p-4 space-y-3">

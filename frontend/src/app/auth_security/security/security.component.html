@@ -1,18 +1,19 @@
-<div class="p-6 md:p-8 space-y-8 animate-fade-in pb-24">
-  <!-- School-Grade Executive Frosted 3D Hero -->
-  <div class="relative overflow-hidden rounded-[28px] border border-white/80 bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl p-6 sm:p-7 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] group">
+<div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5 animate-fade-in">
+  <!-- Executive Frosted 3D Hero -->
+  <div class="relative overflow-hidden rounded-2xl sm:rounded-[28px] border border-white/80 bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl p-4 sm:p-5 lg:p-6 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] group">
     <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
     <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none group-hover:scale-110 transition-transform duration-700"></div>
     <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
-    <div class="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-      <div class="flex items-start sm:items-center gap-4">
-        <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-600 text-white shadow-lg shadow-emerald-500/25 flex items-center justify-center shrink-0">
-          <lucide-icon [name]="icons.ShieldCheck" class="w-7 h-7"></lucide-icon>
+    <div class="relative z-10 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 sm:gap-5">
+      <div class="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0 flex-1">
+        <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-600 text-white shadow-[0_12px_28px_-6px_rgba(16,185,129,0.45),inset_0_2px_4px_rgba(255,255,255,0.4)] border border-white/30 flex items-center justify-center shrink-0">
+          <lucide-icon [name]="icons.ShieldCheck" class="w-5 h-5 sm:w-7 sm:h-7"></lucide-icon>
         </div>
-        <div>
-          <div class="flex flex-wrap items-center gap-2 mb-1">
+        <div class="min-w-0 flex-1 space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg md:text-xl font-black tracking-tight text-slate-900 leading-snug">Security &amp; Network Operations Center (NOC)</h1>
             <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200/80">
-              NOC & WAF Defense
+              NOC &amp; WAF Defense
             </span>
             <span *ngIf="!isLockdownActive" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200/80">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -22,62 +23,70 @@
               EMERGENCY LOCKDOWN ACTIVE
             </span>
           </div>
-          <h2 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">Security & Network Operations Center (NOC)</h2>
-          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Real-time threat mitigation, IP firewall governance, intruder vault, and active session controls.</p>
+          <p class="text-[11px] sm:text-xs text-slate-600 font-medium leading-snug">Real-time threat mitigation, IP firewall governance, intruder vault, and active session controls.</p>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-3 shrink-0">
-        <button (click)="openAuditModal()" class="px-4 py-2.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl text-xs font-extrabold shadow-xs transition-all flex items-center gap-2">
-          <lucide-icon [name]="icons.Download" class="w-4 h-4 text-slate-500"></lucide-icon>
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <button (click)="openAuditModal()" class="px-3.5 py-2 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-xl text-xs font-extrabold shadow-xs transition-all flex items-center gap-2">
+          <lucide-icon [name]="icons.Download" class="w-3.5 h-3.5 text-slate-500"></lucide-icon>
           Export Audit
         </button>
-        <button (click)="toggleLockdownModal()" class="px-4 py-2.5 text-white shadow-md rounded-xl text-xs font-extrabold transition-all flex items-center gap-2" [class.bg-rose-600]="!isLockdownActive" [class.hover:bg-rose-700]="!isLockdownActive" [class.shadow-rose-600/25]="!isLockdownActive" [class.bg-emerald-600]="isLockdownActive" [class.hover:bg-emerald-700]="isLockdownActive" [class.shadow-emerald-600/25]="isLockdownActive">
-          <lucide-icon [name]="isLockdownActive ? icons.Unlock : icons.ShieldAlert" class="w-4 h-4"></lucide-icon>
+        <button (click)="toggleLockdownModal()" class="px-3.5 py-2 text-white shadow-md rounded-xl text-xs font-extrabold transition-all flex items-center gap-2" [class.bg-rose-600]="!isLockdownActive" [class.hover:bg-rose-700]="!isLockdownActive" [class.shadow-rose-600/25]="!isLockdownActive" [class.bg-emerald-600]="isLockdownActive" [class.hover:bg-emerald-700]="isLockdownActive" [class.shadow-emerald-600/25]="isLockdownActive">
+          <lucide-icon [name]="isLockdownActive ? icons.Unlock : icons.ShieldAlert" class="w-3.5 h-3.5"></lucide-icon>
           {{ isLockdownActive ? 'Disable Lockdown' : 'Lockdown Mode' }}
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Chromatic 3D Metric Stat Cards -->
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-    <div class="scs-tile-3d rounded-2xl border-t-4 border-t-emerald-500 p-5 flex items-start justify-between gap-4 hover:shadow-md transition-shadow">
-      <div>
-        <h3 class="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">Active Threats Blocked</h3>
-        <p class="text-3xl font-black text-slate-900 tabular-nums mt-1">14,293</p>
-        <p class="text-xs text-emerald-600 font-semibold mt-1">↓ 12% from last hour (Auto-mitigated by WAF)</p>
+  <!-- Unified Metric Stat Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-500/25 border border-white/30 flex items-center justify-center shrink-0">
+        <lucide-icon [name]="icons.ShieldCheck" class="w-5 h-5 sm:w-6 sm:h-6 text-white stroke-[2.2]"></lucide-icon>
       </div>
-      <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/25 flex items-center justify-center shrink-0">
-        <lucide-icon [name]="icons.ShieldCheck" class="w-5 h-5"></lucide-icon>
-      </div>
-    </div>
-
-    <div class="scs-tile-3d rounded-2xl border-t-4 border-t-amber-500 p-5 flex items-start justify-between gap-4 hover:shadow-md transition-shadow">
-      <div>
-        <h3 class="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">Firewall Rules Enforced</h3>
-        <p class="text-3xl font-black text-slate-900 tabular-nums mt-1">{{ ipRules.length }} Active</p>
-        <p class="text-xs text-amber-600 font-semibold mt-1">2 CIDR blocks quarantined</p>
-      </div>
-      <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/25 flex items-center justify-center shrink-0">
-        <lucide-icon [name]="icons.AlertTriangle" class="w-5 h-5"></lucide-icon>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-emerald-600 block truncate">WAF Telemetry</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">14,293</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-slate-600 truncate">Active Threats Blocked</p>
+          <span class="text-[11px] font-bold text-emerald-700 shrink-0">↓ 12% / hr</span>
+        </div>
       </div>
     </div>
 
-    <div class="scs-tile-3d rounded-2xl border-t-4 border-t-indigo-600 p-5 flex items-start justify-between gap-4 hover:shadow-md transition-shadow">
-      <div>
-        <h3 class="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">DDoS Mitigation Status</h3>
-        <p class="text-2xl font-black text-slate-900 mt-1">Normal Operation</p>
-        <p class="text-xs text-indigo-600 font-semibold mt-1">14 globally distributed Anycast edge PoPs</p>
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-500 to-orange-600 text-white shadow-md shadow-amber-500/25 border border-white/30 flex items-center justify-center shrink-0">
+        <lucide-icon [name]="icons.AlertTriangle" class="w-5 h-5 sm:w-6 sm:h-6 text-white stroke-[2.2]"></lucide-icon>
       </div>
-      <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-500/25 flex items-center justify-center shrink-0">
-        <lucide-icon [name]="icons.Activity" class="w-5 h-5"></lucide-icon>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-amber-600 block truncate">Perimeter Defense</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ ipRules.length }} Active</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-slate-600 truncate">Firewall Rules Enforced</p>
+          <span class="text-[11px] font-bold text-amber-700 shrink-0">2 CIDR Blocked</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden sm:col-span-2 lg:col-span-1">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-indigo-700 text-white shadow-md shadow-indigo-500/25 border border-white/30 flex items-center justify-center shrink-0">
+        <lucide-icon [name]="icons.Activity" class="w-5 h-5 sm:w-6 sm:h-6 text-white stroke-[2.2]"></lucide-icon>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-indigo-600 block truncate">DDoS Mitigation</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate">Normal Operation</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-slate-600 truncate">Global Anycast Mesh</p>
+          <span class="text-[11px] font-bold text-indigo-700 shrink-0">14 PoPs</span>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- Post-Quantum Level-5 Hybrid Cryptography Posture -->
-  <div *ngIf="vaultStatus" class="scs-surface-3d rounded-[24px] border-emerald-200/80 p-6 space-y-4">
+  <div *ngIf="vaultStatus" class="scs-surface-3d rounded-2xl border-emerald-200/80 p-4 sm:p-5 space-y-4">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-100">
       <div class="flex items-center gap-3">
         <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-slate-900 to-emerald-700 text-white shadow-md flex items-center justify-center shrink-0">
@@ -160,7 +169,7 @@
   </div>
 
   <!-- Intruder Detection & Security Lock Vault Section -->
-  <div class="scs-surface-3d rounded-[24px] border-rose-200/90 p-6 space-y-6">
+  <div class="scs-surface-3d rounded-2xl border-rose-200/90 p-4 sm:p-5 space-y-5">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-rose-100">
       <div class="flex items-center gap-3.5">
         <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 text-white shadow-md shadow-rose-500/25 flex items-center justify-center shrink-0">
@@ -352,10 +361,10 @@
   </div>
 
   <!-- Two-Column Layout: IP Rules & Active Sessions -->
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
     <!-- IP Rules Firewall Manager -->
-    <div class="rounded-[24px] scs-surface-3d overflow-hidden space-y-0">
-      <div class="p-5 border-b border-slate-200/70 flex items-center justify-between bg-white text-slate-900">
+    <div class="rounded-2xl scs-surface-3d overflow-hidden space-y-0">
+      <div class="p-4 sm:p-5 border-b border-slate-200/70 flex items-center justify-between bg-white text-slate-900">
         <div>
           <h3 class="text-sm font-black text-slate-900">IP Firewall & Access Control</h3>
           <p class="text-[11px] text-slate-500">Allow or quarantine incoming IP ranges.</p>
@@ -386,8 +395,8 @@
     </div>
 
     <!-- Active Sessions Viewer -->
-    <div class="rounded-[24px] scs-surface-3d overflow-hidden space-y-0">
-      <div class="p-5 border-b border-slate-200/70 flex items-center justify-between bg-white text-slate-900">
+    <div class="rounded-2xl scs-surface-3d overflow-hidden space-y-0">
+      <div class="p-4 sm:p-5 border-b border-slate-200/70 flex items-center justify-between bg-white text-slate-900">
         <div>
           <h3 class="text-sm font-black text-slate-900">Active Administrative Sessions</h3>
           <p class="text-[11px] text-slate-500">Real-time authenticated operator tokens.</p>

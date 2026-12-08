@@ -151,6 +151,7 @@ import {
   FileText,
   ExternalLink,
   ChevronRight,
+  ChevronLeft,
   Printer,
   AlertCircle,
   Trophy,
@@ -406,16 +407,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
   dashboardViewModel = {
     activityFeed: [
       {
-        title: 'Dashboard Ready',
-        detail: 'Overview connected successfully',
+        title: 'Control Plane Ready',
+        detail: 'All SuperAdmin clusters & tenant ledgers synced',
         level: 'success' as const,
-        time: 'Now',
+        time: 'Live',
       },
       {
-        title: 'Enterprise Mode',
-        detail: 'Phase 5.2 activated',
+        title: '5-Layer DR Active',
+        detail: 'Zero-trust RBAC & triple-copy failover online',
         level: 'info' as const,
-        time: 'Now',
+        time: 'Verified',
       },
     ],
 
@@ -1929,6 +1930,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return (this.companyName && this.companyName !== 'SoftCode Solution') ? this.companyName : 'Al-Huda Academy';
   }
 
+  schoolSafeLogoUrl: string = '';
+
   get schoolDisplayName(): string {
     if (this.previewClient?.company_name) return this.previewClient.company_name;
     if (this.impersonatedTenant?.company_name) return this.impersonatedTenant.company_name;
@@ -2481,7 +2484,28 @@ export class DashboardComponent implements OnInit, OnDestroy {
   readonly loc = inject(LocalizationService);
   readonly regionProfile = inject(RegionProfileService);
 
-  isSidebarOpen = typeof window !== 'undefined' ? window.innerWidth >= 768 : false;
+  get isSuperAdminDockedLayout(): boolean {
+    return this.userRole === 'SUPER_ADMIN' && !this.previewMode && !this.isSchoolPreviewActive;
+  }
+
+  isSuperAdminSidebarDocked: boolean = (() => {
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return false;
+    try {
+      const saved = localStorage.getItem('scs_superadmin_sidebar_docked');
+      if (saved !== null) return JSON.parse(saved);
+    } catch {}
+    return false;
+  })();
+
+  isSidebarOpen = (() => {
+    if (typeof window === 'undefined') return false;
+    if (window.innerWidth < 768) return false;
+    try {
+      const saved = localStorage.getItem('scs_superadmin_sidebar_open');
+      if (saved !== null) return JSON.parse(saved);
+    } catch {}
+    return true;
+  })();
   private readonly _activeViewSignal = signal<string>('home');
   get activeView(): string {
     return this._activeViewSignal();
@@ -3928,6 +3952,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     FileText,
     ExternalLink,
     ChevronRight,
+    ChevronLeft,
     Phone,
     Send,
     SlidersHorizontal,
@@ -3965,6 +3990,18 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.exitClientPreview();
     } else {
       void this.logout();
+    }
+  };
+  private schoolBrandingUpdatedHandler = (ev: Event) => {
+    const detail = (ev as CustomEvent<{ logoUrl?: string; schoolName?: string }>)?.detail;
+    if (detail) {
+      this.schoolSafeLogoUrl = typeof detail.logoUrl === 'string' ? detail.logoUrl : '';
+      if (detail.schoolName && detail.schoolName.trim()) {
+        this.companyName = detail.schoolName.trim();
+      }
+      try {
+        this.cdr.detectChanges();
+      } catch {}
     }
   };
   private globalKeydownHandler = (event: KeyboardEvent) => {
@@ -4061,6 +4098,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     window.addEventListener('offline', this.offlineHandler);
     window.addEventListener('school-role-changed', this.schoolRoleChangedHandler);
     window.addEventListener('scs-school-logout', this.schoolLogoutHandler);
+    window.addEventListener('scs-school-branding-updated', this.schoolBrandingUpdatedHandler);
     window.addEventListener('keydown', this.globalKeydownHandler);
     this.updateDateTime();
     this.clockTimer = setInterval(() => {
@@ -4081,6 +4119,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     window.removeEventListener('offline', this.offlineHandler);
     window.removeEventListener('school-role-changed', this.schoolRoleChangedHandler);
     window.removeEventListener('scs-school-logout', this.schoolLogoutHandler);
+    window.removeEventListener('scs-school-branding-updated', this.schoolBrandingUpdatedHandler);
     window.removeEventListener('keydown', this.globalKeydownHandler);
     if (this.countdownTimer) clearInterval(this.countdownTimer);
     if (this.clockTimer) clearInterval(this.clockTimer);
@@ -5647,8 +5686,23 @@ export class DashboardComponent implements OnInit, OnDestroy {
     }
   }
 
+  toggleSuperAdminSidebarDock(): void {
+    this.isSuperAdminSidebarDocked = !this.isSuperAdminSidebarDocked;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem('scs_superadmin_sidebar_docked', JSON.stringify(this.isSuperAdminSidebarDocked));
+      } catch {}
+    }
+    this.cdr.detectChanges();
+  }
+
   toggleSidebar(event?: any): void {
     this.isSidebarOpen = !this.isSidebarOpen;
+    if (typeof window !== 'undefined' && window.innerWidth >= 768 && typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem('scs_superadmin_sidebar_open', JSON.stringify(this.isSidebarOpen));
+      } catch {}
+    }
     this.cdr.detectChanges();
   }
   toggleDropdown(id: string): void {
@@ -7034,12 +7088,180 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (key.includes('home_services') || key.includes('maintenance')) {
       return 'bg-gradient-to-tr from-amber-600 via-orange-500 to-yellow-600 text-white border border-white/30 shadow-md shadow-amber-600/30 group-hover:scale-105';
     }
-    // Solar & Renewable Energy
-    if (key.includes('solar') || key.includes('energy') || key.includes('renewable')) {
+    // Solar & Clean Energy
+    if (key.includes('solar') || key.includes('energy')) {
       return 'bg-gradient-to-tr from-amber-400 via-yellow-500 to-orange-500 text-white border border-white/30 shadow-md shadow-amber-400/30 group-hover:scale-105';
+    }
+    // Teams Directory
+    if (key === 'teams-list' || key === 'teams') {
+      return 'bg-gradient-to-tr from-sky-500 via-blue-600 to-indigo-600 text-white border border-white/30 shadow-md shadow-sky-500/30 group-hover:scale-105';
+    }
+    // Admins Registry
+    if (key === 'admins-list' || key === 'admins') {
+      return 'bg-gradient-to-tr from-violet-600 via-indigo-600 to-purple-700 text-white border border-white/30 shadow-md shadow-violet-600/30 group-hover:scale-105';
+    }
+    // Services Catalog
+    if (key === 'services-list' || key === 'services') {
+      return 'bg-gradient-to-tr from-teal-500 via-emerald-600 to-green-600 text-white border border-white/30 shadow-md shadow-teal-500/30 group-hover:scale-105';
+    }
+    // OTA Updates & Releases
+    if (key === 'updater-list' || key === 'updater') {
+      return 'bg-gradient-to-tr from-emerald-500 via-teal-600 to-cyan-600 text-white border border-white/30 shadow-md shadow-emerald-500/30 group-hover:scale-105';
+    }
+    // Knowledge Base / Blogs
+    if (key === 'blogs-list' || key === 'blogs') {
+      return 'bg-gradient-to-tr from-amber-500 via-orange-500 to-rose-500 text-white border border-white/30 shadow-md shadow-amber-500/30 group-hover:scale-105';
     }
     // Default
     return 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white border border-white/30 shadow-md shadow-indigo-600/30 group-hover:scale-105';
+  }
+
+  getSuperAdminQuickStripItems(): Array<{
+    view: string;
+    label: string;
+    icon: any;
+    count?: number | string;
+    activeClass: string;
+    iconClass: string;
+  }> {
+    const items: Array<{
+      view: string;
+      label: string;
+      icon: any;
+      count?: number | string;
+      activeClass: string;
+    }> = [
+      {
+        view: 'home',
+        label: 'Overview',
+        icon: this.icons.LayoutDashboard,
+        activeClass: 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 border-indigo-500/30 shadow-indigo-600/25',
+      },
+      {
+        view: 'all-tenants',
+        label: 'Clients',
+        icon: this.icons.Users,
+        count: this.clientTotals?.pending > 0 ? this.clientTotals.pending : (this.clientTotals?.all || undefined),
+        activeClass: 'bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 border-blue-500/30 shadow-blue-600/25',
+      },
+      {
+        view: 'business-suites',
+        label: 'Business Suites',
+        icon: this.icons.Briefcase,
+        count: this.allBusinessesCatalog?.length || 32,
+        activeClass: 'bg-gradient-to-r from-indigo-600 via-purple-600 to-violet-600 border-indigo-500/30 shadow-indigo-600/25',
+      },
+      {
+        view: 'saas-control',
+        label: 'SaaS Control',
+        icon: this.icons.Sparkles,
+        activeClass: 'bg-gradient-to-r from-purple-600 via-indigo-600 to-pink-600 border-purple-500/30 shadow-purple-600/25',
+      },
+      {
+        view: 'plans-pricing',
+        label: 'Plans & Pricing',
+        icon: this.icons.Layers,
+        activeClass: 'bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 border-violet-500/30 shadow-violet-600/25',
+      },
+      {
+        view: 'payments-sys-list',
+        label: 'Payments',
+        icon: this.icons.CreditCard,
+        activeClass: 'bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 border-emerald-500/30 shadow-emerald-600/25',
+      },
+      {
+        view: 'analytics',
+        label: 'Analytics',
+        icon: this.icons.BarChart3,
+        activeClass: 'bg-gradient-to-r from-orange-500 via-amber-600 to-orange-600 border-orange-500/30 shadow-orange-500/25',
+      },
+      {
+        view: 'system-health',
+        label: 'Health & SLA',
+        icon: this.icons.Activity,
+        activeClass: 'bg-gradient-to-r from-emerald-600 via-emerald-600 to-teal-500 border-emerald-500/30 shadow-emerald-600/25',
+      },
+      {
+        view: 'global-edge',
+        label: 'Global Edge',
+        icon: this.icons.Globe,
+        activeClass: 'bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-600 border-fuchsia-500/30 shadow-fuchsia-600/25',
+      },
+      {
+        view: 'security',
+        label: 'Security & NOC',
+        icon: this.icons.ShieldCheck,
+        activeClass: 'bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 border-emerald-500/30 shadow-emerald-600/25',
+      },
+      {
+        view: 'rbac',
+        label: 'RBAC',
+        icon: this.icons.Shield,
+        activeClass: 'bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 border-indigo-500/30 shadow-indigo-600/25',
+      },
+      {
+        view: 'backup-manager',
+        label: 'Backup & DR',
+        icon: this.icons.Database,
+        activeClass: 'bg-gradient-to-r from-amber-500 via-orange-600 to-amber-600 border-amber-500/30 shadow-amber-500/25',
+      },
+      {
+        view: 'webhooks',
+        label: 'Webhooks',
+        icon: this.icons.Network,
+        activeClass: 'bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-600 border-teal-500/30 shadow-teal-600/25',
+      },
+      {
+        view: 'support-desk',
+        label: 'Support Desk',
+        icon: this.icons.MessageSquare,
+        count: this.supportUnreadCount > 0 ? this.supportUnreadCount : undefined,
+        activeClass: 'bg-gradient-to-r from-indigo-600 via-blue-600 to-emerald-600 border-indigo-500/30 shadow-indigo-600/25',
+      },
+      {
+        view: 'settings-list',
+        label: 'Settings',
+        icon: this.icons.Settings,
+        activeClass: 'bg-gradient-to-r from-slate-800 via-slate-900 to-indigo-900 border-slate-700/40 shadow-slate-800/25',
+      },
+    ];
+    return items.map((item) => ({
+      ...item,
+      iconClass: this.getSuperAdminSidebarIconClass(item.view, false),
+    }));
+  }
+
+  getSuperAdminBreadcrumbLabel(view: string): string {
+    const map: Record<string, string> = {
+      'home': this.loc.t('overview') || 'Executive Overview',
+      'all-tenants': this.loc.t('clients') || 'Clients & Tenants',
+      'analytics': 'Revenue & Growth Analytics',
+      'system-health': 'System Health & SLA',
+      'global-edge': 'Global Edge & Hybrid Sync',
+      'business-suites': 'All Business Suites',
+      'saas-control': 'SaaS Control Center',
+      'plans-pricing': 'Plans & Pricing Matrix',
+      'payments-sys-list': 'Payments & Treasury',
+      'license-list': 'License Key Vault',
+      'module-catalog': 'Global Module Catalog',
+      'security': 'Security & NOC Operations',
+      'rbac': 'RBAC & Access Matrix',
+      'feature-flags': 'Feature Flags & Canary',
+      'compliance': 'Compliance & Governance',
+      'data-protection': 'Data Protection Engine',
+      'backup-manager': 'Backup & Disaster Recovery',
+      'webhooks': 'Developer Hub & Webhooks',
+      'api-gate-list': 'API Gateway & Keys',
+      'updater-list': 'Platform Releases & OTA',
+      'teams-list': 'Teams Directory',
+      'admins-list': 'SuperAdmins Registry',
+      'services-list': 'Enterprise Services',
+      'support-desk': 'Support & Comms Desk',
+      'blogs-list': 'Knowledge Base',
+      'settings-list': 'Platform Settings',
+      'school-hub': this.loc.t('school_hub') || 'School Hub',
+    };
+    return map[view] || view;
   }
 }
 

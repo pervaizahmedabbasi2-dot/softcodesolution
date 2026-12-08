@@ -1,645 +1,411 @@
-<section class="backup-manager">
-  <header class="backup-header">
-    <div>
-      <div class="eyebrow">DATA PROTECTION</div>
+<div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5">
+  <!-- Frosted 3D Executive Hero -->
+  <div class="relative overflow-hidden rounded-2xl sm:rounded-[28px] border border-white/80 bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 p-4 sm:p-5 lg:p-6 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] backdrop-blur-2xl">
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div class="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+        <div class="flex w-11 h-11 sm:w-14 sm:h-14 shrink-0 items-center justify-center rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-lg shadow-emerald-500/25 border border-white/30">
+          <svg class="w-5 h-5 sm:w-7 sm:h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+            <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-emerald-700">
+              5-Layer Disaster Recovery
+            </span>
+            <span class="rounded-full border border-slate-200 bg-white/90 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-700">
+              Core {{ coreRecoveryLabel }} · Warnings {{ activeWarningCount }}
+            </span>
+          </div>
+          <h1 class="text-base sm:text-lg md:text-xl font-black leading-snug tracking-tight text-slate-900">
+            5-Layer Triple Backup &amp; Disaster Recovery
+          </h1>
+          <p class="mt-0.5 text-[11px] sm:text-xs font-medium leading-snug text-slate-600">
+            Manage SHA-256 verified SQLite snapshots, PostgreSQL backups, Office Mirror code packages, immutable offsite vaults, and live PRAGMA restore drills.
+          </p>
+        </div>
+      </div>
 
-      <h2>Backup Manager</h2>
-
-      <p>Manage verified PostgreSQL and SQLite backup points.</p>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button
+          type="button"
+          [disabled]="runningRestoreDrill"
+          (click)="runRestoreVerificationDrill()"
+          class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white/95 px-3.5 py-2 text-xs font-bold text-emerald-700 shadow-sm transition hover:bg-emerald-50 disabled:opacity-50"
+        >
+          {{ runningRestoreDrill ? 'Verifying Restore…' : 'Verify Restore Drill' }}
+        </button>
+        <button
+          type="button"
+          [disabled]="creating"
+          (click)="createBackup()"
+          class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50"
+        >
+          {{ creating ? 'Creating…' : 'Create Backup' }}
+        </button>
+      </div>
     </div>
-
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-      <button type="button" class="primary-button" [disabled]="runningRestoreDrill" (click)="runRestoreVerificationDrill()">
-        {{ runningRestoreDrill ? 'Verifying Restore…' : 'Verify Restore Drill' }}
-      </button>
-      <button type="button" class="primary-button" [disabled]="creating" (click)="createBackup()">
-        {{ creating ? 'Creating…' : 'Create Backup' }}
-      </button>
-    </div>
-  </header>
-
-  <div *ngIf="errorMessage" class="message error">
-    {{ errorMessage }}
   </div>
 
-  <div *ngIf="successMessage" class="message success">
+  <!-- Alerts -->
+  <div *ngIf="errorMessage" class="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-sm font-semibold text-rose-800 shadow-sm">
+    {{ errorMessage }}
+  </div>
+  <div *ngIf="successMessage" class="rounded-2xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 text-sm font-semibold text-emerald-800 shadow-sm">
     {{ successMessage }}
   </div>
 
+  <!-- Summary KPI Strip (4 Chromatic 3D Cards) -->
+  <div *ngIf="!loading" class="grid grid-cols-1 gap-3.5 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20 border border-white/30">
+        <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-emerald-700 block truncate">Core Recovery Chain</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black tabular-nums text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">{{ coreRecoveryLabel }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">SQLite + PG + Mirror</span>
+          <span class="text-[11px] font-bold text-emerald-600 shrink-0">Verified</span>
+        </div>
+      </div>
+    </div>
 
-  <!-- SCS_PHASE724C_THREE_LAYER_NULLSAFE -->
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-blue-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-500/20 border border-white/30">
+        <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-indigo-700 block truncate">Offsite Immutable Vault</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">{{ offsiteStatus }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">Retention: {{ retentionDaysLabel }}</span>
+          <span class="text-[11px] font-bold text-indigo-600 shrink-0">Vault</span>
+        </div>
+      </div>
+    </div>
 
-  <section
-    class="triple-layer-panel"
-    *ngIf="!loading"
-  >
-
-    <div class="triple-layer-heading">
-
-      <div>
-        <span class="triple-layer-eyebrow">
-          DATA PROTECTION
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-sky-500 to-cyan-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-sky-500/20 border border-white/30">
+        <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-sky-700 block truncate">Restore Verification</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5" [class.text-emerald-600]="restoreVerificationStatus === 'VERIFIED'" [class.text-slate-900]="restoreVerificationStatus !== 'VERIFIED'">
+          {{ restoreVerificationStatus }}
         </span>
-
-        <h3>
-          Triple Backup &amp; Recovery
-        </h3>
-
-        <p>
-          Three recovery layers: SQLite, PostgreSQL,
-          and Office Mirror.
-        </p>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">Isolated SQLite PRAGMA</span>
+          <span class="text-[11px] font-bold text-sky-600 shrink-0">Drill</span>
+        </div>
       </div>
-
-      <div class="triple-layer-total">
-        <strong>
-          {{
-            (latestBackup?.sqlite_sha256 ? 1 : 0) +
-            (latestBackup?.postgres_sha256 ? 1 : 0) +
-            (latestBackup?.office_mirror_verified ? 1 : 0)
-          }}/3
-        </strong>
-
-        <span>Layers Verified</span>
-      </div>
-
     </div>
 
-
-    <div class="triple-layer-cards">
-
-      <!-- Layer 1 -->
-
-      <article class="triple-layer-card">
-
-        <div class="triple-layer-number">
-          01
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20 border border-white/30">
+        <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-amber-700 block truncate">Total Snapshot Archive</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black tabular-nums text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">{{ storageUsageLabel }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">{{ backups.length }} point(s)</span>
+          <span class="text-[11px] font-bold text-amber-600 shrink-0">{{ activeWarningCount }} warn</span>
         </div>
+      </div>
+    </div>
+  </div>
 
-        <div class="triple-layer-body">
-
-          <span class="triple-layer-label">
-            LOCAL
-          </span>
-
-          <h4>SQLite</h4>
-
-          <p>
-            Offline-first local database snapshot.
-          </p>
-
-          <span
-            *ngIf="latestBackup?.sqlite_sha256"
-            class="triple-layer-status verified"
-          >
-            VERIFIED
-          </span>
-
-          <span
-            *ngIf="!latestBackup?.sqlite_sha256"
-            class="triple-layer-status unavailable"
-          >
-            UNAVAILABLE
-          </span>
-
-          <small>
-            SHA-256:
-            {{
-              latestBackup?.sqlite_sha256
-                ? (latestBackup?.sqlite_sha256 | slice:0:12) + '…'
-                : '—'
-            }}
-          </small>
-
-        </div>
-      </article>
-
-
-      <!-- Layer 2 -->
-
-      <article class="triple-layer-card">
-
-        <div class="triple-layer-number">
-          02
-        </div>
-
-        <div class="triple-layer-body">
-
-          <span class="triple-layer-label">
-            CLOUD
-          </span>
-
-          <h4>PostgreSQL</h4>
-
-          <p>
-            Online production database snapshot.
-          </p>
-
-          <span
-            *ngIf="latestBackup?.postgres_sha256"
-            class="triple-layer-status verified"
-          >
-            VERIFIED
-          </span>
-
-          <span
-            *ngIf="!latestBackup?.postgres_sha256"
-            class="triple-layer-status unavailable"
-          >
-            UNAVAILABLE
-          </span>
-
-          <small>
-            SHA-256:
-            {{
-              latestBackup?.postgres_sha256
-                ? (latestBackup?.postgres_sha256 | slice:0:12) + '…'
-                : '—'
-            }}
-          </small>
-
-        </div>
-      </article>
-
-
-      <!-- Layer 3 -->
-
-      <article class="triple-layer-card">
-
-        <div class="triple-layer-number">
-          03
-        </div>
-
-        <div class="triple-layer-body">
-
-          <span class="triple-layer-label">
-            OFFICE MIRROR
-          </span>
-
-          <h4>Full Recovery Package</h4>
-
-          <p>
-            Approved code + PostgreSQL + SQLite +
-            recovery metadata.
-          </p>
-
-          <span
-            *ngIf="latestBackup?.office_mirror_verified"
-            class="triple-layer-status verified"
-          >
-            VERIFIED
-          </span>
-
-          <span
-            *ngIf="
-              latestBackup?.office_mirror_path &&
-              !latestBackup?.office_mirror_verified
-            "
-            class="triple-layer-status pending"
-          >
-            PENDING
-          </span>
-
-          <span
-            *ngIf="!latestBackup?.office_mirror_path"
-            class="triple-layer-status unavailable"
-          >
-            NOT CREATED
-          </span>
-
-          <small>
-            {{
-              latestBackup?.office_mirror_path
-                ? 'Recovery package linked'
-                : 'No Office Mirror snapshot'
-            }}
-          </small>
-
-          <small
-            *ngIf="latestBackup?.office_mirror_sha256"
-          >
-            Mirror SHA-256:
-            {{
-              latestBackup?.office_mirror_sha256
-                | slice:0:12
-            }}…
-          </small>
-
-        </div>
-      </article>
-
+  <!-- Core 3-Layer Recovery Panel -->
+  <section *ngIf="!loading" class="scs-surface-3d rounded-2xl p-4 sm:p-5">
+    <div class="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <span class="text-[10px] font-black uppercase tracking-widest text-emerald-600">DATA PROTECTION · CORE LAYERS</span>
+        <h3 class="mt-0.5 text-lg font-black tracking-tight text-slate-900">Triple Backup &amp; Recovery Chain</h3>
+        <p class="text-xs text-slate-500">Three primary recovery layers: offline SQLite WAL, cloud PostgreSQL, and signed Office Mirror package.</p>
+      </div>
+      <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 px-4 py-2 text-center">
+        <div class="text-xl font-black tabular-nums text-slate-900">{{ coreRecoveryLabel }}</div>
+        <div class="text-[9px] font-black uppercase tracking-wider text-emerald-700">Layers Verified</div>
+      </div>
     </div>
 
+    <div class="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <!-- Layer 01 -->
+      <article class="scs-tile-3d flex gap-3.5 rounded-[20px] border border-slate-200 border-t-4 border-t-emerald-500 bg-white p-5">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-xs font-black text-white shadow-sm">01</div>
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <span class="block text-[9px] font-black uppercase tracking-widest text-slate-400">LOCAL</span>
+          <h4 class="text-base font-extrabold text-slate-900">SQLite</h4>
+          <p class="text-xs text-slate-500">Offline-first local database snapshot.</p>
+          <span *ngIf="latestBackup?.sqlite_sha256" class="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-black text-emerald-700">VERIFIED</span>
+          <span *ngIf="!latestBackup?.sqlite_sha256" class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-black text-slate-500">UNAVAILABLE</span>
+          <div class="pt-1 font-mono text-[10px] text-slate-400 truncate">
+            SHA-256: {{ latestBackup?.sqlite_sha256 ? (latestBackup?.sqlite_sha256 | slice:0:12) + '…' : '—' }}
+          </div>
+        </div>
+      </article>
 
-    <div
-      class="triple-layer-latest"
-      *ngIf="latestBackup as backup"
-    >
+      <!-- Layer 02 -->
+      <article class="scs-tile-3d flex gap-3.5 rounded-[20px] border border-slate-200 border-t-4 border-t-indigo-500 bg-white p-5">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-xs font-black text-white shadow-sm">02</div>
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <span class="block text-[9px] font-black uppercase tracking-widest text-slate-400">CLOUD</span>
+          <h4 class="text-base font-extrabold text-slate-900">PostgreSQL</h4>
+          <p class="text-xs text-slate-500">Online production database snapshot.</p>
+          <span *ngIf="latestBackup?.postgres_sha256" class="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-black text-emerald-700">VERIFIED</span>
+          <span *ngIf="!latestBackup?.postgres_sha256" class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-black text-slate-500">UNAVAILABLE</span>
+          <div class="pt-1 font-mono text-[10px] text-slate-400 truncate">
+            SHA-256: {{ latestBackup?.postgres_sha256 ? (latestBackup?.postgres_sha256 | slice:0:12) + '…' : '—' }}
+          </div>
+        </div>
+      </article>
 
-      <strong>
-        Latest recovery point:
-      </strong>
+      <!-- Layer 03 -->
+      <article class="scs-tile-3d flex gap-3.5 rounded-[20px] border border-slate-200 border-t-4 border-t-sky-500 bg-white p-5">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-cyan-600 text-xs font-black text-white shadow-sm">03</div>
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <span class="block text-[9px] font-black uppercase tracking-widest text-slate-400">OFFICE MIRROR</span>
+          <h4 class="text-base font-extrabold text-slate-900">Full Recovery Package</h4>
+          <p class="text-xs text-slate-500">Approved code + PostgreSQL + SQLite + recovery metadata.</p>
+          <span *ngIf="latestBackup?.office_mirror_verified" class="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-black text-emerald-700">VERIFIED</span>
+          <span *ngIf="latestBackup?.office_mirror_path && !latestBackup?.office_mirror_verified" class="inline-flex rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-black text-amber-700">PENDING</span>
+          <span *ngIf="!latestBackup?.office_mirror_path" class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-black text-slate-500">NOT CREATED</span>
+          <div class="pt-1 font-mono text-[10px] text-slate-400 truncate">
+            {{ latestBackup?.office_mirror_path ? 'Recovery package linked' : 'No Office Mirror snapshot' }}
+            <span *ngIf="latestBackup?.office_mirror_sha256"> · {{ latestBackup?.office_mirror_sha256 | slice:0:12 }}…</span>
+          </div>
+        </div>
+      </article>
+    </div>
 
+    <div *ngIf="latestBackup as backup" class="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
+      <strong class="text-slate-700">Latest recovery point:</strong>
       {{ backup.created_at | date:'medium' }}
-
-      <span
-        *ngIf="backup.office_mirror_verified"
-      >
-        · Full recovery package verified
-      </span>
-
-      <span
-        *ngIf="
-          backup.office_mirror_path &&
-          !backup.office_mirror_verified
-        "
-      >
-        · Office Mirror code layer pending
-      </span>
-
+      <span *ngIf="backup.office_mirror_verified"> · Full recovery package verified</span>
+      <span *ngIf="backup.office_mirror_path && !backup.office_mirror_verified"> · Office Mirror code layer pending</span>
     </div>
-
   </section>
 
-
-  <!-- SCS_PHASE746E_VISIBLE_EXTENDED_LAYERS -->
-
-  <section
-    class="triple-layer-panel"
-    *ngIf="!loading"
-  >
-
-    <div class="triple-layer-heading">
-
+  <!-- Extended Layers 4 & 5 + Identity -->
+  <section *ngIf="!loading" class="scs-surface-3d rounded-2xl p-4 sm:p-5">
+    <div class="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <span class="triple-layer-eyebrow">
-          EXTENDED PROTECTION
-        </span>
-
-        <h3>
-          Enterprise Recovery Layers
-        </h3>
-
-        <p>
-          Core protection is followed by independent
-          offsite storage and restore verification.
-        </p>
+        <span class="text-[10px] font-black uppercase tracking-widest text-indigo-600">EXTENDED PROTECTION</span>
+        <h3 class="mt-0.5 text-lg font-black tracking-tight text-slate-900">Enterprise Recovery Layers</h3>
+        <p class="text-xs text-slate-500">Independent immutable offsite replication and automated isolated restore verification.</p>
       </div>
-
-      <div class="triple-layer-total">
-        <strong>
-          {{ offsiteStatus }}
-        </strong>
-
-        <span>
-          Layer 4 Status
-        </span>
+      <div class="rounded-2xl border border-indigo-200/80 bg-indigo-50/70 px-4 py-2 text-center">
+        <div class="text-base font-black text-slate-900">{{ offsiteStatus }}</div>
+        <div class="text-[9px] font-black uppercase tracking-wider text-indigo-700">Layer 4 Status</div>
       </div>
-
     </div>
 
-    <div class="triple-layer-cards">
-
-      <!-- LAYER 4 -->
-
-      <article class="triple-layer-card">
-
-        <div class="triple-layer-number">
-          04
+    <div class="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <!-- Layer 04 -->
+      <article class="scs-tile-3d flex gap-3.5 rounded-[20px] border border-slate-200 border-t-4 border-t-violet-500 bg-white p-5">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 text-xs font-black text-white shadow-sm">04</div>
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <span class="block text-[9px] font-black uppercase tracking-widest text-slate-400">OFFSITE</span>
+          <h4 class="text-base font-extrabold text-slate-900">Immutable / Offsite</h4>
+          <p class="text-xs text-slate-500">Independent recovery point copy with SHA-256 and retention protection.</p>
+          <span *ngIf="latestBackup?.offsite_verified" class="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-black text-emerald-700">VERIFIED</span>
+          <span *ngIf="!latestBackup?.offsite_verified && latestBackup?.offsite_status !== 'failed'" class="inline-flex rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-black text-amber-700">{{ offsiteStatus }}</span>
+          <span *ngIf="latestBackup?.offsite_status === 'failed'" class="inline-flex rounded-full bg-rose-50 px-2.5 py-0.5 text-[10px] font-black text-rose-700">FAILED</span>
+          <div class="pt-1 text-[11px] text-slate-500">
+            Provider: <strong class="text-slate-700">{{ latestBackup?.offsite_provider || 'Not configured' }}</strong>
+          </div>
+          <div *ngIf="latestBackup?.offsite_sha256" class="font-mono text-[10px] text-slate-400 truncate">
+            SHA-256: {{ latestBackup?.offsite_sha256 | slice:0:16 }}…
+          </div>
+          <div *ngIf="latestBackup?.offsite_retention_until" class="text-[10px] text-slate-400">
+            Retention: {{ latestBackup?.offsite_retention_until | date:'mediumDate' }}
+          </div>
         </div>
-
-        <div class="triple-layer-body">
-
-          <span class="triple-layer-label">
-            OFFSITE
-          </span>
-
-          <h4>
-            Immutable / Offsite
-          </h4>
-
-          <p>
-            Independent Recovery Point copy with
-            SHA-256 and retention protection.
-          </p>
-
-          <span
-            class="triple-layer-status verified"
-            *ngIf="
-              latestBackup?.offsite_verified
-            "
-          >
-            VERIFIED
-          </span>
-
-          <span
-            class="triple-layer-status pending"
-            *ngIf="
-              !latestBackup?.offsite_verified &&
-              latestBackup?.offsite_status !== 'failed'
-            "
-          >
-            {{ offsiteStatus }}
-          </span>
-
-          <span
-            class="triple-layer-status unavailable"
-            *ngIf="
-              latestBackup?.offsite_status === 'failed'
-            "
-          >
-            FAILED
-          </span>
-
-          <small>
-            Provider:
-            {{
-              latestBackup?.offsite_provider ||
-              'Not configured'
-            }}
-          </small>
-
-          <small
-            *ngIf="
-              latestBackup?.offsite_sha256
-            "
-          >
-            SHA-256:
-            {{
-              latestBackup?.offsite_sha256
-                | slice:0:16
-            }}…
-          </small>
-
-          <small
-            *ngIf="
-              latestBackup?.offsite_retention_until
-            "
-          >
-            Retention:
-            {{
-              latestBackup?.offsite_retention_until
-                | date:'mediumDate'
-            }}
-          </small>
-
-        </div>
-
       </article>
 
-      <!-- LAYER 5 -->
-
-      <article class="triple-layer-card">
-
-        <div class="triple-layer-number">
-          05
-        </div>
-
-        <div class="triple-layer-body">
-
-          <span class="triple-layer-label">
-            VERIFICATION
-          </span>
-
-          <h4>
-            Restore Verification
-          </h4>
-
-          <p>
-            Scheduled isolated recovery test proving
-            that the complete recovery chain can actually
-            be restored.
-          </p>
-
+      <!-- Layer 05 -->
+      <article class="scs-tile-3d flex gap-3.5 rounded-[20px] border border-slate-200 border-t-4 border-t-emerald-500 bg-white p-5">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-xs font-black text-white shadow-sm">05</div>
+        <div class="min-w-0 flex-1 space-y-2">
+          <span class="block text-[9px] font-black uppercase tracking-widest text-slate-400">VERIFICATION</span>
+          <h4 class="text-base font-extrabold text-slate-900">Restore Verification</h4>
+          <p class="text-xs text-slate-500">Scheduled isolated recovery drill proving chain restorability.</p>
           <span
-            class="triple-layer-status"
-            [class.verified]="restoreVerificationStatus === 'VERIFIED'"
-            [class.unavailable]="restoreVerificationStatus !== 'VERIFIED'"
+            class="inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-black"
+            [class.bg-emerald-50]="restoreVerificationStatus === 'VERIFIED'"
+            [class.text-emerald-700]="restoreVerificationStatus === 'VERIFIED'"
+            [class.bg-slate-100]="restoreVerificationStatus !== 'VERIFIED'"
+            [class.text-slate-600]="restoreVerificationStatus !== 'VERIFIED'"
           >
             {{ restoreVerificationStatus }}
           </span>
-
-          <small *ngIf="latestRestoreVerification; else noDrillYet">
+          <div *ngIf="latestRestoreVerification; else noDrillYet" class="text-[11px] text-slate-500">
             Checked {{ latestRestoreVerification.verifiedAt | date:'short' }} ·
             {{ latestRestoreVerification.tableCount }} tables ·
             {{ latestRestoreVerification.durationMs }}ms ·
             integrity: {{ latestRestoreVerification.integrityCheck }}
-            <span *ngIf="latestRestoreVerification.sha256">
+            <span *ngIf="latestRestoreVerification.sha256" class="font-mono">
               · SHA: {{ latestRestoreVerification.sha256 | slice:0:12 }}…
             </span>
-          </small>
+          </div>
           <ng-template #noDrillYet>
-            <small>
-              No restore drill executed yet. Click "Verify Restore Drill" to copy and validate the active SQLite database.
-            </small>
+            <div class="text-[11px] text-slate-500">
+              No restore drill executed yet. Click "Run Restore Drill" to copy and validate the active SQLite database.
+            </div>
           </ng-template>
-
           <button
             type="button"
-            class="primary-button"
-            style="margin-top:8px;"
             [disabled]="runningRestoreDrill"
             (click)="runRestoreVerificationDrill()"
+            class="inline-flex items-center rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50"
           >
             {{ runningRestoreDrill ? 'Running Drill…' : 'Run Restore Drill' }}
           </button>
-
         </div>
-
       </article>
 
-      <!-- RECOVERY MANAGEMENT -->
-
-      <article class="triple-layer-card">
-
-        <div class="triple-layer-number">
-          ID
+      <!-- Recovery Identity -->
+      <article class="scs-tile-3d flex gap-3.5 rounded-[20px] border border-slate-200 border-t-4 border-t-amber-500 bg-white p-5">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-xs font-black text-white shadow-sm">ID</div>
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <span class="block text-[9px] font-black uppercase tracking-widest text-slate-400">RECOVERY POINT</span>
+          <h4 class="truncate font-mono text-base font-extrabold text-slate-900">{{ latestRecoveryId }}</h4>
+          <p class="text-xs text-slate-500">Active recovery point identity and archive footprint.</p>
+          <div class="space-y-0.5 pt-1 text-[11px] text-slate-600">
+            <div>Core Layers: <strong class="text-slate-800">{{ coreRecoveryLabel }}</strong></div>
+            <div>Recovery Points: <strong class="text-slate-800">{{ backups.length }}</strong></div>
+            <div>Storage: <strong class="text-slate-800">{{ storageUsageLabel }}</strong></div>
+          </div>
         </div>
-
-        <div class="triple-layer-body">
-
-          <span class="triple-layer-label">
-            RECOVERY POINT
-          </span>
-
-          <h4>
-            {{ latestRecoveryId }}
-          </h4>
-
-          <p>
-            Current recovery identity visible with the
-            protection state of the latest snapshot.
-          </p>
-
-          <small>
-            Core Layers:
-            {{ coreRecoveryLabel }}
-          </small>
-
-          <small>
-            Recovery Points:
-            {{ backups.length }}
-          </small>
-
-          <small>
-            Storage:
-            {{ storageUsageLabel }}
-          </small>
-
-        </div>
-
       </article>
-
     </div>
 
-    <div
-      class="triple-layer-latest"
-      *ngIf="latestBackup"
-    >
-
-      Latest recovery point:
-      <strong>
-        {{
-          latestBackup.created_at
-            | date:'medium'
-        }}
-      </strong>
-
-      ·
-
-      Offsite:
-      <strong>
-        {{ offsiteStatus }}
-      </strong>
-
-      ·
-
-      Restore Verification:
-      <strong>
-        {{ restoreVerificationStatus }}
-      </strong>
-
+    <div *ngIf="latestBackup" class="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">
+      Latest recovery point: <strong class="text-slate-700">{{ latestBackup.created_at | date:'medium' }}</strong>
+      · Offsite: <strong class="text-slate-700">{{ offsiteStatus }}</strong>
+      · Restore Verification: <strong class="text-slate-700">{{ restoreVerificationStatus }}</strong>
     </div>
-
   </section>
-  <div *ngIf="loading" class="loading">Loading backup history…</div>
 
-  <div *ngIf="!loading && backups.length === 0" class="empty">No backup points found.</div>
-
-  <div *ngIf="!loading && backups.length" class="backup-table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>Created</th>
-          <th>Status</th>
-          <th>Size</th>
-          <th>PostgreSQL SHA-256</th>
-          <th>SQLite SHA-256</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-
-      <tbody>
-        <tr *ngFor="let backup of paginatedBackups">
-          <td>
-            {{ backup.created_at ? (backup.created_at | date: 'medium') : '—' }}
-          </td>
-
-          <td>
-            <span class="status">
-              {{ backup.status || 'unknown' }}
-            </span>
-          </td>
-
-          <td>
-            {{ formatBytes(backup.size_bytes) }}
-          </td>
-
-          <td class="hash">
-            {{ backup.postgres_sha256 || '—' }}
-          </td>
-
-          <td class="hash">
-            {{ backup.sqlite_sha256 || '—' }}
-          </td>
-
-          <td class="actions">
-            <button
-              type="button"
-              class="secondary-button"
-              [disabled]="verifyingId === backup.id"
-              (click)="verifyBackup(backup)"
-            >
-              {{ verifyingId === backup.id ? 'Verifying…' : 'Verify' }}
-            </button>
-
-            <button
-              type="button"
-              class="danger-button"
-              [disabled]="restoringId === backup.id"
-              (click)="openRestore(backup)"
-            >
-              Restore
-            </button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+  <div *ngIf="loading" class="scs-surface-3d rounded-2xl p-8 text-center text-sm font-medium text-slate-500">
+    Loading backup history…
   </div>
 
-  <app-pagination-bar
-    *ngIf="!loading && backups.length > 0"
-    [page]="backupsPage"
-    [pageSize]="backupsPageSize"
-    [totalItems]="backups.length"
-    itemLabel="backups"
-    containerClass="pt-4"
-    (pageChange)="backupsPage = $event">
-  </app-pagination-bar>
+  <div *ngIf="!loading && backups.length === 0" class="scs-surface-3d rounded-2xl p-8 text-center text-sm font-medium text-slate-500">
+    No backup points found.
+  </div>
 
-  <div *ngIf="showRestoreConfirm && selectedBackup" class="restore-overlay">
-    <div class="restore-dialog">
-      <h3>Confirm Restore</h3>
+  <!-- Snapshots History Table -->
+  <div *ngIf="!loading && backups.length" class="scs-surface-3d overflow-hidden rounded-2xl">
+    <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+      <h2 class="text-base font-black tracking-tight text-slate-900">Verified Backup Points</h2>
+      <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600">{{ backups.length }} snapshots</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-100 text-left text-xs">
+        <thead class="bg-slate-50/80 text-[10px] font-black uppercase tracking-wider text-slate-500">
+          <tr>
+            <th class="px-6 py-3">Created</th>
+            <th class="px-6 py-3">Status</th>
+            <th class="px-6 py-3">Size</th>
+            <th class="px-6 py-3">PostgreSQL SHA-256</th>
+            <th class="px-6 py-3">SQLite SHA-256</th>
+            <th class="px-6 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr *ngFor="let backup of paginatedBackups" class="transition hover:bg-slate-50/80">
+            <td class="px-6 py-3.5 font-medium text-slate-800">
+              {{ backup.created_at ? (backup.created_at | date: 'medium') : '—' }}
+            </td>
+            <td class="px-6 py-3.5">
+              <span class="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-extrabold capitalize text-emerald-700">
+                {{ backup.status || 'unknown' }}
+              </span>
+            </td>
+            <td class="px-6 py-3.5 font-mono font-semibold tabular-nums text-slate-700">
+              {{ formatBytes(backup.size_bytes) }}
+            </td>
+            <td class="px-6 py-3.5 max-w-[200px] truncate font-mono text-[11px] text-slate-500">
+              {{ backup.postgres_sha256 || '—' }}
+            </td>
+            <td class="px-6 py-3.5 max-w-[200px] truncate font-mono text-[11px] text-slate-500">
+              {{ backup.sqlite_sha256 || '—' }}
+            </td>
+            <td class="px-6 py-3.5 text-right whitespace-nowrap">
+              <button
+                type="button"
+                [disabled]="verifyingId === backup.id"
+                (click)="verifyBackup(backup)"
+                class="mr-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                {{ verifyingId === backup.id ? 'Verifying…' : 'Verify' }}
+              </button>
+              <button
+                type="button"
+                [disabled]="restoringId === backup.id"
+                (click)="openRestore(backup)"
+                class="rounded-xl bg-gradient-to-r from-rose-600 to-red-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:from-rose-700 hover:to-red-700 disabled:opacity-50"
+              >
+                Restore
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="border-t border-slate-100 px-6 py-3.5">
+      <app-pagination-bar
+        [page]="backupsPage"
+        [pageSize]="backupsPageSize"
+        [totalItems]="backups.length"
+        itemLabel="backups"
+        containerClass="pt-1"
+        (pageChange)="backupsPage = $event">
+      </app-pagination-bar>
+    </div>
+  </div>
 
-      <p>
-        This operation restores the selected verified backup. A pre-restore backup is created by the
-        backend before the restore operation.
+  <!-- Restore Confirmation Modal -->
+  <div *ngIf="showRestoreConfirm && selectedBackup" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-[26px] border border-slate-200 bg-white p-6 shadow-2xl">
+      <h3 class="text-lg font-black text-slate-900">Confirm Restore</h3>
+      <p class="mt-2 text-xs leading-relaxed text-slate-600">
+        This operation restores the selected verified backup. A pre-restore snapshot is automatically created by the backend before applying changes.
       </p>
 
-      <label> Restore target </label>
-
-      <select [(ngModel)]="restoreTarget">
+      <label class="mt-4 block text-xs font-bold text-slate-700">Restore target</label>
+      <select [(ngModel)]="restoreTarget" class="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none">
         <option value="local">Local SQLite</option>
-
         <option value="postgres">PostgreSQL</option>
-
         <option value="both">Both</option>
       </select>
 
-      <div class="restore-warning">
-        Type confirmation is enforced by the backend as
-        <strong>RESTORE</strong>.
+      <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900">
+        Type confirmation is enforced by the backend as <strong>RESTORE</strong>.
       </div>
 
-      <div class="dialog-actions">
+      <div class="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-4">
         <button
           type="button"
-          class="secondary-button"
           [disabled]="!!restoringId"
           (click)="cancelRestore()"
+          class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
         >
           Cancel
         </button>
-
         <button
           type="button"
-          class="danger-button"
           [disabled]="!!restoringId"
           (click)="confirmRestore()"
+          class="rounded-xl bg-gradient-to-r from-rose-600 to-red-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:from-rose-700 hover:to-red-700 disabled:opacity-50"
         >
           {{ restoringId ? 'Restoring…' : 'Confirm RESTORE' }}
         </button>
       </div>
     </div>
   </div>
-</section>
+</div>

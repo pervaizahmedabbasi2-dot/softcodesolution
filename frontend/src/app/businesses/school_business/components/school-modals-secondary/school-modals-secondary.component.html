@@ -3567,9 +3567,15 @@
             <!-- LETTERHEAD HEADER: School Logo, Name, Address & QR Verification -->
             <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div class="flex items-center gap-4">
-                <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-700 via-indigo-700 to-purple-800 text-white flex items-center justify-center font-black shadow-md shrink-0">
-                  <lucide-icon [name]="'graduation-cap'" class="w-8 h-8 text-white"></lucide-icon>
-                </div>
+                @if (vm.printSafeLogoUrl) {
+                  <div class="w-14 h-14 rounded-2xl bg-white border border-slate-200 flex items-center justify-center shadow-md shrink-0 overflow-hidden p-1.5">
+                    <img [src]="vm.printSafeLogoUrl" [alt]="vm.schoolName" referrerpolicy="no-referrer" class="w-full h-full object-contain">
+                  </div>
+                } @else {
+                  <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-700 via-indigo-700 to-purple-800 text-white flex items-center justify-center font-black shadow-md shrink-0">
+                    <lucide-icon [name]="'graduation-cap'" class="w-8 h-8 text-white"></lucide-icon>
+                  </div>
+                }
                 <div class="space-y-0.5">
                   <h1 class="text-lg sm:text-xl font-black text-slate-950 tracking-tight uppercase leading-tight">{{ vm.schoolName }}</h1>
                   <p class="text-xs font-extrabold text-indigo-700">Executive Directorate &amp; Accounts Administration</p>

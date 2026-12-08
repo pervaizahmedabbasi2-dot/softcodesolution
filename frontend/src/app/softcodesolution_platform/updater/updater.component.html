@@ -1,112 +1,159 @@
-<div class="space-y-6 p-6">
-  <!-- Header -->
-  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-    <div>
-      <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-600">
-        <lucide-icon [img]="icons.GitBranch" class="h-4 w-4"></lucide-icon>
-        OTA Release Registry
+<div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5 animate-fade-in">
+  <!-- Frosted 3D Executive Hero -->
+  <div class="relative overflow-hidden rounded-2xl sm:rounded-[28px] border border-white/80 bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 p-4 sm:p-5 lg:p-6 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] backdrop-blur-2xl">
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div class="flex items-start sm:items-center gap-3 sm:gap-4">
+        <div class="flex w-11 h-11 sm:w-14 sm:h-14 shrink-0 items-center justify-center rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-indigo-600 via-violet-600 to-emerald-600 text-white shadow-lg shadow-indigo-500/25 border border-white/30">
+          <lucide-icon [img]="icons.GitBranch" class="w-5 h-5 sm:w-7 sm:h-7"></lucide-icon>
+        </div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-indigo-700">
+              OTA Release Registry
+            </span>
+            <span class="rounded-full border border-slate-200 bg-white/90 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-700">
+              Active {{ currentVersion }}
+            </span>
+          </div>
+          <h1 class="mt-1 text-base sm:text-lg md:text-xl font-black tracking-tight text-slate-900 leading-snug">
+            Platform Releases &amp; Channel Rollouts
+          </h1>
+          <p class="mt-0.5 text-[11px] sm:text-xs font-medium text-slate-600 leading-snug">
+            Persisted release manifest with verified SHA-256 checksums, staged canary rings, and atomic channel promotions.
+          </p>
+        </div>
       </div>
-      <h1 class="mt-1 text-2xl font-bold text-slate-900">Platform Releases & Rollouts</h1>
-      <p class="mt-1 text-sm text-slate-500">
-        Persisted release manifest with SHA-256 checksums and atomic channel promotions.
-      </p>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        (click)="checkForUpdates(true)"
-        [disabled]="isChecking"
-        class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"
-      >
-        <lucide-icon [img]="icons.RefreshCcw" class="h-4 w-4" [class.animate-spin]="isChecking"></lucide-icon>
-        {{ isChecking ? 'Checking…' : 'Check for Updates' }}
-      </button>
-      <button
-        type="button"
-        (click)="openRegisterModal()"
-        class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
-      >
-        <lucide-icon [img]="icons.Plus" class="h-4 w-4"></lucide-icon>
-        Register Release
-      </button>
+
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <button
+          type="button"
+          (click)="checkForUpdates(true)"
+          [disabled]="isChecking"
+          class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+        >
+          <lucide-icon [img]="icons.RefreshCcw" class="h-4 w-4" [class.animate-spin]="isChecking"></lucide-icon>
+          {{ isChecking ? 'Checking…' : 'Check for Updates' }}
+        </button>
+        <button
+          type="button"
+          (click)="openRegisterModal()"
+          class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-slate-900 to-slate-800 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md shadow-slate-900/15 transition hover:from-slate-800 hover:to-slate-700"
+        >
+          <lucide-icon [img]="icons.Plus" class="h-4 w-4"></lucide-icon>
+          Register Release
+        </button>
+      </div>
     </div>
   </div>
 
   <!-- Alerts -->
   @if (errorMessage) {
-    <div class="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+    <div class="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-sm font-semibold text-rose-800 shadow-sm">
       <div class="flex items-center gap-2">
         <lucide-icon [img]="icons.AlertTriangle" class="h-4 w-4 shrink-0"></lucide-icon>
         <span>{{ errorMessage }}</span>
       </div>
-      <button type="button" (click)="errorMessage = ''" class="text-rose-600 hover:text-rose-900">
+      <button type="button" (click)="errorMessage = ''" class="rounded-lg p-1 text-rose-600 hover:bg-rose-100">
         <lucide-icon [img]="icons.X" class="h-4 w-4"></lucide-icon>
       </button>
     </div>
   }
   @if (successMessage) {
-    <div class="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+    <div class="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 text-sm font-semibold text-emerald-800 shadow-sm">
       <div class="flex items-center gap-2">
         <lucide-icon [img]="icons.CheckCircle2" class="h-4 w-4 shrink-0"></lucide-icon>
         <span>{{ successMessage }}</span>
       </div>
-      <button type="button" (click)="successMessage = ''" class="text-emerald-600 hover:text-emerald-900">
+      <button type="button" (click)="successMessage = ''" class="rounded-lg p-1 text-emerald-600 hover:bg-emerald-100">
         <lucide-icon [img]="icons.X" class="h-4 w-4"></lucide-icon>
       </button>
     </div>
   }
 
-  <!-- Summary KPIs -->
-  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div class="text-xs font-medium text-slate-500">Active Version</div>
-      <div class="mt-2 font-mono text-xl font-bold text-slate-900">{{ currentVersion }}</div>
-      @if (lastCheckedAt) {
-        <div class="mt-1 inline-flex items-center gap-1 text-[11px] text-slate-500">
-          <lucide-icon [img]="icons.Clock" class="h-3 w-3"></lucide-icon>
-          Synced {{ lastCheckedAt | date:'shortTime' }}
+  <!-- 4 Chromatic 3D KPI Cards -->
+  <div class="grid grid-cols-1 gap-3.5 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-500/20 border border-white/30">
+        <lucide-icon [img]="icons.GitBranch" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-indigo-700 block truncate">Active Version</span>
+        <span class="font-mono text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">{{ currentVersion }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          @if (lastCheckedAt) {
+            <span class="inline-flex items-center gap-1 text-xs font-bold text-slate-600 truncate">
+              <lucide-icon [img]="icons.Clock" class="h-3.5 w-3.5 shrink-0"></lucide-icon>
+              Synced {{ lastCheckedAt | date:'shortTime' }}
+            </span>
+          } @else {
+            <span class="text-xs font-bold text-slate-600 truncate">Active release stream</span>
+          }
         </div>
-      }
+      </div>
     </div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div class="text-xs font-medium text-slate-500">Deployed Channels</div>
-      <div class="mt-2 text-2xl font-bold text-emerald-600">{{ summary.deployed }}</div>
-      <div class="mt-1 text-xs text-slate-500">100% rolled out</div>
+
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20 border border-white/30">
+        <lucide-icon [img]="icons.CheckCircle2" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-emerald-700 block truncate">Deployed Channels</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black tabular-nums text-emerald-600 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">{{ summary.deployed }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">100% fleet rolled out</span>
+        </div>
+      </div>
     </div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div class="text-xs font-medium text-slate-500">Staged / Canary</div>
-      <div class="mt-2 text-2xl font-bold text-amber-600">{{ summary.staged }}</div>
-      <div class="mt-1 text-xs text-slate-500">Ready to promote</div>
+
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20 border border-white/30">
+        <lucide-icon [img]="icons.ArrowUpCircle" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-amber-700 block truncate">Staged / Canary</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black tabular-nums text-amber-600 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">{{ summary.staged }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">Ready for atomic promote</span>
+        </div>
+      </div>
     </div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div class="text-xs font-medium text-slate-500">Archived Releases</div>
-      <div class="mt-2 text-2xl font-bold text-slate-700">{{ summary.archived }}</div>
-      <div class="mt-1 text-xs text-slate-500">{{ summary.total }} total in registry</div>
+
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-slate-700 to-slate-900 text-white flex items-center justify-center shrink-0 shadow-md shadow-slate-500/20 border border-white/30">
+        <lucide-icon [img]="icons.HardDrive" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-slate-600 block truncate">Archived Releases</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black tabular-nums text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">{{ summary.archived }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">{{ summary.total }} total builds in registry</span>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- Release List -->
+  <!-- Release Artifacts Stream -->
   <div class="space-y-4">
     @if (isChecking && releases.length === 0) {
-      <div class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
+      <div class="scs-surface-3d rounded-2xl p-8 text-center text-sm font-medium text-slate-500">
         Loading persisted releases…
       </div>
     } @else if (releases.length === 0) {
-      <div class="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
+      <div class="scs-surface-3d rounded-2xl p-8 text-center text-sm font-medium text-slate-500">
         No releases registered yet.
       </div>
     } @else {
       @for (rel of releases; track rel.id) {
-        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div class="space-y-2">
+        <div class="scs-surface-3d rounded-2xl p-4 sm:p-5 transition hover:shadow-lg">
+          <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+            <div class="space-y-2.5 flex-1">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-mono text-lg font-bold text-slate-900">{{ rel.version }}</span>
-                <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold uppercase text-slate-700">
+                <span class="font-mono text-lg font-black text-slate-900">{{ rel.version }}</span>
+                <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-slate-700">
                   {{ rel.channel }}
                 </span>
                 <span
-                  class="rounded px-2 py-0.5 text-[11px] font-semibold"
+                  class="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider"
                   [class.bg-emerald-50]="rel.status === 'DEPLOYED'"
                   [class.text-emerald-700]="rel.status === 'DEPLOYED'"
                   [class.bg-amber-50]="rel.status === 'STAGED' || rel.status === 'CANARY'"
@@ -116,30 +163,29 @@
                 >
                   {{ rel.status }}
                 </span>
-                <span class="text-xs text-slate-500">Released {{ rel.releaseDate }}</span>
+                <span class="text-xs font-medium text-slate-500">Released {{ rel.releaseDate }}</span>
               </div>
 
-              <div class="flex flex-wrap items-center gap-4 text-xs text-slate-500">
-                <span class="inline-flex items-center gap-1">
-                  <lucide-icon [img]="icons.HardDrive" class="h-3.5 w-3.5"></lucide-icon>
+              <div class="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+                <span class="inline-flex items-center gap-1.5 font-semibold">
+                  <lucide-icon [img]="icons.HardDrive" class="h-3.5 w-3.5 text-slate-400"></lucide-icon>
                   {{ rel.sizeMb }} MB
                 </span>
-                <span class="inline-flex items-center gap-1 font-mono">
+                <span class="inline-flex items-center gap-1.5 font-mono">
                   <lucide-icon [img]="icons.Shield" class="h-3.5 w-3.5 text-emerald-600"></lucide-icon>
                   SHA-256: {{ rel.sha256 ? (rel.sha256 | slice:0:16) + '…' : '—' }}
                 </span>
                 @if (rel.deployedBy) {
-                  <span>By <strong class="text-slate-700">{{ rel.deployedBy }}</strong></span>
+                  <span>Deployed by <strong class="text-slate-800">{{ rel.deployedBy }}</strong></span>
                 }
               </div>
 
-              <!-- Rollout bar -->
-              <div class="max-w-sm pt-1">
-                <div class="flex justify-between text-[11px] text-slate-500">
-                  <span>Rollout</span>
-                  <span class="font-mono font-semibold text-slate-700">{{ rel.rolloutPercentage }}%</span>
+              <div class="max-w-md pt-1">
+                <div class="flex justify-between text-[11px] font-semibold text-slate-500">
+                  <span>Channel Rollout Progress</span>
+                  <span class="font-mono font-black text-slate-800">{{ rel.rolloutPercentage }}%</span>
                 </div>
-                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                <div class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
                   <div
                     class="h-full rounded-full transition-all duration-300"
                     [class.bg-emerald-500]="rel.status === 'DEPLOYED'"
@@ -165,13 +211,13 @@
                   type="button"
                   (click)="promoteRelease(rel)"
                   [disabled]="promotingId === rel.id"
-                  class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+                  class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50"
                 >
                   <lucide-icon [img]="icons.ArrowUpCircle" class="h-4 w-4"></lucide-icon>
                   {{ promotingId === rel.id ? 'Promoting…' : 'Promote to 100%' }}
                 </button>
               } @else {
-                <span class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+                <span class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-extrabold text-emerald-700">
                   <lucide-icon [img]="icons.CheckCircle2" class="h-4 w-4"></lucide-icon>
                   Active in {{ rel.channel }}
                 </span>
@@ -185,11 +231,11 @@
 
   <!-- Register Release Modal -->
   @if (isRegisterModalOpen) {
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-          <h3 class="text-base font-semibold text-slate-900">Register New Release</h3>
-          <button type="button" (click)="closeRegisterModal()" class="rounded-lg p-1 text-slate-500 hover:bg-slate-100">
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-sm">
+      <div class="w-full max-w-lg rounded-[26px] border border-slate-200 bg-white p-6 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+          <h3 class="text-base font-black text-slate-900">Register New Release</h3>
+          <button type="button" (click)="closeRegisterModal()" class="rounded-xl p-1.5 text-slate-500 hover:bg-slate-100">
             <lucide-icon [img]="icons.X" class="h-4 w-4"></lucide-icon>
           </button>
         </div>
@@ -197,7 +243,7 @@
         <form [formGroup]="registerForm" (ngSubmit)="registerRelease()" class="mt-4 space-y-4">
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label class="block text-xs font-semibold text-slate-700">Version</label>
+              <label class="block text-xs font-bold text-slate-700">Version</label>
               <input
                 type="text"
                 formControlName="version"
@@ -206,7 +252,7 @@
               />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700">Channel</label>
+              <label class="block text-xs font-bold text-slate-700">Channel</label>
               <select
                 formControlName="channel"
                 class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
@@ -220,7 +266,7 @@
 
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label class="block text-xs font-semibold text-slate-700">Bundle Size (MB)</label>
+              <label class="block text-xs font-bold text-slate-700">Bundle Size (MB)</label>
               <input
                 type="number"
                 step="0.01"
@@ -229,7 +275,7 @@
               />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700">Initial Rollout (%)</label>
+              <label class="block text-xs font-bold text-slate-700">Initial Rollout (%)</label>
               <input
                 type="number"
                 min="0"
@@ -241,7 +287,7 @@
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-700">SHA-256 Checksum (optional — auto-generated if blank)</label>
+            <label class="block text-xs font-bold text-slate-700">SHA-256 Checksum (optional — auto-generated if blank)</label>
             <input
               type="text"
               formControlName="sha256"
@@ -251,7 +297,7 @@
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-700">Changelog (one item per line)</label>
+            <label class="block text-xs font-bold text-slate-700">Changelog (one item per line)</label>
             <textarea
               rows="3"
               formControlName="changelogText"
@@ -264,14 +310,14 @@
             <button
               type="button"
               (click)="closeRegisterModal()"
-              class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               [disabled]="isSaving"
-              class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+              class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50"
             >
               {{ isSaving ? 'Saving…' : 'Register Release' }}
             </button>

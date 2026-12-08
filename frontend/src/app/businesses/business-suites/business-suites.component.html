@@ -1,67 +1,76 @@
-<div class="px-2.5 sm:px-6 lg:px-8 py-3 sm:py-8 max-w-7xl mx-auto space-y-4 sm:space-y-8 animate-fade-in font-sans w-full max-w-full min-w-0 overflow-x-hidden">
+<div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5 animate-fade-in font-sans w-full min-w-0 overflow-x-hidden">
   
   <!-- ========================================== -->
   <!-- 1. EXECUTIVE HERO STRIP (APPLE macOS VIBE) -->
   <!-- ========================================== -->
   <ng-container *ngIf="activeBusiness">
-    <div class="rounded-[28px] p-5 sm:p-7 text-slate-900 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden transition-all duration-300 group w-full max-w-full min-w-0">
+    <div class="rounded-2xl sm:rounded-[28px] p-4 sm:p-5 lg:p-6 text-slate-900 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden transition-all duration-300 group w-full max-w-full min-w-0">
       <!-- Subtle Architectural 3D Grid & Specular Ambient Glow -->
       <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
       <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none group-hover:scale-110 transition-transform duration-700"></div>
       <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
 
-      <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 min-w-0 max-w-full">
-        <div class="space-y-3 max-w-3xl min-w-0 flex-1 max-w-full">
-          <!-- Metadata Row -->
-          <div class="flex flex-wrap items-center gap-2 text-xs min-w-0 max-w-full">
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-700 border border-indigo-300/60 shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] text-[10px] font-black uppercase tracking-wider backdrop-blur-md shrink-0">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              {{ activeBusiness.sector }} SECTOR
-            </span>
-            <span class="px-3 py-1 rounded-full bg-slate-200/60 border border-slate-300/60 text-slate-700 text-[10px] font-mono uppercase font-bold tracking-wider backdrop-blur-md shrink-0">
-              ID: {{ activeBusiness.id }}
-            </span>
-            <span class="px-3 py-1 rounded-full bg-amber-500/10 border border-amber-300/60 text-amber-800 text-[10px] font-black uppercase tracking-wider backdrop-blur-md shrink-0">
-              {{ getRoleLabel() }}
-            </span>
-            <span *ngIf="activeBusiness.id === 'travel_tourism'" class="px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-300/60 text-cyan-800 font-bold text-[10px] backdrop-blur-md shrink-0">
-              ★ #16 Core Suite
-            </span>
+      <div class="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-4 sm:gap-5 min-w-0 max-w-full">
+        <div class="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0 flex-1 max-w-full">
+          <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-indigo-600 via-blue-600 to-purple-600 text-white flex items-center justify-center font-black shadow-[0_12px_28px_-6px_rgba(79,70,229,0.45),inset_0_2px_4px_rgba(255,255,255,0.4)] border border-white/30 shrink-0">
+            <lucide-icon [name]="icons.Boxes" class="w-5 h-5 sm:w-7 sm:h-7"></lucide-icon>
           </div>
-
-          <!-- Title & Description -->
-          <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 leading-tight break-words min-w-0 max-w-full">
-            {{ activeBusiness.name }}<span class="text-indigo-600">.</span>
-          </h1>
-          <p class="text-indigo-600 text-sm sm:text-base font-bold break-words max-w-full">{{ activeBusiness.tagline }}</p>
-          <p class="text-slate-600 text-xs sm:text-sm font-medium leading-relaxed max-w-2xl break-words max-w-full">{{ activeBusiness.description }}</p>
+          <div class="space-y-1 min-w-0 flex-1 max-w-full">
+            <!-- Title & Metadata Badges -->
+            <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+              <h1 class="text-base sm:text-lg md:text-xl font-black tracking-tight text-slate-900 leading-snug break-words min-w-0 max-w-full">
+                {{ activeBusiness.name }}
+              </h1>
+              <span class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-black uppercase tracking-wider shrink-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                {{ activeBusiness.sector }} SECTOR
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200/80 text-slate-700 text-[10px] font-mono uppercase font-bold tracking-wider shrink-0">
+                {{ activeBusiness.id }}
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-[10px] font-black uppercase tracking-wider shrink-0">
+                {{ getRoleLabel() }}
+              </span>
+              <span *ngIf="activeBusiness.id === 'travel_tourism'" class="px-2.5 py-0.5 rounded-full bg-cyan-50 border border-cyan-200/80 text-cyan-800 font-bold text-[10px] shrink-0">
+                ★ #16 Core Suite
+              </span>
+            </div>
+            <p class="text-indigo-600 text-[11px] sm:text-xs font-bold break-words max-w-full">{{ activeBusiness.tagline }}</p>
+            <p class="text-slate-600 text-[11px] sm:text-xs font-medium leading-snug max-w-2xl break-words max-w-full">{{ activeBusiness.description }}</p>
+          </div>
         </div>
 
         <!-- Quick Action Controls -->
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
           <button *ngIf="activeBusiness.dedicatedHubView"
                   (click)="openDedicatedHub(activeBusiness.dedicatedHubView!)"
-                  class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-white/80 hover:bg-white text-slate-900 text-xs font-black transition-all duration-200 border border-slate-200/90 shadow-[0_4px_12px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.9)] active:scale-95 cursor-pointer">
-            <lucide-icon [name]="icons.ExternalLink" class="w-4 h-4 text-indigo-600"></lucide-icon>
+                  class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-900 text-xs font-extrabold transition-all duration-200 border border-slate-200/90 shadow-2xs active:scale-95 cursor-pointer">
+            <lucide-icon [name]="icons.ExternalLink" class="w-3.5 h-3.5 text-indigo-600"></lucide-icon>
             <span>Dedicated Live Console</span>
           </button>
 
           <button (click)="showAddRecordModal = true"
-                  class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-b from-indigo-600 via-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white text-xs font-black transition-all duration-200 shadow-[0_10px_20px_-5px_rgba(79,70,229,0.4),inset_0_1px_1px_rgba(255,255,255,0.4)] border border-indigo-400/30 active:scale-95 cursor-pointer">
-            <lucide-icon [name]="icons.Plus" class="w-4 h-4"></lucide-icon>
-            <span>+ New Operation</span>
+                  class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-b from-indigo-600 via-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white text-xs font-extrabold transition-all duration-200 shadow-md shadow-indigo-600/25 active:scale-95 cursor-pointer">
+            <lucide-icon [name]="icons.Plus" class="w-3.5 h-3.5"></lucide-icon>
+            <span>New Operation</span>
           </button>
         </div>
       </div>
     </div>
 
-    <!-- Live Executive Metrics (Bento KPI Grid) -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-      <div *ngFor="let kpi of activeBusiness.kpis"
-           class="p-4 rounded-2xl scs-tile-3d flex flex-col justify-between group">
-        <p class="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 transition-colors truncate">{{ kpi.label }}</p>
-        <p class="text-2xl font-black tracking-tight text-slate-900 mt-1 tabular-nums">{{ kpi.value }}</p>
-        <p class="text-[11px] font-semibold text-slate-500 mt-1 truncate">{{ kpi.subtext }}</p>
+    <!-- Live Executive Metrics (Unified KPI Row) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5 sm:gap-4">
+      <div *ngFor="let kpi of activeBusiness.kpis; let i = index"
+           class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+        <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl text-white flex items-center justify-center shrink-0 shadow-md border border-white/30 bg-gradient-to-tr"
+             [ngClass]="i % 4 === 0 ? 'from-indigo-600 to-blue-600 shadow-indigo-500/25' : i % 4 === 1 ? 'from-emerald-500 to-teal-600 shadow-emerald-500/25' : i % 4 === 2 ? 'from-amber-500 to-orange-500 shadow-amber-500/25' : 'from-purple-600 to-indigo-600 shadow-purple-500/25'">
+          <lucide-icon [name]="icons.Sparkles" class="w-5 h-5 text-white stroke-[2.2]"></lucide-icon>
+        </div>
+        <div class="min-w-0 flex-1">
+          <span class="text-[9px] font-black uppercase tracking-widest text-indigo-600 block truncate">{{ kpi.label }}</span>
+          <span class="text-base sm:text-lg 2xl:text-2xl font-black tracking-tight text-slate-900 tabular-nums block leading-tight whitespace-nowrap truncate">{{ kpi.value }}</span>
+          <p class="text-[11px] font-semibold text-slate-500 mt-1 truncate">{{ kpi.subtext }}</p>
+        </div>
       </div>
     </div>
   </ng-container>
@@ -69,14 +78,14 @@
   <!-- ================================================= -->
   <!-- 2. BUSINESS CATALOG & SECTOR NAVIGATOR (iOS TABS) -->
   <!-- ================================================= -->
-  <div class="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-5">
+  <div class="scs-surface-3d rounded-2xl p-4 sm:p-5 space-y-4">
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
       <div>
-        <div class="flex items-center gap-2 text-xs font-extrabold text-indigo-600 tracking-wider uppercase mb-0.5">
+        <div class="flex items-center gap-2 text-[10px] font-black text-indigo-600 tracking-wider uppercase mb-0.5">
           <lucide-icon [name]="icons.Sparkles" class="w-3.5 h-3.5"></lucide-icon>
           <span>SoftCode Platform Verticals</span>
         </div>
-        <h2 class="text-xl font-extrabold tracking-tight text-slate-900">Official 30 Business Consoles Directory</h2>
+        <h2 class="text-sm sm:text-base font-black tracking-tight text-slate-900">Official 30 Business Consoles Directory</h2>
         <p class="text-xs text-slate-500">Select any industry suite to activate clean role-based dashboards, records ledger, and operational actions.</p>
       </div>
 
@@ -144,7 +153,7 @@
   <!-- ============================================== -->
   <!-- 3. WORKSPACE MODULES & OPERATIONS WORKBENCH    -->
   <!-- ============================================== -->
-  <div *ngIf="activeBusiness" class="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] space-y-6">
+  <div *ngIf="activeBusiness" class="scs-surface-3d rounded-2xl p-4 sm:p-5 space-y-5">
     
     <!-- Integrated Enterprise Modules Badges -->
     <div class="bg-white p-4 rounded-2xl border border-slate-200/80 space-y-3">

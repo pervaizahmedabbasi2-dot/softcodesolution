@@ -11784,6 +11784,7 @@ INSTRUCTIONS:
         };
       }
       this.tableSchemaService.setPrintBranding(this.printBranding);
+      this.emitSchoolBrandingUpdate();
 
       if (savedStaffLeaves) this.staffLeaveRequests = JSON.parse(savedStaffLeaves);
       else this.staffLeaveRequests = this.getInitialStaffLeaves();
@@ -12160,15 +12161,6 @@ INSTRUCTIONS:
         const w = wsRes.workspace;
         if (w.schoolName) this.schoolName = w.schoolName;
         if (w.settingsForm) this.settingsForm = { ...this.settingsForm, ...w.settingsForm };
-        const effectiveBranding = (brandingRes?.ok && brandingRes.printBranding) || w.printBranding;
-        if (effectiveBranding) {
-          this.printBranding = normalizeSchoolPrintBranding(effectiveBranding, this.schoolName);
-          if (this.printBranding.defaultPaperWidth === '58mm' || this.printBranding.defaultPaperWidth === '80mm') {
-            this.hardwarePrinterPaper = this.printBranding.defaultPaperWidth;
-          }
-          void this.refreshEscPosLogoBitmap();
-          this.tableSchemaService.setPrintBranding(this.printBranding);
-        }
         if (Array.isArray(w.announcements) && w.announcements.length > 0) this.announcements = w.announcements;
         if (Array.isArray(w.timetables) && w.timetables.length > 0) this.timetables = w.timetables;
         if (Array.isArray(w.parentMessages) && w.parentMessages.length > 0) this.parentMessages = w.parentMessages;
@@ -12205,13 +12197,17 @@ INSTRUCTIONS:
         if (Array.isArray(w.dailyInspectionLogs) && w.dailyInspectionLogs.length > 0) this.dailyInspectionLogs = w.dailyInspectionLogs;
         if (w.selectedBranchScope) this.selectedBranchScope = w.selectedBranchScope;
         if (w.selectedWingScope) this.selectedWingScope = w.selectedWingScope;
-      } else if (brandingRes?.ok && brandingRes.printBranding) {
-        this.printBranding = normalizeSchoolPrintBranding(brandingRes.printBranding, this.schoolName);
+      }
+
+      const effectiveBranding = (brandingRes?.ok && brandingRes.printBranding) || (wsRes?.ok ? wsRes.workspace?.printBranding : null);
+      if (effectiveBranding) {
+        this.printBranding = normalizeSchoolPrintBranding(effectiveBranding, this.schoolName);
         if (this.printBranding.defaultPaperWidth === '58mm' || this.printBranding.defaultPaperWidth === '80mm') {
           this.hardwarePrinterPaper = this.printBranding.defaultPaperWidth;
         }
         void this.refreshEscPosLogoBitmap();
         this.tableSchemaService.setPrintBranding(this.printBranding);
+        this.emitSchoolBrandingUpdate();
       }
 
       if (stuRes?.ok && Array.isArray(stuRes.students) && stuRes.students.length > 0) {
@@ -21383,6 +21379,34 @@ INSTRUCTIONS:
     }
   }
 
+  removeSchoolLogo(): void {
+    if (!this.canManagePrintStudio) {
+      this.showToast('Access Restricted: Only the School Owner can remove the school logo.', 'warning');
+      return;
+    }
+    this.savePrintBranding({
+      ...this.printBranding,
+      logoDataUrl: '',
+      showLogoCrest: true
+    });
+    this.showToast('Custom school logo removed. Default school icon restored.', 'info');
+  }
+
+  onSchoolLogoFileSelected(event: Event): void {
+    const inputEl = event.target as HTMLInputElement | null;
+    const file = inputEl?.files?.[0];
+    if (file) {
+      if (!this.canManagePrintStudio) {
+        this.showToast('Access Restricted: Only the School Owner can upload a school logo.', 'warning');
+      } else {
+        void this.processVoucherLogoFile(file, 'School logo uploaded & saved cleanly!');
+      }
+    }
+    if (inputEl) {
+      inputEl.value = '';
+    }
+  }
+
   onVoucherLogoFileSelected(event: Event): void {
     const inputEl = event.target as HTMLInputElement | null;
     const file = inputEl?.files?.[0];
@@ -21394,7 +21418,7 @@ INSTRUCTIONS:
     }
   }
 
-  private async processVoucherLogoFile(file: File): Promise<void> {
+  private async processVoucherLogoFile(file: File, successMessage?: string): Promise<void> {
     if (!file.type.startsWith('image/')) {
       this.showToast('Please select a valid PNG, JPG, WebP, or SVG school logo.', 'warning');
       return;
@@ -21418,7 +21442,7 @@ INSTRUCTIONS:
         showLogoCrest: true
       };
       this.savePrintBranding(this.printBranding);
-      this.showToast('School logo uploaded & saved in top-right corner across all challan copies.', 'success');
+      this.showToast(successMessage || 'School logo uploaded & saved in top-right corner across all challan copies.', 'success');
     } catch {
       this.showToast('Error loading logo file. Please try another PNG or JPG.', 'warning');
     } finally {
@@ -25471,14 +25495,16 @@ INSTRUCTIONS:
   // --- SETTINGS SAVE ---
   saveSettings() {
     this.schoolName = this.settingsForm.schoolName;
-    this.printBranding = {
+    this.printBranding = normalizeSchoolPrintBranding({
       ...this.printBranding,
       schoolName: this.settingsForm.schoolName || this.printBranding.schoolName,
       phone: this.settingsForm.phone || this.printBranding.phone
-    };
+    }, this.schoolName);
     this.tableSchemaService.setPrintBranding(this.printBranding);
+    this.emitSchoolBrandingUpdate();
     this.setScopedItem('scs_school_settings_v2', JSON.stringify(this.settingsForm));
     this.saveStateToStorage();
+    void this.backend.saveSchoolPrintBranding(this.printBranding).catch(() => null);
     this.showToast('Campus Configuration & Settings updated successfully!', 'success');
   }
 
@@ -34100,6 +34126,18 @@ INSTRUCTIONS:
     this.cachedEscPosLogoBmp = await imageDataUrlToEscPosRaster(logoUrl, 200);
   }
 
+  private emitSchoolBrandingUpdate(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      window.dispatchEvent(new CustomEvent('scs-school-branding-updated', {
+        detail: {
+          logoUrl: this.printSafeLogoUrl,
+          schoolName: this.schoolName
+        }
+      }));
+    } catch {}
+  }
+
   savePrintBranding(config: SchoolPrintBrandingConfig): void {
     if (!this.canManagePrintStudio) {
       this.showToast('Access Restricted: Only the School Owner can save custom print branding.', 'warning');
@@ -34118,6 +34156,7 @@ INSTRUCTIONS:
     }
     void this.refreshEscPosLogoBitmap();
     this.tableSchemaService.setPrintBranding(this.printBranding);
+    this.emitSchoolBrandingUpdate();
     this.saveStateToStorage();
     void this.backend.saveSchoolPrintBranding(this.printBranding).catch(() => null);
     this.cdr.detectChanges();
@@ -34136,6 +34175,7 @@ INSTRUCTIONS:
     this.cachedEscPosLogoBmp = null;
     this.cachedEscPosLogoUrl = '';
     this.tableSchemaService.setPrintBranding(this.printBranding);
+    this.emitSchoolBrandingUpdate();
     this.saveStateToStorage();
     void this.backend.resetSchoolPrintBranding().catch(() => null);
     this.showToast('Reset print design, logo & layout to default institutional format.', 'info');

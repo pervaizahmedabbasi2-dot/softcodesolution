@@ -1,15 +1,15 @@
-<div class="p-6 md:p-8 space-y-8 animate-fade-in pb-24">
+<div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5 animate-fade-in">
   <!-- School-Grade Executive Frosted 3D Hero -->
-  <div class="relative overflow-hidden rounded-[28px] border border-white/80 bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl p-6 sm:p-7 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] group">
+  <div class="relative overflow-hidden rounded-2xl sm:rounded-[28px] border border-white/80 bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl p-4 sm:p-5 lg:p-6 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] group">
     <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
     <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none group-hover:scale-110 transition-transform duration-700"></div>
     <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
     <div class="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <div class="flex items-start sm:items-center gap-4">
-        <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-indigo-600 via-blue-600 to-violet-600 text-white shadow-lg shadow-indigo-500/30 flex items-center justify-center shrink-0">
-          <lucide-icon [name]="icons.Sliders" class="w-7 h-7"></lucide-icon>
+      <div class="flex items-start sm:items-center gap-3 sm:gap-4">
+        <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-indigo-600 via-blue-600 to-violet-600 text-white shadow-lg shadow-indigo-500/30 flex items-center justify-center shrink-0 border border-white/30">
+          <lucide-icon [name]="icons.Sliders" class="w-5 h-5 sm:w-7 sm:h-7"></lucide-icon>
         </div>
-        <div>
+        <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2 mb-1">
             <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200/80">
               Canary Rollouts
@@ -18,8 +18,8 @@
               Dynamic Toggles
             </span>
           </div>
-          <h2 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">Feature Flags & Canary Rollout</h2>
-          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Gradual percent-based releases, targeted tenant cohorts, and instant production killswitches.</p>
+          <h1 class="text-base sm:text-lg md:text-xl font-black tracking-tight text-slate-900 leading-snug">Feature Flags &amp; Canary Rollout</h1>
+          <p class="text-[11px] sm:text-xs font-medium text-slate-600 leading-snug mt-0.5">Gradual percent-based releases, targeted tenant cohorts, and instant production killswitches.</p>
         </div>
       </div>
 
@@ -31,54 +31,62 @@
   </div>
 
   <!-- Chromatic 3D KPI Row -->
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-    <div class="scs-tile-3d border border-slate-200/90 border-t-4 border-t-indigo-600 rounded-2xl p-5 flex items-center justify-between gap-3">
-      <div>
-        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Total Flags</p>
-        <p class="text-3xl font-black text-slate-900 tabular-nums mt-1">{{ flags.length }}</p>
-        <p class="text-[11px] text-indigo-600 font-semibold mt-1">Global feature matrix</p>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-500/20 border border-white/30">
+        <lucide-icon [name]="icons.Sliders" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
       </div>
-      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shadow-sm">
-        <lucide-icon [name]="icons.Sliders" class="w-5 h-5"></lucide-icon>
-      </div>
-    </div>
-
-    <div class="scs-tile-3d border border-slate-200/90 border-t-4 border-t-emerald-500 rounded-2xl p-5 flex items-center justify-between gap-3">
-      <div>
-        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Active In Production</p>
-        <p class="text-3xl font-black text-emerald-600 tabular-nums mt-1">3</p>
-        <p class="text-[11px] text-emerald-600 font-semibold mt-1">Zero rollout errors</p>
-      </div>
-      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-sm">
-        <lucide-icon [name]="icons.CheckCircle2" class="w-5 h-5"></lucide-icon>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-indigo-700 block truncate">Total Flags</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">{{ flags.length }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">Global feature matrix</span>
+        </div>
       </div>
     </div>
 
-    <div class="scs-tile-3d border border-slate-200/90 border-t-4 border-t-violet-500 rounded-2xl p-5 flex items-center justify-between gap-3">
-      <div>
-        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Canary Cohorts</p>
-        <p class="text-3xl font-black text-violet-600 tabular-nums mt-1">2 Cohorts</p>
-        <p class="text-[11px] text-violet-600 font-semibold mt-1">Staged percentage traffic</p>
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20 border border-white/30">
+        <lucide-icon [name]="icons.CheckCircle2" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
       </div>
-      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 text-white flex items-center justify-center shadow-sm">
-        <lucide-icon [name]="icons.Sparkles" class="w-5 h-5"></lucide-icon>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-emerald-700 block truncate">Active In Production</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-emerald-600 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">{{ activeFlagsCount }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">{{ fullRolloutCount }} at 100% rollout</span>
+        </div>
       </div>
     </div>
 
-    <div class="scs-tile-3d border border-slate-200/90 border-t-4 border-t-emerald-600 rounded-2xl p-5 flex items-center justify-between gap-3">
-      <div>
-        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Killswitches Ready</p>
-        <p class="text-3xl font-black text-slate-900 tabular-nums mt-1">100%</p>
-        <p class="text-[11px] text-slate-500 font-semibold mt-1">Sub-second propagation</p>
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-violet-500 to-purple-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-violet-500/20 border border-white/30">
+        <lucide-icon [name]="icons.Sparkles" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
       </div>
-      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white flex items-center justify-center shadow-sm">
-        <lucide-icon [name]="icons.ShieldCheck" class="w-5 h-5"></lucide-icon>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-violet-700 block truncate">Canary Cohorts</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-violet-600 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">{{ canaryFlagsCount }} Cohorts</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">Staged percentage traffic</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20 border border-white/30">
+        <lucide-icon [name]="icons.ShieldCheck" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-emerald-700 block truncate">Killswitches Ready</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">100%</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">Sub-second propagation</span>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- Main Flags Registry -->
-  <div class="scs-surface-3d rounded-[24px] overflow-hidden">
+  <div class="scs-surface-3d rounded-2xl overflow-hidden">
     <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white">
       <div class="relative flex-1 max-w-sm">
         <lucide-icon [name]="icons.Search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></lucide-icon>

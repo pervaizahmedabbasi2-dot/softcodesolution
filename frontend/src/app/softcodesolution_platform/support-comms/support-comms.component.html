@@ -1,17 +1,17 @@
-<div class="px-4 sm:px-6 lg:px-8 py-6 max-w-[98rem] mx-auto space-y-6 animate-fade-in">
+<div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5 animate-fade-in">
 
   <!-- Executive 3D Frosted Support & Comms Hero -->
-  <div class="rounded-[28px] p-5 sm:p-7 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden">
+  <div class="rounded-2xl sm:rounded-[28px] p-4 sm:p-5 lg:p-6 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden">
     <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
     <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none"></div>
     <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
-    <div class="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-5">
-      <div class="flex items-start gap-4">
-        <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-xl shadow-indigo-600/25 flex items-center justify-center shrink-0 border border-white/40 ring-1 ring-indigo-500/20">
-          <lucide-icon [name]="icons.MessageSquare" class="w-7 h-7 sm:w-8 sm:h-8"></lucide-icon>
+    <div class="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      <div class="flex items-start sm:items-center gap-3 sm:gap-4">
+        <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-600 text-white shadow-xl shadow-indigo-600/25 flex items-center justify-center shrink-0 border border-white/30">
+          <lucide-icon [name]="icons.MessageSquare" class="w-5 h-5 sm:w-7 sm:h-7"></lucide-icon>
         </div>
         <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-2 mb-1.5">
+          <div class="flex flex-wrap items-center gap-2 mb-1">
             <span class="px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-black uppercase tracking-widest">
               Support &amp; Comms Studio
             </span>
@@ -26,8 +26,8 @@
               {{ smtpConfigured() ? 'SMTP Live Ready' : 'Outbox Mode (Configure SMTP)' }}
             </span>
           </div>
-          <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Support &amp; Email Communications Desk</h1>
-          <p class="text-xs sm:text-sm text-slate-600 font-medium mt-1 max-w-2xl">
+          <h1 class="text-base sm:text-lg md:text-xl font-black text-slate-900 tracking-tight leading-snug">Support &amp; Email Communications Desk</h1>
+          <p class="text-[11px] sm:text-xs text-slate-600 font-medium leading-snug mt-0.5 max-w-2xl">
             Manage website support tickets, live chat escalations, Auto-Bot replies, team attribution, and promotional email campaigns from one workspace.
           </p>
         </div>
@@ -82,55 +82,65 @@
   </div>
 
   <!-- Summary Metrics Strip (5 Chromatic Cards) -->
-  <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
-    <div class="scs-tile-3d border border-slate-200/90 border-t-4 border-t-slate-800 rounded-2xl p-4 flex items-center justify-between gap-3">
-      <div>
-        <p class="text-[10px] font-black uppercase tracking-wider text-slate-400">Total Tickets</p>
-        <p class="text-2xl font-black text-slate-900 mt-1 tabular-nums">{{ stats().total }}</p>
-        <p class="text-[10px] font-bold text-slate-500 mt-0.5">All queues</p>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4">
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-slate-700 to-slate-900 text-white flex items-center justify-center shrink-0 shadow-md shadow-slate-500/20 border border-white/30">
+        <lucide-icon [name]="icons.Inbox" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
       </div>
-      <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-        <lucide-icon [name]="icons.Inbox" class="w-4 h-4"></lucide-icon>
-      </div>
-    </div>
-    <div class="scs-tile-3d border border-slate-200/90 border-t-4 border-t-amber-500 rounded-2xl p-4 flex items-center justify-between gap-3">
-      <div>
-        <p class="text-[10px] font-black uppercase tracking-wider text-amber-600">Open Queue</p>
-        <p class="text-2xl font-black text-slate-900 mt-1 tabular-nums">{{ stats().open }}</p>
-        <p class="text-[10px] font-bold text-amber-700 mt-0.5">Awaiting triage</p>
-      </div>
-      <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-        <lucide-icon [name]="icons.Clock" class="w-4 h-4"></lucide-icon>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-slate-600 block truncate">Total Tickets</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5 tabular-nums">{{ stats().total }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">All queues</span>
+        </div>
       </div>
     </div>
-    <div class="scs-tile-3d border border-slate-200/90 border-t-4 border-t-indigo-600 rounded-2xl p-4 flex items-center justify-between gap-3">
-      <div>
-        <p class="text-[10px] font-black uppercase tracking-wider text-indigo-600">Bot Handled</p>
-        <p class="text-2xl font-black text-slate-900 mt-1 tabular-nums">{{ stats().botReplied }}</p>
-        <p class="text-[10px] font-bold text-indigo-600 mt-0.5">Instant triage</p>
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20 border border-white/30">
+        <lucide-icon [name]="icons.Clock" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
       </div>
-      <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-        <lucide-icon [name]="icons.Bot" class="w-4 h-4"></lucide-icon>
-      </div>
-    </div>
-    <div class="scs-tile-3d border border-slate-200/90 border-t-4 border-t-sky-500 rounded-2xl p-4 flex items-center justify-between gap-3">
-      <div>
-        <p class="text-[10px] font-black uppercase tracking-wider text-sky-600">Team Active</p>
-        <p class="text-2xl font-black text-slate-900 mt-1 tabular-nums">{{ stats().inProgress }}</p>
-        <p class="text-[10px] font-bold text-sky-700 mt-0.5">In resolution</p>
-      </div>
-      <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-        <lucide-icon [name]="icons.Users" class="w-4 h-4"></lucide-icon>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-amber-700 block truncate">Open Queue</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5 tabular-nums">{{ stats().open }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">Awaiting triage</span>
+        </div>
       </div>
     </div>
-    <div class="scs-tile-3d border border-slate-200/90 border-t-4 border-t-emerald-500 rounded-2xl p-4 flex items-center justify-between gap-3 col-span-2 md:col-span-1">
-      <div>
-        <p class="text-[10px] font-black uppercase tracking-wider text-emerald-600">Emails Dispatched</p>
-        <p class="text-2xl font-black text-slate-900 mt-1 tabular-nums">{{ campaigns().length }}</p>
-        <p class="text-[10px] font-bold text-emerald-700 mt-0.5">Outbox logged</p>
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-500/20 border border-white/30">
+        <lucide-icon [name]="icons.Bot" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
       </div>
-      <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-        <lucide-icon [name]="icons.Send" class="w-4 h-4"></lucide-icon>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-indigo-700 block truncate">Bot Handled</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5 tabular-nums">{{ stats().botReplied }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">Instant triage</span>
+        </div>
+      </div>
+    </div>
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-sky-500 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-sky-500/20 border border-white/30">
+        <lucide-icon [name]="icons.Users" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-sky-700 block truncate">Team Active</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5 tabular-nums">{{ stats().inProgress }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">In resolution</span>
+        </div>
+      </div>
+    </div>
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden sm:col-span-2 lg:col-span-1">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20 border border-white/30">
+        <lucide-icon [name]="icons.Send" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-emerald-700 block truncate">Emails Dispatched</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5 tabular-nums">{{ campaigns().length }}</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">Outbox logged</span>
+        </div>
       </div>
     </div>
   </div>

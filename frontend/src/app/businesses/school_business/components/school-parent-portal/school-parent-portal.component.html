@@ -76,33 +76,41 @@
             
             <!-- Branding Header -->
             <div class="p-4 border-b border-slate-200/70 flex items-center justify-between bg-white">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center font-black shadow-[0_8px_18px_-4px_rgba(16,185,129,0.38)] border border-white/30 shrink-0">
-                  <lucide-icon [name]="'graduation-cap'" class="w-5 h-5"></lucide-icon>
-                </div>
+              <div class="flex items-center gap-3 min-w-0">
+                @if (vm.printSafeLogoUrl) {
+                  <div class="w-9 h-9 bg-white rounded-full flex items-center justify-center shadow-sm overflow-hidden border border-slate-100 shrink-0">
+                    <img [src]="vm.printSafeLogoUrl" [alt]="vm.schoolName" referrerpolicy="no-referrer" class="w-full h-full object-center object-contain p-1">
+                  </div>
+                } @else {
+                  <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center font-black shadow-[0_8px_18px_-4px_rgba(16,185,129,0.38)] border border-white/30 shrink-0">
+                    <lucide-icon [name]="'graduation-cap'" class="w-5 h-5"></lucide-icon>
+                  </div>
+                }
                 <div class="min-w-0">
                   <h2 class="text-xs font-black text-slate-900 leading-tight truncate">{{ vm.schoolName }}</h2>
                   <p class="text-[10px] text-emerald-700 font-bold truncate">Guardian Portal</p>
                 </div>
               </div>
-              <button (click)="vm.toggleSidebarDock()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-emerald-50/80 transition-colors cursor-pointer" title="Toggle sidebar">
+              <button (click)="vm.toggleSidebarDock()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-emerald-50/80 transition-colors cursor-pointer shrink-0" title="Toggle sidebar">
                 <lucide-icon [name]="'chevron-left'" class="w-4 h-4"></lucide-icon>
               </button>
             </div>
 
-            <!-- Parent Profile Card -->
-            <div class="p-3.5 scs-tile-3d mx-3 mt-3 rounded-[20px] flex items-center gap-3 relative overflow-hidden">
-              <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center font-black text-xs shadow-[0_8px_18px_-4px_rgba(16,185,129,0.42)] border border-white/30 shrink-0 relative z-10">
-                {{ vm.currentGuardianProfile.initials }}
-              </div>
-              <div class="min-w-0 flex-1 relative z-10">
-                <h4 class="text-xs font-black text-slate-900 truncate">{{ vm.currentGuardianProfile.name }}</h4>
-                <span class="text-[10px] font-bold text-emerald-700 flex items-center gap-1">★ CNIC Verified Guardian</span>
-              </div>
-            </div>
-
             <!-- Parent Menu Navigation Links -->
             <div class="p-3 space-y-4 text-xs font-bold flex-1 overflow-y-auto custom-scrollbar">
+              <!-- Parent Identity Card (Matching SuperAdmin Standard) -->
+              <div class="p-3.5 rounded-[22px] scs-tile-3d text-slate-900 relative overflow-hidden">
+                <div class="flex items-center gap-2.5 relative z-10">
+                  <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center shrink-0 border border-white/30 shadow-[0_8px_18px_-4px_rgba(16,185,129,0.42),inset_0_1px_2px_rgba(255,255,255,0.4)]">
+                    <lucide-icon [name]="'heart'" class="w-4 h-4"></lucide-icon>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <h4 class="text-xs font-black truncate leading-tight tracking-tight text-slate-900">{{ vm.currentGuardianProfile.name }}</h4>
+                    <span class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block truncate">CNIC Verified Guardian</span>
+                  </div>
+                </div>
+              </div>
+
               <!-- CHILD MONITORING -->
               <div class="space-y-1">
                 <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">CHILD MONITORING</span>
@@ -266,9 +274,12 @@
               </div>
             </div>
 
-            <!-- Footer Badge -->
-            <div class="p-3 border-t border-slate-200/70 text-center bg-white">
-              <span class="text-[10px] text-slate-500 font-bold block">Parent Portal v4.2 • Secured</span>
+            <!-- Sidebar Footer (Matching SuperAdmin Standard) -->
+            <div class="p-3 bg-white border-t border-slate-200/70 shrink-0">
+              <button type="button" (click)="vm.triggerSchoolLogout()" class="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-transparent hover:bg-slate-900/[0.04] hover:text-rose-600 text-slate-700 transition-all font-bold text-xs cursor-pointer">
+                <lucide-icon [name]="'log-out'" class="w-3.5 h-3.5"></lucide-icon>
+                <span>{{ vm.isSuperAdminPreview ? 'Return to Super Admin' : 'Sign Out' }}</span>
+              </button>
             </div>
           </aside>
         }

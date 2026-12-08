@@ -1,118 +1,150 @@
-<div class="space-y-6 p-6">
-  <!-- Header -->
-  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-    <div>
-      <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-600">
-        <lucide-icon [img]="icons.Globe" class="h-4 w-4"></lucide-icon>
-        Runtime Infrastructure Telemetry
+<div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5">
+  <!-- Frosted 3D Executive Hero -->
+  <div class="relative overflow-hidden rounded-2xl sm:rounded-[28px] border border-white/80 bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 p-4 sm:p-5 lg:p-6 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] backdrop-blur-2xl">
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div class="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+        <div class="flex w-11 h-11 sm:w-14 sm:h-14 shrink-0 items-center justify-center rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-600 text-white shadow-lg shadow-emerald-500/25 border border-white/30">
+          <lucide-icon [img]="icons.Globe" class="w-5 h-5 sm:w-7 sm:h-7"></lucide-icon>
+        </div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-emerald-700">
+              Runtime Infrastructure Telemetry
+            </span>
+            @if (telemetry) {
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/90 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-700">
+                <span class="h-1.5 w-1.5 rounded-full" [class.bg-emerald-500]="telemetry.node.status === 'HEALTHY'" [class.bg-rose-500]="telemetry.node.status !== 'HEALTHY'"></span>
+                {{ telemetry.mode }}
+              </span>
+            }
+          </div>
+          <h1 class="text-base sm:text-lg md:text-xl font-black leading-snug tracking-tight text-slate-900">
+            Edge, Cluster &amp; Hybrid Sync Operations
+          </h1>
+          <p class="mt-0.5 text-[11px] sm:text-xs font-medium leading-snug text-slate-600">
+            Live process health, API latency percentiles, HTTP status ratios, and SQLite WAL bi-directional replication directly from the active runtime node.
+          </p>
+        </div>
       </div>
-      <h1 class="mt-1 text-2xl font-bold text-slate-900">Edge & Cluster Operations</h1>
-      <p class="mt-1 text-sm text-slate-500">
-        Live process, latency, HTTP status, and SQLite storage metrics directly from the active runtime node.
-      </p>
-    </div>
-    <div class="flex items-center gap-2">
-      @if (telemetry) {
-        <span class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-medium text-slate-700">
-          {{ telemetry.mode }}
-        </span>
-      }
-      <button
-        type="button"
-        (click)="loadTelemetry()"
-        [disabled]="isLoading"
-        class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:opacity-50"
-      >
-        <lucide-icon [img]="icons.RefreshCcw" class="h-4 w-4" [class.animate-spin]="isLoading"></lucide-icon>
-        {{ isLoading ? 'Sampling…' : 'Run Diagnostics' }}
-      </button>
+
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        @if (telemetry) {
+          <span class="rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2 text-xs font-bold text-slate-700 shadow-sm">
+            Uptime {{ formatUptime(telemetry.node.uptimeSeconds) }}
+          </span>
+        }
+        <button
+          type="button"
+          (click)="loadTelemetry()"
+          [disabled]="isLoading"
+          class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-slate-900 to-slate-800 px-4 py-2 text-xs font-bold text-white shadow-md shadow-slate-900/15 transition hover:from-slate-800 hover:to-slate-700 disabled:opacity-50"
+        >
+          <lucide-icon [img]="icons.RefreshCcw" class="h-4 w-4" [class.animate-spin]="isLoading"></lucide-icon>
+          {{ isLoading ? 'Sampling…' : 'Run Diagnostics' }}
+        </button>
+      </div>
     </div>
   </div>
 
   @if (errorMessage) {
-    <div class="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+    <div class="flex items-center gap-2.5 rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-3 text-sm font-semibold text-rose-800 shadow-sm">
       <lucide-icon [img]="icons.AlertTriangle" class="h-4 w-4 shrink-0"></lucide-icon>
       <span>{{ errorMessage }}</span>
     </div>
   }
 
   @if (isLoading && !telemetry) {
-    <div class="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
+    <div class="scs-surface-3d rounded-2xl p-8 text-center text-sm font-medium text-slate-500">
       Collecting live runtime metrics…
     </div>
   }
 
   @if (telemetry) {
-    <!-- Primary KPIs -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
-          <span>Total Requests</span>
-          <lucide-icon [img]="icons.Zap" class="h-4 w-4 text-slate-400"></lucide-icon>
+    <!-- 4 Chromatic 3D KPI Cards -->
+    <div class="grid grid-cols-1 gap-3.5 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+        <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20 border border-white/30">
+          <lucide-icon [img]="icons.Zap" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
         </div>
-        <div class="mt-2 text-2xl font-bold text-slate-900">{{ telemetry.traffic.totalRequests | number }}</div>
-        <div class="mt-1 text-xs text-slate-500">
-          Avg {{ telemetry.traffic.avgReqPerSec }} req/s · {{ telemetry.traffic.activeRequests }} in-flight
-        </div>
-      </div>
-
-      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
-          <span>API Latency (P50 / P95)</span>
-          <lucide-icon [img]="icons.Activity" class="h-4 w-4 text-slate-400"></lucide-icon>
-        </div>
-        <div class="mt-2 text-2xl font-bold text-slate-900">
-          {{ telemetry.latencyMs.p50 }} <span class="text-base font-medium text-slate-400">/</span> {{ telemetry.latencyMs.p95 }}
-          <span class="text-xs font-normal text-slate-500">ms</span>
-        </div>
-        <div class="mt-1 text-xs text-slate-500">
-          Avg {{ telemetry.latencyMs.avg }}ms · Max {{ telemetry.latencyMs.max }}ms ({{ telemetry.latencyMs.samples }} samples)
+        <div class="min-w-0 flex-1">
+          <span class="text-[9px] font-black uppercase tracking-widest text-emerald-700 block truncate">Total Requests</span>
+          <span class="text-base sm:text-lg 2xl:text-2xl font-black tabular-nums text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">
+            {{ telemetry.traffic.totalRequests | number }}
+          </span>
+          <div class="mt-1 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-600 truncate">Avg {{ telemetry.traffic.avgReqPerSec }} req/s</span>
+            <span class="text-[11px] font-bold text-emerald-600 shrink-0">{{ telemetry.traffic.activeRequests }} live</span>
+          </div>
         </div>
       </div>
 
-      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
-          <span>5xx Error Rate</span>
-          <lucide-icon [img]="icons.Shield" class="h-4 w-4 text-slate-400"></lucide-icon>
+      <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+        <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 to-blue-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-500/20 border border-white/30">
+          <lucide-icon [img]="icons.Activity" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
         </div>
-        <div
-          class="mt-2 text-2xl font-bold"
-          [class.text-emerald-600]="telemetry.traffic.errorRate5xxPct === 0"
-          [class.text-amber-600]="telemetry.traffic.errorRate5xxPct > 0 && telemetry.traffic.errorRate5xxPct <= 5"
-          [class.text-rose-600]="telemetry.traffic.errorRate5xxPct > 5"
-        >
-          {{ telemetry.traffic.errorRate5xxPct }}%
-        </div>
-        <div class="mt-1 text-xs text-slate-500">
-          {{ telemetry.traffic.statusCounts['5xx'] }} server errors · {{ telemetry.traffic.statusCounts['4xx'] }} client 4xx
+        <div class="min-w-0 flex-1">
+          <span class="text-[9px] font-black uppercase tracking-widest text-indigo-700 block truncate">API Latency (P50 / P95)</span>
+          <span class="text-base sm:text-lg 2xl:text-2xl font-black tabular-nums text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">
+            {{ telemetry.latencyMs.p50 }} / {{ telemetry.latencyMs.p95 }} <span class="text-xs font-bold text-slate-500">ms</span>
+          </span>
+          <div class="mt-1 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-600 truncate">Avg {{ telemetry.latencyMs.avg }}ms · Max {{ telemetry.latencyMs.max }}ms</span>
+            <span class="text-[11px] font-bold text-indigo-600 shrink-0">{{ telemetry.latencyMs.samples }}</span>
+          </div>
         </div>
       </div>
 
-      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
-          <span>Process Memory (RSS)</span>
-          <lucide-icon [img]="icons.Server" class="h-4 w-4 text-slate-400"></lucide-icon>
+      <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+        <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20 border border-white/30">
+          <lucide-icon [img]="icons.Shield" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
         </div>
-        <div class="mt-2 text-2xl font-bold text-slate-900">
-          {{ telemetry.node.rssMb }} <span class="text-xs font-normal text-slate-500">MB</span>
+        <div class="min-w-0 flex-1">
+          <span class="text-[9px] font-black uppercase tracking-widest text-amber-700 block truncate">5xx Error Rate</span>
+          <span
+            class="text-base sm:text-lg 2xl:text-2xl font-black tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5"
+            [class.text-emerald-600]="telemetry.traffic.errorRate5xxPct === 0"
+            [class.text-amber-600]="telemetry.traffic.errorRate5xxPct > 0 && telemetry.traffic.errorRate5xxPct <= 5"
+            [class.text-rose-600]="telemetry.traffic.errorRate5xxPct > 5"
+          >
+            {{ telemetry.traffic.errorRate5xxPct }}%
+          </span>
+          <div class="mt-1 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-600 truncate">{{ telemetry.traffic.statusCounts['5xx'] }} server · {{ telemetry.traffic.statusCounts['4xx'] }} 4xx</span>
+            <span class="text-[11px] font-bold text-emerald-600 shrink-0">SLA</span>
+          </div>
         </div>
-        <div class="mt-1 text-xs text-slate-500">
-          Heap {{ telemetry.node.heapUsedMb }} / {{ telemetry.node.heapTotalMb }} MB
+      </div>
+
+      <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+        <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-sky-500 to-cyan-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-sky-500/20 border border-white/30">
+          <lucide-icon [img]="icons.Server" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+        </div>
+        <div class="min-w-0 flex-1">
+          <span class="text-[9px] font-black uppercase tracking-widest text-sky-700 block truncate">Process Memory (RSS)</span>
+          <span class="text-base sm:text-lg 2xl:text-2xl font-black tabular-nums text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">
+            {{ telemetry.node.rssMb }} <span class="text-xs font-bold text-slate-500">MB</span>
+          </span>
+          <div class="mt-1 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-600 truncate">Heap {{ telemetry.node.heapUsedMb }} / {{ telemetry.node.heapTotalMb }} MB</span>
+            <span class="text-[11px] font-bold text-sky-600 shrink-0">Node</span>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- Node & Database Details -->
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <!-- Active Node & Database Breakdown -->
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <!-- Active Node -->
-      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div class="flex items-center gap-2">
-            <lucide-icon [img]="icons.Server" class="h-4 w-4 text-slate-700"></lucide-icon>
-            <h2 class="text-sm font-semibold text-slate-900">Active Runtime Node (1 of 1)</h2>
+      <div class="scs-surface-3d rounded-2xl p-4 sm:p-5">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+          <div class="flex items-center gap-2.5">
+            <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+              <lucide-icon [img]="icons.Server" class="h-4 w-4"></lucide-icon>
+            </div>
+            <h2 class="text-sm font-black tracking-tight text-slate-900">Active Runtime Node (1 of 1)</h2>
           </div>
           <span
-            class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold"
+            class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold"
             [class.bg-emerald-50]="telemetry.node.status === 'HEALTHY'"
             [class.text-emerald-700]="telemetry.node.status === 'HEALTHY'"
             [class.bg-rose-50]="telemetry.node.status !== 'HEALTHY'"
@@ -123,132 +155,139 @@
           </span>
         </div>
 
-        <dl class="mt-4 grid grid-cols-2 gap-3 text-xs">
-          <div>
-            <dt class="text-slate-500">Hostname</dt>
-            <dd class="mt-0.5 truncate font-mono font-medium text-slate-900">{{ telemetry.node.hostname }}</dd>
+        <dl class="mt-4 grid grid-cols-2 gap-3.5 text-xs">
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Hostname</dt>
+            <dd class="mt-1 truncate font-mono font-bold text-slate-900">{{ telemetry.node.hostname }}</dd>
           </div>
-          <div>
-            <dt class="text-slate-500">Platform / Runtime</dt>
-            <dd class="mt-0.5 font-mono font-medium text-slate-900">{{ telemetry.node.platform }} · {{ telemetry.node.nodeVersion }}</dd>
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Platform / Runtime</dt>
+            <dd class="mt-1 font-mono font-bold text-slate-900">{{ telemetry.node.platform }} · {{ telemetry.node.nodeVersion }}</dd>
           </div>
-          <div>
-            <dt class="text-slate-500">CPU Cores</dt>
-            <dd class="mt-0.5 font-medium text-slate-900">{{ telemetry.node.cpuCount }} vCPU</dd>
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">CPU Cores</dt>
+            <dd class="mt-1 font-bold text-slate-900">{{ telemetry.node.cpuCount }} vCPU</dd>
           </div>
-          <div>
-            <dt class="text-slate-500">Load Avg (1m / 5m / 15m)</dt>
-            <dd class="mt-0.5 font-mono font-medium text-slate-900">
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Load Avg (1m / 5m / 15m)</dt>
+            <dd class="mt-1 font-mono font-bold text-slate-900">
               {{ telemetry.node.loadAvg1m }} / {{ telemetry.node.loadAvg5m }} / {{ telemetry.node.loadAvg15m }}
             </dd>
           </div>
-          <div>
-            <dt class="text-slate-500">Process Uptime</dt>
-            <dd class="mt-0.5 font-mono font-medium text-slate-900">{{ formatUptime(telemetry.node.uptimeSeconds) }}</dd>
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Process Uptime</dt>
+            <dd class="mt-1 font-mono font-bold text-slate-900">{{ formatUptime(telemetry.node.uptimeSeconds) }}</dd>
           </div>
-          <div>
-            <dt class="text-slate-500">Host Memory (Free / Total)</dt>
-            <dd class="mt-0.5 font-mono font-medium text-slate-900">
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Host Memory (Free / Total)</dt>
+            <dd class="mt-1 font-mono font-bold text-slate-900">
               {{ telemetry.node.systemFreeMemMb | number }} / {{ telemetry.node.systemTotalMemMb | number }} MB
             </dd>
           </div>
         </dl>
 
-        <div class="mt-4 rounded-xl bg-slate-50 p-3 text-[11px] text-slate-600">
-          Multi-region CDN / replica nodes are not configured in this single-node runtime. When deployed to Cloud Run or multi-region infrastructure, replica metrics populate from the observability backend.
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/90 px-3.5 py-2.5 text-[11px] text-slate-600">
+          <span>Multi-region replica metrics populate automatically on Cloud Run scale-out.</span>
+          <span class="font-mono font-bold text-slate-700">
+            Alerts: {{ telemetry.alerting.webhookConfigured ? 'Webhook ON' : 'Webhook Off' }} · {{ telemetry.alerting.sentryConfigured ? 'Sentry ON' : 'Local Trace' }}
+          </span>
         </div>
       </div>
 
       <!-- Database & HTTP Status -->
-      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div class="flex items-center gap-2">
-            <lucide-icon [img]="icons.Database" class="h-4 w-4 text-slate-700"></lucide-icon>
-            <h2 class="text-sm font-semibold text-slate-900">Database & Traffic Breakdown</h2>
+      <div class="scs-surface-3d rounded-2xl p-4 sm:p-5">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+          <div class="flex items-center gap-2.5">
+            <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <lucide-icon [img]="icons.Database" class="h-4 w-4"></lucide-icon>
+            </div>
+            <h2 class="text-sm font-black tracking-tight text-slate-900">Database &amp; Traffic Breakdown</h2>
           </div>
-          <span class="font-mono text-[11px] text-slate-500">{{ telemetry.database.mode }}</span>
+          <span class="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-600">
+            {{ telemetry.database.mode }}
+          </span>
         </div>
 
         <dl class="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
-          <div>
-            <dt class="text-slate-500">Engine</dt>
-            <dd class="mt-0.5 font-medium text-slate-900">{{ telemetry.database.engine }}</dd>
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Engine</dt>
+            <dd class="mt-1 font-bold text-slate-900">{{ telemetry.database.engine }}</dd>
           </div>
-          <div>
-            <dt class="text-slate-500">DB Size</dt>
-            <dd class="mt-0.5 font-mono font-medium text-slate-900">{{ telemetry.database.sizeMb }} MB</dd>
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">DB Size</dt>
+            <dd class="mt-1 font-mono font-bold text-slate-900">{{ telemetry.database.sizeMb }} MB</dd>
           </div>
-          <div>
-            <dt class="text-slate-500">Tables</dt>
-            <dd class="mt-0.5 font-mono font-medium text-slate-900">{{ telemetry.database.tableCount }}</dd>
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tables</dt>
+            <dd class="mt-1 font-mono font-bold text-slate-900">{{ telemetry.database.tableCount }}</dd>
           </div>
-          <div>
-            <dt class="text-slate-500">Tenants</dt>
-            <dd class="mt-0.5 font-mono font-medium text-slate-900">{{ telemetry.database.tenantCount }}</dd>
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tenants</dt>
+            <dd class="mt-1 font-mono font-bold text-slate-900">{{ telemetry.database.tenantCount }}</dd>
           </div>
-          <div>
-            <dt class="text-slate-500">Users</dt>
-            <dd class="mt-0.5 font-mono font-medium text-slate-900">{{ telemetry.database.userCount }}</dd>
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Users</dt>
+            <dd class="mt-1 font-mono font-bold text-slate-900">{{ telemetry.database.userCount }}</dd>
           </div>
-          <div>
-            <dt class="text-slate-500">Active Webhooks</dt>
-            <dd class="mt-0.5 font-mono font-medium text-slate-900">{{ telemetry.database.activeWebhooks }}</dd>
+          <div class="rounded-xl bg-slate-50/80 p-3">
+            <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Active Webhooks</dt>
+            <dd class="mt-1 font-mono font-bold text-slate-900">{{ telemetry.database.activeWebhooks }}</dd>
           </div>
         </dl>
 
         <div class="mt-5 border-t border-slate-100 pt-4">
-          <div class="text-xs font-semibold text-slate-700">HTTP Status Counts</div>
-          <div class="mt-2 grid grid-cols-4 gap-2 text-center text-xs">
-            <div class="rounded-lg bg-emerald-50 p-2">
-              <div class="font-mono font-bold text-emerald-700">{{ telemetry.traffic.statusCounts['2xx'] }}</div>
-              <div class="text-[10px] text-emerald-600">2xx OK</div>
+          <div class="text-[11px] font-black uppercase tracking-wider text-slate-500">HTTP Status Counts</div>
+          <div class="mt-2.5 grid grid-cols-4 gap-2.5 text-center text-xs">
+            <div class="rounded-xl border border-emerald-200/70 bg-emerald-50/80 p-2.5">
+              <div class="font-mono text-base font-black tabular-nums text-emerald-700">{{ telemetry.traffic.statusCounts['2xx'] }}</div>
+              <div class="text-[10px] font-bold text-emerald-600">2xx OK</div>
             </div>
-            <div class="rounded-lg bg-sky-50 p-2">
-              <div class="font-mono font-bold text-sky-700">{{ telemetry.traffic.statusCounts['3xx'] }}</div>
-              <div class="text-[10px] text-sky-600">3xx Redir</div>
+            <div class="rounded-xl border border-sky-200/70 bg-sky-50/80 p-2.5">
+              <div class="font-mono text-base font-black tabular-nums text-sky-700">{{ telemetry.traffic.statusCounts['3xx'] }}</div>
+              <div class="text-[10px] font-bold text-sky-600">3xx Redir</div>
             </div>
-            <div class="rounded-lg bg-amber-50 p-2">
-              <div class="font-mono font-bold text-amber-700">{{ telemetry.traffic.statusCounts['4xx'] }}</div>
-              <div class="text-[10px] text-amber-600">4xx Client</div>
+            <div class="rounded-xl border border-amber-200/70 bg-amber-50/80 p-2.5">
+              <div class="font-mono text-base font-black tabular-nums text-amber-700">{{ telemetry.traffic.statusCounts['4xx'] }}</div>
+              <div class="text-[10px] font-bold text-amber-600">4xx Client</div>
             </div>
-            <div class="rounded-lg bg-rose-50 p-2">
-              <div class="font-mono font-bold text-rose-700">{{ telemetry.traffic.statusCounts['5xx'] }}</div>
-              <div class="text-[10px] text-rose-600">5xx Server</div>
+            <div class="rounded-xl border border-rose-200/70 bg-rose-50/80 p-2.5">
+              <div class="font-mono text-base font-black tabular-nums text-rose-700">{{ telemetry.traffic.statusCounts['5xx'] }}</div>
+              <div class="text-[10px] font-bold text-rose-600">5xx Server</div>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Top Routes -->
-    <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-        <h2 class="text-sm font-semibold text-slate-900">Top Observed API Routes</h2>
-        <span class="inline-flex items-center gap-1 text-xs text-slate-500">
+    <!-- Top Observed API Routes -->
+    <div class="scs-surface-3d overflow-hidden rounded-2xl">
+      <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+        <h2 class="text-sm font-black tracking-tight text-slate-900">Top Observed API Routes</h2>
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
           <lucide-icon [img]="icons.Clock" class="h-3.5 w-3.5"></lucide-icon>
           Sampled {{ telemetry.timestamp | date:'mediumTime' }}
         </span>
       </div>
       @if (telemetry.topRoutes.length === 0) {
-        <div class="p-6 text-center text-xs text-slate-500">No route traffic recorded yet since server startup.</div>
+        <div class="p-8 text-center text-xs font-medium text-slate-500">No route traffic recorded yet since server startup.</div>
       } @else {
         <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-slate-100 text-left text-xs">
-            <thead class="bg-slate-50 text-slate-500">
+            <thead class="bg-slate-50/80 text-[10px] font-black uppercase tracking-wider text-slate-500">
               <tr>
-                <th class="px-5 py-3 font-semibold">Route</th>
-                <th class="px-5 py-3 font-semibold">Requests</th>
-                <th class="px-5 py-3 font-semibold">Avg Latency</th>
-                <th class="px-5 py-3 font-semibold">5xx Errors</th>
+                <th class="px-6 py-3">Route</th>
+                <th class="px-6 py-3">Requests</th>
+                <th class="px-6 py-3">Avg Latency</th>
+                <th class="px-6 py-3">5xx Errors</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
               @for (r of telemetry.topRoutes; track r.route) {
-                <tr class="hover:bg-slate-50/70">
-                  <td class="px-5 py-2.5 font-mono text-slate-800">{{ r.route }}</td>
-                  <td class="px-5 py-2.5 font-mono font-medium text-slate-900">{{ r.count }}</td>
-                  <td class="px-5 py-2.5 font-mono text-slate-600">{{ r.avgMs }} ms</td>
-                  <td class="px-5 py-2.5 font-mono" [class.text-rose-600]="r.errors5xx > 0" [class.text-slate-500]="r.errors5xx === 0">
+                <tr class="transition hover:bg-slate-50/80">
+                  <td class="px-6 py-3 font-mono font-semibold text-slate-800">{{ r.route }}</td>
+                  <td class="px-6 py-3 font-mono font-bold tabular-nums text-slate-900">{{ r.count }}</td>
+                  <td class="px-6 py-3 font-mono tabular-nums text-slate-600">{{ r.avgMs }} ms</td>
+                  <td class="px-6 py-3 font-mono font-bold tabular-nums" [class.text-rose-600]="r.errors5xx > 0" [class.text-emerald-600]="r.errors5xx === 0">
                     {{ r.errors5xx }}
                   </td>
                 </tr>
@@ -259,30 +298,56 @@
       }
     </div>
 
-    <!-- Hybrid Dual-DB Sync Queue (SQLite WAL <-> PostgreSQL & Firestore) -->
+    <!-- Recent Runtime Errors (if any) -->
+    @if (telemetry.recentErrors.length > 0) {
+      <div class="scs-surface-3d overflow-hidden rounded-2xl">
+        <div class="flex items-center justify-between border-b border-rose-100 bg-rose-50/40 px-6 py-4">
+          <h2 class="text-sm font-black text-rose-900">Recent Node Error Events</h2>
+          <span class="rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-extrabold text-rose-700">
+            {{ telemetry.recentErrors.length }} captured
+          </span>
+        </div>
+        <div class="divide-y divide-slate-100">
+          @for (err of telemetry.recentErrors.slice(0, 6); track $index) {
+            <div class="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-xs">
+              <div class="flex items-center gap-2 font-mono">
+                <span class="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">{{ err.status || 500 }}</span>
+                <span class="font-bold text-slate-800">{{ err.method || 'GET' }} {{ err.path || '/' }}</span>
+                <span class="text-slate-500">{{ err.message }}</span>
+              </div>
+              <span class="text-[11px] text-slate-400">{{ err.timestamp | date:'short' }}</span>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Hybrid Dual-DB Sync Queue -->
     @if (syncStatus) {
-      <div class="rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div class="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="scs-surface-3d overflow-hidden rounded-2xl">
+        <div class="flex flex-col gap-3.5 border-b border-slate-100 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div class="flex items-center gap-2">
-              <lucide-icon [img]="icons.Database" class="h-4 w-4 text-emerald-600"></lucide-icon>
-              <h2 class="text-sm font-semibold text-slate-900">Bi-Directional Hybrid Dual-DB Sync</h2>
-              <span class="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                <lucide-icon [img]="icons.Database" class="h-4 w-4"></lucide-icon>
+              </div>
+              <h2 class="text-sm font-black tracking-tight text-slate-900">Bi-Directional Hybrid Dual-DB Sync</h2>
+              <span class="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-700">
                 {{ syncStatus.mode }}
               </span>
             </div>
-            <p class="mt-0.5 text-xs text-slate-500">
+            <p class="mt-1 text-xs text-slate-500">
               Offline SQLite WAL queue ({{ syncStatus.catalogTableCount }} synced tables) ·
               PostgreSQL: {{ syncStatus.targets.postgresConnected ? 'Connected' : 'Offline Standby' }} ·
               Firestore: {{ syncStatus.targets.firestoreConnected ? 'Connected' : 'Standby' }}
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="rounded-lg bg-slate-50 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700">
+            <span class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs font-bold text-slate-700">
               Pending: {{ syncStatus.summary.pendingTotal }}
             </span>
             <span
-              class="rounded-lg px-2.5 py-1 font-mono text-xs font-semibold"
+              class="rounded-xl px-3 py-1.5 font-mono text-xs font-bold"
               [class.bg-amber-50]="syncStatus.summary.retryQueueCount > 0"
               [class.text-amber-700]="syncStatus.summary.retryQueueCount > 0"
               [class.bg-slate-50]="syncStatus.summary.retryQueueCount === 0"
@@ -291,7 +356,7 @@
               Backoff: {{ syncStatus.summary.retryQueueCount }}
             </span>
             <span
-              class="rounded-lg px-2.5 py-1 font-mono text-xs font-semibold"
+              class="rounded-xl px-3 py-1.5 font-mono text-xs font-bold"
               [class.bg-rose-50]="syncStatus.summary.conflictCount > 0"
               [class.text-rose-700]="syncStatus.summary.conflictCount > 0"
               [class.bg-emerald-50]="syncStatus.summary.conflictCount === 0"
@@ -303,7 +368,7 @@
               type="button"
               (click)="triggerSyncNow(true)"
               [disabled]="isSyncingNow"
-              class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50"
             >
               <lucide-icon [img]="icons.RefreshCcw" class="h-3.5 w-3.5" [class.animate-spin]="isSyncingNow"></lucide-icon>
               {{ isSyncingNow ? 'Syncing…' : 'Sync Now' }}
@@ -312,7 +377,7 @@
         </div>
 
         @if (syncFeedback) {
-          <div class="border-b border-slate-100 bg-slate-50 px-5 py-2.5 text-xs font-medium text-slate-700">
+          <div class="border-b border-slate-100 bg-emerald-50/50 px-6 py-3 text-xs font-semibold text-emerald-900">
             {{ syncFeedback }}
           </div>
         }
@@ -320,25 +385,25 @@
         @if (syncStatus.tables.length > 0) {
           <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-slate-100 text-left text-xs">
-              <thead class="bg-slate-50 text-slate-500">
+              <thead class="bg-slate-50/80 text-[10px] font-black uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th class="px-5 py-2.5 font-semibold">Table</th>
-                  <th class="px-5 py-2.5 font-semibold">Total</th>
-                  <th class="px-5 py-2.5 font-semibold">Pending</th>
-                  <th class="px-5 py-2.5 font-semibold">Pushed / Pulled</th>
-                  <th class="px-5 py-2.5 font-semibold">Status</th>
+                  <th class="px-6 py-3">Table</th>
+                  <th class="px-6 py-3">Total</th>
+                  <th class="px-6 py-3">Pending</th>
+                  <th class="px-6 py-3">Pushed / Pulled</th>
+                  <th class="px-6 py-3">Status</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
                 @for (t of syncStatus.tables.slice(0, 10); track t.tableName) {
-                  <tr class="hover:bg-slate-50/70">
-                    <td class="px-5 py-2 font-mono text-slate-800">{{ t.tableName }}</td>
-                    <td class="px-5 py-2 font-mono text-slate-700">{{ t.totalRows }}</td>
-                    <td class="px-5 py-2 font-mono font-semibold" [class.text-amber-600]="t.pendingRows > 0" [class.text-emerald-600]="t.pendingRows === 0">
+                  <tr class="transition hover:bg-slate-50/80">
+                    <td class="px-6 py-2.5 font-mono font-semibold text-slate-800">{{ t.tableName }}</td>
+                    <td class="px-6 py-2.5 font-mono tabular-nums text-slate-700">{{ t.totalRows }}</td>
+                    <td class="px-6 py-2.5 font-mono font-bold tabular-nums" [class.text-amber-600]="t.pendingRows > 0" [class.text-emerald-600]="t.pendingRows === 0">
                       {{ t.pendingRows }}
                     </td>
-                    <td class="px-5 py-2 font-mono text-slate-600">{{ t.pushedCount }} / {{ t.pulledCount }}</td>
-                    <td class="px-5 py-2 font-mono text-[11px] font-semibold text-slate-700">{{ t.lastStatus }}</td>
+                    <td class="px-6 py-2.5 font-mono tabular-nums text-slate-600">{{ t.pushedCount }} / {{ t.pulledCount }}</td>
+                    <td class="px-6 py-2.5 font-mono text-[11px] font-bold text-slate-700">{{ t.lastStatus }}</td>
                   </tr>
                 }
               </tbody>
@@ -347,13 +412,13 @@
         }
 
         @if (syncStatus.recentConflicts.length > 0) {
-          <div class="border-t border-slate-100 px-5 py-4">
-            <div class="mb-2 text-xs font-semibold text-slate-800">Recent Version / Timestamp Conflicts</div>
+          <div class="border-t border-slate-100 px-6 py-4">
+            <div class="mb-2.5 text-xs font-black uppercase tracking-wider text-slate-700">Recent Version / Timestamp Conflicts</div>
             <div class="space-y-2">
               @for (c of syncStatus.recentConflicts.slice(0, 5); track c.id) {
-                <div class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:flex-row sm:items-center sm:justify-between text-xs">
+                <div class="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 sm:flex-row sm:items-center sm:justify-between text-xs">
                   <div>
-                    <span class="font-mono font-semibold text-slate-900">{{ c.table_name }}</span>
+                    <span class="font-mono font-bold text-slate-900">{{ c.table_name }}</span>
                     <span class="mx-1.5 text-slate-400">·</span>
                     <span class="font-mono text-slate-600">{{ c.record_key }}</span>
                     <div class="mt-0.5 text-[11px] text-slate-500">
@@ -365,7 +430,7 @@
                       type="button"
                       (click)="resolveSyncConflict(c.id, 'keep_local')"
                       [disabled]="resolvingConflictId === c.id"
-                      class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                      class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                     >
                       Keep Local
                     </button>
@@ -373,7 +438,7 @@
                       type="button"
                       (click)="resolveSyncConflict(c.id, 'keep_remote')"
                       [disabled]="resolvingConflictId === c.id"
-                      class="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                      class="rounded-xl bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-slate-800 disabled:opacity-50"
                     >
                       Keep Remote
                     </button>

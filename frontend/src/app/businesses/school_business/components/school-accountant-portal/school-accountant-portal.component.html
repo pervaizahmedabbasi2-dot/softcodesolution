@@ -53,32 +53,41 @@
         @if (vm.isSidebarDocked) {
           <aside class="hidden xl:flex flex-col justify-between w-64 xl:w-72 shrink-0 scs-sidebar-hero-bg text-slate-800 rounded-[24px] shadow-sm border border-slate-200/70 sticky top-4 overflow-hidden max-h-[calc(100vh-2rem)] select-none">
             <div class="p-4 border-b border-slate-200/70 flex items-center justify-between bg-white">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center font-black shadow-[0_8px_18px_-4px_rgba(16,185,129,0.38)] border border-white/30 shrink-0">
-                  <lucide-icon [name]="'wallet'" class="w-5 h-5"></lucide-icon>
-                </div>
+              <div class="flex items-center gap-3 min-w-0">
+                @if (vm.printSafeLogoUrl) {
+                  <div class="w-9 h-9 bg-white rounded-full flex items-center justify-center shadow-sm overflow-hidden border border-slate-100 shrink-0">
+                    <img [src]="vm.printSafeLogoUrl" [alt]="vm.schoolName" referrerpolicy="no-referrer" class="w-full h-full object-center object-contain p-1">
+                  </div>
+                } @else {
+                  <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center font-black shadow-[0_8px_18px_-4px_rgba(16,185,129,0.38)] border border-white/30 shrink-0">
+                    <lucide-icon [name]="'wallet'" class="w-5 h-5"></lucide-icon>
+                  </div>
+                }
                 <div class="min-w-0">
                   <h2 class="text-xs font-black text-slate-900 leading-tight truncate">{{ vm.schoolName }}</h2>
                   <p class="text-[10px] text-emerald-700 font-bold truncate">Fee Clerk Desk</p>
                 </div>
               </div>
-              <button (click)="vm.toggleSidebarDock()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-emerald-50/80 cursor-pointer" title="Toggle sidebar">
+              <button (click)="vm.toggleSidebarDock()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-emerald-50/80 cursor-pointer shrink-0" title="Toggle sidebar">
                 <lucide-icon [name]="'chevron-left'" class="w-4 h-4"></lucide-icon>
               </button>
             </div>
 
-            <!-- Accountant Profile Card (Frosted Emerald-White Apple Standard) -->
-            <div class="p-3.5 scs-tile-3d mx-3 mt-3 rounded-[20px] flex items-center gap-3 relative overflow-hidden">
-              <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center font-black text-xs shadow-[0_8px_18px_-4px_rgba(16,185,129,0.42)] border border-white/30 shrink-0 relative z-10">
-                MR
+            <div class="p-3 space-y-4 text-xs font-bold flex-1 overflow-y-auto custom-scrollbar">
+              <!-- Accountant Identity Card (Matching SuperAdmin Standard) -->
+              <div class="p-3.5 rounded-[22px] scs-tile-3d text-slate-900 relative overflow-hidden">
+                <div class="flex items-center gap-2.5 relative z-10">
+                  <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center shrink-0 border border-white/30 shadow-[0_8px_18px_-4px_rgba(16,185,129,0.42),inset_0_1px_2px_rgba(255,255,255,0.4)]">
+                    <lucide-icon [name]="'wallet'" class="w-4 h-4"></lucide-icon>
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <h4 class="text-xs font-black truncate leading-tight tracking-tight text-slate-900">Muhammad Rizwan</h4>
+                    <span class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block truncate">Fee Counter Desk</span>
+                  </div>
+                </div>
               </div>
-              <div class="min-w-0 flex-1 relative z-10">
-                <h4 class="text-xs font-black text-slate-900 truncate">Muhammad Rizwan</h4>
-                <span class="text-[10px] font-bold text-emerald-700 truncate block">★ Fee Counter Desk</span>
-              </div>
-            </div>
 
-            <div class="p-3 space-y-1.5 text-xs font-bold flex-1 overflow-y-auto custom-scrollbar">
+              <div class="space-y-1.5">
               <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">FEE COUNTER OPERATIONS</span>
               <button (click)="vm.setAccountantTab('overview')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
                 [class]="vm.accountantTab === 'overview' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
@@ -130,10 +139,15 @@
                   <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black" [class]="vm.accountantTab === 'qr_scanner' ? 'bg-white/20 text-white' : 'bg-blue-50 text-blue-700'">Verify</span>
                 </button>
               }
+              </div>
             </div>
 
-            <div class="p-3 border-t border-slate-200/70 text-center bg-white">
-              <span class="text-[10px] text-slate-500 font-bold block">Dual-Control Financial Isolation Active</span>
+            <!-- Sidebar Footer (Matching SuperAdmin Standard) -->
+            <div class="p-3 bg-white border-t border-slate-200/70 shrink-0">
+              <button type="button" (click)="vm.triggerSchoolLogout()" class="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-transparent hover:bg-slate-900/[0.04] hover:text-rose-600 text-slate-700 transition-all font-bold text-xs cursor-pointer">
+                <lucide-icon [name]="'log-out'" class="w-3.5 h-3.5"></lucide-icon>
+                <span>{{ vm.isSuperAdminPreview ? 'Return to Super Admin' : 'Sign Out' }}</span>
+              </button>
             </div>
           </aside>
         }

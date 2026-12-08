@@ -125,9 +125,15 @@
          <!-- Business Identity Card in Sidebar -->
          <div class="p-3.5 rounded-[22px] scs-tile-3d text-slate-900 relative overflow-hidden">
            <div class="flex items-center gap-2.5 relative z-10">
-             <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center shrink-0 border border-white/30 shadow-[0_8px_18px_-4px_rgba(16,185,129,0.42),inset_0_1px_2px_rgba(255,255,255,0.4)]">
-               <lucide-icon [name]="icons.GraduationCap" class="w-4 h-4"></lucide-icon>
-             </div>
+             @if (schoolSafeLogoUrl) {
+               <div class="w-9 h-9 bg-white rounded-full flex items-center justify-center shadow-sm overflow-hidden border border-slate-100 shrink-0">
+                 <img [src]="schoolSafeLogoUrl" [alt]="schoolDisplayName" referrerpolicy="no-referrer" class="w-full h-full object-center object-contain p-1">
+               </div>
+             } @else {
+               <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center shrink-0 border border-white/30 shadow-[0_8px_18px_-4px_rgba(16,185,129,0.42),inset_0_1px_2px_rgba(255,255,255,0.4)]">
+                 <lucide-icon [name]="icons.GraduationCap" class="w-4 h-4"></lucide-icon>
+               </div>
+             }
              <div class="min-w-0 flex-1">
                <h4 class="text-xs font-black truncate leading-tight tracking-tight text-slate-900">{{ schoolDisplayName }}</h4>
                <span class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">{{ activeSchoolRoleLabel }}</span>
@@ -382,9 +388,14 @@
        <!-- ========================================== -->
        <!-- MODE C: SUPER ADMIN OR NON-SCHOOL CLIENT NAVIGATION -->
        <!-- ========================================== -->
-       <div *ngIf="!isSchoolPreviewActive && !previewMode" class="space-y-6 animate-fade-in">
+       <div *ngIf="!isSchoolPreviewActive && !previewMode" class="space-y-5 animate-fade-in">
+         <ng-container *ngTemplateOutlet="superadminSidebarNav"></ng-container>
+       </div>
 
-         <!-- Business Identity Card in Sidebar -->
+       <ng-template #superadminSidebarNav>
+       <div class="space-y-5 animate-fade-in">
+
+         <!-- Platform Identity Card in Sidebar -->
          <div class="p-3.5 rounded-[22px] scs-tile-3d text-slate-900 relative overflow-hidden">
            <div class="flex items-center gap-2.5 relative z-10">
              <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center shrink-0 border border-white/30 shadow-[0_8px_18px_-4px_rgba(16,185,129,0.42),inset_0_1px_2px_rgba(255,255,255,0.4)]">
@@ -392,19 +403,23 @@
              </div>
              <div class="min-w-0 flex-1">
                <h4 class="text-xs font-black truncate leading-tight tracking-tight text-slate-900">{{ userName || 'Super Admin Console' }}</h4>
-               <span class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">{{ userRole === 'SUPER_ADMIN' ? 'Control Panel' : 'Client Workspace' }}</span>
+               <span class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block truncate">{{ userRole === 'SUPER_ADMIN' ? (allBusinessesCatalog.length + ' Verticals · Control Panel') : 'Client Workspace' }}</span>
              </div>
+             <span *ngIf="userRole === 'SUPER_ADMIN'" class="px-1.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[9px] font-black tabular-nums shrink-0">
+               {{ clientTotals.all || 0 }}
+             </span>
            </div>
          </div>
 
-         <!-- Dashboard Group -->
-         <div class="space-y-4">
+         <!-- 1. COMMAND & ANALYTICS -->
+         <div class="space-y-1.5">
            <div class="flex items-center justify-between px-1 mb-1">
-             <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Dashboard</p>
+             <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Command &amp; Analytics</p>
+             <span *ngIf="userRole === 'SUPER_ADMIN'" class="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/70">Live</span>
            </div>
 
            <div class="space-y-1">
-             <button (click)="navigateTo('home')" 
+             <button (click)="navigateTo('home')"
                      class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
                      [class.bg-gradient-to-r]="activeView === 'home'"
                      [class.from-indigo-600]="activeView === 'home'"
@@ -417,15 +432,15 @@
                      [class.text-slate-700]="activeView !== 'home'">
                <div class="flex items-center gap-2.5 truncate">
                  <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                       [class]="getSuperAdminSidebarIconClass('home', activeView === 'home')">
+                      [class]="getSuperAdminSidebarIconClass('home', activeView === 'home')">
                    <lucide-icon [name]="icons.LayoutDashboard" class="w-3.5 h-3.5"></lucide-icon>
                  </div>
-                 <span class="truncate">Overview</span>
+                 <span class="truncate">Executive Overview</span>
                </div>
                <span *ngIf="activeView === 'home'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
              </button>
 
-             <button *ngIf="userRole === 'SUPER_ADMIN'" (click)="navigateTo('analytics')" 
+             <button *ngIf="userRole === 'SUPER_ADMIN'" (click)="navigateTo('analytics')"
                      class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
                      [class.bg-gradient-to-r]="activeView === 'analytics'"
                      [class.from-indigo-600]="activeView === 'analytics'"
@@ -438,15 +453,15 @@
                      [class.text-slate-700]="activeView !== 'analytics'">
                <div class="flex items-center gap-2.5 truncate">
                  <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                       [class]="getSuperAdminSidebarIconClass('analytics', activeView === 'analytics')">
+                      [class]="getSuperAdminSidebarIconClass('analytics', activeView === 'analytics')">
                    <lucide-icon [name]="icons.BarChart3" class="w-3.5 h-3.5"></lucide-icon>
                  </div>
-                 <span class="truncate">Analytics</span>
+                 <span class="truncate">Revenue &amp; Growth</span>
                </div>
                <span *ngIf="activeView === 'analytics'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
              </button>
 
-             <button *ngIf="userRole === 'SUPER_ADMIN'" (click)="navigateTo('system-health')" 
+             <button *ngIf="userRole === 'SUPER_ADMIN'" (click)="navigateTo('system-health')"
                      class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
                      [class.bg-gradient-to-r]="activeView === 'system-health'"
                      [class.from-indigo-600]="activeView === 'system-health'"
@@ -459,22 +474,44 @@
                      [class.text-slate-700]="activeView !== 'system-health'">
                <div class="flex items-center gap-2.5 truncate">
                  <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                       [class]="getSuperAdminSidebarIconClass('system-health', activeView === 'system-health')">
+                      [class]="getSuperAdminSidebarIconClass('system-health', activeView === 'system-health')">
                    <lucide-icon [name]="icons.Activity" class="w-3.5 h-3.5"></lucide-icon>
                  </div>
-                 <span class="truncate">System Health</span>
+                 <span class="truncate">System Health &amp; SLA</span>
                </div>
                <span *ngIf="activeView === 'system-health'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+             </button>
+
+             <button *ngIf="userRole === 'SUPER_ADMIN'" (click)="navigateTo('global-edge')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'global-edge'"
+                     [class.from-indigo-600]="activeView === 'global-edge'"
+                     [class.to-blue-600]="activeView === 'global-edge'"
+                     [class.text-white]="activeView === 'global-edge'"
+                     [class.shadow-md]="activeView === 'global-edge'"
+                     [class.shadow-indigo-600/25]="activeView === 'global-edge'"
+                     [class.font-extrabold]="activeView === 'global-edge'"
+                     [class.scs-nav-3d-idle]="activeView !== 'global-edge'"
+                     [class.text-slate-700]="activeView !== 'global-edge'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('global-edge', activeView === 'global-edge')">
+                   <lucide-icon [name]="icons.Globe" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">Global Edge &amp; Sync</span>
+               </div>
+               <span *ngIf="activeView === 'global-edge'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
              </button>
            </div>
          </div>
 
-         <!-- Multi-Business Operations Suite (SUPER ADMIN ONLY) -->
-         <div *ngIf="userRole === 'SUPER_ADMIN'" class="space-y-4">
+         <!-- 2. BUSINESS HUBS & SUITES (SUPER ADMIN ONLY) -->
+         <div *ngIf="userRole === 'SUPER_ADMIN'" class="space-y-1.5">
            <div class="flex items-center justify-between px-1 mb-1">
-             <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Business Hubs & Suites</p>
+             <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Business Hubs &amp; Suites</p>
+             <span class="text-[9px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200/70 tabular-nums">{{ allBusinessesCatalog.length }} Verticals</span>
            </div>
-           
+
            <div class="space-y-1">
              <button (click)="navigateTo('business-suites')"
                      class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
@@ -489,29 +526,31 @@
                      [class.text-slate-700]="activeView !== 'business-suites'">
                <div class="flex items-center gap-2.5 truncate">
                  <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                       [class]="getSuperAdminSidebarIconClass('business-suites', activeView === 'business-suites')">
+                      [class]="getSuperAdminSidebarIconClass('business-suites', activeView === 'business-suites')">
                    <lucide-icon [name]="icons.Briefcase" class="w-3.5 h-3.5"></lucide-icon>
                  </div>
                  <span class="truncate">All Business Suites</span>
                </div>
-               <span *ngIf="activeView === 'business-suites'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+               <span class="text-[10px] font-bold tabular-nums shrink-0"
+                     [class.text-indigo-100]="activeView === 'business-suites'"
+                     [class.text-slate-400]="activeView !== 'business-suites'">{{ allBusinessesCatalog.length }}</span>
              </button>
 
-             <!-- Business Dropdown (All Businesses with Icons) -->
+             <!-- Business Dropdown (All 32 Businesses with Icons) -->
              <button (click)="toggleBusinessHubs()"
                      class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer group scs-nav-3d-idle text-slate-700">
                <div class="flex items-center gap-2.5 min-w-0">
-                 <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0">
+                 <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
                    <lucide-icon [name]="icons.Building2" class="w-3.5 h-3.5"></lucide-icon>
                  </div>
-                 <span class="truncate">Businesses</span>
+                 <span class="truncate">Launch Industry Hub</span>
                </div>
                <lucide-icon [name]="icons.ChevronDown" class="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-600 transition-transform duration-200 shrink-0"
                             [style.transform]="(isBusinessHubsOpen || isAnyBusinessHubActive()) ? 'rotate(180deg)' : ''"></lucide-icon>
              </button>
 
              <!-- Collapsible Body with ALL Businesses -->
-             <div *ngIf="isBusinessHubsOpen || isAnyBusinessHubActive()" class="pl-1 space-y-1 pt-1 border-l-2 border-indigo-100 ml-3 animate-fade-in max-h-[460px] overflow-y-auto pr-1 sidebar-scroll">
+             <div *ngIf="isBusinessHubsOpen || isAnyBusinessHubActive()" class="pl-1 space-y-1 pt-1 border-l-2 border-indigo-100 ml-3 animate-fade-in max-h-[420px] overflow-y-auto pr-1 sidebar-scroll">
                <button *ngFor="let b of allBusinessesCatalog"
                        (click)="launchBusinessWithRole(b, 'owner')"
                        class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
@@ -537,7 +576,7 @@
            </div>
          </div>
 
-          <!-- Client Modules -->
+         <!-- Client Modules -->
          <div *ngIf="userRole === 'CLIENT'" class="space-y-4">
            <div class="flex items-center justify-between px-1 mb-1">
              <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Assigned Business Modules</p>
@@ -603,14 +642,160 @@
            </div>
          </div>
 
-         <!-- Enterprise Modules (SUPER ADMIN ONLY) -->
-         <div *ngIf="userRole === 'SUPER_ADMIN'" class="space-y-4">
+         <!-- 3. TENANTS, BILLING & SAAS (SUPER ADMIN ONLY) -->
+         <div *ngIf="userRole === 'SUPER_ADMIN'" class="space-y-1.5">
            <div class="flex items-center justify-between px-1 mb-1">
-             <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Enterprise Modules</p>
+             <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Tenants, Billing &amp; SaaS</p>
+             <span *ngIf="clientTotals.pending > 0" class="text-[9px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-200/80 tabular-nums">
+               {{ clientTotals.pending }} Pending
+             </span>
            </div>
-           
+
            <div class="space-y-1">
-             <button (click)="navigateTo('security')" 
+             <button (click)="navigateTo('all-tenants')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'all-tenants'"
+                     [class.from-indigo-600]="activeView === 'all-tenants'"
+                     [class.to-blue-600]="activeView === 'all-tenants'"
+                     [class.text-white]="activeView === 'all-tenants'"
+                     [class.shadow-md]="activeView === 'all-tenants'"
+                     [class.shadow-indigo-600/25]="activeView === 'all-tenants'"
+                     [class.font-extrabold]="activeView === 'all-tenants'"
+                     [class.scs-nav-3d-idle]="activeView !== 'all-tenants'"
+                     [class.text-slate-700]="activeView !== 'all-tenants'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('all-tenants', activeView === 'all-tenants')">
+                   <lucide-icon [name]="icons.Users" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">Clients &amp; Tenants</span>
+               </div>
+               <span *ngIf="clientTotals.pending > 0"
+                     class="text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums"
+                     [class.bg-white/20]="activeView === 'all-tenants'"
+                     [class.text-white]="activeView === 'all-tenants'"
+                     [class.bg-amber-100]="activeView !== 'all-tenants'"
+                     [class.text-amber-800]="activeView !== 'all-tenants'">
+                 {{ clientTotals.pending }}
+               </span>
+             </button>
+
+             <button (click)="navigateTo('saas-control')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'saas-control'"
+                     [class.from-indigo-600]="activeView === 'saas-control'"
+                     [class.to-blue-600]="activeView === 'saas-control'"
+                     [class.text-white]="activeView === 'saas-control'"
+                     [class.shadow-md]="activeView === 'saas-control'"
+                     [class.shadow-indigo-600/25]="activeView === 'saas-control'"
+                     [class.font-extrabold]="activeView === 'saas-control'"
+                     [class.scs-nav-3d-idle]="activeView !== 'saas-control'"
+                     [class.text-slate-700]="activeView !== 'saas-control'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('saas-control', activeView === 'saas-control')">
+                   <lucide-icon [name]="icons.Sparkles" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">SaaS Control Center</span>
+               </div>
+               <span *ngIf="activeView === 'saas-control'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+             </button>
+
+             <button (click)="navigateTo('plans-pricing')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'plans-pricing'"
+                     [class.from-indigo-600]="activeView === 'plans-pricing'"
+                     [class.to-blue-600]="activeView === 'plans-pricing'"
+                     [class.text-white]="activeView === 'plans-pricing'"
+                     [class.shadow-md]="activeView === 'plans-pricing'"
+                     [class.shadow-indigo-600/25]="activeView === 'plans-pricing'"
+                     [class.font-extrabold]="activeView === 'plans-pricing'"
+                     [class.scs-nav-3d-idle]="activeView !== 'plans-pricing'"
+                     [class.text-slate-700]="activeView !== 'plans-pricing'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('plans-pricing', activeView === 'plans-pricing')">
+                   <lucide-icon [name]="icons.Layers" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">Plans &amp; Pricing</span>
+               </div>
+               <span *ngIf="activeView === 'plans-pricing'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+             </button>
+
+             <button (click)="navigateTo('payments-sys-list')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'payments-sys-list'"
+                     [class.from-indigo-600]="activeView === 'payments-sys-list'"
+                     [class.to-blue-600]="activeView === 'payments-sys-list'"
+                     [class.text-white]="activeView === 'payments-sys-list'"
+                     [class.shadow-md]="activeView === 'payments-sys-list'"
+                     [class.shadow-indigo-600/25]="activeView === 'payments-sys-list'"
+                     [class.font-extrabold]="activeView === 'payments-sys-list'"
+                     [class.scs-nav-3d-idle]="activeView !== 'payments-sys-list'"
+                     [class.text-slate-700]="activeView !== 'payments-sys-list'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('payments-sys-list', activeView === 'payments-sys-list')">
+                   <lucide-icon [name]="icons.CreditCard" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">Payments &amp; Treasury</span>
+               </div>
+               <span *ngIf="activeView === 'payments-sys-list'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+             </button>
+
+             <button (click)="navigateTo('license-list')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'license-list'"
+                     [class.from-indigo-600]="activeView === 'license-list'"
+                     [class.to-blue-600]="activeView === 'license-list'"
+                     [class.text-white]="activeView === 'license-list'"
+                     [class.shadow-md]="activeView === 'license-list'"
+                     [class.shadow-indigo-600/25]="activeView === 'license-list'"
+                     [class.font-extrabold]="activeView === 'license-list'"
+                     [class.scs-nav-3d-idle]="activeView !== 'license-list'"
+                     [class.text-slate-700]="activeView !== 'license-list'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('license-list', activeView === 'license-list')">
+                   <lucide-icon [name]="icons.Key" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">License Vault</span>
+               </div>
+               <span *ngIf="activeView === 'license-list'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+             </button>
+
+             <button (click)="navigateTo('module-catalog')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'module-catalog'"
+                     [class.from-indigo-600]="activeView === 'module-catalog'"
+                     [class.to-blue-600]="activeView === 'module-catalog'"
+                     [class.text-white]="activeView === 'module-catalog'"
+                     [class.shadow-md]="activeView === 'module-catalog'"
+                     [class.shadow-indigo-600/25]="activeView === 'module-catalog'"
+                     [class.font-extrabold]="activeView === 'module-catalog'"
+                     [class.scs-nav-3d-idle]="activeView !== 'module-catalog'"
+                     [class.text-slate-700]="activeView !== 'module-catalog'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('module-catalog', activeView === 'module-catalog')">
+                   <lucide-icon [name]="icons.Package" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">Module Catalog</span>
+               </div>
+               <span *ngIf="activeView === 'module-catalog'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+             </button>
+           </div>
+         </div>
+
+         <!-- 4. SECURITY & GOVERNANCE (SUPER ADMIN ONLY) -->
+         <div *ngIf="userRole === 'SUPER_ADMIN'" class="space-y-1.5">
+           <div class="flex items-center justify-between px-1 mb-1">
+             <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Security &amp; Governance</p>
+             <span class="text-[9px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200/70">Zero-Trust</span>
+           </div>
+
+           <div class="space-y-1">
+             <button (click)="navigateTo('security')"
                      class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
                      [class.bg-gradient-to-r]="activeView === 'security'"
                      [class.from-indigo-600]="activeView === 'security'"
@@ -623,15 +808,36 @@
                      [class.text-slate-700]="activeView !== 'security'">
                <div class="flex items-center gap-2.5 truncate">
                  <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                       [class]="getSuperAdminSidebarIconClass('security', activeView === 'security')">
-                   <lucide-icon name="ShieldCheck" class="w-3.5 h-3.5"></lucide-icon>
+                      [class]="getSuperAdminSidebarIconClass('security', activeView === 'security')">
+                   <lucide-icon [name]="icons.ShieldCheck" class="w-3.5 h-3.5"></lucide-icon>
                  </div>
-                 <span class="truncate">Security & NOC</span>
+                 <span class="truncate">Security &amp; NOC</span>
                </div>
                <span *ngIf="activeView === 'security'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
              </button>
 
-             <button (click)="navigateTo('feature-flags')" 
+             <button (click)="navigateTo('rbac')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'rbac'"
+                     [class.from-indigo-600]="activeView === 'rbac'"
+                     [class.to-blue-600]="activeView === 'rbac'"
+                     [class.text-white]="activeView === 'rbac'"
+                     [class.shadow-md]="activeView === 'rbac'"
+                     [class.shadow-indigo-600/25]="activeView === 'rbac'"
+                     [class.font-extrabold]="activeView === 'rbac'"
+                     [class.scs-nav-3d-idle]="activeView !== 'rbac'"
+                     [class.text-slate-700]="activeView !== 'rbac'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('rbac', activeView === 'rbac')">
+                   <lucide-icon [name]="icons.Shield" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">RBAC &amp; Access Matrix</span>
+               </div>
+               <span *ngIf="activeView === 'rbac'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+             </button>
+
+             <button (click)="navigateTo('feature-flags')"
                      class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
                      [class.bg-gradient-to-r]="activeView === 'feature-flags'"
                      [class.from-indigo-600]="activeView === 'feature-flags'"
@@ -644,15 +850,15 @@
                      [class.text-slate-700]="activeView !== 'feature-flags'">
                <div class="flex items-center gap-2.5 truncate">
                  <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                       [class]="getSuperAdminSidebarIconClass('feature-flags', activeView === 'feature-flags')">
-                   <lucide-icon name="Activity" class="w-3.5 h-3.5"></lucide-icon>
+                      [class]="getSuperAdminSidebarIconClass('feature-flags', activeView === 'feature-flags')">
+                   <lucide-icon [name]="icons.Zap" class="w-3.5 h-3.5"></lucide-icon>
                  </div>
                  <span class="truncate">Feature Flags</span>
                </div>
                <span *ngIf="activeView === 'feature-flags'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
              </button>
 
-             <button (click)="navigateTo('compliance')" 
+             <button (click)="navigateTo('compliance')"
                      class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
                      [class.bg-gradient-to-r]="activeView === 'compliance'"
                      [class.from-indigo-600]="activeView === 'compliance'"
@@ -665,36 +871,15 @@
                      [class.text-slate-700]="activeView !== 'compliance'">
                <div class="flex items-center gap-2.5 truncate">
                  <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                       [class]="getSuperAdminSidebarIconClass('compliance', activeView === 'compliance')">
-                   <lucide-icon name="Globe" class="w-3.5 h-3.5"></lucide-icon>
+                      [class]="getSuperAdminSidebarIconClass('compliance', activeView === 'compliance')">
+                   <lucide-icon [name]="icons.FileCheck2" class="w-3.5 h-3.5"></lucide-icon>
                  </div>
                  <span class="truncate">Compliance</span>
                </div>
                <span *ngIf="activeView === 'compliance'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
              </button>
 
-             <button (click)="navigateTo('webhooks')" 
-                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
-                     [class.bg-gradient-to-r]="activeView === 'webhooks'"
-                     [class.from-indigo-600]="activeView === 'webhooks'"
-                     [class.to-blue-600]="activeView === 'webhooks'"
-                     [class.text-white]="activeView === 'webhooks'"
-                     [class.shadow-md]="activeView === 'webhooks'"
-                     [class.shadow-indigo-600/25]="activeView === 'webhooks'"
-                     [class.font-extrabold]="activeView === 'webhooks'"
-                     [class.scs-nav-3d-idle]="activeView !== 'webhooks'"
-                     [class.text-slate-700]="activeView !== 'webhooks'">
-               <div class="flex items-center gap-2.5 truncate">
-                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                       [class]="getSuperAdminSidebarIconClass('webhooks', activeView === 'webhooks')">
-                   <lucide-icon name="Network" class="w-3.5 h-3.5"></lucide-icon>
-                 </div>
-                 <span class="truncate">Developer Hub</span>
-               </div>
-               <span *ngIf="activeView === 'webhooks'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
-             </button>
-             
-             <button (click)="navigateTo('data-protection')" 
+             <button (click)="navigateTo('data-protection')"
                      class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
                      [class.bg-gradient-to-r]="activeView === 'data-protection'"
                      [class.from-indigo-600]="activeView === 'data-protection'"
@@ -707,15 +892,15 @@
                      [class.text-slate-700]="activeView !== 'data-protection'">
                <div class="flex items-center gap-2.5 truncate">
                  <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                       [class]="getSuperAdminSidebarIconClass('data-protection', activeView === 'data-protection')">
-                   <lucide-icon name="Shield" class="w-3.5 h-3.5"></lucide-icon>
+                      [class]="getSuperAdminSidebarIconClass('data-protection', activeView === 'data-protection')">
+                   <lucide-icon [name]="icons.Lock" class="w-3.5 h-3.5"></lucide-icon>
                  </div>
                  <span class="truncate">Data Protection</span>
                </div>
                <span *ngIf="activeView === 'data-protection'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
              </button>
-             
-             <button (click)="navigateTo('backup-manager')" 
+
+             <button (click)="navigateTo('backup-manager')"
                      class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
                      [class.bg-gradient-to-r]="activeView === 'backup-manager'"
                      [class.from-indigo-600]="activeView === 'backup-manager'"
@@ -728,63 +913,225 @@
                      [class.text-slate-700]="activeView !== 'backup-manager'">
                <div class="flex items-center gap-2.5 truncate">
                  <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                       [class]="getSuperAdminSidebarIconClass('backup-manager', activeView === 'backup-manager')">
-                   <lucide-icon name="Database" class="w-3.5 h-3.5"></lucide-icon>
+                      [class]="getSuperAdminSidebarIconClass('backup-manager', activeView === 'backup-manager')">
+                   <lucide-icon [name]="icons.Database" class="w-3.5 h-3.5"></lucide-icon>
                  </div>
-                 <span class="truncate">Backup Manager</span>
+                 <span class="truncate">Backup &amp; DR</span>
                </div>
                <span *ngIf="activeView === 'backup-manager'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
              </button>
-
            </div>
          </div>
 
-         <!-- Platform Modules for Super Admin -->
-         <div *ngIf="userRole === 'SUPER_ADMIN'" class="space-y-4">
+         <!-- 5. OPERATIONS, TEAM & DEVOPS (SUPER ADMIN ONLY) -->
+         <div *ngIf="userRole === 'SUPER_ADMIN'" class="space-y-1.5">
            <div class="flex items-center justify-between px-1 mb-1">
-             <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Platform Modules</p>
+             <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Operations &amp; DevOps</p>
+             <span *ngIf="supportUnreadCount > 0" class="text-[9px] font-bold text-rose-700 bg-rose-100 px-1.5 py-0.5 rounded border border-rose-200/80 tabular-nums">
+               {{ supportUnreadCount }} Desk
+             </span>
            </div>
-           
+
            <div class="space-y-1">
-             <button *ngFor="let mod of dashboardViewModel.quickActions.modules"
-               (click)="navigateTo(mod.route || mod.code)"
-               class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
-               [class.bg-gradient-to-r]="activeView === (mod.route || mod.code)"
-               [class.from-indigo-600]="activeView === (mod.route || mod.code)"
-               [class.to-blue-600]="activeView === (mod.route || mod.code)"
-               [class.text-white]="activeView === (mod.route || mod.code)"
-               [class.shadow-md]="activeView === (mod.route || mod.code)"
-               [class.shadow-indigo-600/25]="activeView === (mod.route || mod.code)"
-               [class.font-extrabold]="activeView === (mod.route || mod.code)"
-               [class.scs-nav-3d-idle]="activeView !== (mod.route || mod.code)"
-               [class.text-slate-700]="activeView !== (mod.route || mod.code)">
+             <button (click)="navigateTo('webhooks')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'webhooks'"
+                     [class.from-indigo-600]="activeView === 'webhooks'"
+                     [class.to-blue-600]="activeView === 'webhooks'"
+                     [class.text-white]="activeView === 'webhooks'"
+                     [class.shadow-md]="activeView === 'webhooks'"
+                     [class.shadow-indigo-600/25]="activeView === 'webhooks'"
+                     [class.font-extrabold]="activeView === 'webhooks'"
+                     [class.scs-nav-3d-idle]="activeView !== 'webhooks'"
+                     [class.text-slate-700]="activeView !== 'webhooks'">
                <div class="flex items-center gap-2.5 truncate">
                  <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                       [class]="getSuperAdminSidebarIconClass(mod.route || mod.code, activeView === (mod.route || mod.code))">
-                   <lucide-icon [name]="moduleIcon(mod.icon)" class="w-3.5 h-3.5"></lucide-icon>
+                      [class]="getSuperAdminSidebarIconClass('webhooks', activeView === 'webhooks')">
+                   <lucide-icon [name]="icons.Network" class="w-3.5 h-3.5"></lucide-icon>
                  </div>
-                 <span class="truncate">{{ mod.label }}</span>
+                 <span class="truncate">Developer Hub &amp; Webhooks</span>
                </div>
-               <span *ngIf="mod.code === 'all-tenants' && clientTotals.pending > 0"
-                     class="text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0"
-                     [class.bg-white/20]="activeView === (mod.route || mod.code)"
-                     [class.text-white]="activeView === (mod.route || mod.code)"
-                     [class.bg-amber-100]="activeView !== (mod.route || mod.code)"
-                     [class.text-amber-800]="activeView !== (mod.route || mod.code)">
-                 {{ clientTotals.pending }}
-               </span>
-               <span *ngIf="mod.code === 'support-desk' && supportUnreadCount > 0"
+               <span *ngIf="activeView === 'webhooks'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+             </button>
+
+             <button (click)="navigateTo('api-gate-list')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'api-gate-list'"
+                     [class.from-indigo-600]="activeView === 'api-gate-list'"
+                     [class.to-blue-600]="activeView === 'api-gate-list'"
+                     [class.text-white]="activeView === 'api-gate-list'"
+                     [class.shadow-md]="activeView === 'api-gate-list'"
+                     [class.shadow-indigo-600/25]="activeView === 'api-gate-list'"
+                     [class.font-extrabold]="activeView === 'api-gate-list'"
+                     [class.scs-nav-3d-idle]="activeView !== 'api-gate-list'"
+                     [class.text-slate-700]="activeView !== 'api-gate-list'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('api-gate-list', activeView === 'api-gate-list')">
+                   <lucide-icon [name]="icons.KeyRound" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">API Gateway</span>
+               </div>
+               <span *ngIf="activeView === 'api-gate-list'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+             </button>
+
+             <button (click)="navigateTo('updater-list')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'updater-list' || activeView === 'updater'"
+                     [class.from-indigo-600]="activeView === 'updater-list' || activeView === 'updater'"
+                     [class.to-blue-600]="activeView === 'updater-list' || activeView === 'updater'"
+                     [class.text-white]="activeView === 'updater-list' || activeView === 'updater'"
+                     [class.shadow-md]="activeView === 'updater-list' || activeView === 'updater'"
+                     [class.shadow-indigo-600/25]="activeView === 'updater-list' || activeView === 'updater'"
+                     [class.font-extrabold]="activeView === 'updater-list' || activeView === 'updater'"
+                     [class.scs-nav-3d-idle]="activeView !== 'updater-list' && activeView !== 'updater'"
+                     [class.text-slate-700]="activeView !== 'updater-list' && activeView !== 'updater'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('updater-list', activeView === 'updater-list' || activeView === 'updater')">
+                   <lucide-icon [name]="icons.ArrowUpCircle" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">OTA Releases</span>
+               </div>
+               <span *ngIf="activeView === 'updater-list' || activeView === 'updater'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+             </button>
+
+             <button (click)="navigateTo('teams-list')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'teams-list' || activeView === 'teams'"
+                     [class.from-indigo-600]="activeView === 'teams-list' || activeView === 'teams'"
+                     [class.to-blue-600]="activeView === 'teams-list' || activeView === 'teams'"
+                     [class.text-white]="activeView === 'teams-list' || activeView === 'teams'"
+                     [class.shadow-md]="activeView === 'teams-list' || activeView === 'teams'"
+                     [class.shadow-indigo-600/25]="activeView === 'teams-list' || activeView === 'teams'"
+                     [class.font-extrabold]="activeView === 'teams-list' || activeView === 'teams'"
+                     [class.scs-nav-3d-idle]="activeView !== 'teams-list' && activeView !== 'teams'"
+                     [class.text-slate-700]="activeView !== 'teams-list' && activeView !== 'teams'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('teams-list', activeView === 'teams-list' || activeView === 'teams')">
+                   <lucide-icon [name]="icons.UserCheck" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">Teams Directory</span>
+               </div>
+               <span *ngIf="activeView === 'teams-list' || activeView === 'teams'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+             </button>
+
+             <button (click)="navigateTo('admins-list')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'admins-list' || activeView === 'admins'"
+                     [class.from-indigo-600]="activeView === 'admins-list' || activeView === 'admins'"
+                     [class.to-blue-600]="activeView === 'admins-list' || activeView === 'admins'"
+                     [class.text-white]="activeView === 'admins-list' || activeView === 'admins'"
+                     [class.shadow-md]="activeView === 'admins-list' || activeView === 'admins'"
+                     [class.shadow-indigo-600/25]="activeView === 'admins-list' || activeView === 'admins'"
+                     [class.font-extrabold]="activeView === 'admins-list' || activeView === 'admins'"
+                     [class.scs-nav-3d-idle]="activeView !== 'admins-list' && activeView !== 'admins'"
+                     [class.text-slate-700]="activeView !== 'admins-list' && activeView !== 'admins'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('admins-list', activeView === 'admins-list' || activeView === 'admins')">
+                   <lucide-icon [name]="icons.UserCog" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">SuperAdmins Registry</span>
+               </div>
+               <span *ngIf="activeView === 'admins-list' || activeView === 'admins'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+             </button>
+
+             <button (click)="navigateTo('services-list')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'services-list' || activeView === 'services'"
+                     [class.from-indigo-600]="activeView === 'services-list' || activeView === 'services'"
+                     [class.to-blue-600]="activeView === 'services-list' || activeView === 'services'"
+                     [class.text-white]="activeView === 'services-list' || activeView === 'services'"
+                     [class.shadow-md]="activeView === 'services-list' || activeView === 'services'"
+                     [class.shadow-indigo-600/25]="activeView === 'services-list' || activeView === 'services'"
+                     [class.font-extrabold]="activeView === 'services-list' || activeView === 'services'"
+                     [class.scs-nav-3d-idle]="activeView !== 'services-list' && activeView !== 'services'"
+                     [class.text-slate-700]="activeView !== 'services-list' && activeView !== 'services'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('services-list', activeView === 'services-list' || activeView === 'services')">
+                   <lucide-icon [name]="icons.Server" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">Services Catalog</span>
+               </div>
+               <span *ngIf="activeView === 'services-list' || activeView === 'services'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+             </button>
+
+             <button (click)="navigateTo('support-desk')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'support-desk'"
+                     [class.from-indigo-600]="activeView === 'support-desk'"
+                     [class.to-blue-600]="activeView === 'support-desk'"
+                     [class.text-white]="activeView === 'support-desk'"
+                     [class.shadow-md]="activeView === 'support-desk'"
+                     [class.shadow-indigo-600/25]="activeView === 'support-desk'"
+                     [class.font-extrabold]="activeView === 'support-desk'"
+                     [class.scs-nav-3d-idle]="activeView !== 'support-desk'"
+                     [class.text-slate-700]="activeView !== 'support-desk'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('support-desk', activeView === 'support-desk')">
+                   <lucide-icon [name]="icons.MessageSquare" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">Support &amp; Comms</span>
+               </div>
+               <span *ngIf="supportUnreadCount > 0"
                      class="text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums"
-                     [class.bg-white/20]="activeView === (mod.route || mod.code)"
-                     [class.text-white]="activeView === (mod.route || mod.code)"
-                     [class.bg-rose-100]="activeView !== (mod.route || mod.code)"
-                     [class.text-rose-700]="activeView !== (mod.route || mod.code)">
+                     [class.bg-white/20]="activeView === 'support-desk'"
+                     [class.text-white]="activeView === 'support-desk'"
+                     [class.bg-rose-100]="activeView !== 'support-desk'"
+                     [class.text-rose-700]="activeView !== 'support-desk'">
                  {{ supportUnreadCount }}
                </span>
+             </button>
+
+             <button (click)="navigateTo('blogs-list')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'blogs-list' || activeView === 'blogs'"
+                     [class.from-indigo-600]="activeView === 'blogs-list' || activeView === 'blogs'"
+                     [class.to-blue-600]="activeView === 'blogs-list' || activeView === 'blogs'"
+                     [class.text-white]="activeView === 'blogs-list' || activeView === 'blogs'"
+                     [class.shadow-md]="activeView === 'blogs-list' || activeView === 'blogs'"
+                     [class.shadow-indigo-600/25]="activeView === 'blogs-list' || activeView === 'blogs'"
+                     [class.font-extrabold]="activeView === 'blogs-list' || activeView === 'blogs'"
+                     [class.scs-nav-3d-idle]="activeView !== 'blogs-list' && activeView !== 'blogs'"
+                     [class.text-slate-700]="activeView !== 'blogs-list' && activeView !== 'blogs'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('blogs-list', activeView === 'blogs-list' || activeView === 'blogs')">
+                   <lucide-icon [name]="icons.BookOpen" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">Knowledge Base</span>
+               </div>
+               <span *ngIf="activeView === 'blogs-list' || activeView === 'blogs'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+             </button>
+
+             <button (click)="navigateTo('settings-list')"
+                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
+                     [class.bg-gradient-to-r]="activeView === 'settings-list'"
+                     [class.from-indigo-600]="activeView === 'settings-list'"
+                     [class.to-blue-600]="activeView === 'settings-list'"
+                     [class.text-white]="activeView === 'settings-list'"
+                     [class.shadow-md]="activeView === 'settings-list'"
+                     [class.shadow-indigo-600/25]="activeView === 'settings-list'"
+                     [class.font-extrabold]="activeView === 'settings-list'"
+                     [class.scs-nav-3d-idle]="activeView !== 'settings-list'"
+                     [class.text-slate-700]="activeView !== 'settings-list'">
+               <div class="flex items-center gap-2.5 truncate">
+                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                      [class]="getSuperAdminSidebarIconClass('settings-list', activeView === 'settings-list')">
+                   <lucide-icon [name]="icons.Settings" class="w-3.5 h-3.5"></lucide-icon>
+                 </div>
+                 <span class="truncate">Platform Settings</span>
+               </div>
+               <span *ngIf="activeView === 'settings-list'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
              </button>
            </div>
          </div>
        </div>
+       </ng-template>
     </nav>
     
     <!-- User Profile Footer -->
@@ -853,7 +1200,7 @@
           <lucide-icon [name]="icons.Calendar" class="w-3.5 h-3.5"></lucide-icon>
           {{ currentDate }} · {{ currentTime }}
         </div>
-        
+
         <button *ngIf="userRole === 'SUPER_ADMIN'"
                 (click)="navigateTo('support-desk')"
                 class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 hover:border-indigo-300 bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-bold transition-all cursor-pointer whitespace-nowrap">
@@ -1139,13 +1486,16 @@
     
     <div id="scs-main-scroll-canvas" class="flex-1 overflow-y-auto scs-canvas-3d h-full flex flex-col">
       <!-- SCS_DASHBOARD_OVERVIEW_HOST_V1 -->
-      <!-- SCS_DASHBOARD_OVERVIEW_HOST_V1 -->
       @if (activeView === 'home') {
         @defer (on immediate) {
           <app-dashboard-overview
             [activeView]="activeView"
             [userRole]="userRole"
             [userName]="userName"
+            [isSidebarOpen]="isSidebarOpen"
+            [isSidebarDocked]="isSuperAdminSidebarDocked"
+            [sidebarNavTemplate]="superadminSidebarNav"
+            [quickStripItems]="getSuperAdminQuickStripItems()"
             [clientTotals]="clientTotals"
             [autoRefreshCountdown]="autoRefreshCountdown"
             [categories]="categories"
@@ -1161,6 +1511,9 @@
             [quickActions]="dashboardViewModel.quickActions.modules"
             [getGreeting]="overviewGetGreeting"
             [getInitials]="overviewGetInitials"
+            (toggleSidebar)="toggleSidebar($event)"
+            (toggleSidebarDock)="toggleSuperAdminSidebarDock()"
+            (logoutClick)="logout()"
             (navigate)="navigateTo($event)"
             (manageModules)="openModuleManager()"
             (moduleChangedUp)="syncModuleRegistry()"
@@ -1176,6 +1529,74 @@
           </div>
         }
       }
+
+      <!-- Secondary Views Docked Sidebar + Right Content Wrapper (Matches School Dashboard Dock Toggle on Secondary Tabs) -->
+      <div [class]="isSuperAdminDockedLayout && activeView !== 'home' && isSuperAdminSidebarDocked ? 'max-w-[1600px] w-full mx-auto xl:flex xl:items-start xl:gap-5 xl:px-6' : 'contents'">
+        @if (isSuperAdminDockedLayout && activeView !== 'home' && isSuperAdminSidebarDocked) {
+          <aside class="hidden xl:flex flex-col justify-between w-64 xl:w-72 shrink-0 scs-sidebar-hero-bg text-slate-800 rounded-[24px] shadow-sm border border-slate-200/70 sticky top-4 mt-6 overflow-hidden max-h-[calc(100vh-2rem)] select-none">
+            <div class="p-4 border-b border-slate-200/70 flex items-center justify-between bg-white shrink-0">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <a href="/" class="flex-shrink-0 w-9 h-9 bg-white rounded-full flex items-center justify-center shadow-sm overflow-hidden border border-slate-100 group block">
+                  <img src="/logos/logo.png" alt="Logo" class="w-full h-full object-center object-contain p-1 group-hover:scale-110 transition-transform">
+                </a>
+                <div class="min-w-0">
+                  <h2 translate="no" class="notranslate text-xs font-black text-slate-900 leading-tight truncate">SoftCode<span class="text-indigo-600">Solution</span></h2>
+                  <p class="text-[10px] text-emerald-700 font-bold truncate">SuperAdmin Console</p>
+                </div>
+              </div>
+              <button type="button" (click)="toggleSuperAdminSidebarDock()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-emerald-50/80 transition-colors cursor-pointer shrink-0" title="Collapse sidebar to wide view">
+                <lucide-icon [name]="icons.ChevronLeft" class="w-4 h-4"></lucide-icon>
+              </button>
+            </div>
+
+            <div class="p-3 space-y-5 flex-1 overflow-y-auto custom-scrollbar">
+              <ng-container *ngTemplateOutlet="superadminSidebarNav"></ng-container>
+            </div>
+
+            <div class="p-3 bg-white border-t border-slate-200/70 shrink-0">
+              <button type="button" (click)="logout()" class="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-transparent hover:bg-slate-900/[0.04] hover:text-rose-600 text-slate-700 transition-all font-bold text-xs cursor-pointer">
+                <lucide-icon [name]="icons.LogOut" class="w-3.5 h-3.5"></lucide-icon>
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </aside>
+        }
+
+        <div [class]="isSuperAdminDockedLayout && activeView !== 'home' && isSuperAdminSidebarDocked ? 'flex-1 min-w-0' : 'contents'">
+          <!-- School-Style Adaptive Horizontal Quick-Module Strip for secondary views (Hidden on xl+ when Sidebar is docked) -->
+          @if (isSuperAdminDockedLayout && activeView !== 'home') {
+            <div [class.xl:hidden]="isSuperAdminSidebarDocked" class="px-3 sm:px-6 lg:px-8 pt-6 max-w-[1600px] w-full mx-auto shrink-0">
+              <nav class="apple-card scs-surface-3d rounded-2xl p-1.5 flex items-center justify-between gap-2 overflow-x-auto custom-scrollbar scroll-mt-24 select-none">
+                <div class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5">
+                  @if (!isSuperAdminSidebarDocked) {
+                    <button type="button" (click)="toggleSuperAdminSidebarDock()" title="Dock Left Navigation Sidebar"
+                      class="hidden xl:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer whitespace-nowrap shrink-0 transition-colors">
+                      <lucide-icon [name]="icons.MenuSquare" class="w-3.5 h-3.5"></lucide-icon>
+                      <span>Sidebar</span>
+                    </button>
+                  }
+                  @for (item of getSuperAdminQuickStripItems(); track item.view) {
+                    @let isStripActive = activeView === item.view;
+                    <button type="button" (click)="navigateTo(item.view)"
+                      class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95 shrink-0"
+                      [class]="isStripActive ? item.activeClass + ' text-white shadow-md font-black border' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                      <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                           [class]="isStripActive ? 'bg-white/20 text-white' : item.iconClass">
+                        <lucide-icon [name]="item.icon" class="w-3.5 h-3.5"></lucide-icon>
+                      </div>
+                      <span class="tracking-tight">{{ item.label }}</span>
+                      @if (item.count) {
+                        <span class="px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums shrink-0"
+                          [class]="isStripActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700 border border-slate-200/70'">
+                          {{ item.count }}
+                        </span>
+                      }
+                    </button>
+                  }
+                </div>
+              </nav>
+            </div>
+          }
 
       <!-- SCS_DASHBOARD_ALL_CLIENTS_HOST_V1 -->
       @if (activeView === 'all-tenants' && userRole === 'SUPER_ADMIN') {
@@ -1241,19 +1662,19 @@
       <!-- Shared renderer remains locked for other pages -->
       <ng-container *ngIf="activeView !== 'system-health'">
       <ng-container *ngIf="superadminSaasPages[activeView] as saasPage">
-        <div *ngIf="userRole === 'SUPER_ADMIN'" class="px-4 sm:px-6 lg:px-8 py-6 max-w-[98rem] mx-auto space-y-6 animate-fade-in">
+        <div *ngIf="userRole === 'SUPER_ADMIN'" class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5 animate-fade-in">
           <!-- Executive 3D Frosted SaaS Console Hero -->
-          <div class="rounded-[28px] p-5 sm:p-7 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden">
+          <div class="rounded-2xl sm:rounded-[28px] p-4 sm:p-5 lg:p-6 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden">
             <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
             <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none"></div>
             <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
-            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-              <div class="flex items-start gap-4">
-                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-indigo-600 via-blue-600 to-violet-600 text-white shadow-xl shadow-indigo-600/30 flex items-center justify-center shrink-0 border border-white/40 ring-1 ring-indigo-500/20">
-                  <lucide-icon [name]="saasPage.icon" class="w-7 h-7 sm:w-8 sm:h-8"></lucide-icon>
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div class="flex items-start sm:items-center gap-3 sm:gap-4">
+                <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-indigo-600 via-blue-600 to-violet-600 text-white shadow-xl shadow-indigo-600/30 flex items-center justify-center shrink-0 border border-white/30">
+                  <lucide-icon [name]="saasPage.icon" class="w-5 h-5 sm:w-7 sm:h-7"></lucide-icon>
                 </div>
                 <div class="min-w-0">
-                  <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                  <div class="flex flex-wrap items-center gap-2 mb-1">
                     <span class="px-2.5 py-0.5 rounded-lg bg-emerald-100/80 text-emerald-800 border border-emerald-200/80 text-[10px] font-black uppercase tracking-widest">
                       {{ saasPage.badge }}
                     </span>
@@ -1262,10 +1683,10 @@
                       Production Synced
                     </span>
                   </div>
-                  <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-tight">
+                  <h1 class="text-base sm:text-lg md:text-xl font-black text-slate-900 tracking-tight leading-snug">
                     {{ saasPage.title }}
                   </h1>
-                  <p class="text-xs sm:text-sm text-slate-600 font-medium mt-1 max-w-2xl leading-relaxed">
+                  <p class="text-[11px] sm:text-xs text-slate-600 font-medium mt-0.5 max-w-2xl leading-snug">
                     {{ saasPage.subtitle }}
                   </p>
                 </div>
@@ -1284,7 +1705,7 @@
               type="button"
               *ngFor="let link of saasPage.quickLinks"
               (click)="navigateTo(link.view)"
-              class="scs-tile-3d px-4 py-2.5 rounded-xl text-slate-700 text-xs font-black hover:border-indigo-200 hover:text-indigo-700 transition-all cursor-pointer"
+              class="scs-tile-3d px-3.5 py-2 rounded-xl text-slate-700 text-xs font-black hover:border-indigo-200 hover:text-indigo-700 transition-all cursor-pointer"
             >
               {{ link.title }} &rarr;
             </button>
@@ -1380,8 +1801,8 @@
           }
           <!-- SCS_PLAN_BUILDER_REAL_END -->
 
-          <div *ngIf="activeView !== 'module-catalog' && activeView !== 'saas-control' && activeView !== 'plans-pricing'" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
-            <div *ngFor="let group of saasPage.groups; let idx = index" class="scs-surface-3d rounded-[24px] hover:shadow-md transition-all overflow-hidden flex flex-col">
+          <div *ngIf="activeView !== 'module-catalog' && activeView !== 'saas-control' && activeView !== 'plans-pricing'" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
+            <div *ngFor="let group of saasPage.groups; let idx = index" class="scs-surface-3d rounded-2xl hover:shadow-md transition-all overflow-hidden flex flex-col">
               <div class="px-5 py-4 border-b border-slate-100/80 bg-white flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
                   <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white font-black text-xs flex items-center justify-center shrink-0 shadow-xs tabular-nums">
@@ -1552,19 +1973,19 @@
       }
 
       <!-- Global Enterprise Settings Console -->
-      <div *ngIf="activeView === 'settings-list'" class="px-4 sm:px-6 lg:px-8 py-6 max-w-[98rem] mx-auto space-y-6 animate-fade-in">
+      <div *ngIf="activeView === 'settings-list'" class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5 animate-fade-in">
         <!-- Executive 3D Frosted Settings Hero -->
-        <div class="rounded-[28px] p-5 sm:p-7 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden">
+        <div class="rounded-2xl sm:rounded-[28px] p-4 sm:p-5 lg:p-6 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden">
           <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
           <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none"></div>
           <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
-          <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div class="flex items-start gap-4">
-              <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-xl shadow-emerald-600/25 flex items-center justify-center shrink-0 border border-white/40 ring-1 ring-emerald-500/20">
-                <lucide-icon [name]="icons.Settings" class="w-7 h-7 sm:w-8 sm:h-8"></lucide-icon>
+          <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="flex items-start sm:items-center gap-3 sm:gap-4">
+              <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-xl shadow-emerald-600/25 flex items-center justify-center shrink-0 border border-white/30">
+                <lucide-icon [name]="icons.Settings" class="w-5 h-5 sm:w-7 sm:h-7"></lucide-icon>
               </div>
               <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                <div class="flex flex-wrap items-center gap-2 mb-1">
                   <span class="px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-black uppercase tracking-widest">
                     Enterprise System Configuration
                   </span>
@@ -1573,8 +1994,8 @@
                     {{ businessCatalog.length }} Verticals Registered
                   </span>
                 </div>
-                <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">Platform Settings Console</h1>
-                <p class="text-slate-600 text-xs sm:text-sm font-medium mt-1 max-w-2xl">Configure core enterprise parameters, tenant lifecycle policies, transactional mailers, branding whitelabeling, and zero-trust security defaults.</p>
+                <h1 class="text-base sm:text-lg md:text-xl font-black tracking-tight text-slate-900 leading-snug">Platform Settings Console</h1>
+                <p class="text-slate-600 text-[11px] sm:text-xs font-medium mt-0.5 leading-snug max-w-2xl">Configure core enterprise parameters, tenant lifecycle policies, transactional mailers, branding whitelabeling, and zero-trust security defaults.</p>
               </div>
             </div>
             <button (click)="savePlatformSettings()" [disabled]="settingsSaving" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 font-black text-xs uppercase tracking-wider text-white shadow-lg shadow-indigo-600/25 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 shrink-0 cursor-pointer">
@@ -1626,8 +2047,8 @@
         </div>
 
         <!-- Tab 1: General -->
-        <div *ngIf="settingsActiveTab === 'general'" class="scs-surface-3d rounded-2xl p-6 sm:p-8 space-y-6">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div *ngIf="settingsActiveTab === 'general'" class="scs-surface-3d rounded-2xl p-4 sm:p-5 space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
             <div>
               <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Platform Legal Name</label>
               <input type="text" [(ngModel)]="settingsForm.platformName" class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
@@ -1657,7 +2078,7 @@
         </div>
 
         <!-- Tab 2: Multi-Tenancy Policies -->
-        <div *ngIf="settingsActiveTab === 'multi-tenancy'" class="scs-surface-3d rounded-2xl p-6 sm:p-8 space-y-6">
+        <div *ngIf="settingsActiveTab === 'multi-tenancy'" class="scs-surface-3d rounded-2xl p-4 sm:p-5 space-y-5">
           <div class="scs-tile-3d flex items-center justify-between p-4 rounded-xl">
             <div>
               <p class="text-sm font-bold text-slate-900">Auto-Approve New Tenants</p>
@@ -1682,8 +2103,8 @@
         </div>
 
         <!-- Tab 3: SMTP Mailer -->
-        <div *ngIf="settingsActiveTab === 'smtp'" class="scs-surface-3d rounded-2xl p-6 sm:p-8 space-y-6">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div *ngIf="settingsActiveTab === 'smtp'" class="scs-surface-3d rounded-2xl p-4 sm:p-5 space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
             <div>
               <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">SMTP Host</label>
               <input type="text" [(ngModel)]="settingsForm.smtpHost" class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
@@ -1718,8 +2139,8 @@
         </div>
 
         <!-- Tab 4: Whitelabel & Branding -->
-        <div *ngIf="settingsActiveTab === 'whitelabel'" class="scs-surface-3d rounded-2xl p-6 sm:p-8 space-y-6">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div *ngIf="settingsActiveTab === 'whitelabel'" class="scs-surface-3d rounded-2xl p-4 sm:p-5 space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
             <div>
               <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Enterprise Custom Domain CNAME</label>
               <input type="text" [(ngModel)]="settingsForm.customDomain" class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
@@ -1739,7 +2160,7 @@
         </div>
 
         <!-- Tab 5: Security & Authentication -->
-        <div *ngIf="settingsActiveTab === 'security'" class="scs-surface-3d rounded-2xl p-6 sm:p-8 space-y-6">
+        <div *ngIf="settingsActiveTab === 'security'" class="scs-surface-3d rounded-2xl p-4 sm:p-5 space-y-5">
           <div class="scs-tile-3d flex items-center justify-between p-4 rounded-xl">
             <div>
               <p class="text-sm font-bold text-slate-900">Enforce Multi-Factor Authentication (2FA) for Admins</p>
@@ -1774,7 +2195,7 @@
         </div>
 
         <!-- Tab 6: Business Verticals & Industry Catalog (29 Official Types) -->
-        <div *ngIf="settingsActiveTab === 'business-catalog'" class="scs-surface-3d rounded-2xl p-6 sm:p-8 space-y-6">
+        <div *ngIf="settingsActiveTab === 'business-catalog'" class="scs-surface-3d rounded-2xl p-4 sm:p-5 space-y-5">
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
             <div>
               <div class="flex items-center gap-2 mb-1">
@@ -1914,22 +2335,22 @@
       </div>
 
       <!-- Dynamic Generic Module Workspace (Active when clicking any Client Module or specific subview) -->
-      <div *ngIf="isGenericCategoryView(activeView)" class="px-6 sm:px-8 py-8 max-w-7xl mx-auto space-y-6 animate-fade-in">
+      <div *ngIf="isGenericCategoryView(activeView)" class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5 animate-fade-in">
         <!-- Module Header -->
-        <div class="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl border border-white/80 p-6 sm:p-8 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div class="flex items-center gap-4">
-            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 border border-white/40 shadow-[0_10px_24px_-6px_rgba(16,185,129,0.4)] flex items-center justify-center text-white font-bold">
-              <lucide-icon [name]="getGenericCategoryIcon(activeView)" class="w-7 h-7"></lucide-icon>
+        <div class="relative overflow-hidden rounded-2xl sm:rounded-[28px] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl border border-white/80 p-4 sm:p-5 lg:p-6 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="flex items-start sm:items-center gap-3 sm:gap-4">
+            <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-emerald-500 to-teal-600 border border-white/30 shadow-[0_10px_24px_-6px_rgba(16,185,129,0.4)] flex items-center justify-center text-white font-bold shrink-0">
+              <lucide-icon [name]="getGenericCategoryIcon(activeView)" class="w-5 h-5 sm:w-7 sm:h-7"></lucide-icon>
             </div>
-            <div>
+            <div class="min-w-0">
               <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-bold uppercase tracking-widest mb-1">
                 Workspace
               </div>
-              <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">{{ getGenericCategoryTitle(activeView) }}</h1>
-              <p class="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">{{ getGenericCategorySubtitle(activeView) }}</p>
+              <h1 class="text-base sm:text-lg md:text-xl font-black text-slate-900 tracking-tight leading-snug">{{ getGenericCategoryTitle(activeView) }}</h1>
+              <p class="text-[11px] sm:text-xs text-slate-600 font-medium leading-snug mt-0.5">{{ getGenericCategorySubtitle(activeView) }}</p>
             </div>
           </div>
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-3 shrink-0">
             <button (click)="openGenericNewModal()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs uppercase tracking-wider shadow-sm transition-all">
               <lucide-icon [name]="icons.Plus" class="w-4 h-4"></lucide-icon>
               Add Record
@@ -1938,38 +2359,47 @@
         </div>
 
         <!-- Metrics Strip -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div class="scs-tile-3d backdrop-blur-xl p-5 rounded-[22px] flex items-center justify-between">
-            <div>
-              <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Active Records</p>
-              <p class="text-2xl font-black text-slate-900 mt-1">{{ getGenericRecords(activeView).length }}</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
+          <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+            <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20 border border-white/30">
+              <lucide-icon [name]="icons.CheckCircle2" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center font-bold">
-              <lucide-icon [name]="icons.CheckCircle2" class="w-5 h-5"></lucide-icon>
-            </div>
-          </div>
-          <div class="scs-tile-3d backdrop-blur-xl p-5 rounded-[22px] flex items-center justify-between">
-            <div>
-              <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Cluster Health</p>
-              <p class="text-2xl font-black text-slate-900 mt-1">Synchronized</p>
-            </div>
-            <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center font-bold">
-              <lucide-icon [name]="icons.Activity" class="w-5 h-5"></lucide-icon>
+            <div class="min-w-0 flex-1">
+              <span class="text-[9px] font-black uppercase tracking-widest text-emerald-700 block truncate">Active Records</span>
+              <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">{{ getGenericRecords(activeView).length }}</span>
+              <div class="mt-1 flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-600 truncate">Synced records in view</span>
+              </div>
             </div>
           </div>
-          <div class="scs-tile-3d backdrop-blur-xl p-5 rounded-[22px] flex items-center justify-between">
-            <div>
-              <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Failover Protection</p>
-              <p class="text-2xl font-black text-slate-900 mt-1">Multi-AZ Live</p>
+          <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+            <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-teal-500 to-cyan-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-teal-500/20 border border-white/30">
+              <lucide-icon [name]="icons.Activity" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
             </div>
-            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center justify-center font-bold">
-              <lucide-icon [name]="icons.ShieldCheck" class="w-5 h-5"></lucide-icon>
+            <div class="min-w-0 flex-1">
+              <span class="text-[9px] font-black uppercase tracking-widest text-teal-700 block truncate">Cluster Health</span>
+              <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">Synchronized</span>
+              <div class="mt-1 flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-600 truncate">Real-time node parity</span>
+              </div>
+            </div>
+          </div>
+          <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+            <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 to-green-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20 border border-white/30">
+              <lucide-icon [name]="icons.ShieldCheck" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+            </div>
+            <div class="min-w-0 flex-1">
+              <span class="text-[9px] font-black uppercase tracking-widest text-emerald-700 block truncate">Failover Protection</span>
+              <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">Multi-AZ Live</span>
+              <div class="mt-1 flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-600 truncate">Redundant replication</span>
+              </div>
             </div>
           </div>
         </div>
 
         <!-- Records Table -->
-        <div class="scs-surface-3d rounded-[24px] overflow-hidden">
+        <div class="scs-surface-3d rounded-2xl overflow-hidden">
           <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div class="relative flex-1 max-w-md">
               <lucide-icon [name]="icons.Search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></lucide-icon>
@@ -2142,7 +2572,11 @@
       }
       @if (activeView === 'analytics') {
         @defer (on immediate) {
-          <app-dashboard-analytics></app-dashboard-analytics>
+          <app-dashboard-analytics
+            [clientTotals]="clientTotals"
+            [allSuperadminClients]="allSuperadminClients"
+            [businessCount]="allBusinessesCatalog.length">
+          </app-dashboard-analytics>
         } @loading (after 100ms; minimum 150ms) {
           <div class="p-10 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
             <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
@@ -2416,6 +2850,8 @@
       }
 
       <!-- SCS_SUPERADMIN_PLATFORM_EXPANSION_PAGES_END -->
+        </div>
+      </div>
 
       <!-- Footer (scrolls naturally with page content at the bottom of the scroll, not fixed over the screen) -->
       <footer class="min-h-14 border-t border-slate-200/70 px-4 sm:px-8 py-3 flex items-center justify-between gap-3 mt-auto shrink-0 relative overflow-hidden" [class.bg-white]="(userRole === 'SUPER_ADMIN' && !previewMode) || isSchoolPreviewActive" [class.bg-slate-50]="!((userRole === 'SUPER_ADMIN' && !previewMode) || isSchoolPreviewActive)">

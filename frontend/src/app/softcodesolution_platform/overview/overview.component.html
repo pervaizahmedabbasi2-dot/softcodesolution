@@ -1,945 +1,1281 @@
 <div *ngIf="activeView === 'home'" class="flex-1 scs-canvas-3d min-h-full pb-24">
   <ng-container *ngIf="userRole === 'SUPER_ADMIN'">
-    <!-- Executive 3D Frosted SuperAdmin Hero Card -->
-    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-5 sm:pt-6">
-      <div class="rounded-[28px] p-5 sm:p-7 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden transition-all duration-300 group">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 space-y-5">
+
+      <!-- 1. EXECUTIVE 3D iOS / hi-OS SUPERADMIN HERO CARD (Matching School Owner Portal) -->
+      <div class="rounded-2xl sm:rounded-[28px] p-4 sm:p-5 lg:p-6 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden flex flex-col xl:flex-row xl:items-center justify-between gap-4 sm:gap-5 transition-all duration-300 group max-w-full min-w-0">
+        <!-- 3D Architectural Soft Ambient Glow & Specular Edge Highlight -->
         <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
         <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none group-hover:scale-110 transition-transform duration-700"></div>
         <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
 
-        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <!-- Left: Identity & 3D Gradient Squircle Badge -->
-          <div class="flex items-start sm:items-center gap-4 min-w-0 flex-1 max-w-full">
-            <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-[20px] bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 text-white flex items-center justify-center font-black shadow-[0_12px_28px_-6px_rgba(79,70,229,0.45),inset_0_2px_4px_rgba(255,255,255,0.4)] border border-white/30 shrink-0 transform group-hover:rotate-1 transition-transform duration-300">
-              <lucide-icon [name]="icons.ShieldCheck || 'shield-check'" class="w-7 h-7 sm:w-8 sm:h-8 drop-shadow-sm"></lucide-icon>
-            </div>
+        <!-- Notification Bell: Positioned in Top-Right Corner -->
+        <div class="absolute top-3.5 right-3.5 sm:top-5 sm:right-6 z-30">
+          <button type="button" (click)="navigateTo('support-desk')"
+                  title="Open Support Desk & Pending Platform Alerts"
+                  class="relative flex items-center justify-center p-2.5 rounded-2xl bg-white/90 hover:bg-white text-slate-800 backdrop-blur-md border border-white/80 shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_1px_rgba(255,255,255,0.9)] cursor-pointer active:scale-95 transition-all group">
+            <lucide-icon [name]="icons.Bell || 'bell'" class="w-4 h-4 text-slate-700 group-hover:text-indigo-600 transition-colors"></lucide-icon>
+            <span *ngIf="computedKpis.pending > 0" class="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white font-black text-[9px] shadow-sm animate-pulse">
+              {{ computedKpis.pending }}
+            </span>
+          </button>
+        </div>
 
-            <div class="space-y-1.5 min-w-0 flex-1 max-w-full">
+        <!-- Left Branding & Identity -->
+        <div class="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0 flex-1 w-full relative z-10 max-w-full">
+          <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 text-white flex items-center justify-center font-black shadow-[0_12px_28px_-6px_rgba(79,70,229,0.45),inset_0_2px_4px_rgba(255,255,255,0.4)] border border-white/30 shrink-0 transform group-hover:rotate-1 transition-transform duration-300">
+            <lucide-icon [name]="icons.ShieldCheck || 'shield-check'" class="w-5 h-5 sm:w-7 sm:h-7 drop-shadow-sm"></lucide-icon>
+          </div>
+          <div class="min-w-0 flex-1 space-y-1 max-w-full">
+            <div class="pr-12 sm:pr-14 xl:pr-0 space-y-1">
               <div class="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
-                <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 border border-emerald-300/60 shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] text-[10px] font-black uppercase tracking-wider backdrop-blur-md shrink-0">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <h1 class="text-base sm:text-lg md:text-xl font-black text-slate-900 leading-snug tracking-tight break-words min-w-0 max-w-full">
+                  {{ getGreeting() }}, {{ userName }}
+                </h1>
+                <span class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-700 border border-emerald-300/60 shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] backdrop-blur-md shrink-0">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                   {{ loc.t('enterprise_platform_live') }}
                 </span>
-                <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-indigo-500/10 text-indigo-700 border border-indigo-300/60 shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] text-[10px] font-black uppercase tracking-wider backdrop-blur-md shrink-0">
-                  <lucide-icon [name]="icons.Shield || 'shield'" class="w-3 h-3"></lucide-icon>
-                  {{ loc.t('super_admin_hub') }}
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200/80 shrink-0">
+                  {{ loc.t('super_admin_hub') }} · {{ allBusinessesList.length }} Suites
                 </span>
               </div>
-
-              <h1 class="text-xl sm:text-2xl md:text-3xl font-black text-slate-900 tracking-tight leading-snug break-words min-w-0 max-w-full">
-                {{ getGreeting() }}, <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 via-indigo-700 to-cyan-600">{{ userName }}</span>
-              </h1>
-
-              <p class="text-slate-600 font-medium text-xs sm:text-sm leading-relaxed max-w-2xl break-words max-w-full">
-                {{ loc.t('super_admin_desc') }}
+              <p class="text-[11px] sm:text-xs text-slate-600 font-medium leading-snug break-words max-w-full">
+                {{ loc.t('super_admin_desc') }} · Scope: <strong class="text-slate-900">{{ drTelemetrySummary.layersReady }}/5 DR Layers</strong>
               </p>
             </div>
+            <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-2 w-full">
+              <select [(ngModel)]="selectedSectorFilter"
+                aria-label="Filter Platform by Industry Sector"
+                class="w-full sm:w-auto max-w-full min-w-0 px-2.5 py-2 sm:py-1.5 rounded-xl bg-white/95 border border-slate-200/90 text-[11px] font-bold text-slate-800 cursor-pointer shadow-2xs focus:outline-indigo-600">
+                <option *ngFor="let sec of availableSectors" [value]="sec">
+                  {{ sec === 'ALL' ? ('All Sectors (' + allBusinessesList.length + ' Suites)') : sec }}
+                </option>
+              </select>
+              <button type="button" (click)="navigateTo('all-tenants')"
+                class="w-full sm:w-auto justify-center px-2.5 py-2 sm:py-1.5 rounded-xl bg-white/95 hover:bg-white border border-slate-200/90 text-slate-800 font-bold text-[11px] cursor-pointer shadow-2xs inline-flex items-center gap-1.5 transition-all active:scale-95 whitespace-nowrap">
+                <lucide-icon [name]="icons.Users || 'users'" class="w-3.5 h-3.5 text-indigo-600 shrink-0"></lucide-icon>
+                <span class="truncate">All Tenants ({{ computedKpis.all }})</span>
+              </button>
+              <button type="button" (click)="navigateTo('saas-control')"
+                class="w-full sm:w-auto justify-center px-2.5 py-2 sm:py-1.5 rounded-xl bg-white/95 hover:bg-white border border-slate-200/90 text-indigo-700 font-bold text-[11px] cursor-pointer shadow-2xs inline-flex items-center gap-1.5 transition-all active:scale-95 whitespace-nowrap">
+                <lucide-icon [name]="icons.Layers || 'layers'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
+                <span class="truncate">SaaS Plans</span>
+              </button>
+              <button type="button" (click)="navigateTo('backup-manager')"
+                class="w-full sm:w-auto justify-center px-2.5 py-2 sm:py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-white font-bold text-[11px] cursor-pointer shadow-2xs inline-flex items-center gap-1.5 transition-all active:scale-95 whitespace-nowrap">
+                <lucide-icon [name]="icons.Database || 'database'" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></lucide-icon>
+                <span class="truncate">Backup &amp; DR</span>
+              </button>
+            </div>
           </div>
+        </div>
 
-          <!-- Right: Glass Telemetry Chips & Quick Console Launch -->
-          <div class="flex items-center gap-2.5 flex-wrap lg:justify-end shrink-0">
-            <div class="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/90 backdrop-blur-md border border-white/80 shadow-[0_4px_12px_rgba(0,0,0,0.03),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-bold text-slate-700 whitespace-nowrap">
-              <lucide-icon [name]="icons.Users || 'users'" class="w-3.5 h-3.5 text-indigo-600 shrink-0"></lucide-icon>
-              <span><strong class="text-slate-900 font-black tabular-nums">{{ clientTotals.all }}</strong> Tenants</span>
+        <!-- Right Telemetry Highlights -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 xl:flex xl:flex-wrap 2xl:flex-nowrap items-stretch xl:items-center gap-2 sm:gap-2.5 w-full xl:w-auto xl:shrink-0 xl:pr-14 relative z-20">
+          <div class="flex items-center justify-center xl:justify-start gap-2 px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-2xl bg-white/90 backdrop-blur-md border border-white/80 shadow-[0_4px_12px_rgba(0,0,0,0.03),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-bold text-slate-700 whitespace-nowrap min-w-0">
+            <lucide-icon [name]="icons.Users || 'users'" class="w-3.5 h-3.5 text-indigo-600 shrink-0"></lucide-icon>
+            <span class="truncate"><strong class="text-slate-900 font-black tabular-nums">{{ computedKpis.all }}</strong> Tenants</span>
+          </div>
+          <div class="flex items-center justify-center xl:justify-start gap-2 px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-2xl bg-white/90 backdrop-blur-md border border-white/80 shadow-[0_4px_12px_rgba(0,0,0,0.03),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-bold text-slate-700 whitespace-nowrap min-w-0">
+            <lucide-icon [name]="icons.Briefcase || 'briefcase'" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></lucide-icon>
+            <span class="truncate"><strong class="text-slate-900 font-black tabular-nums">{{ allBusinessesList.length }}</strong> Suites</span>
+          </div>
+          <div class="flex items-center justify-center xl:justify-start gap-2 px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-2xl bg-emerald-500/10 backdrop-blur-md border border-emerald-200/80 shadow-[0_4px_12px_rgba(16,185,129,0.06),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-bold text-emerald-800 whitespace-nowrap min-w-0">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+            <span class="truncate"><strong class="font-black tabular-nums">{{ computedKpis.approved }}</strong> Active</span>
+          </div>
+          <button type="button" (click)="navigateTo('global-edge')"
+                  class="flex items-center justify-center xl:justify-start gap-2 px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-2xl transition-all cursor-pointer shadow-[0_4px_12px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-black active:scale-95 whitespace-nowrap border border-slate-200/90 min-w-0"
+                  [class]="computedKpis.pending > 0 ? 'bg-amber-50/95 hover:bg-amber-100 text-amber-800 border-amber-200' : 'bg-white/80 hover:bg-white text-indigo-700'"
+                  title="Global Edge & Hybrid Dual-DB Sync Telemetry">
+            <span class="w-2 h-2 rounded-full shrink-0" [class]="computedKpis.pending > 0 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'"></span>
+            <span class="truncate tabular-nums">
+              <ng-container *ngIf="computedKpis.pending > 0; else syncedPillLabel">
+                Queue: {{ computedKpis.pending }} Pending
+              </ng-container>
+              <ng-template #syncedPillLabel>
+                Dual-DB Synced · {{ autoRefreshCountdown }}s
+              </ng-template>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Layout Container: Left Docked SuperAdmin Sidebar + Right Main Canvas (Matching School Owner Portal) -->
+      <div class="flex items-start gap-5">
+
+        <!-- DOCKED LEFT SUPERADMIN SIDEBAR (FROSTED EMERALD-WHITE APPLE STANDARD) -->
+        @if (isSidebarDocked && sidebarNavTemplate) {
+          <aside class="hidden xl:flex flex-col justify-between w-64 xl:w-72 shrink-0 scs-sidebar-hero-bg text-slate-800 rounded-[24px] shadow-sm border border-slate-200/70 sticky top-4 overflow-hidden max-h-[calc(100vh-2rem)] select-none">
+            <!-- Branding Header (Logo & Name Kept Intact + School-Standard Collapse Button) -->
+            <div class="p-4 border-b border-slate-200/70 flex items-center justify-between bg-white shrink-0">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <a href="/" class="flex-shrink-0 w-9 h-9 bg-white rounded-full flex items-center justify-center shadow-sm overflow-hidden border border-slate-100 group block">
+                  <img src="/logos/logo.png" alt="Logo" class="w-full h-full object-center object-contain p-1 group-hover:scale-110 transition-transform">
+                </a>
+                <div class="min-w-0">
+                  <h2 translate="no" class="notranslate text-xs font-black text-slate-900 leading-tight truncate">SoftCode<span class="text-indigo-600">Solution</span></h2>
+                  <p class="text-[10px] text-emerald-700 font-bold truncate">SuperAdmin Console</p>
+                </div>
+              </div>
+              <button type="button" (click)="toggleSidebarDock.emit($event)" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-emerald-50/80 transition-colors cursor-pointer shrink-0" title="Collapse sidebar to wide view">
+                <lucide-icon [name]="icons.ChevronLeft || 'chevron-left'" class="w-4 h-4"></lucide-icon>
+              </button>
             </div>
-            <div class="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-500/10 backdrop-blur-md border border-emerald-200/80 shadow-[0_4px_12px_rgba(16,185,129,0.06),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-bold text-emerald-800 whitespace-nowrap">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-              <span><strong class="font-black tabular-nums">{{ clientTotals.approved }}</strong> Active</span>
+
+            <!-- Categorized SuperAdmin Sidebar Items -->
+            <div class="p-3 space-y-5 flex-1 overflow-y-auto custom-scrollbar">
+              <ng-container *ngTemplateOutlet="sidebarNavTemplate"></ng-container>
             </div>
-            <div class="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-amber-500/10 backdrop-blur-md border border-amber-200/80 shadow-[0_4px_12px_rgba(245,158,11,0.06),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-bold text-amber-800 whitespace-nowrap">
-              <lucide-icon [name]="icons.Clock || 'clock'" class="w-3.5 h-3.5 text-amber-600 shrink-0"></lucide-icon>
-              <span><strong class="font-black tabular-nums">{{ clientTotals.pending }}</strong> Pending</span>
+
+            <!-- Sidebar Footer -->
+            <div class="p-3 bg-white border-t border-slate-200/70 shrink-0">
+              <button type="button" (click)="logoutClick.emit()" class="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-transparent hover:bg-slate-900/[0.04] hover:text-rose-600 text-slate-700 transition-all font-bold text-xs cursor-pointer">
+                <lucide-icon [name]="icons.LogOut || 'log-out'" class="w-3.5 h-3.5"></lucide-icon>
+                <span>Sign Out</span>
+              </button>
             </div>
-            <button (click)="navigateTo('all-tenants')" class="flex items-center gap-2 px-4 py-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md shadow-emerald-600/20 text-[11px] sm:text-xs font-black transition-all active:scale-95 whitespace-nowrap cursor-pointer">
-              <span>Manage Tenants</span>
+          </aside>
+        }
+
+        <!-- Right Side Main Operations Canvas -->
+        <div class="flex-1 min-w-0 space-y-5">
+
+          <!-- Responsive Module Navigation Bar (Hidden on xl+ when Sidebar is docked — matching School Owner Portal) -->
+          @if (quickStripItems.length > 0) {
+            <div [class.xl:hidden]="isSidebarDocked">
+              <nav class="apple-card scs-surface-3d rounded-2xl p-1.5 flex items-center justify-between gap-2 overflow-x-auto custom-scrollbar scroll-mt-24 select-none">
+                <div class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5">
+                  @if (!isSidebarDocked) {
+                    <button type="button" (click)="toggleSidebarDock.emit($event)" title="Dock Left Navigation Sidebar"
+                      class="hidden xl:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer whitespace-nowrap shrink-0 transition-colors">
+                      <lucide-icon [name]="icons.MenuSquare || 'menu-square'" class="w-3.5 h-3.5"></lucide-icon>
+                      <span>Sidebar</span>
+                    </button>
+                  }
+                  @for (item of quickStripItems; track item.view) {
+                    @let isStripActive = activeView === item.view;
+                    <button type="button" (click)="navigateTo(item.view)"
+                      class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95 shrink-0"
+                      [class]="isStripActive ? item.activeClass + ' text-white shadow-md font-black border' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                      <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                           [class]="isStripActive ? 'bg-white/20 text-white' : (item.iconClass || 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white border border-white/30 shadow-md shadow-indigo-600/30')">
+                        <lucide-icon [name]="item.icon" class="w-3.5 h-3.5"></lucide-icon>
+                      </div>
+                      <span class="tracking-tight">{{ item.label }}</span>
+                      @if (item.count) {
+                        <span class="px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums shrink-0"
+                          [class]="isStripActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700 border border-slate-200/70'">
+                          {{ item.count }}
+                        </span>
+                      }
+                    </button>
+                  }
+                </div>
+              </nav>
+            </div>
+          }
+
+          <!-- MAIN EXECUTIVE OPERATIONS CANVAS -->
+          <div class="space-y-6">
+
+        <!-- 2. EXECUTIVE OVERVIEW HEADER + TOP 4 METRIC CARDS -->
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 min-w-0">
+              <h2 class="text-sm font-black text-slate-900 tracking-tight">Executive Overview</h2>
+              <span class="text-xs font-medium text-slate-500 tabular-nums truncate">
+                {{ allBusinessesList.length }} Business Suites · {{ dedicatedHubCount }} Dedicated Hubs · {{ totalModulesInCatalog }} Active Modules
+              </span>
+            </div>
+            <button type="button" (click)="navigateTo('analytics')"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs cursor-pointer active:scale-95 transition-colors shrink-0">
+              <lucide-icon [name]="icons.BarChart3 || 'bar-chart-3'" class="w-3.5 h-3.5"></lucide-icon>
+              <span>Live Analytics</span>
               <lucide-icon [name]="icons.ChevronRight || 'chevron-right'" class="w-3.5 h-3.5"></lucide-icon>
             </button>
           </div>
-        </div>
-      </div>
-    </div>
 
-    <!-- Core Metrics & Operations Canvas -->
-    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-6">
-
-      <!-- 1. EXECUTIVE KPI CARDS + 8-CARD FAST ACTIONS -->
-      <div class="space-y-5">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>
-            <h2 class="text-xs font-black text-slate-900 uppercase tracking-wider">{{ loc.t('business_kpis') }}</h2>
-          </div>
-          <div class="flex items-center gap-2 scs-tile-3d px-3 py-1 rounded-xl">
-            <span class="text-[9px] uppercase font-bold tracking-widest text-slate-400">{{ loc.t('syncing_in') }}</span>
-            <span class="text-[10px] font-black text-indigo-600 tabular-nums">{{ autoRefreshCountdown }}s</span>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <!-- KPI 1: TOTAL TENANTS -->
-          <div (click)="navigateTo('all-tenants')" class="rounded-2xl p-4 sm:p-5 flex items-center gap-4 scs-tile-3d hover:-translate-y-1 transition-all duration-300 ease-out cursor-pointer group">
-            <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-500/30 group-hover:scale-105 transition-all duration-300 border border-white/30">
-              <lucide-icon [name]="icons.Users || 'users'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
+            <!-- Card 1: Total Tenants -->
+            <div (click)="navigateTo('all-tenants')" class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer bg-white group scs-tile-3d min-w-0 overflow-hidden">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-blue-600 via-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-blue-500/25 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.Users || 'users'" class="w-5 h-5 sm:w-6 sm:h-6 2xl:w-7 2xl:h-7 text-white stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="min-w-0 flex-1">
+                <span class="text-[9px] font-black uppercase tracking-widest text-indigo-600 block truncate">Global Directory</span>
+                <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ computedKpis.all }}</span>
+                <div class="mt-1 flex items-center justify-between gap-2">
+                  <p class="text-xs font-bold text-slate-600 truncate">{{ loc.t('total_tenants') }}</p>
+                  <span class="text-[11px] font-bold text-indigo-700 shrink-0 tabular-nums">{{ allBusinessesList.length }} Verticals</span>
+                </div>
+              </div>
             </div>
-            <div class="min-w-0 flex-1">
-              <span class="text-[9px] font-black uppercase tracking-widest text-indigo-600 block">Global Directory</span>
-              <span class="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight">{{ clientTotals.all }}</span>
-              <div class="mt-0.5 flex items-center justify-between gap-2">
-                <p class="text-xs font-bold text-slate-600 truncate">{{ loc.t('total_tenants') }}</p>
-                <span class="inline-flex items-center gap-0.5 text-[10px] font-black text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded-md border border-indigo-100 shrink-0">+12% YoY</span>
+
+            <!-- Card 2: Verified Workspaces -->
+            <div (click)="navigateTo('all-tenants')" class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer bg-white group scs-tile-3d min-w-0 overflow-hidden">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/25 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.CheckCircle2 || 'check-circle-2'" class="w-5 h-5 sm:w-6 sm:h-6 2xl:w-7 2xl:h-7 text-white stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="min-w-0 flex-1">
+                <span class="text-[9px] font-black uppercase tracking-widest text-emerald-600 block truncate">Verified Workspaces</span>
+                <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ computedKpis.approved }}</span>
+                <div class="mt-1 flex items-center justify-between gap-2">
+                  <p class="text-xs font-bold text-slate-600 truncate">{{ loc.t('active') }} ({{ computedKpis.approvalRatePct }}%)</p>
+                  <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 shrink-0">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Live
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 3: KYC Approval Queue -->
+            <div (click)="navigateTo('all-tenants')" class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer bg-white group scs-tile-3d min-w-0 overflow-hidden">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-red-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-rose-500/25 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.Clock || 'clock'" class="w-5 h-5 sm:w-6 sm:h-6 2xl:w-7 2xl:h-7 text-white stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="min-w-0 flex-1">
+                <span class="text-[9px] font-black uppercase tracking-widest text-rose-600 block truncate">KYC Approval Queue</span>
+                <span class="text-base sm:text-lg 2xl:text-2xl font-black text-rose-600 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ computedKpis.pending }}</span>
+                <div class="mt-1 flex items-center justify-between gap-2">
+                  <p class="text-xs font-bold text-slate-600 truncate">{{ loc.t('pending') }}</p>
+                  <span class="text-[11px] font-bold text-rose-700 shrink-0 tabular-nums">{{ computedKpis.pendingRatePct }}% Due</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 4: Industry Suites -->
+            <div (click)="navigateTo('business-suites')" class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer bg-white group scs-tile-3d min-w-0 overflow-hidden">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/25 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.Briefcase || 'briefcase'" class="w-5 h-5 sm:w-6 sm:h-6 2xl:w-7 2xl:h-7 text-white stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="min-w-0 flex-1">
+                <span class="text-[9px] font-black uppercase tracking-widest text-amber-600 block truncate">Industry Suites</span>
+                <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ dedicatedHubCount }} / {{ allBusinessesList.length }}</span>
+                <div class="mt-1 flex items-center justify-between gap-2">
+                  <p class="text-xs font-bold text-slate-600 truncate">Hubs · {{ computedKpis.rejected }} Restricted</p>
+                  <span class="text-[11px] font-bold text-amber-700 shrink-0 tabular-nums">Synced</span>
+                </div>
               </div>
             </div>
           </div>
+        </div>
 
-          <!-- KPI 2: ACTIVE WORKSPACES -->
-          <div (click)="navigateTo('all-tenants')" class="rounded-2xl p-4 sm:p-5 flex items-center gap-4 scs-tile-3d hover:-translate-y-1 transition-all duration-300 ease-out cursor-pointer group">
-            <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/30 group-hover:scale-105 transition-all duration-300 border border-white/30">
-              <lucide-icon [name]="icons.CheckCircle2 || 'check-circle-2'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+        <!-- 3. EXECUTIVE ANALYTICS ROW: MONTHLY PLATFORM MRR & TENANTS BY VERTICAL -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+          <!-- Left Chart (7 cols): Monthly Platform MRR & Growth Trajectory -->
+          <div class="xl:col-span-7 h-full apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d flex flex-col gap-4 min-w-0 overflow-hidden">
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div class="space-y-1 min-w-0">
+                <div class="flex items-center gap-2 min-w-0">
+                  <lucide-icon [name]="icons.BarChart3 || icons.TrendingUp || 'bar-chart-3'" class="w-[18px] h-[18px] text-emerald-600 shrink-0"></lucide-icon>
+                  <h3 class="font-bold text-slate-950 text-base tracking-tight truncate">Monthly Platform MRR</h3>
+                </div>
+                <div class="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
+                  <span>{{ mrrChartMode === 'mrr' ? 'Recurring Revenue vs Target' : 'Gross Inflow vs Cloud Infra Cost' }}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{{ allBusinessesList.length }} Enterprise Verticals</span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 flex-wrap shrink-0">
+                <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 text-[11px] font-semibold">
+                  <button type="button" (click)="mrrChartMode = 'mrr'"
+                    class="px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                    [class]="mrrChartMode === 'mrr' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+                    MRR
+                  </button>
+                  <button type="button" (click)="mrrChartMode = 'cashflow'"
+                    class="px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                    [class]="mrrChartMode === 'cashflow' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+                    Cash Flow
+                  </button>
+                </div>
+
+                <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 text-[11px] font-semibold">
+                  <button type="button" (click)="mrrChartRange = '3M'; selectedMrrMonthIndex = null"
+                    class="px-2 py-1 rounded-md transition-colors cursor-pointer"
+                    [class]="mrrChartRange === '3M' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+                    3M
+                  </button>
+                  <button type="button" (click)="mrrChartRange = '6M'; selectedMrrMonthIndex = null"
+                    class="px-2 py-1 rounded-md transition-colors cursor-pointer"
+                    [class]="mrrChartRange === '6M' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+                    6M
+                  </button>
+                </div>
+
+                <button type="button" (click)="navigateTo('analytics')"
+                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap">
+                  <span>Live Cash Flow &amp; Charts</span>
+                  <lucide-icon [name]="icons.ArrowUpRight || 'arrow-up-right'" class="w-3.5 h-3.5"></lucide-icon>
+                </button>
+              </div>
             </div>
-            <div class="min-w-0 flex-1">
-              <span class="text-[9px] font-black uppercase tracking-widest text-emerald-600 block">Live Verified</span>
-              <span class="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight">{{ clientTotals.approved }}</span>
-              <div class="mt-0.5 flex items-center justify-between gap-2">
-                <p class="text-xs font-bold text-slate-600 truncate">{{ loc.t('active') }}</p>
-                <span class="inline-flex items-center gap-1 text-[10px] font-black text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-md border border-emerald-100 shrink-0">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Online
+
+            <!-- Unboxed 3-Column Headline KPI Telemetry Strip -->
+            <div *ngIf="selectedMrrMonthDetail as activeMrr" class="grid grid-cols-3 gap-4 py-3 border-y border-slate-100 tabular-nums">
+              <div class="min-w-0">
+                <span class="text-[11px] font-medium text-slate-500 block truncate">{{ activeMrr.fullLabel }} MRR</span>
+                <div class="flex items-baseline gap-2 flex-wrap mt-0.5">
+                  <span class="text-base sm:text-lg font-extrabold text-slate-950 tracking-tight">${{ activeMrr.amountFormatted }}</span>
+                  <span *ngIf="activeMrr.momDeltaPct !== 0" class="text-[11px] font-bold" [class]="activeMrr.momDeltaPct > 0 ? 'text-emerald-700' : 'text-rose-600'">
+                    {{ activeMrr.momDeltaPct > 0 ? '+' : '' }}{{ activeMrr.momDeltaPct }}%
+                  </span>
+                </div>
+              </div>
+              <div class="min-w-0">
+                <span class="text-[11px] font-medium text-slate-500 block truncate">
+                  {{ mrrChartMode === 'mrr' ? 'Monthly Target' : 'Cloud & Infra Cost' }}
+                </span>
+                <span class="text-base sm:text-lg font-extrabold tracking-tight block mt-0.5"
+                  [class]="mrrChartMode === 'mrr' ? 'text-slate-900' : 'text-rose-700'">
+                  ${{ mrrChartMode === 'mrr' ? activeMrr.targetFormatted : activeMrr.costFormatted }}
+                </span>
+              </div>
+              <div class="min-w-0">
+                <span class="text-[11px] font-medium text-slate-500 block truncate">
+                  {{ mrrChartMode === 'mrr' ? 'Target Attainment' : 'Net Monthly Surplus' }}
+                </span>
+                <span class="text-base sm:text-lg font-extrabold tracking-tight block mt-0.5 text-emerald-700">
+                  {{ mrrChartMode === 'mrr' ? activeMrr.attainmentPct + '%' : '$' + activeMrr.netSurplusFormatted }}
                 </span>
               </div>
             </div>
-          </div>
 
-          <!-- KPI 3: PENDING APPROVALS -->
-          <div (click)="navigateTo('all-tenants')" class="rounded-2xl p-4 sm:p-5 flex items-center gap-4 scs-tile-3d hover:-translate-y-1 transition-all duration-300 ease-out cursor-pointer group">
-            <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/30 group-hover:scale-105 transition-all duration-300 border border-white/30">
-              <lucide-icon [name]="icons.Clock || 'clock'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-            </div>
-            <div class="min-w-0 flex-1">
-              <span class="text-[9px] font-black uppercase tracking-widest text-amber-600 block">Approval Queue</span>
-              <span class="text-2xl sm:text-3xl font-black text-amber-600 tabular-nums block leading-tight tracking-tight">{{ clientTotals.pending }}</span>
-              <div class="mt-0.5 flex items-center justify-between gap-2">
-                <p class="text-xs font-bold text-slate-600 truncate">{{ loc.t('pending') }}</p>
-                <span class="text-[10px] font-black text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-md border border-amber-100 shrink-0">Review</span>
-              </div>
-            </div>
-          </div>
+            <!-- Bespoke Interactive SVG Combo Chart -->
+            <div class="w-full overflow-x-auto custom-scrollbar">
+              <svg [attr.viewBox]="monthlyMrrExecutiveChart.viewBox" class="w-full h-56 min-w-[440px] select-none" role="img" aria-label="Monthly platform MRR and growth chart">
+                <defs>
+                  <linearGradient id="scsMrrPaidGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#10b981"></stop>
+                    <stop offset="100%" stop-color="#047857"></stop>
+                  </linearGradient>
+                  <linearGradient id="scsMrrDimGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#34d399" stop-opacity="0.78"></stop>
+                    <stop offset="100%" stop-color="#059669" stop-opacity="0.82"></stop>
+                  </linearGradient>
+                  <linearGradient id="scsMrrCostGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#fb7185"></stop>
+                    <stop offset="100%" stop-color="#e11d48"></stop>
+                  </linearGradient>
+                </defs>
 
-          <!-- KPI 4: RESTRICTED / DENIED -->
-          <div (click)="navigateTo('all-tenants')" class="rounded-2xl p-4 sm:p-5 flex items-center gap-4 scs-tile-3d hover:-translate-y-1 transition-all duration-300 ease-out cursor-pointer group">
-            <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-pink-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-rose-500/30 group-hover:scale-105 transition-all duration-300 border border-white/30">
-              <lucide-icon [name]="icons.XCircle || 'x-circle'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-            </div>
-            <div class="min-w-0 flex-1">
-              <span class="text-[9px] font-black uppercase tracking-widest text-rose-600 block">Restricted Access</span>
-              <span class="text-2xl sm:text-3xl font-black text-rose-600 tabular-nums block leading-tight tracking-tight">{{ clientTotals.rejected }}</span>
-              <div class="mt-0.5 flex items-center justify-between gap-2">
-                <p class="text-xs font-bold text-slate-600 truncate">{{ loc.t('rejected') }}</p>
-                <span class="text-[10px] font-black text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded-md border border-rose-100 shrink-0">Suspended</span>
-              </div>
-            </div>
-          </div>
-        </div>
+                <ng-container *ngFor="let tk of monthlyMrrExecutiveChart.yTicks">
+                  <line [attr.x1]="monthlyMrrExecutiveChart.padL" [attr.x2]="604" [attr.y1]="tk.y" [attr.y2]="tk.y"
+                    stroke="#e2e8f0" stroke-dasharray="3 3" stroke-width="1"></line>
+                  <text [attr.x]="monthlyMrrExecutiveChart.padL - 8" [attr.y]="tk.y + 3.5" text-anchor="end"
+                    fill="#64748b" font-size="10" font-weight="600" style="font-variant-numeric: tabular-nums">{{ tk.label }}</text>
+                </ng-container>
 
-        <!-- Balanced 4-Card Superadmin Fast Actions -->
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <lucide-icon [name]="icons.Zap || 'zap'" class="w-4 h-4 text-amber-500 fill-amber-500"></lucide-icon>
-              <h3 class="font-black text-slate-900 text-sm tracking-tight">Superadmin Fast Actions</h3>
-            </div>
-            <span class="text-xs text-slate-500 font-semibold">1-Click Executive Operations</span>
-          </div>
+                <ng-container *ngFor="let b of monthlyMrrExecutiveChart.bars">
+                  <rect *ngIf="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key"
+                    [attr.x]="b.slotX" [attr.y]="monthlyMrrExecutiveChart.padT" [attr.width]="b.slotW" [attr.height]="monthlyMrrExecutiveChart.plotH"
+                    rx="8" fill="#f1f5f9"></rect>
+                  <line *ngIf="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key"
+                    [attr.x1]="b.cx" [attr.x2]="b.cx" [attr.y1]="monthlyMrrExecutiveChart.padT" [attr.y2]="monthlyMrrExecutiveChart.baselineY"
+                    stroke="#cbd5e1" stroke-dasharray="2 2" stroke-width="1"></line>
 
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <!-- Action 1: Tenant Approvals & KYC -->
-            <button (click)="navigateTo('all-tenants')" class="rounded-2xl p-5 scs-tile-3d text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2.5 min-h-[132px] group">
-              <div class="w-13 h-13 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 transition-all duration-300 border border-white/30">
-                <lucide-icon [name]="icons.Users || 'users'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-              </div>
-              <div class="text-center">
-                <span class="text-xs sm:text-sm font-black text-slate-900 block leading-tight tracking-tight">Tenant Approvals</span>
-                <span class="text-[10px] font-semibold text-slate-500 block mt-0.5">{{ clientTotals.all }} Orgs · {{ clientTotals.pending }} KYC</span>
-              </div>
-            </button>
+                  <ng-container *ngIf="mrrChartMode === 'mrr'">
+                    <rect *ngIf="b.secH > 0" [attr.x]="b.secBarX" [attr.y]="b.secY" [attr.width]="b.secBarW" [attr.height]="b.secH"
+                      rx="4" [attr.fill]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? '#fbbf24' : '#fde68a'" opacity="0.9"></rect>
+                    <rect [attr.x]="b.barX" [attr.y]="b.primaryY" [attr.width]="b.barW" [attr.height]="b.primaryH"
+                      rx="5" [attr.fill]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? 'url(#scsMrrPaidGrad)' : 'url(#scsMrrDimGrad)'"></rect>
+                  </ng-container>
 
-            <!-- Action 2: SaaS Plans & Control -->
-            <button (click)="navigateTo('saas-control')" class="rounded-2xl p-5 scs-tile-3d text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2.5 min-h-[132px] group">
-              <div class="w-13 h-13 rounded-2xl bg-gradient-to-tr from-cyan-500 via-cyan-600 to-blue-600 text-white shadow-md shadow-cyan-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 transition-all duration-300 border border-white/30">
-                <lucide-icon [name]="icons.Layers || 'layers'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-              </div>
-              <div class="text-center">
-                <span class="text-xs sm:text-sm font-black text-slate-900 block leading-tight tracking-tight">SaaS Plans &amp; Control</span>
-                <span class="text-[10px] font-semibold text-slate-500 block mt-0.5">Plans &amp; Assignments</span>
-              </div>
-            </button>
+                  <ng-container *ngIf="mrrChartMode === 'cashflow'">
+                    <rect [attr.x]="b.barX" [attr.y]="b.primaryY" [attr.width]="b.barW" [attr.height]="b.primaryH"
+                      rx="4" fill="url(#scsMrrPaidGrad)"></rect>
+                    <rect *ngIf="b.secH > 0" [attr.x]="b.secBarX" [attr.y]="b.secY" [attr.width]="b.secBarW" [attr.height]="b.secH"
+                      rx="4" fill="url(#scsMrrCostGrad)" opacity="0.88"></rect>
+                  </ng-container>
 
-            <!-- Action 3: Payments & Billing -->
-            <button (click)="navigateTo('payments-sys-list')" class="rounded-2xl p-5 scs-tile-3d text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2.5 min-h-[132px] group">
-              <div class="w-13 h-13 rounded-2xl bg-gradient-to-tr from-orange-500 via-orange-600 to-amber-500 text-white shadow-md shadow-orange-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 transition-all duration-300 border border-white/30">
-                <lucide-icon [name]="icons.CreditCard || 'credit-card'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-              </div>
-              <div class="text-center">
-                <span class="text-xs sm:text-sm font-black text-slate-900 block leading-tight tracking-tight">Payments &amp; Billing</span>
-                <span class="text-[10px] font-semibold text-slate-500 block mt-0.5">Treasury &amp; Invoices</span>
-              </div>
-            </button>
+                  <text [attr.x]="b.cx" [attr.y]="b.valueLabelY" text-anchor="middle"
+                    [attr.fill]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? '#0f172a' : '#475569'" font-size="10.5"
+                    [attr.font-weight]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? '800' : '600'"
+                    style="font-variant-numeric: tabular-nums">{{ b.compactAmount }}</text>
 
-            <!-- Action 4: Analytics & Revenue -->
-            <button (click)="navigateTo('analytics')" class="rounded-2xl p-5 scs-tile-3d text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-center space-y-2.5 min-h-[132px] group">
-              <div class="w-13 h-13 rounded-2xl bg-gradient-to-tr from-teal-500 via-teal-600 to-emerald-600 text-white shadow-md shadow-teal-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 transition-all duration-300 border border-white/30">
-                <lucide-icon [name]="icons.BarChart3 || 'bar-chart-3'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-              </div>
-              <div class="text-center">
-                <span class="text-xs sm:text-sm font-black text-slate-900 block leading-tight tracking-tight">Analytics &amp; Revenue</span>
-                <span class="text-[10px] font-semibold text-slate-500 block mt-0.5">MRR &amp; Cohort Charts</span>
-              </div>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2. ENTERPRISE BUSINESS SUITES & INDUSTRY VERTICALS (32 Verticals) -->
-      <div class="scs-surface-3d rounded-3xl p-5 sm:p-7 relative overflow-hidden">
-
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 relative z-10">
-          <div>
-            <div class="flex items-center gap-2 mb-1">
-              <span class="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>
-              <span class="text-[10px] font-extrabold text-indigo-600 uppercase tracking-widest">{{ loc.t('industry_matrix') }}</span>
-              <span class="text-[9px] font-black px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200/90">32 Verticals</span>
-            </div>
-            <h2 class="text-sm sm:text-base font-black text-slate-900 uppercase tracking-tight">{{ loc.t('business_suites_title') }}</h2>
-            <p class="text-xs text-slate-500 font-medium mt-0.5">{{ loc.t('business_suites_desc') }}</p>
-          </div>
-          <div class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl scs-tile-3d shrink-0">
-            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span class="text-xs font-black text-slate-800">32 Consoles Active</span>
-          </div>
-        </div>
-
-        <!-- Stats Ribbon (4 3D White Cards) -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-6 relative z-10">
-          <div class="rounded-2xl p-3.5 flex items-center gap-3.5 scs-tile-3d hover:-translate-y-1 transition-all duration-300 ease-out group">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white flex items-center justify-center font-black text-xs shadow-md shadow-indigo-500/30 group-hover:scale-105 transition-all duration-300 border border-white/30 shrink-0 tabular-nums">32</div>
-            <div class="min-w-0">
-              <p class="text-[9px] uppercase font-extrabold tracking-wider text-slate-400 transition-colors truncate">Total Verticals</p>
-              <p class="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">Official Types</p>
-            </div>
-          </div>
-
-          <div class="rounded-2xl p-3.5 flex items-center gap-3.5 scs-tile-3d hover:-translate-y-1 transition-all duration-300 ease-out group">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center font-black text-xs shadow-md shadow-emerald-500/30 group-hover:scale-105 transition-all duration-300 border border-white/30 shrink-0 tabular-nums">13</div>
-            <div class="min-w-0">
-              <p class="text-[9px] uppercase font-extrabold tracking-wider text-slate-400 transition-colors truncate">Live Consoles</p>
-              <p class="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">Dedicated Hubs</p>
-            </div>
-          </div>
-
-          <div class="rounded-2xl p-3.5 flex items-center gap-3.5 scs-tile-3d hover:-translate-y-1 transition-all duration-300 ease-out group">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-cyan-600 to-blue-600 text-white flex items-center justify-center font-black text-xs shadow-md shadow-cyan-500/30 group-hover:scale-105 transition-all duration-300 border border-white/30 shrink-0 tabular-nums">299</div>
-            <div class="min-w-0">
-              <p class="text-[9px] uppercase font-extrabold tracking-wider text-slate-400 transition-colors truncate">Modules Matrix</p>
-              <p class="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">Operational Tools</p>
-            </div>
-          </div>
-
-          <div class="rounded-2xl p-3.5 flex items-center gap-3.5 scs-tile-3d hover:-translate-y-1 transition-all duration-300 ease-out group">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-purple-600 via-purple-600 to-violet-600 text-white flex items-center justify-center font-black text-xs shadow-md shadow-purple-500/30 group-hover:scale-105 transition-all duration-300 border border-white/30 shrink-0 tabular-nums">100%</div>
-            <div class="min-w-0">
-              <p class="text-[9px] uppercase font-extrabold tracking-wider text-slate-400 transition-colors truncate">Multi-Tenancy</p>
-              <p class="text-xs sm:text-sm font-black text-slate-900 tracking-tight truncate">Ready & Synced</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Primary Industry Hubs Quick-Launch Grid -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 relative z-10">
-          <button *ngFor="let b of allBusinessesList"
-                  (click)="onSelectBusiness(b)"
-                  class="rounded-2xl p-4 sm:p-5 scs-tile-3d text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-between min-h-[148px] group relative overflow-hidden">
-            <div class="w-full flex items-center justify-between text-[9px] font-black uppercase tracking-wider text-slate-400 mb-2">
-              <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 truncate max-w-[90px]">{{ b.sector || 'SUITE' }}</span>
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            </div>
-            <div class="w-full flex flex-col items-center justify-center space-y-2">
-              <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-md group-hover:scale-110 transition-all duration-300 border border-white/30"
-                   [class]="getBusinessGradient(b)">
-                <lucide-icon [name]="getBusinessIcon(b.icon)" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-              </div>
-              <div class="min-w-0 w-full text-center px-0.5">
-                <span class="text-xs sm:text-sm font-black text-slate-900 line-clamp-1 tracking-tight transition-colors">{{ b.name }}</span>
-                <span class="text-[10px] font-semibold text-slate-500 block truncate mt-0.5">{{ getBusinessSubtitle(b) }}</span>
-              </div>
-            </div>
-            <div class="w-full pt-2 flex items-center justify-center gap-1 border-t border-slate-100 mt-2.5 text-[10px] font-extrabold text-indigo-600 group-hover:text-indigo-700">
-              <span>Open Console</span>
-              <lucide-icon [name]="icons.ChevronRight || 'chevron-right'" class="w-3 h-3 group-hover:translate-x-0.5 transition-transform"></lucide-icon>
-            </div>
-          </button>
-        </div>
-      </div>
-
-      <!-- 3. PLATFORM MODULES SUMMARY (Rich Inside-Card Details) -->
-      <div class="scs-surface-3d bg-white rounded-3xl p-5 sm:p-7 relative overflow-hidden">
-
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 relative z-10">
-          <div>
-            <div class="flex items-center gap-2 mb-1">
-              <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
-              <span class="text-[10px] font-extrabold text-indigo-600 uppercase tracking-widest">Core Infrastructure</span>
-            </div>
-            <h2 class="text-sm sm:text-base font-black text-slate-900 uppercase tracking-tight">Platform Modules</h2>
-            <p class="text-xs text-slate-500 font-medium mt-0.5">Enterprise governance, financial engines & system operations</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <button (click)="openModuleManager()" class="text-[10px] font-black text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 px-3.5 py-2 rounded-xl uppercase tracking-wider transition-all active:scale-95 cursor-pointer">
-              Manage Visibility
-            </button>
-            <button (click)="navigateTo('module-catalog')" class="text-[10px] font-black text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3.5 py-2 rounded-xl uppercase tracking-wider transition-all active:scale-95 cursor-pointer">
-              Module Catalog &rarr;
-            </button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 relative z-10">
-          <!-- Security & NOC -->
-          <button (click)="navigateTo('security')" class="flex flex-col justify-between p-4 rounded-2xl scs-tile-3d hover:-translate-y-1 transition-all duration-300 group cursor-pointer active:scale-95 min-h-[126px] text-left">
-            <div class="w-full flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-500/30 flex items-center justify-center group-hover:scale-110 transition-all border border-white/30">
-                <lucide-icon [name]="icons.ShieldCheck || 'shield-check'" class="w-5 h-5 stroke-[2.2]"></lucide-icon>
-              </div>
-              <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 text-[9px] font-black uppercase">NOC</span>
-            </div>
-            <div class="mt-3">
-              <span class="text-xs font-black text-slate-900 block">Security &amp; NOC</span>
-              <span class="text-[10px] font-medium text-slate-500 block mt-0.5 truncate">WAF threats &amp; audit logs</span>
-            </div>
-          </button>
-
-          <!-- Access Control -->
-          <button (click)="navigateTo('rbac')" class="flex flex-col justify-between p-4 rounded-2xl scs-tile-3d hover:-translate-y-1 transition-all duration-300 group cursor-pointer active:scale-95 min-h-[126px] text-left">
-            <div class="w-full flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-blue-500 text-white shadow-md shadow-blue-500/30 flex items-center justify-center group-hover:scale-110 transition-all border border-white/30">
-                <lucide-icon [name]="icons.Shield || 'shield'" class="w-5 h-5 stroke-[2.2]"></lucide-icon>
-              </div>
-              <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-100 text-[9px] font-black uppercase">RBAC</span>
-            </div>
-            <div class="mt-3">
-              <span class="text-xs font-black text-slate-900 block">Access Control</span>
-              <span class="text-[10px] font-medium text-slate-500 block mt-0.5 truncate">Roles &amp; matrix rules</span>
-            </div>
-          </button>
-
-          <!-- API Gateway -->
-          <button (click)="navigateTo('api-gate-list')" class="flex flex-col justify-between p-4 rounded-2xl scs-tile-3d hover:-translate-y-1 transition-all duration-300 group cursor-pointer active:scale-95 min-h-[126px] text-left">
-            <div class="w-full flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-cyan-600 to-blue-600 text-white shadow-md shadow-cyan-500/30 flex items-center justify-center group-hover:scale-110 transition-all border border-white/30">
-                <lucide-icon [name]="icons.Network || 'network'" class="w-5 h-5 stroke-[2.2]"></lucide-icon>
-              </div>
-              <span class="px-2 py-0.5 rounded-md bg-cyan-50 text-cyan-700 border border-cyan-100 text-[9px] font-black uppercase">API</span>
-            </div>
-            <div class="mt-3">
-              <span class="text-xs font-black text-slate-900 block">API Gateway</span>
-              <span class="text-[10px] font-medium text-slate-500 block mt-0.5 truncate">Keys &amp; rate policies</span>
-            </div>
-          </button>
-
-          <!-- Feature Flags -->
-          <button (click)="navigateTo('feature-flags')" class="flex flex-col justify-between p-4 rounded-2xl scs-tile-3d hover:-translate-y-1 transition-all duration-300 group cursor-pointer active:scale-95 min-h-[126px] text-left">
-            <div class="w-full flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-500 via-rose-600 to-pink-600 text-white shadow-md shadow-rose-500/30 flex items-center justify-center group-hover:scale-110 transition-all border border-white/30">
-                <lucide-icon [name]="icons.Activity || 'activity'" class="w-5 h-5 stroke-[2.2]"></lucide-icon>
-              </div>
-              <span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-100 text-[9px] font-black uppercase">Flags</span>
-            </div>
-            <div class="mt-3">
-              <span class="text-xs font-black text-slate-900 block">Feature Flags</span>
-              <span class="text-[10px] font-medium text-slate-500 block mt-0.5 truncate">Progressive rollouts</span>
-            </div>
-          </button>
-
-          <!-- Compliance -->
-          <button (click)="navigateTo('compliance')" class="flex flex-col justify-between p-4 rounded-2xl scs-tile-3d hover:-translate-y-1 transition-all duration-300 group cursor-pointer active:scale-95 min-h-[126px] text-left">
-            <div class="w-full flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-teal-500 via-teal-600 to-emerald-500 text-white shadow-md shadow-teal-500/30 flex items-center justify-center group-hover:scale-110 transition-all border border-white/30">
-                <lucide-icon [name]="icons.Globe || 'globe'" class="w-5 h-5 stroke-[2.2]"></lucide-icon>
-              </div>
-              <span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 border border-teal-100 text-[9px] font-black uppercase">GDPR</span>
-            </div>
-            <div class="mt-3">
-              <span class="text-xs font-black text-slate-900 block">Compliance</span>
-              <span class="text-[10px] font-medium text-slate-500 block mt-0.5 truncate">Governance &amp; policies</span>
-            </div>
-          </button>
-
-          <!-- Developer Hub -->
-          <button (click)="navigateTo('webhooks')" class="flex flex-col justify-between p-4 rounded-2xl scs-tile-3d hover:-translate-y-1 transition-all duration-300 group cursor-pointer active:scale-95 min-h-[126px] text-left">
-            <div class="w-full flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-md shadow-emerald-600/25 flex items-center justify-center group-hover:scale-110 transition-all border border-white/30">
-                <lucide-icon [name]="icons.Package || 'package'" class="w-5 h-5 stroke-[2.2]"></lucide-icon>
-              </div>
-              <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 text-[9px] font-black uppercase">Hooks</span>
-            </div>
-            <div class="mt-3">
-              <span class="text-xs font-black text-slate-900 block">Developer Hub</span>
-              <span class="text-[10px] font-medium text-slate-500 block mt-0.5 truncate">Webhooks &amp; SDKs</span>
-            </div>
-          </button>
-
-          <!-- Data Protection -->
-          <button (click)="navigateTo('data-protection')" class="flex flex-col justify-between p-4 rounded-2xl scs-tile-3d hover:-translate-y-1 transition-all duration-300 group cursor-pointer active:scale-95 min-h-[126px] text-left">
-            <div class="w-full flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-md shadow-sky-500/30 flex items-center justify-center group-hover:scale-110 transition-all border border-white/30">
-                <lucide-icon [name]="icons.Lock || 'lock'" class="w-5 h-5 stroke-[2.2]"></lucide-icon>
-              </div>
-              <span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-100 text-[9px] font-black uppercase">Vault</span>
-            </div>
-            <div class="mt-3">
-              <span class="text-xs font-black text-slate-900 block">Data Protection</span>
-              <span class="text-[10px] font-medium text-slate-500 block mt-0.5 truncate">AES-256 encryption</span>
-            </div>
-          </button>
-
-          <!-- Backup Manager -->
-          <button (click)="navigateTo('backup-manager')" class="flex flex-col justify-between p-4 rounded-2xl scs-tile-3d hover:-translate-y-1 transition-all duration-300 group cursor-pointer active:scale-95 min-h-[126px] text-left">
-            <div class="w-full flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-md shadow-amber-500/30 flex items-center justify-center group-hover:scale-110 transition-all border border-white/30">
-                <lucide-icon [name]="icons.Database || 'database'" class="w-5 h-5 stroke-[2.2]"></lucide-icon>
-              </div>
-              <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-100 text-[9px] font-black uppercase">DR</span>
-            </div>
-            <div class="mt-3">
-              <span class="text-xs font-black text-slate-900 block">Backup Manager</span>
-              <span class="text-[10px] font-medium text-slate-500 block mt-0.5 truncate">5-layer disaster sync</span>
-            </div>
-          </button>
-
-          <!-- Global Edge -->
-          <button (click)="navigateTo('global-edge')" class="flex flex-col justify-between p-4 rounded-2xl scs-tile-3d hover:-translate-y-1 transition-all duration-300 group cursor-pointer active:scale-95 min-h-[126px] text-left">
-            <div class="w-full flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-fuchsia-600 via-fuchsia-600 to-purple-600 text-white shadow-md shadow-fuchsia-500/30 flex items-center justify-center group-hover:scale-110 transition-all border border-white/30">
-                <lucide-icon [name]="icons.Server || 'server'" class="w-5 h-5 stroke-[2.2]"></lucide-icon>
-              </div>
-              <span class="px-2 py-0.5 rounded-md bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-100 text-[9px] font-black uppercase">CDN</span>
-            </div>
-            <div class="mt-3">
-              <span class="text-xs font-black text-slate-900 block">Global Edge</span>
-              <span class="text-[10px] font-medium text-slate-500 block mt-0.5 truncate">Regional PoPs &amp; DNS</span>
-            </div>
-          </button>
-
-          <!-- License -->
-          <button (click)="navigateTo('license-list')" class="flex flex-col justify-between p-4 rounded-2xl scs-tile-3d hover:-translate-y-1 transition-all duration-300 group cursor-pointer active:scale-95 min-h-[126px] text-left">
-            <div class="w-full flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-yellow-500 via-amber-500 to-yellow-600 text-white shadow-md shadow-yellow-500/30 flex items-center justify-center group-hover:scale-110 transition-all border border-white/30">
-                <lucide-icon [name]="icons.Key || 'key'" class="w-5 h-5 stroke-[2.2]"></lucide-icon>
-              </div>
-              <span class="px-2 py-0.5 rounded-md bg-yellow-50 text-yellow-800 border border-yellow-200 text-[9px] font-black uppercase">Keys</span>
-            </div>
-            <div class="mt-3">
-              <span class="text-xs font-black text-slate-900 block">License Vault</span>
-              <span class="text-[10px] font-medium text-slate-500 block mt-0.5 truncate">Enterprise activations</span>
-            </div>
-          </button>
-
-          <!-- Support & Comms -->
-          <button (click)="navigateTo('support-desk')" class="flex flex-col justify-between p-4 rounded-2xl scs-tile-3d hover:-translate-y-1 transition-all duration-300 group cursor-pointer active:scale-95 min-h-[126px] text-left">
-            <div class="w-full flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-violet-600 text-white shadow-md shadow-indigo-500/30 flex items-center justify-center group-hover:scale-110 transition-all border border-white/30">
-                <lucide-icon [name]="icons.MessageSquare || 'message-square'" class="w-5 h-5 stroke-[2.2]"></lucide-icon>
-              </div>
-              <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100 text-[9px] font-black uppercase">Desk</span>
-            </div>
-            <div class="mt-3">
-              <span class="text-xs font-black text-slate-900 block">Support &amp; Comms</span>
-              <span class="text-[10px] font-medium text-slate-500 block mt-0.5 truncate">Tickets &amp; broadcasts</span>
-            </div>
-          </button>
-
-          <!-- Settings -->
-          <button (click)="navigateTo('settings-list')" class="flex flex-col justify-between p-4 rounded-2xl scs-tile-3d hover:-translate-y-1 transition-all duration-300 group cursor-pointer active:scale-95 min-h-[126px] text-left">
-            <div class="w-full flex items-center justify-between">
-              <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-teal-600 via-emerald-600 to-emerald-500 text-white shadow-md shadow-emerald-600/25 flex items-center justify-center group-hover:scale-110 transition-all border border-white/30">
-                <lucide-icon [name]="icons.Settings || 'settings'" class="w-5 h-5 stroke-[2.2]"></lucide-icon>
-              </div>
-              <span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 border border-teal-100 text-[9px] font-black uppercase">Core</span>
-            </div>
-            <div class="mt-3">
-              <span class="text-xs font-black text-slate-900 block">System Settings</span>
-              <span class="text-[10px] font-medium text-slate-500 block mt-0.5 truncate">SMTP &amp; global defaults</span>
-            </div>
-          </button>
-        </div>
-      </div>
-
-      <!-- 4. EXECUTIVE ANALYTICS ROW: MONTHLY PLATFORM MRR & TENANTS BY VERTICAL (School ERP SVG Fusion) -->
-      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
-        <!-- Left Chart (7 cols): Monthly Platform MRR & Cash Flow Trajectory -->
-        <div class="xl:col-span-7 h-full rounded-[24px] p-5 sm:p-6 scs-surface-3d flex flex-col gap-4 min-w-0 overflow-hidden">
-          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-            <div class="space-y-1 min-w-0">
-              <div class="flex items-center gap-2 min-w-0">
-                <lucide-icon [name]="icons.TrendingUp || 'trending-up'" class="w-4 h-4 text-emerald-600 shrink-0"></lucide-icon>
-                <h3 class="font-bold text-slate-950 text-base tracking-tight truncate">Monthly Platform MRR &amp; Growth</h3>
-              </div>
-              <div class="flex items-center gap-2 text-xs text-slate-500 flex-wrap">
-                <span>{{ mrrChartMode === 'mrr' ? 'Recurring Revenue vs Target' : 'Gross Inflow vs Cloud Infra Cost' }}</span>
-                <span aria-hidden="true">·</span>
-                <span>32 Enterprise Verticals</span>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-2 flex-wrap shrink-0">
-              <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 text-[11px] font-semibold">
-                <button type="button" (click)="mrrChartMode = 'mrr'"
-                  class="px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap"
-                  [class]="mrrChartMode === 'mrr' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
-                  MRR
-                </button>
-                <button type="button" (click)="mrrChartMode = 'cashflow'"
-                  class="px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap"
-                  [class]="mrrChartMode === 'cashflow' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
-                  Cash Flow
-                </button>
-              </div>
-
-              <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 text-[11px] font-semibold">
-                <button type="button" (click)="mrrChartRange = '3M'; selectedMrrMonthIndex = null"
-                  class="px-2 py-1 rounded-md transition-colors cursor-pointer"
-                  [class]="mrrChartRange === '3M' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
-                  3M
-                </button>
-                <button type="button" (click)="mrrChartRange = '6M'; selectedMrrMonthIndex = null"
-                  class="px-2 py-1 rounded-md transition-colors cursor-pointer"
-                  [class]="mrrChartRange === '6M' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
-                  6M
-                </button>
-              </div>
-
-              <button type="button" (click)="navigateTo('analytics')"
-                class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap">
-                <span>Live Analytics</span>
-                <lucide-icon [name]="icons.ArrowUpRight || 'arrow-up-right'" class="w-3.5 h-3.5"></lucide-icon>
-              </button>
-            </div>
-          </div>
-
-          <!-- Unboxed 3-Column Headline KPI Telemetry Strip -->
-          <div *ngIf="selectedMrrMonthDetail as activeMrr" class="grid grid-cols-3 gap-4 py-3 border-y border-slate-100 tabular-nums">
-            <div class="min-w-0">
-              <span class="text-[11px] font-medium text-slate-500 block truncate">{{ activeMrr.fullLabel }} MRR</span>
-              <div class="flex items-baseline gap-2 flex-wrap mt-0.5">
-                <span class="text-base sm:text-lg font-extrabold text-slate-950 tracking-tight">${{ activeMrr.amountFormatted }}</span>
-                <span *ngIf="activeMrr.momDeltaPct !== 0" class="text-[11px] font-bold" [class]="activeMrr.momDeltaPct > 0 ? 'text-emerald-700' : 'text-rose-600'">
-                  {{ activeMrr.momDeltaPct > 0 ? '+' : '' }}{{ activeMrr.momDeltaPct }}%
-                </span>
-              </div>
-            </div>
-            <div class="min-w-0">
-              <span class="text-[11px] font-medium text-slate-500 block truncate">
-                {{ mrrChartMode === 'mrr' ? 'Monthly Target' : 'Cloud & Infra Cost' }}
-              </span>
-              <span class="text-base sm:text-lg font-extrabold tracking-tight block mt-0.5"
-                [class]="mrrChartMode === 'mrr' ? 'text-slate-900' : 'text-rose-700'">
-                ${{ mrrChartMode === 'mrr' ? activeMrr.targetFormatted : activeMrr.costFormatted }}
-              </span>
-            </div>
-            <div class="min-w-0">
-              <span class="text-[11px] font-medium text-slate-500 block truncate">
-                {{ mrrChartMode === 'mrr' ? 'Target Attainment' : 'Net Monthly Surplus' }}
-              </span>
-              <span class="text-base sm:text-lg font-extrabold tracking-tight block mt-0.5 text-emerald-700">
-                {{ mrrChartMode === 'mrr' ? activeMrr.attainmentPct + '%' : '$' + activeMrr.netSurplusFormatted }}
-              </span>
-            </div>
-          </div>
-
-          <!-- Bespoke Interactive SVG Combo Chart -->
-          <div class="w-full overflow-x-auto custom-scrollbar">
-            <svg [attr.viewBox]="monthlyMrrExecutiveChart.viewBox" class="w-full h-56 min-w-[440px] select-none" role="img" aria-label="Monthly platform MRR and growth chart">
-              <defs>
-                <linearGradient id="scsMrrPaidGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#10b981"></stop>
-                  <stop offset="100%" stop-color="#047857"></stop>
-                </linearGradient>
-                <linearGradient id="scsMrrDimGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#34d399" stop-opacity="0.78"></stop>
-                  <stop offset="100%" stop-color="#059669" stop-opacity="0.82"></stop>
-                </linearGradient>
-                <linearGradient id="scsMrrCostGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#fb7185"></stop>
-                  <stop offset="100%" stop-color="#e11d48"></stop>
-                </linearGradient>
-              </defs>
-
-              <ng-container *ngFor="let tk of monthlyMrrExecutiveChart.yTicks">
-                <line [attr.x1]="monthlyMrrExecutiveChart.padL" [attr.x2]="604" [attr.y1]="tk.y" [attr.y2]="tk.y"
-                  stroke="#e2e8f0" stroke-dasharray="3 3" stroke-width="1"></line>
-                <text [attr.x]="monthlyMrrExecutiveChart.padL - 8" [attr.y]="tk.y + 3.5" text-anchor="end"
-                  fill="#64748b" font-size="10" font-weight="600" style="font-variant-numeric: tabular-nums">{{ tk.label }}</text>
-              </ng-container>
-
-              <ng-container *ngFor="let b of monthlyMrrExecutiveChart.bars">
-                <rect *ngIf="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key"
-                  [attr.x]="b.slotX" [attr.y]="monthlyMrrExecutiveChart.padT" [attr.width]="b.slotW" [attr.height]="monthlyMrrExecutiveChart.plotH"
-                  rx="8" fill="#f1f5f9"></rect>
-                <line *ngIf="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key"
-                  [attr.x1]="b.cx" [attr.x2]="b.cx" [attr.y1]="monthlyMrrExecutiveChart.padT" [attr.y2]="monthlyMrrExecutiveChart.baselineY"
-                  stroke="#cbd5e1" stroke-dasharray="2 2" stroke-width="1"></line>
+                  <text [attr.x]="b.cx" [attr.y]="monthlyMrrExecutiveChart.baselineY + 18" text-anchor="middle"
+                    [attr.fill]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? '#0f172a' : '#64748b'" font-size="10.5"
+                    [attr.font-weight]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? '800' : '600'"
+                    style="font-variant-numeric: tabular-nums">{{ b.month }}</text>
+                </ng-container>
 
                 <ng-container *ngIf="mrrChartMode === 'mrr'">
-                  <rect *ngIf="b.secH > 0" [attr.x]="b.secBarX" [attr.y]="b.secY" [attr.width]="b.secBarW" [attr.height]="b.secH"
-                    rx="4" [attr.fill]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? '#fbbf24' : '#fde68a'" opacity="0.9"></rect>
-                  <rect [attr.x]="b.barX" [attr.y]="b.primaryY" [attr.width]="b.barW" [attr.height]="b.primaryH"
-                    rx="5" [attr.fill]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? 'url(#scsMrrPaidGrad)' : 'url(#scsMrrDimGrad)'"></rect>
+                  <path [attr.d]="monthlyMrrExecutiveChart.targetLinePath" fill="none" stroke="#4f46e5" stroke-width="2" stroke-dasharray="5 3" stroke-linecap="round"></path>
+                  <circle *ngFor="let b of monthlyMrrExecutiveChart.bars" [attr.cx]="b.cx" [attr.cy]="b.targetY"
+                    [attr.r]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? 4.5 : 3"
+                    fill="#ffffff" stroke="#4f46e5" stroke-width="2"></circle>
                 </ng-container>
 
                 <ng-container *ngIf="mrrChartMode === 'cashflow'">
-                  <rect [attr.x]="b.barX" [attr.y]="b.primaryY" [attr.width]="b.barW" [attr.height]="b.primaryH"
-                    rx="4" fill="url(#scsMrrPaidGrad)"></rect>
-                  <rect *ngIf="b.secH > 0" [attr.x]="b.secBarX" [attr.y]="b.secY" [attr.width]="b.secBarW" [attr.height]="b.secH"
-                    rx="4" fill="url(#scsMrrCostGrad)" opacity="0.88"></rect>
+                  <path [attr.d]="monthlyMrrExecutiveChart.mrrLinePath" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round"></path>
+                  <circle *ngFor="let b of monthlyMrrExecutiveChart.bars" [attr.cx]="b.cx" [attr.cy]="b.primaryY"
+                    [attr.r]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? 4.5 : 3"
+                    fill="#ffffff" stroke="#0f172a" stroke-width="2"></circle>
                 </ng-container>
 
-                <text [attr.x]="b.cx" [attr.y]="b.valueLabelY" text-anchor="middle"
-                  [attr.fill]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? '#0f172a' : '#475569'" font-size="10.5"
-                  [attr.font-weight]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? '800' : '600'"
-                  style="font-variant-numeric: tabular-nums">{{ b.compactAmount }}</text>
+                <rect *ngFor="let b of monthlyMrrExecutiveChart.bars"
+                  [attr.x]="b.slotX" [attr.y]="monthlyMrrExecutiveChart.padT" [attr.width]="b.slotW" [attr.height]="monthlyMrrExecutiveChart.plotH + 24"
+                  fill="transparent" class="cursor-pointer"
+                  (mouseenter)="selectedMrrMonthIndex = b.idx"
+                  (click)="selectedMrrMonthIndex = b.idx"></rect>
+              </svg>
+            </div>
 
-                <text [attr.x]="b.cx" [attr.y]="monthlyMrrExecutiveChart.baselineY + 18" text-anchor="middle"
-                  [attr.fill]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? '#0f172a' : '#64748b'" font-size="10.5"
-                  [attr.font-weight]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? '800' : '600'"
-                  style="font-variant-numeric: tabular-nums">{{ b.month }}</text>
-              </ng-container>
-
-              <ng-container *ngIf="mrrChartMode === 'mrr'">
-                <path [attr.d]="monthlyMrrExecutiveChart.targetLinePath" fill="none" stroke="#4f46e5" stroke-width="2" stroke-dasharray="5 3" stroke-linecap="round"></path>
-                <circle *ngFor="let b of monthlyMrrExecutiveChart.bars" [attr.cx]="b.cx" [attr.cy]="b.targetY"
-                  [attr.r]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? 4.5 : 3"
-                  fill="#ffffff" stroke="#4f46e5" stroke-width="2"></circle>
-              </ng-container>
-
-              <ng-container *ngIf="mrrChartMode === 'cashflow'">
-                <path [attr.d]="monthlyMrrExecutiveChart.mrrLinePath" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round"></path>
-                <circle *ngFor="let b of monthlyMrrExecutiveChart.bars" [attr.cx]="b.cx" [attr.cy]="b.primaryY"
-                  [attr.r]="selectedMrrMonthDetail && selectedMrrMonthDetail.key === b.key ? 4.5 : 3"
-                  fill="#ffffff" stroke="#0f172a" stroke-width="2"></circle>
-              </ng-container>
-
-              <rect *ngFor="let b of monthlyMrrExecutiveChart.bars"
-                [attr.x]="b.slotX" [attr.y]="monthlyMrrExecutiveChart.padT" [attr.width]="b.slotW" [attr.height]="monthlyMrrExecutiveChart.plotH + 24"
-                fill="transparent" class="cursor-pointer"
-                (mouseenter)="selectedMrrMonthIndex = b.idx"
-                (click)="selectedMrrMonthIndex = b.idx"></rect>
-            </svg>
+            <div class="mt-auto pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] tabular-nums">
+              <div class="flex items-center gap-4 flex-wrap text-slate-600 font-medium">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block"></span>
+                  <span>Recurring MRR</span>
+                </span>
+                <span *ngIf="mrrChartMode === 'mrr'" class="inline-flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-xs bg-amber-300 inline-block"></span>
+                  <span>Target Gap</span>
+                </span>
+                <span *ngIf="mrrChartMode === 'mrr'" class="inline-flex items-center gap-1.5">
+                  <span class="w-3 h-0.5 bg-indigo-600 inline-block"></span>
+                  <span>Target Pace</span>
+                </span>
+                <span *ngIf="mrrChartMode === 'cashflow'" class="inline-flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block"></span>
+                  <span>Infra Outflow</span>
+                </span>
+              </div>
+              <div *ngIf="selectedMrrMonthDetail as activeMrr" class="text-slate-600 font-semibold flex items-center gap-2 flex-wrap">
+                <span>Active Orgs: <strong class="text-slate-900">{{ activeMrr.activeTenants }}</strong></span>
+                <span class="text-slate-300" aria-hidden="true">·</span>
+                <span>Target Gap: <strong class="text-amber-700">${{ activeMrr.gapFormatted }}</strong></span>
+              </div>
+            </div>
           </div>
 
-          <div class="mt-auto pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] tabular-nums">
-            <div class="flex items-center gap-4 flex-wrap text-slate-600 font-medium">
-              <span class="inline-flex items-center gap-1.5">
-                <span class="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block"></span>
-                <span>Recurring MRR</span>
-              </span>
-              <span *ngIf="mrrChartMode === 'mrr'" class="inline-flex items-center gap-1.5">
-                <span class="w-2.5 h-2.5 rounded-xs bg-amber-300 inline-block"></span>
-                <span>Target Gap</span>
-              </span>
-              <span *ngIf="mrrChartMode === 'mrr'" class="inline-flex items-center gap-1.5">
-                <span class="w-3 h-0.5 bg-indigo-600 inline-block"></span>
-                <span>Target Pace</span>
-              </span>
-              <span *ngIf="mrrChartMode === 'cashflow'" class="inline-flex items-center gap-1.5">
-                <span class="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block"></span>
-                <span>Infra Outflow</span>
-              </span>
+          <!-- Right Chart (5 cols): Dual-Ring Vertical Donut + Breakdown Matrix -->
+          <div class="xl:col-span-5 h-full apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d flex flex-col gap-4 min-w-0 overflow-hidden">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="space-y-1 min-w-0">
+                <div class="flex items-center gap-2">
+                  <lucide-icon [name]="icons.PieChart || icons.Layers || 'pie-chart'" class="w-[18px] h-[18px] text-indigo-600 shrink-0"></lucide-icon>
+                  <h3 class="font-bold text-slate-950 text-base tracking-tight truncate">Tenants by Vertical</h3>
+                </div>
+                <div class="flex items-center gap-2 text-xs text-slate-500 flex-wrap tabular-nums">
+                  <span>Total: <strong class="text-slate-900 font-bold">{{ verticalDistributionAnalytics.totalCount }}</strong> Deployed</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{{ allBusinessesList.length }} Active Suites</span>
+                  <span aria-hidden="true">·</span>
+                  <span class="text-emerald-700 font-semibold">{{ verticalDistributionAnalytics.activeClearancePct }}% Active</span>
+                </div>
+              </div>
+
+              <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 text-[11px] font-semibold shrink-0">
+                <button type="button" (click)="verticalChartViewMode = 'mix'"
+                  class="px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                  [class]="verticalChartViewMode === 'mix' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+                  Mix
+                </button>
+                <button type="button" (click)="verticalChartViewMode = 'health'"
+                  class="px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                  [class]="verticalChartViewMode === 'health' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+                  SLA Health
+                </button>
+              </div>
             </div>
-            <div *ngIf="selectedMrrMonthDetail as activeMrr" class="text-slate-600 font-semibold flex items-center gap-2 flex-wrap">
-              <span>Active Orgs: <strong class="text-slate-900">{{ activeMrr.activeTenants }}</strong></span>
-              <span class="text-slate-300" aria-hidden="true">·</span>
-              <span>Target Gap: <strong class="text-amber-700">${{ activeMrr.gapFormatted }}</strong></span>
+
+            <!-- Dual-Ring SVG Donut + Sector Cluster Summary -->
+            <div class="flex flex-col sm:flex-row items-center gap-4 py-2 border-y border-slate-100">
+              <div class="relative w-36 h-36 shrink-0">
+                <svg viewBox="0 0 144 144" class="w-full h-full -rotate-90" role="img" aria-label="Tenant distribution by vertical cluster">
+                  <circle cx="72" cy="72" r="54" fill="none" stroke="#f1f5f9" stroke-width="14"></circle>
+                  <circle *ngFor="let cl of verticalDistributionAnalytics.clusters" cx="72" cy="72" r="54" fill="none"
+                    [attr.stroke]="cl.color"
+                    [attr.stroke-width]="hoveredVerticalClusterIndex === cl.idx ? 17 : 14"
+                    [attr.stroke-dasharray]="cl.strokeDasharray"
+                    [attr.stroke-dashoffset]="cl.strokeDashoffset"
+                    [attr.opacity]="hoveredVerticalClusterIndex === null || hoveredVerticalClusterIndex === cl.idx ? 1 : 0.45"
+                    class="transition-all duration-200 cursor-pointer"
+                    (mouseenter)="hoveredVerticalClusterIndex = cl.idx"
+                    (mouseleave)="hoveredVerticalClusterIndex = null"></circle>
+                  <circle cx="72" cy="72" r="38" fill="none" stroke="#f1f5f9" stroke-width="6"></circle>
+                  <circle cx="72" cy="72" r="38" fill="none" stroke="#10b981" stroke-width="6" stroke-linecap="round"
+                    [attr.stroke-dasharray]="verticalDistributionAnalytics.innerActiveDash"></circle>
+                </svg>
+                <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-3">
+                  <ng-container *ngIf="hoveredVerticalClusterIndex !== null && verticalDistributionAnalytics.clusters[hoveredVerticalClusterIndex] as hovCl; else totalVertCenter">
+                    <span class="text-lg font-black text-slate-950 tabular-nums leading-none">{{ hovCl.count }}</span>
+                    <span class="text-[10px] font-bold text-slate-600 mt-1 leading-tight truncate max-w-[72px]">{{ hovCl.label }}</span>
+                    <span class="text-[10px] font-semibold text-indigo-700 tabular-nums">{{ hovCl.pct }}%</span>
+                  </ng-container>
+                  <ng-template #totalVertCenter>
+                    <span class="text-2xl font-black text-slate-950 tabular-nums leading-none">{{ verticalDistributionAnalytics.totalCount }}</span>
+                    <span class="text-[10px] font-semibold text-slate-500 mt-1">Orgs Live</span>
+                  </ng-template>
+                </div>
+              </div>
+
+              <div class="flex-1 w-full space-y-2 text-xs tabular-nums">
+                <div *ngFor="let cl of verticalDistributionAnalytics.clusters"
+                  class="flex items-center justify-between gap-2 py-0.5 rounded-md transition-colors cursor-pointer"
+                  [class.bg-slate-50]="hoveredVerticalClusterIndex === cl.idx"
+                  (mouseenter)="hoveredVerticalClusterIndex = cl.idx"
+                  (mouseleave)="hoveredVerticalClusterIndex = null">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-2.5 h-2.5 rounded-xs shrink-0" [class]="cl.dotClass"></span>
+                    <div class="min-w-0">
+                      <span class="font-semibold text-slate-800 block leading-tight truncate">{{ cl.label }}</span>
+                      <span class="text-[10px] text-slate-400 block leading-tight">{{ cl.range }}</span>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <span class="font-bold text-slate-950">{{ cl.count }}</span>
+                    <span class="text-[11px] text-slate-400 ml-1.5">{{ cl.pct }}%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Proportional Vertical Bars -->
+            <div class="space-y-2 max-h-56 overflow-y-auto custom-scrollbar pr-1">
+              <button *ngFor="let v of verticalDistributionAnalytics.verticals" type="button"
+                (click)="selectedVerticalKey = selectedVerticalKey === v.vertical ? null : v.vertical"
+                class="w-full text-left py-1.5 px-2 -mx-2 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer block"
+                [class.bg-indigo-50]="selectedVerticalKey === v.vertical">
+                <div class="flex items-center justify-between text-xs mb-1 gap-2 tabular-nums">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="font-bold text-slate-800 truncate">{{ v.vertical }}</span>
+                    <span class="text-[11px] text-slate-400 truncate">
+                      {{ verticalChartViewMode === 'mix' ? (v.activeCount + '/' + v.count + ' Active · ' + v.mrrLabel) : (v.healthPct + '% SLA') }}
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="font-extrabold text-slate-950">{{ v.count }}</span>
+                    <span class="text-[11px] text-slate-400 w-10 text-right">{{ v.sharePct }}%</span>
+                  </div>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden flex">
+                  <ng-container *ngIf="verticalChartViewMode === 'mix'">
+                    <div class="h-full bg-emerald-600 transition-all duration-300" [style.width.%]="v.activeWidthPct"></div>
+                    <div *ngIf="v.pendingWidthPct > 0" class="h-full bg-amber-400 transition-all duration-300" [style.width.%]="v.pendingWidthPct"></div>
+                  </ng-container>
+                  <div *ngIf="verticalChartViewMode === 'health'" class="h-full rounded-full transition-all duration-300" [class]="v.color" [style.width.%]="v.healthPct"></div>
+                </div>
+              </button>
+            </div>
+
+            <div class="mt-auto pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500 tabular-nums flex-wrap">
+              <div class="flex items-center gap-3">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-xs bg-emerald-600"></span>Live ({{ verticalDistributionAnalytics.activeTotal }})</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-xs bg-amber-400"></span>Pending ({{ verticalDistributionAnalytics.pendingTotal }})</span>
+              </div>
+              <button type="button" (click)="navigateTo('business-suites')" class="font-bold text-indigo-700 hover:underline cursor-pointer shrink-0">
+                All {{ allBusinessesList.length }} Suites →
+              </button>
             </div>
           </div>
         </div>
 
-        <!-- Right Chart (5 cols): Dual-Ring Vertical Donut + Breakdown Matrix -->
-        <div class="xl:col-span-5 h-full rounded-[24px] p-5 sm:p-6 scs-surface-3d flex flex-col gap-4 min-w-0 overflow-hidden">
-          <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="space-y-1 min-w-0">
-              <div class="flex items-center gap-2">
-                <lucide-icon [name]="icons.PieChart || icons.Layers || 'layers'" class="w-4 h-4 text-indigo-600 shrink-0"></lucide-icon>
-                <h3 class="font-bold text-slate-950 text-base tracking-tight truncate">Tenants by Vertical</h3>
-              </div>
-              <div class="flex items-center gap-2 text-xs text-slate-500 flex-wrap tabular-nums">
-                <span>Total: <strong class="text-slate-900 font-bold">{{ verticalDistributionAnalytics.totalCount }}</strong> Deployed</span>
-                <span aria-hidden="true">·</span>
-                <span class="text-emerald-700 font-semibold">{{ verticalDistributionAnalytics.activeClearancePct }}% Active</span>
-              </div>
-            </div>
-
-            <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 text-[11px] font-semibold shrink-0">
-              <button type="button" (click)="verticalChartViewMode = 'mix'"
-                class="px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap"
-                [class]="verticalChartViewMode === 'mix' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
-                Mix
-              </button>
-              <button type="button" (click)="verticalChartViewMode = 'health'"
-                class="px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap"
-                [class]="verticalChartViewMode === 'health' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
-                SLA Health
-              </button>
-            </div>
-          </div>
-
-          <!-- Dual-Ring SVG Donut + Sector Cluster Summary -->
-          <div class="flex flex-col sm:flex-row items-center gap-4 py-2 border-y border-slate-100">
-            <div class="relative w-36 h-36 shrink-0">
-              <svg viewBox="0 0 144 144" class="w-full h-full -rotate-90" role="img" aria-label="Tenant distribution by vertical cluster">
-                <circle cx="72" cy="72" r="54" fill="none" stroke="#f1f5f9" stroke-width="14"></circle>
-                <circle *ngFor="let cl of verticalDistributionAnalytics.clusters" cx="72" cy="72" r="54" fill="none"
-                  [attr.stroke]="cl.color"
-                  [attr.stroke-width]="hoveredVerticalClusterIndex === cl.idx ? 17 : 14"
-                  [attr.stroke-dasharray]="cl.strokeDasharray"
-                  [attr.stroke-dashoffset]="cl.strokeDashoffset"
-                  [attr.opacity]="hoveredVerticalClusterIndex === null || hoveredVerticalClusterIndex === cl.idx ? 1 : 0.45"
-                  class="transition-all duration-200 cursor-pointer"
-                  (mouseenter)="hoveredVerticalClusterIndex = cl.idx"
-                  (mouseleave)="hoveredVerticalClusterIndex = null"></circle>
-                <circle cx="72" cy="72" r="38" fill="none" stroke="#f1f5f9" stroke-width="6"></circle>
-                <circle cx="72" cy="72" r="38" fill="none" stroke="#10b981" stroke-width="6" stroke-linecap="round"
-                  [attr.stroke-dasharray]="verticalDistributionAnalytics.innerActiveDash"></circle>
-              </svg>
-              <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-3">
-                <ng-container *ngIf="hoveredVerticalClusterIndex !== null && verticalDistributionAnalytics.clusters[hoveredVerticalClusterIndex] as hovCl; else totalVertCenter">
-                  <span class="text-lg font-black text-slate-950 tabular-nums leading-none">{{ hovCl.count }}</span>
-                  <span class="text-[10px] font-bold text-slate-600 mt-1 leading-tight truncate max-w-[72px]">{{ hovCl.label }}</span>
-                  <span class="text-[10px] font-semibold text-indigo-700 tabular-nums">{{ hovCl.pct }}%</span>
-                </ng-container>
-                <ng-template #totalVertCenter>
-                  <span class="text-2xl font-black text-slate-950 tabular-nums leading-none">{{ verticalDistributionAnalytics.totalCount }}</span>
-                  <span class="text-[10px] font-semibold text-slate-500 mt-1">Orgs Live</span>
-                </ng-template>
-              </div>
-            </div>
-
-            <div class="flex-1 w-full space-y-2 text-xs tabular-nums">
-              <div *ngFor="let cl of verticalDistributionAnalytics.clusters"
-                class="flex items-center justify-between gap-2 py-0.5 rounded-md transition-colors cursor-pointer"
-                [class.bg-slate-50]="hoveredVerticalClusterIndex === cl.idx"
-                (mouseenter)="hoveredVerticalClusterIndex = cl.idx"
-                (mouseleave)="hoveredVerticalClusterIndex = null">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="w-2.5 h-2.5 rounded-xs shrink-0" [class]="cl.dotClass"></span>
-                  <div class="min-w-0">
-                    <span class="font-semibold text-slate-800 block leading-tight truncate">{{ cl.label }}</span>
-                    <span class="text-[10px] text-slate-400 block leading-tight">{{ cl.range }}</span>
+        <!-- 4. SPLIT ENTERPRISE QUEUES: TENANT APPROVAL QUEUE & SYSTEM HEALTH TELEMETRY -->
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
+          <!-- Left Panel: Tenant Approvals & Onboarding Queue -->
+          <div class="h-full apple-card rounded-2xl p-5 scs-surface-3d flex flex-col justify-between gap-4 min-w-0">
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                    <h3 class="font-bold text-slate-900 text-sm tracking-tight">Recent &amp; Pending Tenants</h3>
                   </div>
+                  <p class="text-[11px] text-slate-500 mt-0.5 truncate">Priority KYC onboarding &amp; tenant approval stream</p>
                 </div>
-                <div class="text-right shrink-0">
-                  <span class="font-bold text-slate-950">{{ cl.count }}</span>
-                  <span class="text-[11px] text-slate-400 ml-1.5">{{ cl.pct }}%</span>
+                <div class="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                  <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
+                    <button type="button" (click)="tenantQueueFilter = 'ALL'"
+                      [class]="tenantQueueFilter === 'ALL' ? 'px-2 py-1 rounded-md bg-white text-slate-900 shadow-2xs cursor-pointer whitespace-nowrap' : 'px-2 py-1 text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap'">
+                      All ({{ clientTotals.all }})
+                    </button>
+                    <button type="button" (click)="tenantQueueFilter = 'PENDING'"
+                      [class]="tenantQueueFilter === 'PENDING' ? 'px-2 py-1 rounded-md bg-white text-amber-700 shadow-2xs cursor-pointer whitespace-nowrap' : 'px-2 py-1 text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap'">
+                      Pending ({{ clientTotals.pending }})
+                    </button>
+                    <button type="button" (click)="tenantQueueFilter = 'APPROVED'"
+                      [class]="tenantQueueFilter === 'APPROVED' ? 'px-2 py-1 rounded-md bg-white text-emerald-700 shadow-2xs cursor-pointer whitespace-nowrap' : 'px-2 py-1 text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap'">
+                      Active ({{ clientTotals.approved }})
+                    </button>
+                  </div>
+                  <button type="button" (click)="navigateTo('all-tenants')"
+                    class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer pl-1 whitespace-nowrap">
+                    <span>View All</span>
+                    <lucide-icon [name]="icons.ArrowRight || icons.ChevronRight || 'arrow-right'" class="w-3.5 h-3.5"></lucide-icon>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Unboxed 3-Column Tenant Telemetry Strip -->
+              <div class="grid grid-cols-3 gap-3 pb-3 border-b border-slate-100 tabular-nums">
+                <div class="min-w-0">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">Total Accounts</div>
+                  <div class="text-sm sm:text-base lg:text-lg font-extrabold text-slate-900 mt-0.5 whitespace-nowrap truncate">{{ clientTotals.all }} <span class="text-[11px] font-medium text-slate-400">orgs</span></div>
+                </div>
+                <div class="border-l border-slate-100 pl-3 min-w-0">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">Live Active</div>
+                  <div class="text-sm sm:text-base lg:text-lg font-extrabold text-emerald-600 mt-0.5 whitespace-nowrap truncate">{{ clientTotals.approved }} <span class="text-[11px] font-medium text-slate-400">verified</span></div>
+                </div>
+                <div class="border-l border-slate-100 pl-3 min-w-0">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">KYC Queue</div>
+                  <div class="text-sm sm:text-base lg:text-lg font-extrabold text-amber-600 mt-0.5 whitespace-nowrap truncate">{{ clientTotals.pending }} <span class="text-[11px] font-medium text-slate-400">review</span></div>
+                </div>
+              </div>
+
+              <!-- Tenant Queue Rows -->
+              <div class="divide-y divide-slate-100">
+                <div *ngFor="let c of filteredOverviewTenants" class="py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 -mx-2 px-2 rounded-xl transition-colors">
+                  <div class="flex items-center gap-3 min-w-0 flex-1">
+                    <div class="w-9 h-9 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 border"
+                      [class]="c.status === 'approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : (c.status === 'rejected' ? 'bg-rose-50 text-rose-700 border-rose-100' : 'bg-amber-50 text-amber-700 border-amber-100')">
+                      {{ getInitials(c.company_name || c.full_name || c.email) || 'ORG' }}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="font-bold text-slate-900 text-xs truncate">{{ c.company_name || c.full_name || c.email }}</span>
+                        <span class="text-[10px] font-semibold shrink-0"
+                          [class]="c.status === 'approved' ? 'text-emerald-600' : (c.status === 'rejected' ? 'text-rose-600' : 'text-amber-600')">
+                          {{ c.status === 'pending_verification' ? 'Pending' : (c.status || 'Active') }}
+                        </span>
+                      </div>
+                      <div class="flex items-center gap-2 mt-0.5">
+                        <span class="text-[11px] text-slate-500 font-medium truncate">{{ c.business_type || 'Enterprise' }} · {{ c.email }}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <button type="button" (click)="openClientDetail(c)" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-[11px] cursor-pointer inline-flex items-center gap-1 shadow-2xs active:scale-95 transition-colors shrink-0">
+                    <lucide-icon [name]="icons.Zap || 'zap'" class="w-3.5 h-3.5"></lucide-icon>
+                    <span>Inspect</span>
+                  </button>
+                </div>
+                <div *ngIf="filteredOverviewTenants.length === 0" class="py-8 text-center">
+                  <div class="text-xs font-bold text-emerald-700">No records in this filter</div>
+                  <div class="text-[11px] text-slate-400 mt-1">Switch filter tabs or open All Tenants to inspect records.</div>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Proportional Vertical Bars -->
-          <div class="space-y-2 max-h-56 overflow-y-auto custom-scrollbar pr-1">
-            <button *ngFor="let v of verticalDistributionAnalytics.verticals" type="button"
-              (click)="selectedVerticalKey = selectedVerticalKey === v.vertical ? null : v.vertical"
-              class="w-full text-left py-1.5 px-2 -mx-2 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer block"
-              [class.bg-indigo-50]="selectedVerticalKey === v.vertical">
-              <div class="flex items-center justify-between text-xs mb-1 gap-2 tabular-nums">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="font-bold text-slate-800 truncate">{{ v.vertical }}</span>
-                  <span class="text-[11px] text-slate-400 truncate">
-                    {{ verticalChartViewMode === 'mix' ? (v.activeCount + '/' + v.count + ' Active · ' + v.mrrLabel) : (v.healthPct + '% SLA') }}
+          <!-- Right Panel: Live System Health & Platform Activity (Symmetrical 3-col strip + clean divide-y feed) -->
+          <div class="h-full apple-card rounded-2xl p-5 scs-surface-3d flex flex-col justify-between gap-4 min-w-0">
+            <div class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                    <h3 class="font-bold text-slate-900 text-sm tracking-tight">System Health &amp; Live Activity</h3>
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-0.5 truncate">Real-time platform telemetry, nodes &amp; audit stream</p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                  <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
+                    <button type="button" (click)="activityFilter = 'ALL'"
+                      [class]="activityFilter === 'ALL' ? 'px-2 py-1 rounded-md bg-white text-slate-900 shadow-2xs cursor-pointer whitespace-nowrap' : 'px-2 py-1 text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap'">
+                      All
+                    </button>
+                    <button type="button" (click)="activityFilter = 'ALERTS'"
+                      [class]="activityFilter === 'ALERTS' ? 'px-2 py-1 rounded-md bg-white text-amber-700 shadow-2xs cursor-pointer whitespace-nowrap' : 'px-2 py-1 text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap'">
+                      Alerts
+                    </button>
+                  </div>
+                  <button type="button" (click)="navigateTo('system-health')"
+                    class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer pl-1 whitespace-nowrap">
+                    <span>View All</span>
+                    <lucide-icon [name]="icons.ArrowRight || icons.ChevronRight || 'arrow-right'" class="w-3.5 h-3.5"></lucide-icon>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Unboxed 3-Column Platform SLA Strip -->
+              <div class="grid grid-cols-3 gap-3 pb-3 border-b border-slate-100 tabular-nums">
+                <div class="min-w-0">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">Cloud Uptime</div>
+                  <div class="text-sm sm:text-base lg:text-lg font-extrabold text-emerald-600 mt-0.5 whitespace-nowrap truncate">99.98% <span class="text-[11px] font-medium text-slate-400">SLA</span></div>
+                </div>
+                <div class="border-l border-slate-100 pl-3 min-w-0">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">Core Nodes</div>
+                  <div class="text-sm sm:text-base lg:text-lg font-extrabold text-slate-900 mt-0.5 whitespace-nowrap truncate">{{ getSystemHealth().length }} <span class="text-[11px] font-medium text-slate-400">online</span></div>
+                </div>
+                <div class="border-l border-slate-100 pl-3 min-w-0">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">DR Layers</div>
+                  <div class="text-sm sm:text-base lg:text-lg font-extrabold text-indigo-600 mt-0.5 whitespace-nowrap truncate">{{ drTelemetrySummary.layersReady }}/5 <span class="text-[11px] font-medium text-slate-400">verified</span></div>
+                </div>
+              </div>
+
+              <div class="divide-y divide-slate-100 max-h-64 overflow-y-auto custom-scrollbar pr-1">
+                <div *ngFor="let act of filteredActivityFeed" class="py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 -mx-2 px-2 rounded-xl transition-colors">
+                  <div class="flex items-center gap-3 min-w-0 flex-1">
+                    <div class="w-9 h-9 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 border"
+                      [class]="act.level === 'warning' ? 'bg-amber-50 text-amber-700 border-amber-100' : (act.level === 'info' ? 'bg-blue-50 text-blue-700 border-blue-100' : 'bg-emerald-50 text-emerald-700 border-emerald-100')">
+                      <lucide-icon [name]="icons.Activity || 'activity'" class="w-4 h-4"></lucide-icon>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <p class="text-xs font-bold text-slate-900 truncate">{{ act.title }}</p>
+                      <p class="text-[11px] font-medium text-slate-500 mt-0.5 truncate">{{ act.detail }}</p>
+                    </div>
+                  </div>
+                  <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap tabular-nums shrink-0">
+                    {{ act.time }}
                   </span>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  <span class="font-extrabold text-slate-950">{{ v.count }}</span>
-                  <span class="text-[11px] text-slate-400 w-10 text-right">{{ v.sharePct }}%</span>
+                <div *ngIf="filteredActivityFeed.length === 0" class="py-8 text-center">
+                  <div class="text-xs font-bold text-slate-700">No active alerts</div>
+                  <div class="text-[11px] text-slate-400 mt-1">All telemetry subsystems are operating normally.</div>
                 </div>
               </div>
-              <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden flex">
-                <ng-container *ngIf="verticalChartViewMode === 'mix'">
-                  <div class="h-full bg-emerald-600 transition-all duration-300" [style.width.%]="v.activeWidthPct"></div>
-                  <div *ngIf="v.pendingWidthPct > 0" class="h-full bg-amber-400 transition-all duration-300" [style.width.%]="v.pendingWidthPct"></div>
-                </ng-container>
-                <div *ngIf="verticalChartViewMode === 'health'" class="h-full rounded-full transition-all duration-300" [class]="v.color" [style.width.%]="v.healthPct"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4B. MULTI-VERTICAL EXECUTIVE COMPARISON MATRIX (Matching School Multi-Branch Matrix) -->
+        <div class="apple-card scs-surface-3d rounded-2xl p-4 sm:p-5 space-y-4 overflow-hidden">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-0.5">
+              <div class="flex items-center gap-2">
+                <lucide-icon [name]="icons.Building2 || 'building-2'" class="w-[18px] h-[18px] text-indigo-600"></lucide-icon>
+                <h3 class="font-bold text-slate-900 text-sm tracking-tight">Industry Vertical Performance Matrix</h3>
+              </div>
+              <p class="text-xs text-slate-500">Live consolidated roll-up across {{ filteredVerticalMatrix.length }} industry sectors and {{ allBusinessesList.length }} enterprise suites</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button *ngIf="selectedSectorFilter !== 'ALL'" type="button" (click)="selectedSectorFilter = 'ALL'"
+                class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors">
+                <lucide-icon [name]="icons.Globe || 'globe'" class="w-3.5 h-3.5"></lucide-icon>
+                <span>Show All Sectors</span>
+              </button>
+              <button type="button" (click)="navigateTo('business-suites')"
+                class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors">
+                <lucide-icon [name]="icons.Layers || 'layers'" class="w-3.5 h-3.5"></lucide-icon>
+                <span>Manage Suites &amp; Verticals</span>
+              </button>
+              <button type="button" (click)="exportVerticalMatrixCsv()"
+                class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors">
+                <lucide-icon [name]="icons.Download || 'download'" class="w-3.5 h-3.5"></lucide-icon>
+                <span>CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="w-full overflow-x-auto custom-scrollbar rounded-xl border border-slate-200/80">
+            <table class="w-max min-w-full text-left border-collapse text-xs tabular-nums">
+              <thead class="bg-slate-50/90 text-slate-700 uppercase font-black tracking-wider text-[10px] border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3">Industry Sector</th>
+                  <th class="px-3.5 py-3 text-center">Verticals</th>
+                  <th class="px-3.5 py-3 text-center">Dedicated Hubs</th>
+                  <th class="px-3.5 py-3 text-center">Tenants</th>
+                  <th class="px-4 py-3">Est. MRR</th>
+                  <th class="px-3.5 py-3 text-center">SLA Target</th>
+                  <th class="px-4 py-3 text-right">Scope Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 bg-white">
+                <tr *ngFor="let row of filteredVerticalMatrix" class="hover:bg-slate-50/80 transition-colors">
+                  <td class="px-4 py-3">
+                    <div class="font-black text-slate-900">{{ row.sector }}</div>
+                    <div class="text-[11px] text-slate-500 font-medium">{{ row.activeTenants }} verified · {{ row.pendingTenants }} pending</div>
+                  </td>
+                  <td class="px-3.5 py-3 text-center font-bold text-indigo-700">{{ row.verticalCount }}</td>
+                  <td class="px-3.5 py-3 text-center">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-black"
+                      [class]="row.dedicatedCount > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70' : 'bg-slate-100 text-slate-600'">
+                      {{ row.dedicatedCount }} Live
+                    </span>
+                  </td>
+                  <td class="px-3.5 py-3 text-center font-black text-slate-900">{{ row.totalTenants }}</td>
+                  <td class="px-4 py-3 font-mono font-bold text-emerald-700">{{ row.mrrFormatted }}</td>
+                  <td class="px-3.5 py-3 text-center font-bold text-indigo-700">{{ row.slaPct }}%</td>
+                  <td class="px-4 py-3 text-right">
+                    <button *ngIf="row.leadBusiness" type="button" (click)="onSelectBusiness(row.leadBusiness)"
+                      class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] cursor-pointer transition-all inline-flex items-center gap-1 whitespace-nowrap">
+                      <span>Open Lead Hub →</span>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 4C. LIVE PLATFORM DR, EDGE & HYBRID SYNC COMMAND STRIP (Matching School Live Campus Command Strip) -->
+        <div class="apple-card scs-surface-3d rounded-2xl p-4 sm:p-5 border border-slate-200/90 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 via-rose-500 to-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                <lucide-icon [name]="icons.Radio || 'radio'" class="w-5 h-5"></lucide-icon>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-sm font-black text-slate-900 tracking-tight">5-Layer Triple Backup &amp; Hybrid Sync Telemetry</h3>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider border"
+                    [class]="drTelemetrySummary.restoreVerified ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200'">
+                    {{ drTelemetrySummary.restoreVerified ? 'Restore Drill Verified' : 'Hybrid DR Active' }}
+                  </span>
+                </div>
+                <p class="text-[11px] text-slate-500 font-medium truncate">
+                  Real-time edge replication, SQLite WAL + Cloud PG Mirror and disaster recovery oversight
+                </p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" (click)="navigateTo('backup-manager')" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition-all">
+                <lucide-icon [name]="icons.Database || 'database'" class="w-4 h-4"></lucide-icon>
+                <span>Open Backup &amp; DR Console</span>
+              </button>
+              <button type="button" (click)="navigateTo('global-edge')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition-all">
+                <lucide-icon [name]="icons.Globe || 'globe'" class="w-4 h-4"></lucide-icon>
+                <span>Edge &amp; Global PoPs</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Live DR & Infrastructure Telemetry Row -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="p-3 rounded-xl bg-white border border-slate-200/80 flex flex-col justify-between h-full">
+              <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block">DR Layers Verified</span>
+              <span class="text-lg font-black text-slate-900 tabular-nums mt-0.5 block">{{ drTelemetrySummary.layersReady }} / 5 Ready</span>
+            </div>
+            <div class="p-3 rounded-xl bg-white border border-slate-200/80 flex flex-col justify-between h-full">
+              <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Backup Snapshots</span>
+              <span class="text-lg font-black text-emerald-700 tabular-nums mt-0.5 block">{{ drTelemetrySummary.totalBackups }} Secured</span>
+            </div>
+            <div class="p-3 rounded-xl bg-white border border-slate-200/80 flex flex-col justify-between h-full">
+              <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Core Subsystems</span>
+              <span class="text-lg font-black text-indigo-700 tabular-nums mt-0.5 block">{{ getMonitoringStatus().length }} Online · 99.98%</span>
+            </div>
+            <div class="p-3 rounded-xl bg-white border border-slate-200/80 flex flex-col justify-between h-full">
+              <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Storage Sync Engine</span>
+              <span class="text-xs font-bold text-slate-800 mt-1 block truncate">{{ drTelemetrySummary.modeLabel }}</span>
+            </div>
+          </div>
+
+          <!-- Top Live Monitoring Nodes Strip -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div *ngFor="let h of getMonitoringStatus().slice(0, 3)" class="p-3 rounded-xl bg-white border border-slate-200/90 flex items-center justify-between gap-2.5">
+              <div class="min-w-0">
+                <span class="text-[10px] font-black uppercase tracking-wider text-indigo-600 block truncate">Telemetry Node</span>
+                <h4 class="text-xs font-black text-slate-900 truncate">{{ h.name }}</h4>
+              </div>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                {{ h.status }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4D. 6-CARD SUPERADMIN EXECUTIVE DIRECTORATES (Matching School Text-Left + Gradient-Icon-Right Grid) -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <lucide-icon [name]="icons.Layers || 'layers'" class="w-4 h-4 text-indigo-600"></lucide-icon>
+              <h3 class="font-bold text-slate-900 text-sm tracking-tight">SuperAdmin Executive Directorates</h3>
+            </div>
+            <span class="text-xs text-slate-500 font-medium">Click any card to open full platform governance, billing &amp; security consoles</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+            <!-- Directorate 1: Tenants & KYC -->
+            <button type="button" (click)="navigateTo('all-tenants')"
+              class="h-full p-4 rounded-2xl text-left transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 group border bg-white border-slate-200/90 hover:-translate-y-0.5 scs-tile-3d min-w-0 overflow-hidden">
+              <div class="min-w-0 flex-1">
+                <span class="text-[10px] font-black uppercase tracking-wider block text-indigo-600/90 mb-0.5 truncate">Tenants Registry</span>
+                <span class="font-black text-slate-900 text-base leading-tight block truncate tabular-nums">{{ clientTotals.all }} Organizations</span>
+                <div class="mt-1.5 text-[11px] font-semibold tabular-nums truncate">
+                  <span class="text-emerald-700">{{ clientTotals.approved }} Active</span>
+                  <span class="text-slate-300 mx-1">·</span>
+                  <span class="text-rose-700">{{ clientTotals.pending }} Pending KYC</span>
+                </div>
+              </div>
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-blue-500 text-white shadow-md shadow-indigo-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200">
+                <lucide-icon [name]="icons.Users || 'users'" class="w-5 h-5 stroke-[2.3]"></lucide-icon>
+              </div>
+            </button>
+
+            <!-- Directorate 2: SaaS Plans & Provisioning -->
+            <button type="button" (click)="navigateTo('saas-control')"
+              class="h-full p-4 rounded-2xl text-left transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 group border bg-white border-slate-200/90 hover:-translate-y-0.5 scs-tile-3d min-w-0 overflow-hidden">
+              <div class="min-w-0 flex-1">
+                <span class="text-[10px] font-black uppercase tracking-wider block text-emerald-600/90 mb-0.5 truncate">SaaS Control</span>
+                <span class="font-black text-slate-900 text-base leading-tight block truncate">Plans &amp; Provisioning</span>
+                <div class="mt-1.5 text-[11px] font-semibold tabular-nums truncate">
+                  <span class="text-emerald-700">{{ allBusinessesList.length }} Suites</span>
+                  <span class="text-slate-300 mx-1">·</span>
+                  <span class="text-amber-700">Quotas &amp; Entitlements</span>
+                </div>
+              </div>
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-emerald-400 text-white shadow-md shadow-emerald-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200">
+                <lucide-icon [name]="icons.Layers || 'layers'" class="w-5 h-5 stroke-[2.3]"></lucide-icon>
+              </div>
+            </button>
+
+            <!-- Directorate 3: Treasury & Gateway Billing -->
+            <button type="button" (click)="navigateTo('payments-sys-list')"
+              class="h-full p-4 rounded-2xl text-left transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 group border bg-white border-slate-200/90 hover:-translate-y-0.5 scs-tile-3d min-w-0 overflow-hidden">
+              <div class="min-w-0 flex-1">
+                <span class="text-[10px] font-black uppercase tracking-wider block text-purple-600/90 mb-0.5 truncate">Treasury Desk</span>
+                <span class="font-black text-slate-900 text-base leading-tight block truncate">Gateway &amp; Billing</span>
+                <div class="mt-1.5 text-[11px] font-semibold tabular-nums truncate">
+                  <span class="text-purple-700">Stripe &amp; Ledgers</span>
+                  <span class="text-slate-300 mx-1">·</span>
+                  <span class="text-emerald-700">Auto Invoices</span>
+                </div>
+              </div>
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-purple-600 via-fuchsia-500 to-pink-500 text-white shadow-md shadow-purple-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200">
+                <lucide-icon [name]="icons.CreditCard || 'credit-card'" class="w-5 h-5 stroke-[2.3]"></lucide-icon>
+              </div>
+            </button>
+
+            <!-- Directorate 4: RBAC & Zero-Trust Matrix -->
+            <button type="button" (click)="navigateTo('rbac')"
+              class="h-full p-4 rounded-2xl text-left transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 group border bg-white border-slate-200/90 hover:-translate-y-0.5 scs-tile-3d min-w-0 overflow-hidden">
+              <div class="min-w-0 flex-1">
+                <span class="text-[10px] font-black uppercase tracking-wider block text-amber-600/90 mb-0.5 truncate">Access Matrix</span>
+                <span class="font-black text-slate-900 text-base leading-tight block truncate">RBAC &amp; Zero-Trust</span>
+                <div class="mt-1.5 text-[11px] font-semibold tabular-nums truncate">
+                  <span class="text-emerald-700">Role Inheritance</span>
+                  <span class="text-slate-300 mx-1">·</span>
+                  <span class="text-slate-600">Audit Guardrails</span>
+                </div>
+              </div>
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-md shadow-amber-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200">
+                <lucide-icon [name]="icons.Shield || 'shield'" class="w-5 h-5 stroke-[2.3]"></lucide-icon>
+              </div>
+            </button>
+
+            <!-- Directorate 5: OTA Releases & Edge Registry -->
+            <button type="button" (click)="navigateTo('updater-list')"
+              class="h-full p-4 rounded-2xl text-left transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 group border bg-white border-slate-200/90 hover:-translate-y-0.5 scs-tile-3d min-w-0 overflow-hidden">
+              <div class="min-w-0 flex-1">
+                <span class="text-[10px] font-black uppercase tracking-wider block text-teal-600/90 mb-0.5 truncate">Edge Releases</span>
+                <span class="font-black text-slate-900 text-base leading-tight block truncate">OTA &amp; Rollouts</span>
+                <div class="mt-1.5 text-[11px] font-semibold tabular-nums truncate">
+                  <span class="text-teal-700">Signed Builds</span>
+                  <span class="text-slate-300 mx-1">·</span>
+                  <span class="text-indigo-700">Canary Channels</span>
+                </div>
+              </div>
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-teal-600 via-emerald-600 to-cyan-600 text-white shadow-md shadow-teal-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200">
+                <lucide-icon [name]="icons.ArrowUpCircle || 'arrow-up-circle'" class="w-5 h-5 stroke-[2.3]"></lucide-icon>
+              </div>
+            </button>
+
+            <!-- Directorate 6: Developer Hub & Webhooks -->
+            <button type="button" (click)="navigateTo('webhooks')"
+              class="h-full p-4 rounded-2xl text-left transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 group border bg-white border-slate-200/90 hover:-translate-y-0.5 scs-tile-3d min-w-0 overflow-hidden">
+              <div class="min-w-0 flex-1">
+                <span class="text-[10px] font-black uppercase tracking-wider block text-slate-600 mb-0.5 truncate">Platform SDKs</span>
+                <span class="font-black text-slate-900 text-base leading-tight block truncate">Developer &amp; Webhooks</span>
+                <div class="mt-1.5 text-[11px] font-semibold tabular-nums truncate">
+                  <span class="text-emerald-700">HMAC Signing</span>
+                  <span class="text-slate-300 mx-1">·</span>
+                  <span class="text-amber-700">Delivery Logs</span>
+                </div>
+              </div>
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-slate-800 via-slate-700 to-indigo-700 text-white shadow-md shadow-slate-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200">
+                <lucide-icon [name]="icons.Network || 'network'" class="w-5 h-5 stroke-[2.3]"></lucide-icon>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4E. PLATFORM QUICK ACTIONS & CORE MODULES (Balanced 15-Card 5x3 Executive Grid matching School Quick Actions) -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <lucide-icon [name]="icons.Zap || 'zap'" class="w-4 h-4 text-amber-500 fill-amber-500"></lucide-icon>
+              <h3 class="font-bold text-slate-900 text-sm tracking-tight">Platform Modules &amp; Quick Actions</h3>
+            </div>
+            <span class="text-xs text-slate-400 font-medium hidden sm:inline">1-Click Enterprise Governance &amp; System Workflows</span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
+            <!-- 1. Security & NOC -->
+            <button type="button" (click)="navigateTo('security')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.ShieldCheck || 'shield-check'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Security &amp; NOC</span>
+                <span class="text-[10px] font-semibold text-slate-500 block">WAF &amp; Audit Logs</span>
+              </div>
+            </button>
+
+            <!-- 2. Access Control -->
+            <button type="button" (click)="navigateTo('rbac')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-blue-600 via-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.Shield || 'shield'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Access Control</span>
+                <span class="text-[10px] font-semibold text-slate-500 block">RBAC Matrix Rules</span>
+              </div>
+            </button>
+
+            <!-- 3. API Gateway -->
+            <button type="button" (click)="navigateTo('api-gate-list')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-purple-600 via-purple-600 to-violet-600 text-white shadow-md shadow-purple-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.Network || 'network'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">API Gateway</span>
+                <span class="text-[10px] font-semibold text-slate-500 block">Keys &amp; Rate Limits</span>
+              </div>
+            </button>
+
+            <!-- 4. Feature Flags -->
+            <button type="button" (click)="navigateTo('feature-flags')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-pink-600 text-white shadow-md shadow-rose-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.Activity || 'activity'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Feature Flags</span>
+                <span class="text-[10px] font-semibold text-slate-500 block">Progressive Rollouts</span>
+              </div>
+            </button>
+
+            <!-- 5. Compliance -->
+            <button type="button" (click)="navigateTo('compliance')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-teal-500 via-teal-600 to-emerald-500 text-white shadow-md shadow-teal-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.Globe || 'globe'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Compliance</span>
+                <span class="text-[10px] font-semibold text-slate-500 block">GDPR &amp; Governance</span>
+              </div>
+            </button>
+
+            <!-- 6. Developer Hub -->
+            <button type="button" (click)="navigateTo('webhooks')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-md shadow-emerald-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.Package || 'package'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Developer Hub</span>
+                <span class="text-[10px] font-semibold text-slate-500 block">Webhooks &amp; SDKs</span>
+              </div>
+            </button>
+
+            <!-- 7. Data Protection -->
+            <button type="button" (click)="navigateTo('data-protection')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-[#0f2e63] via-blue-700 to-indigo-700 text-white shadow-md shadow-blue-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.Lock || 'lock'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Data Protection</span>
+                <span class="text-[10px] font-semibold text-slate-500 block">AES-256 Encryption</span>
+              </div>
+            </button>
+
+            <!-- 8. Backup Manager -->
+            <button type="button" (click)="navigateTo('backup-manager')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-md shadow-amber-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.Database || 'database'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Backup Manager</span>
+                <span class="text-[10px] font-semibold text-slate-500 block">5-Layer Disaster Sync</span>
+              </div>
+            </button>
+
+            <!-- 9. Global Edge -->
+            <button type="button" (click)="navigateTo('global-edge')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-fuchsia-600 via-purple-600 to-indigo-600 text-white shadow-md shadow-purple-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.Server || 'server'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Global Edge</span>
+                <span class="text-[10px] font-semibold text-slate-500 block">Regional PoPs &amp; DNS</span>
+              </div>
+            </button>
+
+            <!-- 10. License Vault -->
+            <button type="button" (click)="navigateTo('license-list')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-yellow-500 via-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.Key || 'key'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">License Vault</span>
+                <span class="text-[10px] font-semibold text-slate-500 block">Enterprise Activations</span>
+              </div>
+            </button>
+
+            <!-- 11. Support & Comms -->
+            <button type="button" (click)="navigateTo('support-desk')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-sky-600 text-white shadow-md shadow-blue-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.MessageSquare || 'message-square'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Support &amp; Comms</span>
+                <span class="text-[10px] font-semibold text-slate-500 block">Tickets &amp; Broadcasts</span>
+              </div>
+            </button>
+
+            <!-- 12. System Settings -->
+            <button type="button" (click)="navigateTo('settings-list')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-slate-700 via-slate-800 to-slate-900 text-white shadow-md shadow-slate-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.Settings || 'settings'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">System Settings</span>
+                <span class="text-[10px] font-semibold text-slate-500 block">SMTP &amp; Defaults</span>
+              </div>
+            </button>
+
+            <!-- 13. Treasury & Billing -->
+            <button type="button" (click)="navigateTo('payments-sys-list')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-md shadow-emerald-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.CreditCard || 'credit-card'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Billing Gateways</span>
+                <span class="text-[10px] font-bold text-emerald-700 block">Stripe &amp; Ledger</span>
+              </div>
+            </button>
+
+            <!-- 14. Revenue Analytics -->
+            <button type="button" (click)="navigateTo('analytics')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-sky-500 text-white shadow-md shadow-indigo-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.BarChart3 || 'bar-chart-3'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Live Analytics</span>
+                <span class="text-[10px] font-bold text-indigo-700 block">MRR &amp; Cohorts</span>
+              </div>
+            </button>
+
+            <!-- 15. Module Catalog -->
+            <button type="button" (click)="navigateTo('module-catalog')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-[#1D8EFF] via-blue-600 to-slate-900 text-white shadow-md shadow-blue-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                <lucide-icon [name]="icons.Layers || 'layers'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              </div>
+              <div class="space-y-0.5">
+                <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Module Catalog</span>
+                <span class="text-[10px] font-bold text-blue-700 tabular-nums block">{{ totalModulesInCatalog }} Modules</span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4F. COMPACT PLATFORM GOVERNANCE & MODULE STUDIO BAR (Matching School Print Studio Bar) -->
+        <div class="apple-card scs-surface-3d rounded-2xl px-4 py-3.5 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+              <lucide-icon [name]="icons.Sliders || icons.Settings || 'sliders'" class="w-4 h-4"></lucide-icon>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap text-xs">
+                <span class="font-bold text-slate-900">Module Visibility &amp; Entitlement Studio</span>
+                <span class="text-slate-300">·</span>
+                <span class="font-mono font-semibold text-emerald-700">{{ totalModulesInCatalog }} Active Platform Modules</span>
+              </div>
+              <p class="text-[11px] text-slate-500 truncate">Control tenant module pins, feature rollouts, RBAC templates &amp; global hub presets</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap shrink-0">
+            <button type="button" (click)="openModuleManager()"
+              class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors">
+              <lucide-icon [name]="icons.Settings || 'settings'" class="w-3.5 h-3.5 text-indigo-600"></lucide-icon>
+              <span>Manage Visibility</span>
+            </button>
+            <button type="button" (click)="navigateTo('module-catalog')"
+              class="px-3 py-2 rounded-xl bg-[#1D8EFF] hover:bg-blue-600 text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors">
+              <lucide-icon [name]="icons.Layers || 'layers'" class="w-3.5 h-3.5"></lucide-icon>
+              <span>Module Catalog</span>
+            </button>
+            <button type="button" (click)="navigateTo('business-suites')"
+              class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors">
+              <lucide-icon [name]="icons.Briefcase || 'briefcase'" class="w-3.5 h-3.5"></lucide-icon>
+              <span>Full Suite Directory</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 5. SEARCHABLE & SECTOR-FILTERABLE 32 ENTERPRISE BUSINESS SUITES DIRECTORY -->
+        <div class="apple-card rounded-2xl p-5 scs-surface-3d space-y-4 min-w-0 overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-indigo-600 shrink-0"></span>
+                <h3 class="font-bold text-slate-900 text-sm tracking-tight">{{ loc.t('business_suites_title') }}</h3>
+                <span class="text-[11px] font-semibold text-slate-400 tabular-nums">· {{ filteredBusinessesList.length }} of {{ allBusinessesList.length }} Verticals</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5">{{ loc.t('business_suites_desc') }}</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <div class="relative min-w-[200px] sm:min-w-[240px]">
+                <lucide-icon [name]="icons.Search || 'search'" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
+                <input type="text" [(ngModel)]="suiteSearchQuery" placeholder="Filter 32 suites by name or sector..."
+                  class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white border border-slate-200/90 text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500">
+              </div>
+              <button type="button" (click)="dedicatedOnlySuites = !dedicatedOnlySuites"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap"
+                [class]="dedicatedOnlySuites ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'">
+                Dedicated Hubs ({{ dedicatedHubCount }})
+              </button>
+              <button type="button" (click)="navigateTo('business-suites')"
+                class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all cursor-pointer whitespace-nowrap">
+                Full Suite Directory →
+              </button>
+            </div>
+          </div>
+
+          <!-- Sector Filter Tabs -->
+          <div class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-2 border-b border-slate-100">
+            <button *ngFor="let sec of availableSectors" type="button" (click)="suiteSectorFilter = sec"
+              class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 border"
+              [class]="suiteSectorFilter === sec ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white/80 text-slate-600 border-slate-200/80 hover:bg-slate-100'">
+              {{ sec === 'ALL' ? 'All Verticals (' + allBusinessesList.length + ')' : sec }}
+            </button>
+          </div>
+
+          <!-- Business Suites Grid -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 sm:gap-4">
+            <button *ngFor="let b of filteredBusinessesList"
+                    type="button"
+                    (click)="onSelectBusiness(b)"
+                    class="rounded-2xl p-4 sm:p-5 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-between min-h-[148px] group relative overflow-hidden scs-tile-3d">
+              <div class="w-full flex items-center justify-between text-[9px] font-black uppercase tracking-wider text-slate-400 mb-2">
+                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 truncate max-w-[95px]">{{ b.sector || 'SUITE' }}</span>
+                <span class="px-1.5 py-0.5 rounded text-[8px] font-black"
+                  [class]="b.dedicatedHubView ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70' : 'bg-indigo-50 text-indigo-700 border border-indigo-200/70'">
+                  {{ b.dedicatedHubView ? 'HUB' : 'SUITE' }}
+                </span>
+              </div>
+              <div class="w-full flex flex-col items-center justify-center space-y-2">
+                <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-all duration-200 border border-white/30"
+                     [class]="getBusinessGradient(b)">
+                  <lucide-icon [name]="getBusinessIcon(b.icon)" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                </div>
+                <div class="min-w-0 w-full text-center px-0.5">
+                  <span class="text-xs sm:text-sm font-black text-slate-900 line-clamp-1 tracking-tight transition-colors">{{ b.name }}</span>
+                  <span class="text-[10px] font-semibold text-slate-500 block truncate mt-0.5">{{ getBusinessSubtitle(b) }}</span>
+                </div>
+              </div>
+              <div class="w-full pt-2 flex items-center justify-center gap-1 border-t border-slate-100 mt-2.5 text-[10px] font-extrabold text-indigo-600 group-hover:text-indigo-700">
+                <span>Open Console</span>
+                <lucide-icon [name]="icons.ChevronRight || 'chevron-right'" class="w-3 h-3 group-hover:translate-x-0.5 transition-transform"></lucide-icon>
               </div>
             </button>
           </div>
 
-          <div class="mt-auto pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500 tabular-nums flex-wrap">
-            <div class="flex items-center gap-3">
-              <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-xs bg-emerald-600"></span>Live ({{ verticalDistributionAnalytics.activeTotal }})</span>
-              <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-xs bg-amber-400"></span>Pending ({{ verticalDistributionAnalytics.pendingTotal }})</span>
-            </div>
-            <button type="button" (click)="navigateTo('business-suites')" class="font-bold text-indigo-700 hover:underline cursor-pointer shrink-0">
-              All 32 Suites →
+          <div *ngIf="filteredBusinessesList.length === 0" class="py-10 text-center">
+            <p class="text-sm font-bold text-slate-700">No business suites matched "{{ suiteSearchQuery }}"</p>
+            <button type="button" (click)="suiteSearchQuery = ''; suiteSectorFilter = 'ALL'; dedicatedOnlySuites = false"
+              class="mt-2 px-3.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold cursor-pointer">
+              Reset Suite Filters
             </button>
           </div>
         </div>
-      </div>
-
-      <!-- 5. SPLIT ENTERPRISE QUEUES: TENANT APPROVAL QUEUE & SYSTEM HEALTH TELEMETRY (School Split Panel Fusion) -->
-      <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
-        <!-- Left Panel: Tenant Approvals & Onboarding Queue -->
-        <div class="h-full rounded-[24px] p-5 scs-surface-3d flex flex-col justify-between gap-4 min-w-0">
-          <div class="space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-                  <h3 class="font-bold text-slate-900 text-sm tracking-tight">Recent &amp; Pending Tenants</h3>
-                </div>
-                <p class="text-[11px] text-slate-500 mt-0.5 truncate">Priority KYC onboarding &amp; tenant approval stream</p>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
-                  <button type="button" (click)="tenantQueueFilter = 'ALL'"
-                    [class]="tenantQueueFilter === 'ALL' ? 'px-2 py-1 rounded-md bg-white text-slate-900 shadow-2xs cursor-pointer whitespace-nowrap' : 'px-2 py-1 text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap'">
-                    All ({{ clientTotals.all }})
-                  </button>
-                  <button type="button" (click)="tenantQueueFilter = 'PENDING'"
-                    [class]="tenantQueueFilter === 'PENDING' ? 'px-2 py-1 rounded-md bg-white text-amber-700 shadow-2xs cursor-pointer whitespace-nowrap' : 'px-2 py-1 text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap'">
-                    Pending ({{ clientTotals.pending }})
-                  </button>
-                  <button type="button" (click)="tenantQueueFilter = 'APPROVED'"
-                    [class]="tenantQueueFilter === 'APPROVED' ? 'px-2 py-1 rounded-md bg-white text-emerald-700 shadow-2xs cursor-pointer whitespace-nowrap' : 'px-2 py-1 text-slate-500 hover:text-slate-800 cursor-pointer whitespace-nowrap'">
-                    Active ({{ clientTotals.approved }})
-                  </button>
-                </div>
-                <button type="button" (click)="navigateTo('all-tenants')"
-                  class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer pl-1 whitespace-nowrap">
-                  <span>View All</span>
-                  <lucide-icon [name]="icons.ChevronRight || 'chevron-right'" class="w-3.5 h-3.5"></lucide-icon>
-                </button>
-              </div>
-            </div>
-
-            <!-- Unboxed 3-Column Tenant Telemetry Strip -->
-            <div class="grid grid-cols-3 gap-3 pb-3 border-b border-slate-100 tabular-nums">
-              <div class="min-w-0">
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">Total Accounts</div>
-                <div class="text-sm sm:text-base lg:text-lg font-extrabold text-slate-900 mt-0.5 whitespace-nowrap truncate">{{ clientTotals.all }} <span class="text-[11px] font-medium text-slate-400">orgs</span></div>
-              </div>
-              <div class="border-l border-slate-100 pl-3 min-w-0">
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">Live Active</div>
-                <div class="text-sm sm:text-base lg:text-lg font-extrabold text-emerald-600 mt-0.5 whitespace-nowrap truncate">{{ clientTotals.approved }} <span class="text-[11px] font-medium text-slate-400">verified</span></div>
-              </div>
-              <div class="border-l border-slate-100 pl-3 min-w-0">
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">KYC Queue</div>
-                <div class="text-sm sm:text-base lg:text-lg font-extrabold text-amber-600 mt-0.5 whitespace-nowrap truncate">{{ clientTotals.pending }} <span class="text-[11px] font-medium text-slate-400">review</span></div>
-              </div>
-            </div>
-
-            <!-- Tenant Queue Rows -->
-            <div class="divide-y divide-slate-100">
-              <div *ngFor="let c of filteredOverviewTenants" class="py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 -mx-2 px-2 rounded-xl transition-colors">
-                <div class="flex items-center gap-3 min-w-0 flex-1">
-                  <div class="w-9 h-9 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 border"
-                    [class]="c.status === 'approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : (c.status === 'rejected' ? 'bg-rose-50 text-rose-700 border-rose-100' : 'bg-amber-50 text-amber-700 border-amber-100')">
-                    {{ getInitials(c.company_name || c.full_name || c.email) || 'ORG' }}
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-2 min-w-0">
-                      <span class="font-bold text-slate-900 text-xs truncate">{{ c.company_name || c.full_name || c.email }}</span>
-                      <span class="text-[10px] font-bold uppercase shrink-0"
-                        [class]="c.status === 'approved' ? 'text-emerald-600' : (c.status === 'rejected' ? 'text-rose-600' : 'text-amber-600')">
-                        {{ c.status === 'pending_verification' ? 'Pending' : (c.status || 'Active') }}
-                      </span>
-                    </div>
-                    <div class="flex items-center gap-2 mt-0.5">
-                      <span class="text-[11px] text-slate-500 font-medium truncate">{{ c.business_type || 'Enterprise' }} · {{ c.email }}</span>
-                    </div>
-                  </div>
-                </div>
-                <button type="button" (click)="openClientDetail(c)" class="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-[11px] cursor-pointer shadow-2xs active:scale-95 transition-all shrink-0">
-                  Inspect
-                </button>
-              </div>
-              <div *ngIf="filteredOverviewTenants.length === 0" class="py-8 text-center">
-                <div class="text-xs font-bold text-emerald-700">No records in this filter</div>
-                <div class="text-[11px] text-slate-400 mt-1">Switch filter tabs or open All Tenants to inspect records.</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Right Panel: Live System Health & Platform Activity -->
-        <div class="h-full rounded-[24px] p-5 scs-surface-3d flex flex-col justify-between gap-4 min-w-0">
-          <div class="space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <lucide-icon [name]="icons.Activity || 'activity'" class="w-4 h-4 text-emerald-600 shrink-0"></lucide-icon>
-                  <h3 class="font-bold text-slate-900 text-sm tracking-tight">System Health &amp; Live Activity</h3>
-                </div>
-                <p class="text-[11px] text-slate-500 mt-0.5 truncate">Real-time platform telemetry, nodes &amp; audit stream</p>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-                <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
-                  <button type="button" (click)="activityFilter = 'ALL'"
-                    [class]="activityFilter === 'ALL' ? 'px-2 py-1 rounded-md bg-white text-slate-900 shadow-2xs cursor-pointer' : 'px-2 py-1 text-slate-500 hover:text-slate-800 cursor-pointer'">
-                    All
-                  </button>
-                  <button type="button" (click)="activityFilter = 'ALERTS'"
-                    [class]="activityFilter === 'ALERTS' ? 'px-2 py-1 rounded-md bg-white text-amber-700 shadow-2xs cursor-pointer' : 'px-2 py-1 text-slate-500 hover:text-slate-800 cursor-pointer'">
-                    Alerts
-                  </button>
-                </div>
-                <button type="button" (click)="navigateTo('system-health')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer pl-1 whitespace-nowrap">
-                  Health Monitor
-                </button>
-              </div>
-            </div>
-
-            <!-- Unboxed 3-Column Platform SLA Strip -->
-            <div class="grid grid-cols-3 gap-3 pb-3 border-b border-slate-100 tabular-nums">
-              <div class="min-w-0">
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">Cloud Uptime</div>
-                <div class="text-sm sm:text-base lg:text-lg font-extrabold text-emerald-600 mt-0.5 whitespace-nowrap truncate">99.98% <span class="text-[11px] font-medium text-slate-400">SLA</span></div>
-              </div>
-              <div class="border-l border-slate-100 pl-3 min-w-0">
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">Core Nodes</div>
-                <div class="text-sm sm:text-base lg:text-lg font-extrabold text-slate-900 mt-0.5 whitespace-nowrap truncate">{{ getSystemHealth().length }} <span class="text-[11px] font-medium text-slate-400">online</span></div>
-              </div>
-              <div class="border-l border-slate-100 pl-3 min-w-0">
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">Auto-Sync</div>
-                <div class="text-sm sm:text-base lg:text-lg font-extrabold text-indigo-600 mt-0.5 whitespace-nowrap truncate">{{ autoRefreshCountdown }}s <span class="text-[11px] font-medium text-slate-400">cycle</span></div>
-              </div>
-            </div>
-
-            <!-- Live Health Node Strip -->
-            <div class="grid grid-cols-3 gap-2">
-              <div *ngFor="let h of getSystemHealth()" class="px-3 py-2 rounded-xl scs-tile-3d flex items-center justify-between">
-                <span class="text-[11px] font-bold text-slate-700 truncate">{{ h.name }}</span>
-                <span class="inline-flex items-center gap-1 text-[10px] font-black text-emerald-700">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  {{ h.status }}
-                </span>
-              </div>
-            </div>
-
-            <div class="divide-y divide-slate-100 max-h-56 overflow-y-auto custom-scrollbar pr-1">
-              <div *ngFor="let act of filteredActivityFeed" class="py-2.5 flex items-start gap-3 hover:bg-slate-50/70 -mx-2 px-2 rounded-xl transition-colors">
-                <div class="mt-1.5 w-2 h-2 rounded-full shrink-0"
-                  [class.bg-emerald-500]="act.level === 'success'"
-                  [class.bg-blue-500]="act.level === 'info'"
-                  [class.bg-amber-500]="act.level === 'warning'">
-                </div>
-                <div class="flex-1 min-w-0">
-                  <p class="text-xs font-bold text-slate-900 truncate">{{ act.title }}</p>
-                  <p class="text-[11px] font-medium text-slate-500 mt-0.5 truncate">{{ act.detail }}</p>
-                </div>
-                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap tabular-nums">
-                  {{ act.time }}
-                </span>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
+    </div>
     </div>
   </ng-container>
 

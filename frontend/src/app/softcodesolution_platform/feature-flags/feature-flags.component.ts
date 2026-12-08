@@ -114,6 +114,18 @@ export class FeatureFlagsComponent {
     return list.slice(start, start + this.flagsPageSize);
   }
 
+  get activeFlagsCount(): number {
+    return this.flags.filter((f) => f.enabled).length;
+  }
+
+  get canaryFlagsCount(): number {
+    return this.flags.filter((f) => f.enabled && f.rolloutPercentage > 0 && f.rolloutPercentage < 100).length;
+  }
+
+  get fullRolloutCount(): number {
+    return this.flags.filter((f) => f.enabled && f.rolloutPercentage === 100).length;
+  }
+
   setSearchQuery(value: string): void {
     this.searchQuery = value;
     this.flagsPage = 1;

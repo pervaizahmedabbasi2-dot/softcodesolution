@@ -23,9 +23,15 @@
 
         <!-- Left Branding & Identity -->
         <div class="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0 flex-1 w-full relative z-10 max-w-full">
-          <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 text-white flex items-center justify-center font-black shadow-[0_12px_28px_-6px_rgba(79,70,229,0.45),inset_0_2px_4px_rgba(255,255,255,0.4)] border border-white/30 shrink-0 transform group-hover:rotate-1 transition-transform duration-300">
-            <lucide-icon [name]="'graduation-cap'" class="w-5 h-5 sm:w-7 sm:h-7 drop-shadow-sm"></lucide-icon>
-          </div>
+          @if (vm.printSafeLogoUrl) {
+            <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-white flex items-center justify-center shadow-[0_12px_28px_-6px_rgba(79,70,229,0.22),inset_0_2px_4px_rgba(255,255,255,0.9)] border border-slate-200/80 overflow-hidden shrink-0 transform group-hover:rotate-1 transition-transform duration-300">
+              <img [src]="vm.printSafeLogoUrl" [alt]="vm.schoolName" referrerpolicy="no-referrer" class="w-full h-full object-contain p-1.5">
+            </div>
+          } @else {
+            <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 text-white flex items-center justify-center font-black shadow-[0_12px_28px_-6px_rgba(79,70,229,0.45),inset_0_2px_4px_rgba(255,255,255,0.4)] border border-white/30 shrink-0 transform group-hover:rotate-1 transition-transform duration-300">
+              <lucide-icon [name]="'graduation-cap'" class="w-5 h-5 sm:w-7 sm:h-7 drop-shadow-sm"></lucide-icon>
+            </div>
+          }
           <div class="min-w-0 flex-1 space-y-1 max-w-full">
             <div class="pr-12 sm:pr-14 xl:pr-0 space-y-1">
               <div class="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
@@ -115,29 +121,24 @@
             
             <!-- Branding Header -->
             <div class="p-4 border-b border-slate-200/70 flex items-center justify-between bg-white">
-              <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center font-black shadow-[0_8px_18px_-4px_rgba(16,185,129,0.38)] border border-white/30 shrink-0">
-                  <lucide-icon [name]="'graduation-cap'" class="w-5 h-5"></lucide-icon>
-                </div>
+              <div class="flex items-center gap-3 min-w-0">
+                @if (vm.printSafeLogoUrl) {
+                  <div class="w-9 h-9 bg-white rounded-full flex items-center justify-center shadow-sm overflow-hidden border border-slate-100 shrink-0">
+                    <img [src]="vm.printSafeLogoUrl" [alt]="vm.schoolName" referrerpolicy="no-referrer" class="w-full h-full object-center object-contain p-1">
+                  </div>
+                } @else {
+                  <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center font-black shadow-[0_8px_18px_-4px_rgba(16,185,129,0.38)] border border-white/30 shrink-0">
+                    <lucide-icon [name]="'graduation-cap'" class="w-5 h-5"></lucide-icon>
+                  </div>
+                }
                 <div class="min-w-0">
                   <h2 class="text-xs font-black text-slate-900 leading-tight truncate">{{ vm.schoolName }}</h2>
                   <p class="text-[10px] text-emerald-700 font-bold truncate">School Management System</p>
                 </div>
               </div>
-              <button (click)="vm.toggleSidebarDock()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-emerald-50/80 transition-colors cursor-pointer" title="Collapse sidebar to wide view">
+              <button (click)="vm.toggleSidebarDock()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-emerald-50/80 transition-colors cursor-pointer shrink-0" title="Collapse sidebar to wide view">
                 <lucide-icon [name]="'chevron-left'" class="w-4 h-4"></lucide-icon>
               </button>
-            </div>
-
-            <!-- Administrator / School Owner Profile Card -->
-            <div class="p-3.5 scs-tile-3d mx-3 mt-3 rounded-[20px] flex items-center gap-3 relative overflow-hidden">
-              <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center font-black text-xs shadow-[0_8px_18px_-4px_rgba(16,185,129,0.42)] border border-white/30 shrink-0 relative z-10">
-                {{ vm.isSuperAdminPreview ? 'SA' : 'SO' }}
-              </div>
-              <div class="min-w-0 flex-1 relative z-10">
-                <h4 class="text-xs font-black text-slate-900 truncate">{{ vm.isSuperAdminPreview ? 'Super Administrator' : 'School Owner Executive' }}</h4>
-                <span class="text-[10px] font-bold text-emerald-700 flex items-center gap-1">{{ vm.isSuperAdminPreview ? '★ Super Admin (Full Control)' : '★ School Owner ERP' }}</span>
-              </div>
             </div>
 
             <!-- Categorized Menu Navigation Links -->
@@ -733,14 +734,12 @@
               </div>
             </div>
 
-            <!-- Footer Links -->
-            <div class="p-3 bg-white border-t border-slate-200/70 text-[10px] text-slate-500 flex items-center justify-between flex-wrap gap-2">
-              <span class="font-bold">📞 7310095239</span>
-              <div class="flex items-center gap-1.5 font-semibold">
-                <span class="hover:text-indigo-600 cursor-pointer">Website</span>
-                <span>•</span>
-                <span class="hover:text-indigo-600 cursor-pointer">Help</span>
-              </div>
+            <!-- Sidebar Footer (Matching SuperAdmin Standard) -->
+            <div class="p-3 bg-white border-t border-slate-200/70 shrink-0">
+              <button type="button" (click)="vm.triggerSchoolLogout()" class="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-transparent hover:bg-slate-900/[0.04] hover:text-rose-600 text-slate-700 transition-all font-bold text-xs cursor-pointer">
+                <lucide-icon [name]="'log-out'" class="w-3.5 h-3.5"></lucide-icon>
+                <span>{{ vm.isSuperAdminPreview ? 'Return to Super Admin' : 'Sign Out' }}</span>
+              </button>
             </div>
           </aside>
         }

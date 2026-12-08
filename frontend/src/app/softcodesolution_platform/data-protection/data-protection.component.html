@@ -1,263 +1,120 @@
-<div class="min-h-full w-full scs-canvas-3d p-4 sm:p-5 lg:p-6">
-  <!-- 757.7B PREMIUM ENTERPRISE HERO -->
-
+<div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5">
+  <!-- Executive 3D Frosted Protection Hero -->
   <section
     id="protection-overview"
-    class="relative overflow-hidden rounded-[28px] border border-white/80 bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl text-slate-900 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] group"
+    class="relative overflow-hidden rounded-2xl sm:rounded-[28px] border border-white/80 bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl text-slate-900 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] p-4 sm:p-5 lg:p-6 group"
   >
     <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
-    <div
-      class="pointer-events-none absolute -right-16 -top-16 h-80 w-80 rounded-full bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent blur-3xl group-hover:scale-110 transition-transform duration-700"
-    ></div>
-    <div
-      class="pointer-events-none absolute -bottom-32 left-1/4 h-72 w-72 rounded-full bg-teal-100/40 blur-3xl"
-    ></div>
+    <div class="pointer-events-none absolute -right-16 -top-16 h-80 w-80 rounded-full bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent blur-3xl group-hover:scale-110 transition-transform duration-700"></div>
     <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
 
-    <div class="relative p-5 sm:p-7 lg:p-8">
-      <!-- TOP META -->
-
-      <div class="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+    <div class="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div class="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+        <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-600 text-white shadow-lg shadow-emerald-600/25 flex items-center justify-center shrink-0 border border-white/30">
+          <svg class="w-5 h-5 sm:w-7 sm:h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-2.8 7.8-7 10-4.2-2.2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+        </div>
         <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-3">
-            <span
-              class="inline-flex items-center rounded-full border border-emerald-200/80 bg-emerald-50/90 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-700 shadow-2xs backdrop-blur-md"
-            >
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <span class="inline-flex items-center rounded-full border border-emerald-200/80 bg-emerald-50/90 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-emerald-700">
               DATA PROTECTION / RECOVERY CENTER
             </span>
-
-            <span
-              class="inline-flex items-center gap-2 rounded-full border border-emerald-200/80 bg-emerald-100/70 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-800 shadow-2xs backdrop-blur-md"
-            >
-              <span
-                class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"
-              ></span>
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-100/70 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-emerald-800">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
               LIVE
             </span>
           </div>
 
-          <h1
-            class="mt-5 max-w-3xl text-3xl font-black tracking-tight text-slate-900 sm:text-5xl lg:text-6xl"
-          >
+          <h1 class="text-base sm:text-lg md:text-xl font-black leading-snug tracking-tight text-slate-900">
             Protection &amp; Recovery
           </h1>
 
-          <p class="mt-4 max-w-2xl text-base font-medium leading-relaxed text-slate-600">
-            Autonomous protection control plane for continuous recovery, integrity verification and
-            resilient system operation.
+          <p class="mt-0.5 max-w-2xl text-[11px] sm:text-xs font-medium leading-snug text-slate-600">
+            Autonomous protection control plane for continuous recovery, integrity verification and resilient system operation.
           </p>
         </div>
-
-        <!-- REFRESH -->
-        <button
-          type="button"
-          (click)="refresh()"
-          [disabled]="loading"
-          class="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-6 py-3 text-xs font-bold uppercase tracking-[0.1em] text-white shadow-md shadow-emerald-600/20 transition-all disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <svg
-            class="h-4 w-4"
-            [class.animate-spin]="loading"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              d="M4 4v5h5M20 20v-5h-5M5.5 9A7 7 0 0 1 18 6.5L20 9M18.5 15A7 7 0 0 1 6 17.5L4 15"
-            />
-          </svg>
-
-          {{ loading ? 'Refreshing...' : 'Refresh State' }}
-        </button>
       </div>
 
-      <!-- CONTROL SUMMARY -->
-
-      <div class="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <!-- PROTECTION SCORE -->
-
-        <div class="rounded-[20px] scs-tile-3d p-5 transition-all hover:border-slate-300">
-          <div class="flex items-center justify-between">
-            <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
-              Protection Score
-            </span>
-
-            <span
-              class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-emerald-700"
-            >
-              Verified State
-            </span>
-          </div>
-
-          <div class="mt-4 flex items-end gap-1">
-            <span class="text-4xl font-extrabold tracking-tight text-slate-900">
-              {{ protectionScore }}
-            </span>
-
-            <span class="mb-1 text-sm font-bold text-slate-500"> % </span>
-          </div>
-
-          <div class="mt-4 h-1.5 overflow-hidden rounded-full bg-emerald-100">
-            <div
-              class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500"
-              [style.width.%]="protectionScore"
-            ></div>
-          </div>
-        </div>
-
-        <!-- PROTECTION MODEL -->
-
-        <div class="rounded-[20px] scs-tile-3d p-5 transition-all hover:border-slate-300">
-          <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
-            Protection Model
-          </span>
-
-          <div class="mt-4 flex items-center gap-4">
-            <div
-              class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-blue-200 bg-blue-50 text-blue-600 shadow-2xs"
-            >
-              <svg
-                class="h-5 w-5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M12 3l7 3v5c0 4.5-2.8 7.8-7 10-4.2-2.2-7-5.5-7-10V6l7-3z"
-                />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4" />
-              </svg>
-            </div>
-
-            <div>
-              <p class="text-sm font-black text-slate-900">Autonomous</p>
-
-              <p class="mt-0.5 text-[10px] font-semibold text-slate-500">
-                Continuous protection control
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- RECOVERY MODEL -->
-
-        <div class="rounded-[20px] scs-tile-3d p-5 transition-all hover:border-slate-300">
-          <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
-            Recovery Model
-          </span>
-
-          <div class="mt-4 flex items-center gap-4">
-            <div
-              class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-violet-200 bg-violet-50 text-violet-600 shadow-2xs"
-            >
-              <svg
-                class="h-5 w-5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M4 12a8 8 0 0113.7-5.7L20 9"
-                />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M20 4v5h-5" />
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M20 12a8 8 0 01-13.7 5.7L4 15"
-                />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 20v-5h5" />
-              </svg>
-            </div>
-
-            <div>
-              <p class="text-sm font-black text-slate-900">Self-Healing</p>
-
-              <p class="mt-0.5 text-[10px] font-semibold text-slate-500">
-                Restore · Verify · Rebuild
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <!-- SYSTEM STATE -->
-
-        <div class="rounded-[20px] scs-tile-3d p-5 transition-all hover:border-slate-300">
-          <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
-            System State
-          </span>
-
-          <div class="mt-4 flex items-center gap-4">
-            <div
-              class="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 shadow-2xs"
-            >
-              <span class="absolute h-3 w-3 animate-ping rounded-full bg-emerald-400/60"></span>
-
-              <span class="relative h-3 w-3 rounded-full bg-emerald-500"></span>
-            </div>
-
-            <div class="min-w-0">
-              <p class="truncate text-base font-bold text-emerald-700">Live</p>
-
-              <p class="mt-1 truncate text-[11px] font-medium text-slate-500">
-                Plane active
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- CONTROL MESSAGE -->
-
-      <div
-        class="mt-4 flex flex-col gap-3 rounded-2xl border border-emerald-100/90 bg-white/80 px-4 py-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between"
+      <!-- REFRESH -->
+      <button
+        type="button"
+        (click)="refresh()"
+        [disabled]="loading"
+        class="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-4 py-2 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition-all disabled:cursor-not-allowed disabled:opacity-50"
       >
-        <div class="flex min-w-0 items-center gap-3">
-          <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 border border-emerald-100">
-            <svg
-              class="h-4 w-4 text-emerald-600"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-            >
-              <circle cx="12" cy="12" r="9"></circle>
-              <path stroke-linecap="round" d="M12 8v4l2.5 1.5"></path>
-            </svg>
-          </div>
-
-          <div class="min-w-0">
-            <p class="truncate text-[10px] font-black uppercase tracking-[0.14em] text-slate-800">
-              Protection Control Plane
-            </p>
-
-            <p class="mt-0.5 text-[10px] font-semibold text-slate-500">
-              Monitoring, protection and recovery management are centralized here.
-            </p>
-          </div>
-        </div>
-
-        <span class="shrink-0 text-[9px] font-black uppercase tracking-[0.16em] text-emerald-700">
-          Continuous Monitoring
-        </span>
-      </div>
+        <svg class="h-4 w-4" [class.animate-spin]="loading" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.5 9A7 7 0 0 1 18 6.5L20 9M18.5 15A7 7 0 0 1 6 17.5L4 15" />
+        </svg>
+        {{ loading ? 'Refreshing...' : 'Refresh State' }}
+      </button>
     </div>
   </section>
 
+  <!-- Unified 4-Tile Chromatic KPI Strip -->
+  <div class="grid grid-cols-1 gap-3.5 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <!-- PROTECTION SCORE -->
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20 border border-white/30">
+        <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-2.8 7.8-7 10-4.2-2.2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-emerald-700 block truncate">Protection Score</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">{{ protectionScore }}%</span>
+        <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-emerald-100">
+          <div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500" [style.width.%]="protectionScore"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROTECTION MODEL -->
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-blue-500/20 border border-white/30">
+        <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-2.8 7.8-7 10-4.2-2.2-7-5.5-7-10V6l7-3z"/></svg>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-blue-700 block truncate">Protection Model</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">Autonomous</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">Continuous control</span>
+          <span class="text-[11px] font-bold text-blue-600 shrink-0">Active</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECOVERY MODEL -->
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-violet-600 to-purple-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-violet-500/20 border border-white/30">
+        <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0113.7-5.7L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 01-13.7 5.7L4 15"/><path d="M4 20v-5h5"/></svg>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-violet-700 block truncate">Recovery Model</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">Self-Healing</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">Restore · Verify · Rebuild</span>
+          <span class="text-[11px] font-bold text-violet-600 shrink-0">3-Stage</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SYSTEM STATE -->
+    <div class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 bg-white group scs-tile-3d min-w-0 overflow-hidden">
+      <div class="relative w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20 border border-white/30">
+        <span class="h-3 w-3 rounded-full bg-white animate-pulse"></span>
+      </div>
+      <div class="min-w-0 flex-1">
+        <span class="text-[9px] font-black uppercase tracking-widest text-emerald-700 block truncate">System State</span>
+        <span class="text-base sm:text-lg 2xl:text-2xl font-black text-emerald-700 block leading-tight tracking-tight whitespace-nowrap truncate mt-0.5">Live</span>
+        <div class="mt-1 flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-600 truncate">Plane active</span>
+          <span class="text-[11px] font-bold text-emerald-600 shrink-0">Monitored</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 757.7UX COMPACT MANAGEMENT COMMAND CENTER -->
-
-  <section id="protection-command-center" class="mt-5 scroll-mt-6">
-    <div class="overflow-hidden rounded-[26px] scs-surface-3d">
+  <section id="protection-command-center" class="scroll-mt-6">
+    <div class="overflow-hidden rounded-2xl scs-surface-3d">
       <!-- COMMAND HEADER -->
-
       <div class="border-b border-slate-200/80 bg-white px-4 py-4 sm:px-5">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
