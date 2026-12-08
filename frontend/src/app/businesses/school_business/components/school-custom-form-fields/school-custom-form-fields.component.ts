@@ -12,6 +12,7 @@ import {
 @Component({
   selector: 'app-school-custom-form-fields',
   imports: [CommonModule, MatIconModule],
+  styleUrl: '../../school-dashboard/school-dashboard-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[style.display]': 'inlineGrid() && !isBottomSlot() ? "contents" : "block"'
@@ -57,14 +58,14 @@ import {
               <button
                 type="button"
                 (click)="toggleCustomizer()"
-                class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors"
+                class="px-3 py-1.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
                 <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">{{ showCustomizer() ? 'close' : 'tune' }}</mat-icon>
                 <span>{{ showCustomizer() ? 'Close Field Manager' : 'Add / Delete Form Fields' }}</span>
               </button>
 
               @if (showCustomizer()) {
-                <div class="mt-2.5 rounded-xl bg-white border border-slate-200 p-3.5 space-y-3 shadow-2xs">
+                <div class="mt-2.5 rounded-2xl apple-card scs-surface-3d border border-slate-200/80 p-3.5 space-y-3">
                   <!-- Mode Tabs: Add Field | Delete / Edit Field -->
                   <div class="flex items-center gap-1.5 border-b border-slate-100 pb-2.5">
                     <button

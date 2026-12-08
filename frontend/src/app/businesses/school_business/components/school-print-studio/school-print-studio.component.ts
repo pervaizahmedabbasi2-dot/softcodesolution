@@ -95,6 +95,7 @@ export interface EnrichedTableDirectoryItem extends TableCatalogItem {
     SchoolQrCodeComponent
   ],
   templateUrl: './school-print-studio.component.html',
+  styleUrl: '../../school-dashboard/school-dashboard-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SchoolPrintStudioComponent implements OnDestroy {

@@ -130,9 +130,13 @@ try {
 // ===========================================================================
 // 2. CLOUD FIRESTORE INITIALIZATION
 // ===========================================================================
+// Server-side firebase-admin Firestore/Auth operations require IAM permissions on a
+// user-owned Google Cloud project and are unavailable on Google-hosted Starter Tier
+// projects. Keep db/auth disabled unless explicitly enabled for a user-owned project.
 let db = null;
 let auth = null;
-if (!options.disableFirebase) {
+const enableAdminFirebase = options.enableFirebase === true || process.env.SCS_ENABLE_ADMIN_FIREBASE === 'true';
+if (enableAdminFirebase && !options.disableFirebase) {
   try {
     const adminFirebase = initAdminFirebase(path.resolve('./firebase-applet-config.json'));
     db = adminFirebase.db;
@@ -143,6 +147,8 @@ if (!options.disableFirebase) {
   } catch (error) {
     console.error('Failed to initialize Firebase Admin SDK:', error?.message || error);
   }
+} else if (!quiet && !options.disableFirebase) {
+  console.log('[SoftCode Dual-DB Engine] Server-side Firebase Admin Firestore disabled on Starter Tier; using SQLite backend + client-side Firebase SDK.');
 }
 
 // Safe Firestore collection reader with local fallback

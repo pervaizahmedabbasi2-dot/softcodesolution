@@ -73,6 +73,7 @@ export class ScsAudioStreamDirective {
 @Component({
   selector: 'app-school-live-stage',
   imports: [CommonModule, MatIconModule, ScsMediaStreamDirective, ScsAudioStreamDirective, OfflineRecordingsVaultComponent],
+  styleUrl: '../../school-dashboard/school-dashboard-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown.escape)': 'onEscapePressed()'

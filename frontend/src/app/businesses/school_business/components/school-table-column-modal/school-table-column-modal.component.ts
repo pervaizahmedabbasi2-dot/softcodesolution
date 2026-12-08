@@ -19,6 +19,7 @@ interface DraftFormRow {
 @Component({
   selector: 'app-school-table-column-modal',
   imports: [CommonModule, MatIconModule],
+  styleUrl: '../../school-dashboard/school-dashboard-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- ======================================================================= -->

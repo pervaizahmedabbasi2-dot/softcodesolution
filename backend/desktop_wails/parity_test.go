@@ -993,4 +993,74 @@ func TestStep33PlusTenNormalizedOpsTablesParity(t *testing.T) {
 	}
 }
 
+func TestFullSchoolRoutesAndLedgerParity(t *testing.T) {
+	mux := setupPhase3TestServer(t)
+	ownerHdrs := map[string]string{
+		"X-Tenant-Id": "tenant-go-full-01",
+		"X-User-Role": "owner",
+	}
+
+	// 1. Branches & Students
+	recStu, stuBody := doPhase3JSON(t, mux, http.MethodPost, "/api/school/students", map[string]interface{}{
+		"id":       "STU-GO-1",
+		"fullName": "Amina Tariq",
+		"grade":    "Grade 10",
+		"rollNo":   "10-001",
+	}, ownerHdrs)
+	if recStu.Code != http.StatusCreated || stuBody["ok"] != true {
+		t.Fatalf("expected 201 creating student, got %d body=%v", recStu.Code, stuBody)
+	}
+
+	// 2. Bulk Exam Marks Entry
+	recBulk, bulkBody := doPhase3JSON(t, mux, http.MethodPost, "/api/school/results/bulk", map[string]interface{}{
+		"examId":     "EXM-TERM1",
+		"subject":    "Mathematics",
+		"grade":      "Grade 10",
+		"totalMarks": 100,
+		"entries": []map[string]interface{}{
+			{"studentId": "STU-GO-1", "studentName": "Amina Tariq", "rollNo": "10-001", "marksObtained": 92},
+		},
+	}, ownerHdrs)
+	if recBulk.Code != http.StatusOK || bulkBody["savedCount"] != float64(1) {
+		t.Fatalf("expected bulk marks saved=1, got %d body=%v", recBulk.Code, bulkBody)
+	}
+
+	// 3. Master Invoices & Promissory Bonds
+	recInv, invBody := doPhase3JSON(t, mux, http.MethodPost, "/api/school/master-invoices", map[string]interface{}{
+		"title":         "Tuition Term 2",
+		"recipientName": "Amina Tariq",
+		"amount":        25000,
+		"discount":      2000,
+	}, ownerHdrs)
+	if recInv.Code != http.StatusOK || invBody["netPayable"] != float64(23000) {
+		t.Fatalf("expected master invoice netPayable 23000, got %d body=%v", recInv.Code, invBody)
+	}
+
+	recBond, bondBody := doPhase3JSON(t, mux, http.MethodPost, "/api/school/promissory-bonds", map[string]interface{}{
+		"studentName":          "Amina Tariq",
+		"totalRemainingBakaya": 18000,
+		"installmentsCount":    3,
+	}, ownerHdrs)
+	if recBond.Code != http.StatusOK || bondBody["ok"] != true {
+		t.Fatalf("expected promissory bond save ok, got %d body=%v", recBond.Code, bondBody)
+	}
+
+	// 4. Print QR issue & verification
+	recPrint, printBody := doPhase3JSON(t, mux, http.MethodPost, "/api/school/print-verifications", map[string]interface{}{
+		"docType":   "fee_challan",
+		"docLabel":  "Challan Verification",
+		"amountPkr": 23000,
+	}, ownerHdrs)
+	if recPrint.Code != http.StatusCreated || printBody["qrToken"] == nil {
+		t.Fatalf("expected 201 print verification, got %d body=%v", recPrint.Code, printBody)
+	}
+	recVer, verBody := doPhase3JSON(t, mux, http.MethodPost, "/api/school/qr-verify", map[string]interface{}{
+		"scannedCode": printBody["qrToken"],
+	}, ownerHdrs)
+	if recVer.Code != http.StatusOK || verBody["isReal"] != true {
+		t.Fatalf("expected QR verification isReal=true, got %d body=%v", recVer.Code, verBody)
+	}
+}
+
+
 

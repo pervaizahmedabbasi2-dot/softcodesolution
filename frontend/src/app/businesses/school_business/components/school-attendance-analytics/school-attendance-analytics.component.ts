@@ -51,6 +51,7 @@ export type PageToken = { kind: 'page'; page: number; label: string } | { kind: 
   selector: 'app-school-attendance-analytics',
   imports: [CommonModule, MatIconModule, LucideAngularModule, SchoolTableDirective],
   templateUrl: './school-attendance-analytics.component.html',
+  styleUrl: '../../school-dashboard/school-dashboard-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SchoolAttendanceAnalyticsComponent {

@@ -15,19 +15,20 @@ import { UltraFastDownloadService } from '../../services/ultra-fast-download.ser
 @Component({
   selector: 'app-offline-recordings-vault',
   imports: [CommonModule, MatIconModule],
+  styleUrl: '../../school-dashboard/school-dashboard-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 space-y-4 shadow-xs">
+    <div class="apple-card scs-surface-3d rounded-2xl border border-slate-200/80 p-4 sm:p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center shrink-0">
             <mat-icon class="!w-5 !h-5 !text-[20px] text-emerald-700">offline_pin</mat-icon>
           </div>
           <div class="min-w-0">
-            <h4 class="text-sm font-black text-slate-900 truncate">
+            <h4 class="text-sm font-black text-slate-900 truncate tabular-nums">
               My Phone / Device Offline Recordings ({{ offlineService.recordings().length }})
             </h4>
-            <p class="text-[11px] text-slate-500">
+            <p class="text-[11px] text-slate-500 tabular-nums">
               Saved locally inside your mobile/browser only ({{ offlineService.formatBytes(offlineService.totalBytes() + fastDownload.cachedBytes()) }}) · Instant 0ms offline &amp; Turbo multi-thread save
             </p>
           </div>

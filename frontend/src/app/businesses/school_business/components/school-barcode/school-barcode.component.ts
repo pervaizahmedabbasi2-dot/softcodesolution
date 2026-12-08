@@ -12,6 +12,7 @@ export { encodeCode128B, buildCode128SvgMarkup };
 
 @Component({
   selector: 'app-school-barcode',
+  styleUrl: '../../school-dashboard/school-dashboard-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="inline-flex flex-col items-center justify-center max-w-full select-none">
@@ -50,6 +51,7 @@ export class SchoolBarcodeComponent {
 
 @Component({
   selector: 'app-school-qr-code',
+  styleUrl: '../../school-dashboard/school-dashboard-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="inline-flex flex-col items-center justify-center select-none">

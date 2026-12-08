@@ -64,6 +64,7 @@ export type ScannerCategoryFilter = 'all' | AttendanceMemberCategory;
   selector: 'app-school-attendance-hub',
   imports: [CommonModule, LucideAngularModule, SchoolTableDirective, SchoolCustomFormFieldsComponent, SchoolAttendanceAnalyticsComponent],
   templateUrl: './school-attendance-hub.component.html',
+  styleUrl: '../../school-dashboard/school-dashboard-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown.escape)': 'onEscapeKey()',

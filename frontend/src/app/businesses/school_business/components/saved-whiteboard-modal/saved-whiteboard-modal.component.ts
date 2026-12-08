@@ -19,6 +19,7 @@ import {
 @Component({
   selector: 'app-saved-whiteboard-modal',
   imports: [CommonModule, MatIconModule],
+  styleUrl: '../../school-dashboard/school-dashboard-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown.escape)': 'onEscape()'

@@ -99,6 +99,7 @@ const DEFAULT_SCHOOL_CLASSES: readonly string[] = [
 @Component({
   selector: 'app-course-timetable',
   imports: [CommonModule, MatIconModule],
+  styleUrl: '../../school-dashboard/school-dashboard-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section

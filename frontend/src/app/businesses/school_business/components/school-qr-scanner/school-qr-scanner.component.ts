@@ -142,6 +142,7 @@ export interface QrScanAuditLogItem {
   selector: 'app-school-qr-scanner',
   imports: [CommonModule, ReactiveFormsModule, MatIconModule, SchoolTableDirective],
   templateUrl: './school-qr-scanner.component.html',
+  styleUrl: '../../school-dashboard/school-dashboard-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SchoolQrScannerComponent implements OnInit, OnDestroy {

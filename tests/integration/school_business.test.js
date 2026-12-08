@@ -4017,6 +4017,256 @@ test('School Academic Documents: Owner-Only Result Card & Marksheet (DMC) Govern
   assert.equal(logoClearJson.policy.resultCardConfig.logoDataUrl, '');
 });
 
+test('School Results Bulk API saves exam mark ledger atomically with tenant & RBAC isolation', async () => {
+  const tenantId = `tenant-results-bulk-${Date.now()}`;
+  const otherTenant = `tenant-results-other-${Date.now()}`;
+  const ownerHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'owner' };
+  const studentHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'student' };
 
+  const blocked = await fetch(`${baseUrl}/api/school/results/bulk`, {
+    method: 'POST',
+    headers: studentHeaders,
+    body: JSON.stringify({
+      examId: 'EXM-MID-2026',
+      grade: 'Class 10',
+      subject: 'Physics',
+      entries: [{ studentId: 'ST-1', studentName: 'Ali Raza', marksObtained: 85, totalMarks: 100 }]
+    })
+  });
+  assert.equal(blocked.status, 403);
 
+  const badMarks = await fetch(`${baseUrl}/api/school/results/bulk`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      examId: 'EXM-MID-2026',
+      grade: 'Class 10',
+      subject: 'Physics',
+      entries: [{ studentId: 'ST-1', studentName: 'Ali Raza', marksObtained: 120, totalMarks: 100 }]
+    })
+  });
+  assert.equal(badMarks.status, 400);
 
+  const bulkRes = await fetch(`${baseUrl}/api/school/results/bulk`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      examId: 'EXM-MID-2026',
+      grade: 'Class 10',
+      subject: 'Physics',
+      totalMarks: 100,
+      entries: [
+        { studentId: 'ST-1', rollNo: '101', studentName: 'Ali Raza', marksObtained: 92, totalMarks: 100 },
+        { studentId: 'ST-2', rollNo: '102', studentName: 'Sana Khan', marksObtained: 78, totalMarks: 100 }
+      ]
+    })
+  });
+  assert.equal(bulkRes.status, 201);
+  const bulkJson = await bulkRes.json();
+  assert.equal(bulkJson.count, 2);
+  assert.equal(bulkJson.results.length, 2);
+  assert.equal(bulkJson.results[0].gradeLetter, 'A+');
+
+  const listRes = await fetch(`${baseUrl}/api/school/results`, { headers: ownerHeaders });
+  assert.equal(listRes.status, 200);
+  const rows = (await listRes.json()).results || [];
+  assert.ok(rows.some((r) => r.studentId === 'ST-1' && r.marksObtained === 92 && r.gradeLetter === 'A+'));
+  assert.ok(rows.some((r) => r.studentId === 'ST-2' && r.marksObtained === 78 && r.gradeLetter === 'B'));
+
+  const otherList = await fetch(`${baseUrl}/api/school/results`, { headers: { 'x-tenant-id': otherTenant, 'x-user-role': 'owner' } });
+  assert.equal(((await otherList.json()).results || []).length, 0);
+});
+
+test('School Library Overdue Alerts & Automated Reminders persist logs and isolate tenants', async () => {
+  const tenantId = `tenant-lib-alerts-${Date.now()}`;
+  const otherTenant = `tenant-lib-other-${Date.now()}`;
+  const ownerHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'owner' };
+  const studentHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'student' };
+
+  const stRes = await fetch(`${baseUrl}/api/school/students`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      fullName: 'Hamza Tariq',
+      rollNo: 'LIB-STU-1',
+      grade: 'Grade 8',
+      guardianName: 'Tariq Mahmood',
+      phone: '+92 300 1234567'
+    })
+  });
+  assert.equal(stRes.status, 201);
+  const st = (await stRes.json()).student;
+
+  const circRes = await fetch(`${baseUrl}/api/school/library-circulation`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({
+      bookTitle: 'Advanced Physics Vol II',
+      borrowerType: 'Student',
+      borrowerId: st.id,
+      borrowerName: st.fullName,
+      gradeOrDept: 'Grade 8',
+      status: 'Overdue',
+      overdueDays: 6,
+      fineAmount: 300
+    })
+  });
+  assert.equal(circRes.status, 201);
+  const circ = (await circRes.json()).circulation;
+
+  const blockedRemind = await fetch(`${baseUrl}/api/school/library-circulation/remind`, {
+    method: 'POST',
+    headers: studentHeaders,
+    body: JSON.stringify({ circulationIds: [circ.id], dryRun: true })
+  });
+  assert.equal(blockedRemind.status, 403);
+
+  const dryRes = await fetch(`${baseUrl}/api/school/library-circulation/remind`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({ circulationIds: [circ.id], channel: 'WHATSAPP', dryRun: true })
+  });
+  assert.equal(dryRes.status, 200);
+  const dryJson = await dryRes.json();
+  assert.equal(dryJson.ok, true);
+  assert.equal(dryJson.total, 1);
+  assert.equal(dryJson.logs[0].status, 'DRY_RUN_READY');
+
+  // Execute persisted dispatch (logs into local_school_library_alert_logs)
+  const remindRes = await fetch(`${baseUrl}/api/school/library-circulation/remind`, {
+    method: 'POST',
+    headers: ownerHeaders,
+    body: JSON.stringify({ circulationIds: [circ.id], channel: 'WHATSAPP', dryRun: false })
+  });
+  assert.equal(remindRes.status, 200);
+  const remindJson = await remindRes.json();
+  assert.equal(remindJson.ok, true);
+  assert.equal(remindJson.total, 1);
+  assert.equal(remindJson.logs[0].borrowerName, 'Hamza Tariq');
+
+  const alertsRes = await fetch(`${baseUrl}/api/school/library-circulation/alerts`, { headers: ownerHeaders });
+  assert.equal(alertsRes.status, 200);
+  const alerts = (await alertsRes.json()).logs || [];
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].bookTitle, 'Advanced Physics Vol II');
+  assert.equal(alerts[0].fineAmount, 300);
+
+  const otherAlertsRes = await fetch(`${baseUrl}/api/school/library-circulation/alerts`, {
+    headers: { 'x-tenant-id': otherTenant, 'x-user-role': 'owner' }
+  });
+  assert.equal(((await otherAlertsRes.json()).logs || []).length, 0);
+});
+
+test('School Master Invoices & Promissory Bonds full CRUD persistence, encryption, and RBAC isolation', async () => {
+  const tenantId = `tenant-inv-bond-${Date.now()}`;
+  const otherTenant = `tenant-inv-bond-other-${Date.now()}`;
+  const ownerHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'owner' };
+  const accountantHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'accountant' };
+  const studentHeaders = { 'Content-Type': 'application/json', 'x-tenant-id': tenantId, 'x-user-role': 'student' };
+
+  // Master Invoice CRUD + student RBAC block
+  const stuInv = await fetch(`${baseUrl}/api/school/master-invoices`, {
+    method: 'POST',
+    headers: studentHeaders,
+    body: JSON.stringify({ title: 'Hack Invoice', recipientName: 'Bad', amount: 1000 })
+  });
+  assert.equal(stuInv.status, 403);
+
+  const invCreate = await fetch(`${baseUrl}/api/school/master-invoices`, {
+    method: 'POST',
+    headers: accountantHeaders,
+    body: JSON.stringify({
+      title: 'Annual Lab Equipment & Library Invoice',
+      type: 'Vendor',
+      recipientName: 'Al-Noor Scientific Supplies',
+      recipientRole: 'Vendor',
+      amount: 85000,
+      discount: 5000,
+      tax: 0,
+      dueDate: '2026-12-30',
+      status: 'UNPAID',
+      lineItems: [{ description: 'Microscopes x10', qty: 10, unitPrice: 8500, total: 85000 }]
+    })
+  });
+  assert.equal(invCreate.status, 201);
+  const inv = (await invCreate.json()).invoice;
+  assert.equal(inv.netPayable, 80000);
+  assert.equal(inv.recipientName, 'Al-Noor Scientific Supplies');
+
+  // Verify PII encryption at rest in SQLite
+  const rawInv = runtime.sqliteDb.prepare('SELECT recipient_name FROM local_school_master_invoices WHERE id = ? AND tenant_id = ?').get(inv.id, tenantId);
+  assert.ok(rawInv?.recipient_name?.startsWith('enc:v2:') || rawInv?.recipient_name?.startsWith('enc:v1:'));
+
+  const invPut = await fetch(`${baseUrl}/api/school/master-invoices/${encodeURIComponent(inv.id)}`, {
+    method: 'PUT',
+    headers: accountantHeaders,
+    body: JSON.stringify({ status: 'PAID', paymentMethod: 'Meezan Bank', transactionRef: 'TXN-9910' })
+  });
+  assert.equal(invPut.status, 200);
+  assert.equal((await invPut.json()).invoice.status, 'PAID');
+
+  // Accountant blocked from deleting master invoice (Owner only)
+  const accDelInv = await fetch(`${baseUrl}/api/school/master-invoices/${encodeURIComponent(inv.id)}`, {
+    method: 'DELETE',
+    headers: accountantHeaders
+  });
+  assert.equal(accDelInv.status, 403);
+
+  const otherInvList = await fetch(`${baseUrl}/api/school/master-invoices`, {
+    headers: { 'x-tenant-id': otherTenant, 'x-user-role': 'owner' }
+  });
+  assert.equal(((await otherInvList.json()).invoices || []).length, 0);
+
+  const ownerDelInv = await fetch(`${baseUrl}/api/school/master-invoices/${encodeURIComponent(inv.id)}`, {
+    method: 'DELETE',
+    headers: ownerHeaders
+  });
+  assert.equal(ownerDelInv.status, 200);
+
+  // Promissory Bond CRUD + tenant isolation
+  const bondCreate = await fetch(`${baseUrl}/api/school/promissory-bonds`, {
+    method: 'POST',
+    headers: accountantHeaders,
+    body: JSON.stringify({
+      studentId: 'ST-BOND-1',
+      rollNo: '109',
+      studentName: 'Usman Farooq',
+      grade: 'Grade 9',
+      guardianName: 'Farooq Hussain',
+      guardianPhone: '+92 321 7788991',
+      cnicNo: '35201-9988776-1',
+      totalRemainingBakaya: 36000,
+      downPayment: 6000,
+      waiverAmount: 0,
+      installmentsCount: 3,
+      installments: [{ no: 1, dueDate: '2026-12-15', amount: 10000, status: 'PENDING' }]
+    })
+  });
+  assert.equal(bondCreate.status, 201);
+  const bond = (await bondCreate.json()).bond;
+  assert.equal(bond.studentName, 'Usman Farooq');
+  assert.equal(bond.totalRemainingBakaya, 36000);
+
+  const bondList = await fetch(`${baseUrl}/api/school/promissory-bonds`, { headers: ownerHeaders });
+  assert.equal(bondList.status, 200);
+  assert.equal(((await bondList.json()).bonds || []).length, 1);
+
+  const bondOtherList = await fetch(`${baseUrl}/api/school/promissory-bonds`, {
+    headers: { 'x-tenant-id': otherTenant, 'x-user-role': 'owner' }
+  });
+  assert.equal(((await bondOtherList.json()).bonds || []).length, 0);
+
+  const bondUpdate = await fetch(`${baseUrl}/api/school/promissory-bonds/${encodeURIComponent(bond.id)}`, {
+    method: 'PUT',
+    headers: ownerHeaders,
+    body: JSON.stringify({ status: 'SETTLED' })
+  });
+  assert.equal(bondUpdate.status, 200);
+  assert.equal((await bondUpdate.json()).bond.status, 'SETTLED');
+
+  const bondDel = await fetch(`${baseUrl}/api/school/promissory-bonds/${encodeURIComponent(bond.id)}`, {
+    method: 'DELETE',
+    headers: ownerHeaders
+  });
+  assert.equal(bondDel.status, 200);
+});

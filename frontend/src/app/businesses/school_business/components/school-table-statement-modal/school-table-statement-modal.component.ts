@@ -42,6 +42,7 @@ interface ActionFeedbackState {
 @Component({
   selector: 'app-school-table-statement-modal',
   imports: [MatIconModule, SchoolBarcodeComponent, SchoolQrCodeComponent],
+  styleUrl: '../../school-dashboard/school-dashboard-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:keydown.escape)': 'handleEscape()'

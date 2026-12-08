@@ -38,12 +38,13 @@ export interface SchoolComplianceProfileState {
 
 @Component({
   selector: 'app-school-international-compliance',
+  styleUrl: '../../school-dashboard/school-dashboard-shared.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, MatIconModule, SchoolTableDirective],
   template: `
-    <div class="rounded-2xl bg-white border border-slate-200/90 shadow-sm overflow-hidden">
+    <div class="apple-card scs-surface-3d rounded-2xl border border-slate-200/80 overflow-hidden">
       <!-- Top Regional Standard Switcher & Status -->
-      <div class="p-6 border-b border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-50/60">
+      <div class="p-6 border-b border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white/70">
         <div class="space-y-1">
           <div class="flex items-center gap-2 text-xs font-semibold text-slate-500">
             <mat-icon class="!text-[16px] !w-4 !h-4 text-emerald-600">public</mat-icon>
@@ -85,26 +86,26 @@ export interface SchoolComplianceProfileState {
       <div class="p-6 space-y-6">
         <!-- Active Auto-Adapt Summary Strip -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
-          <div class="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-1">
+          <div class="scs-tile-3d p-4 rounded-xl border border-slate-200/80 bg-white space-y-1">
             <span class="text-[11px] font-medium text-slate-500">Business Jurisdiction Standard</span>
-            <p class="text-sm font-bold text-slate-900">{{ region.country().name }} ({{ region.businessCurrencyCode() }})</p>
+            <p class="text-sm font-bold text-slate-900 tabular-nums">{{ region.country().name }} ({{ region.businessCurrencyCode() }})</p>
             <p class="text-[11px] text-slate-500">{{ region.standardLabel() }}</p>
           </div>
-          <div class="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-1">
+          <div class="scs-tile-3d p-4 rounded-xl border border-slate-200/80 bg-white space-y-1">
             <span class="text-[11px] font-medium text-slate-500">Billing &amp; ID Terminology</span>
             <p class="text-sm font-bold text-slate-900">{{ region.terms().voucherLabel }}</p>
             <p class="text-[11px] text-slate-500">{{ region.terms().studentIdLabel }} · {{ region.terms().balanceDueLabel }}</p>
           </div>
-          <div class="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-1">
+          <div class="scs-tile-3d p-4 rounded-xl border border-slate-200/80 bg-white space-y-1">
             <span class="text-[11px] font-medium text-slate-500">Biometric Consent Policy</span>
             <p class="text-sm font-bold text-slate-900">
               {{ region.requiresBiometricConsent() && profile().requireBiometricConsentInIntl ? 'Guardian Consent Required' : 'Campus Policy Active' }}
             </p>
-            <p class="text-[11px] text-slate-500">
+            <p class="text-[11px] text-slate-500 tabular-nums">
               {{ consentedCount() }} / {{ students().length }} students documented
             </p>
           </div>
-          <div class="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-1">
+          <div class="scs-tile-3d p-4 rounded-xl border border-slate-200/80 bg-white space-y-1">
             <span class="text-[11px] font-medium text-slate-500">Interoperability Export</span>
             <p class="text-sm font-bold text-slate-900">OneRoster v1.1 &amp; DSAR</p>
             <button type="button" (click)="exportOneRosterCsv()"

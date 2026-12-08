@@ -28,6 +28,9 @@ func registerPhase3SchoolHTTPRoutes(mux *http.ServeMux) {
 	registerSchoolRolloverRemindersHTTPRoutesGo(mux)
 	registerSchoolLiveClassesHTTPRoutes(mux)
 	registerSchoolHybridSyncHTTPRoutesGo(mux)
+	registerSchoolCoreHTTPRoutesGo(mux)
+	registerSchoolAcademicsHTTPRoutesGo(mux)
+	registerSchoolComplianceQRHTTPRoutesGo(mux)
 }
 
 var schoolOwnerRoles = map[string]bool{

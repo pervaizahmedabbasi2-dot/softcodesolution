@@ -1166,7 +1166,15 @@ export class SoftCodeCryptoVault {
       res.json = (body) => {
         try {
           const reqPath = String(req?.path || '');
-          const isLiveClassesRoute = reqPath.startsWith('/live-classes') || reqPath.startsWith('/academic-docs') || reqPath.startsWith('/portal-users') || reqPath.startsWith('/my-portal-profile');
+          const isLiveClassesRoute =
+            reqPath.startsWith('/live-classes') ||
+            reqPath.startsWith('/academic-docs') ||
+            reqPath.startsWith('/portal-users') ||
+            reqPath.startsWith('/my-portal-profile') ||
+            reqPath.startsWith('/library-circulation') ||
+            reqPath.startsWith('/master-invoices') ||
+            reqPath.startsWith('/promissory-bonds') ||
+            reqPath.startsWith('/results/bulk');
           if (body && typeof body === 'object' && body.ok === true) {
             const method = String(req.method || 'GET').toUpperCase();
             const locked = vault.isTenantLocked(tid);

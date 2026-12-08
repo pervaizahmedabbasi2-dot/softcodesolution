@@ -645,4 +645,103 @@ test('Go/PostgreSQL/HybridSync parity: +10 secondary normalized School ERP table
   assert.match(goParityTests, /func TestStep33PlusTenNormalizedOpsTablesParity\(/);
 });
 
+test('Go/PostgreSQL/HybridSync parity: complete School ERP route shift (core, academics, bulk marks, library reminders, master invoices, promissory bonds, compliance & QR)', () => {
+  const goSchool = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_api.go'), 'utf8');
+  const goCore = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_core_api.go'), 'utf8');
+  const goAcad = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_academics_api.go'), 'utf8');
+  const goCompQR = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_compliance_qr_api.go'), 'utf8');
+  const goNorm = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_normalized_workspace_api.go'), 'utf8');
+  const goHybrid = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_hybrid_sync_api.go'), 'utf8');
+  const nodeHybrid = fs.readFileSync(path.join(ROOT, 'backend/ops/hybrid_sync.js'), 'utf8');
+  const pgSchoolSchema = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_postgres_schema.sql'), 'utf8');
+  const sqliteSchoolSchema = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_schema.sql'), 'utf8');
+  const goParityTests = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/parity_test.go'), 'utf8');
+
+  for (const regCall of [
+    'registerSchoolCoreHTTPRoutesGo(mux)',
+    'registerSchoolAcademicsHTTPRoutesGo(mux)',
+    'registerSchoolComplianceQRHTTPRoutesGo(mux)'
+  ]) {
+    assert.equal(goSchool.includes(regCall), true, `web_school_api.go missing ${regCall}`);
+  }
+
+  for (const tbl of [
+    'local_school_master_invoices',
+    'local_school_promissory_bonds',
+    'local_school_library_alert_logs'
+  ]) {
+    assert.equal(sqliteSchoolSchema.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), true, `school_schema.sql missing ${tbl}`);
+    assert.equal(pgSchoolSchema.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), true, `school_postgres_schema.sql missing ${tbl}`);
+    assert.equal(pgSchoolSchema.includes(`ALTER TABLE ${tbl} ENABLE ROW LEVEL SECURITY`), true, `school_postgres_schema.sql missing RLS for ${tbl}`);
+    assert.equal(goHybrid.includes(tbl), true, `web_hybrid_sync_api.go missing ${tbl}`);
+    assert.equal(nodeHybrid.includes(tbl), true, `hybrid_sync.js missing ${tbl}`);
+  }
+
+  for (const [srcName, src, syms] of [
+    ['web_school_core_api.go', goCore, [
+      '/api/school/branches',
+      '/api/school/wings',
+      '/api/school/students',
+      '/api/school/admissions',
+      '/api/school/fees',
+      '/api/school/fees/bulk-generate',
+      '/api/school/fees/collect',
+      '/api/school/reconciliation',
+      '/api/school/petty-vouchers',
+      '/api/school/master-invoices',
+      '/api/school/promissory-bonds',
+      '/api/school/teachers',
+      '/api/school/staff',
+      '/api/school/principals',
+      '/api/school/attendance',
+      '/api/school/attendance/hardware-punch',
+      'rebindSchoolNormSQLGo',
+      'enforceAuthenticatedRequestScopeGo',
+      'vaultEncryptField'
+    ]],
+    ['web_school_academics_api.go', goAcad, [
+      '/api/school/exams',
+      '/api/school/results',
+      '/api/school/results/bulk',
+      '/api/school/homework',
+      '/api/school/study-materials',
+      '/api/school/messages',
+      '/api/school/leaves',
+      '/api/school/concessions',
+      '/api/school/complaints',
+      '/api/school/lesson-plans',
+      '/api/school/substitutions',
+      '/api/school/academic-docs/issue',
+      '/api/school/audit-logs',
+      '/api/school/table-schemas',
+      '/api/school/print-branding',
+      '/api/school/workspace',
+      'rebindSchoolNormSQLGo',
+      'enforceAuthenticatedRequestScopeGo'
+    ]],
+    ['web_school_compliance_qr_api.go', goCompQR, [
+      '/api/school/qr-scanner/access',
+      '/api/school/print-verifications',
+      '/api/school/qr-verify',
+      '/api/school/compliance-profile',
+      '/api/school/compliance-consent',
+      '/api/school/dsar-export/',
+      'rebindSchoolNormSQLGo',
+      'enforceAuthenticatedRequestScopeGo'
+    ]],
+    ['web_school_normalized_workspace_api.go', goNorm, [
+      '/api/school/library-circulation/alerts',
+      '/api/school/library-circulation/remind',
+      'dispatchNotificationMessageGo'
+    ]]
+  ]) {
+    for (const sym of syms) {
+      assert.equal(src.includes(sym), true, `${srcName} missing ${sym}`);
+    }
+  }
+
+  assert.match(goParityTests, /func TestFullSchoolRoutesAndLedgerParity\(/);
+});
+
+
 
