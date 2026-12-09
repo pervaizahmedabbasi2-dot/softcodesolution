@@ -648,6 +648,8 @@ test('Go/PostgreSQL/HybridSync parity: +10 secondary normalized School ERP table
 test('Go/PostgreSQL/HybridSync parity: complete School ERP route shift (core, academics, bulk marks, library reminders, master invoices, promissory bonds, compliance & QR)', () => {
   const goSchool = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_api.go'), 'utf8');
   const goCore = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_core_api.go'), 'utf8');
+  const goFinOps = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_finance_ops_api.go'), 'utf8');
+  const goStaffBio = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_staff_biometric_api.go'), 'utf8');
   const goAcad = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_academics_api.go'), 'utf8');
   const goCompQR = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_compliance_qr_api.go'), 'utf8');
   const goNorm = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_normalized_workspace_api.go'), 'utf8');
@@ -656,9 +658,12 @@ test('Go/PostgreSQL/HybridSync parity: complete School ERP route shift (core, ac
   const pgSchoolSchema = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_postgres_schema.sql'), 'utf8');
   const sqliteSchoolSchema = fs.readFileSync(path.join(ROOT, 'backend/school_business/school_schema.sql'), 'utf8');
   const goParityTests = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/parity_test.go'), 'utf8');
+  const goCompleteTests = fs.readFileSync(path.join(ROOT, 'backend/desktop_wails/web_school_parity_complete_test.go'), 'utf8');
 
   for (const regCall of [
     'registerSchoolCoreHTTPRoutesGo(mux)',
+    'registerSchoolFinanceOpsHTTPRoutesGo(mux)',
+    'registerSchoolStaffBiometricHTTPRoutesGo(mux)',
     'registerSchoolAcademicsHTTPRoutesGo(mux)',
     'registerSchoolComplianceQRHTTPRoutesGo(mux)'
   ]) {
@@ -682,7 +687,14 @@ test('Go/PostgreSQL/HybridSync parity: complete School ERP route shift (core, ac
       '/api/school/branches',
       '/api/school/wings',
       '/api/school/students',
+      '/api/school/students/promote',
+      '/api/school/students/slc',
       '/api/school/admissions',
+      'rebindSchoolNormSQLGo',
+      'enforceAuthenticatedRequestScopeGo',
+      'vaultEncryptField'
+    ]],
+    ['web_school_finance_ops_api.go', goFinOps, [
       '/api/school/fees',
       '/api/school/fees/bulk-generate',
       '/api/school/fees/collect',
@@ -690,7 +702,15 @@ test('Go/PostgreSQL/HybridSync parity: complete School ERP route shift (core, ac
       '/api/school/petty-vouchers',
       '/api/school/master-invoices',
       '/api/school/promissory-bonds',
+      '/api/school/finance/monitoring',
+      '/api/school/infra/status',
+      'rebindSchoolNormSQLGo',
+      'enforceAuthenticatedRequestScopeGo',
+      'vaultEncryptField'
+    ]],
+    ['web_school_staff_biometric_api.go', goStaffBio, [
       '/api/school/teachers',
+      '/api/school/teachers/salary/disburse',
       '/api/school/staff',
       '/api/school/principals',
       '/api/school/attendance',
@@ -741,6 +761,9 @@ test('Go/PostgreSQL/HybridSync parity: complete School ERP route shift (core, ac
   }
 
   assert.match(goParityTests, /func TestFullSchoolRoutesAndLedgerParity\(/);
+  assert.match(goCompleteTests, /func TestSchoolCoreBranchesWingsStudentsAdmissionsParity\(/);
+  assert.match(goCompleteTests, /func TestSchoolFinanceOpsFullParity\(/);
+  assert.match(goCompleteTests, /func TestSchoolStaffBiometricHardwareAndAcademicsParity\(/);
 });
 
 

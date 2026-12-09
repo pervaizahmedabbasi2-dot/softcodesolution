@@ -29,6 +29,8 @@ func registerPhase3SchoolHTTPRoutes(mux *http.ServeMux) {
 	registerSchoolLiveClassesHTTPRoutes(mux)
 	registerSchoolHybridSyncHTTPRoutesGo(mux)
 	registerSchoolCoreHTTPRoutesGo(mux)
+	registerSchoolFinanceOpsHTTPRoutesGo(mux)
+	registerSchoolStaffBiometricHTTPRoutesGo(mux)
 	registerSchoolAcademicsHTTPRoutesGo(mux)
 	registerSchoolComplianceQRHTTPRoutesGo(mux)
 }

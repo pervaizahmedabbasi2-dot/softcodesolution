@@ -127,3 +127,119 @@ go test ./...
 - **Dependency Security Audits:** `npm audit` (Node) aur `go list -m -u all` / `govulncheck ./...` (Go) chalayein taa ke kisi library ka bug patch ho jaye.
 - **Offsite Backup Drills:** Mahine mein kam az kam ek baar `npm run verify:backup` aur Go backup `Verify()` test run karke confirm karein ke disaster recovery clean hai.
 - **Secret Key Rotation:** Saalana ya kisi staff/admin change par `SCS_SESSION_SECRET` / `SCS_METRICS_TOKEN` / API keys rotate karein (**`SCS_VAULT_MASTER_KEY` ko bina re-encryption migration ke mat badlein** warna purana encrypted data decrypt nahi hoga).
+
+---
+
+## 6. Live School-First Operations & Safe Multi-Business Expansion Playbook
+
+Jab **SoftCodeSolution** live domain aur hosting par **School ERP** rent par chal raha ho, to baad mein **School mein naye features add karne** aur **baaki 34 businesses build karne** ke dauran kabhi bhi live schools ka data ya platform risk mein na aaye — us ke liye yeh **permanent engineering workflow** follow karein:
+
+### A. 3-Environment Architecture (Kabhi Live Server Par Coding/Testing Nahi)
+
+| Environment | Purpose | Database & Storage | Kis Ko Access Hoga |
+|---|---|---|---|
+| **1. Local Dev (PC/Sandbox)** | Naya code likhna, experiments, unit tests | Local SQLite / Local Test Postgres | Sirf Developer |
+| **2. Staging (Preview Server)** | Live jaisa exact duplicate test environment | **Alag** Staging Postgres + Staging Bucket (kabhi Live DB link na karein!) | Developer + Internal Test School Account |
+| **3. Production (Live SaaS)** | Renting Schools ka asli live system | Live Cloud SQL Postgres (RLS ON) + Automated Daily + Pre-Deploy Backups | Asli Renting Schools + SuperAdmin |
+
+> **Golden Rule:** Staging ka `.env` aur database URL **hamesha Production se 100% alag** rakhein.
+
+### B. Do-Tarfa Isolation (School ↔ Baaki 34 Businesses Kabhi Takrayein Nahi)
+
+1. **Jab School Mein Naya Feature Banayein (Baaki 34 Businesses Ko Touch Kiye Bina):**
+   - Sirf in folders mein kaam karein:
+     - Frontend: `frontend/src/app/school_business/` (shared `auth_security/` ya doosre business folders ko unnecessary edit na karein).
+     - Node Backend: `backend/school_business/` (sirf `/api/school/*` routes).
+     - Go Backend: `backend/desktop_wails/web_school_*.go`.
+     - Schema: `local_school_*` tables only (`ADD COLUMN IF NOT EXISTS` / new `local_school_*` table).
+   - Is se baaki 34 businesses aur SuperAdmin billing bilkul untouched rehte hain.
+
+2. **Jab Doosra Business Banayein (e.g. Pharmacy / Retail — School Ko 1% Touch Kiye Bina):**
+   - Sirf us business ke apne isolated folder mein kaam karein: e.g. `backend/pharmacy_store/` aur `frontend/src/app/<business>/`, aur Go mein us ka alag `web_<business>_api.go`.
+   - Naye business ke SQL tables us ke apne prefix (`pharmacy_*`, `retail_*`) se banayein — **kabhi kisi `local_school_*`, `tenant_crypto_keys`, ya `local_tenants` column ko rename/delete na karein**.
+   - **SuperAdmin Business Catalog Toggle (`business_types`):** Jab tak naya business 100% ready na ho, uska `launch_status` `'coming_soon'` ya `'hidden'` rakhein. Live production mein deploy karne ke baad pehle **sirf apne 1 test tenant** par enable karein, phir sab customers ke liye `'live'` switch karein.
+
+### C. Safe Live Deployment Workflow (Zero-Downtime + Rollback Ready)
+
+1. **Git Branching:** `main` branch ko protect karein. Har naye kaam ke liye alag branch banayein (`git checkout -b feat/school-transport-gps` ya `feat/pharmacy-pos-v2`).
+2. **Pre-Merge CI Gate (`.github/workflows/ci-cd.yml`):**
+   - `npm run lint` + `npm test` (148+ checks) + `npm run test:frontend`
+   - `npm run verify:backup` + `npm run verify:postgres`
+   - `go test ./backend/desktop_wails/... ./backend/backup/...`
+   - `npm run build`
+3. **Database Migration Rule (Additive-Only):**
+   - Live DB par kabhi `DROP TABLE`, `DROP COLUMN`, ya column rename/type-break na karein.
+   - Sirf `CREATE TABLE IF NOT EXISTS ...` aur `ALTER TABLE ... ADD COLUMN IF NOT EXISTS ...` chalayein taa ke agar rollback karna pare to purana app version bina error chalta rahe.
+4. **Pre-Deploy Backup + 1-Click Rollback:**
+   - Production deploy se pehle automated DB snapshot + `verify:backup` seal check karein.
+   - Cloud Run / Docker par previous revision hamesha warm/saved rehti hai — agar deploy ke baad kisi ek metric mein 5xx error spike aaye, 1 click mein pichhli stable revision par wapas rollback kar dein.
+5. **Monitoring & Alerts:**
+   - `/healthz`, `/readyz`, aur `SCS_METRICS_TOKEN` ke zariye Prometheus + Sentry/Alert Webhook (`SCS_ALERT_WEBHOOK_URL`) connected rakhein taa ke kisi school ko problem aane se pehle hi alert mil jaye.
+
+---
+
+## 7. Google AI Studio Free-ID Relay & GitHub Auto-Deploy Roadmap
+
+Agar aap **Google AI Studio Build** par ek free Google ID se kaam kar rahe hon aur wahan daily/token limit lag jaye, to aap bilkul safely **doosri Google AI Studio free ID** par switch kar ke wahin se aage kaam jaari rakh sakte hain — aur jab kaam mukammal ho to GitHub khud aapke live hosting server par update bhej dega:
+
+### Step 1: Ek Google AI Studio ID Par Kaam Aur GitHub `dev` Branch Par Push
+1. **Live `main` Branch Ko Kabhi Direct Touch Na Karein:** GitHub par kam az kam 2 branches rakhein:
+   - `main` → **Live Production Branch** (is par push hote hi live schools ko update jata hai).
+   - `dev` (ya `feat/naya-kaam`) → **Working / AI Studio Branch** (yahan aap aur AI coding karte hain).
+2. **Jab Free ID #1 Par Limit Lag Jaye (Ya Step Complete Ho Jaye):**
+   - AI Studio ke **Save / Push to GitHub** button se maujooda working code apne GitHub repo ki **`dev` branch** par push kar dein (chahay download ZIP kar ke upload karein ya AI Studio GitHub sync se push karein).
+   - **Data Security Check:** `.gitignore` ki wajah se aapki `.env`, `.vault_master.key`, aur `.sqlite` DB files GitHub par **kabhi upload nahi hotin** — sirf safe source code jata hai.
+
+### Step 2: Doosri Free Google ID Par Wahin Se Resume Karna
+1. Doosri Google ID se Google AI Studio Build kholein.
+2. **Import from GitHub** select karein aur apna repo (`pervaizahmedabbasi2-dot/softcodesolution`) ki **`dev` branch** import kar lein.
+3. Nayi chat mein AI ko bas yeh prompt dein:
+   > *"Read `SOFTCODESOLUTION_HANDOVER_ROADMAP.md` and `SECURITY_AND_DEVELOPMENT_GUIDE.md` first, check current code, and continue the next task without breaking School ERP."*
+4. AI bilkul wahin se aage kaam karega jahan ID #1 ne chhora tha — koi file zaya nahi hogi.
+
+### Step 3: GitHub Se Khud-ba-Khud Live Server Par Update Kaise Jayega?
+Jab `dev` branch par naya feature mukammal aur tested ho jaye:
+1. GitHub par `dev` → `main` ke liye ek **Pull Request (PR)** banayein.
+2. **Automatic Safety Checks (`.github/workflows/ci-cd.yml`):** PR bante hi GitHub Actions khud yeh 4 gates chalata hai:
+   - `backend-lint-test-backup` (`npm run lint`, `npm test`, `npm run verify:backup`)
+   - `frontend-tests-and-build` (`npm run test:frontend`, `npm run build`)
+   - `go-backend-verify` (`go build ...`, `go test ...`)
+   - `concurrency-load-gate` (`npm run test:load`)
+3. **Merge To `main` → Auto Live Update:**
+   - Jab 4on checks **Green** ho jayein aur aap **Merge Pull Request** dabayein, to `deploy-production` job khud trigger ho kar naya build aapke **Google Cloud Run** (`gcloud run deploy softcodesolution-enterprise`, GitHub Secrets `GCP_PROJECT_ID` & `GCP_SA_KEY` ke zariye) ya **VPS/Docker** par live kar degi — zero downtime ke sath!
+
+### Step 4: Live Auto-Update Ke Waqt Schools Ka Data & Settings Safe Kyun Rehti Hain?
+- **Database Alag Hai:** Asli schools ka data GitHub mein nahi, balke aapke live **Managed PostgreSQL (Cloud SQL)** server par rehta hai — code deploy hone par DB data delete ya overwrite nahi hota.
+- **Secrets Server Par Rehti Hain:** `SCS_VAULT_MASTER_KEY`, `DATABASE_URL`, Payment/SMTP keys Cloud Run **Secret Manager** (ya VPS `.env`) mein hoti hain; naya code unhi keys se boot hota hai.
+- **Auto Additive Schema Sync:** Naya server version start hote waqt sirf missing tables/columns (`CREATE TABLE IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`) add karta hai, purana data bilkul safe rehta hai.
+- **Instant Rollback:** Agar kisi naye update ke baad kisi feature mein issue lage, to Cloud Run revision ya GitHub *"Revert PR"* se 1 minute mein pichhla stable version dubara live ho jata hai.
+
+---
+
+## 8. Domain, Hosting & Database Kharidne Ka Final Khulasa (Buying Checklist)
+
+Jab aap **SoftCodeSolution / School ERP** ko live karne ke liye domain aur hosting lene lagen, to is **exact checklist** ko follow karein taake faltu kharch na ho aur sab kuch asani se connect ho jaye:
+
+### 1. Domain Name — Namecheap Se Sirf `.com` Lein
+- **Kya kharidna hai:** Sirf `.com` domain (**~$6.50 – $12.28** pehla saal promo/standard, renewal **~$19.98/saal**). *(Google Domains ab Squarespace par ~$20–$22/saal hai, aur Google Cloud Domains ~$12/saal par GCP billing + Cloud DNS ke sath milta hai; Namecheap pehle saal aur aasan dashboard ke liye best hai).*
+- **Free kya milta hai:** Lifetime Free WHOIS Privacy, Free BasicDNS & DNSSEC, Free Email Forwarding (100 aliases tak), 2FA & Registrar Lock.
+- **Kya NAHI kharidna (Checkout par uncheck rakhein):**
+  - ❌ **Namecheap Shared Hosting ($2–$4/mo) NA lein** — us par Node + Go + PostgreSQL + WebSockets + Argon2 ERP nahi chalti.
+  - ❌ **Namecheap Paid SSL NA lein** — Google Cloud Run / Cloudflare / Let's Encrypt par HTTPS/SSL **100% Free** aur auto-renew milta hai.
+  - ❌ **Namecheap Private Email** zaroori nahi agar shuru mein free Email Forwarding (Gmail par) kaafi hai.
+
+### 2. App Hosting — Google Cloud Run (Recommended)
+- **Fayda:** Shuruati traffic par **Free Tier** (2 million requests/month free) + naye GCP account par **$300 trial credits** (90 days). Free automatic SSL, auto-scaling, aur zero Linux server maintenance.
+- **GitHub Auto-Deploy:** Repo ki `.github/workflows/ci-cd.yml` pehle se Cloud Run (`deploy-production`) ke liye tayar hai — sirf GitHub Secrets (`GCP_PROJECT_ID`, `GCP_SA_KEY`) dalne honge.
+- **Domain Connect:** Namecheap DNS dashboard mein Google Cloud Run ke diye gaye `A`/`AAAA`/`CNAME` records add karte hi aapki `.com` domain live ho jati hai (domain aur hosting ek hi company se hona zaroori nahi).
+
+### 3. PostgreSQL Database — Zaroori Hissa (Cloud Run Data Save Nahi Rakhta)
+Google Cloud Run stateless hota hai (container restart hone par andar ki local files reset ho jati hain). Isliye live schools ka data save karne ke liye ek **External / Managed PostgreSQL** (`DATABASE_URL`) jorna lazmi hai:
+- **Option A — Sasta / Free Start (Neon ya Supabase PostgreSQL):**
+  - Shuru mein **$0 (Free Tier)** milta hai, PostgreSQL + RLS 100% support karta hai, aur Cloud Run mein sirf `DATABASE_URL` lagane se chal jata hai. Jab schools & data barhen tab paid plan par upgrade kar lein.
+- **Option B — All-in-One Google Enterprise (Google Cloud SQL for PostgreSQL):**
+  - Sabse fast aur private GCP network par, lekin smallest instance bhi taqreeban **$7 – $15/mahina** se shuru hota hai (paid/trial credits se).
+  - **Zaroori:** Database create karne ke baad `database/cloud_schema.sql` aur `database/school_postgres_schema.sql` run karein (aur backup schedule ON rakhein).
+
+### 4. Alternative: Agar Kabhi All-in-One VPS Lena Ho
+- Agar kabhi Cloud Run + alag DB ke bajaye ek hi server par sab rakhna ho, to Namecheap Shared Hosting nahi balke **VPS** (minimum **2–4 GB RAM**, jaise Namecheap Pulsar VPS ya Hetzner/DigitalOcean, ~$6–$12/mo) le kar usi par **Docker/Go/Node + PostgreSQL + Caddy/Certbot Free SSL** chalayein.

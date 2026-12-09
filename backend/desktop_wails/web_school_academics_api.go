@@ -88,9 +88,10 @@ func ensureSchoolAcademicsTablesGo(db *sql.DB) {
 			branch_id VARCHAR(128) DEFAULT 'BR-LHR-01', wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
 			homework_id VARCHAR(128) NOT NULL, student_id VARCHAR(128) NOT NULL, roll_no VARCHAR(64) DEFAULT '',
 			student_name VARCHAR(255) NOT NULL, grade VARCHAR(128) DEFAULT '', answer_text TEXT DEFAULT '',
-			status VARCHAR(32) DEFAULT 'Submitted', marks_obtained %s DEFAULT 0, teacher_remarks TEXT DEFAULT '',
-			reviewed_by VARCHAR(255) DEFAULT '', submitted_at VARCHAR(64) DEFAULT '', created_at %s
-		)`, numType, tsType),
+			status VARCHAR(32) DEFAULT 'Submitted', marks_obtained %s DEFAULT 0, max_marks %s DEFAULT 10,
+			teacher_remarks TEXT DEFAULT '', reviewed_by VARCHAR(255) DEFAULT '',
+			submitted_at VARCHAR(64) DEFAULT '', reviewed_at VARCHAR(64) DEFAULT '', created_at %s
+		)`, numType, numType, tsType),
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS local_school_study_materials (
 			id VARCHAR(128) PRIMARY KEY, tenant_id VARCHAR(128) DEFAULT 'tenant-root-platform',
 			branch_id VARCHAR(128) DEFAULT 'BR-LHR-01', wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
@@ -183,6 +184,13 @@ func ensureSchoolAcademicsTablesGo(db *sql.DB) {
 	}
 	for _, stmt := range stmts {
 		_, _ = db.Exec(stmt)
+	}
+	if isPostgresDriverConfigured() {
+		_, _ = db.Exec(`ALTER TABLE local_school_homework_submissions ADD COLUMN IF NOT EXISTS max_marks DOUBLE PRECISION DEFAULT 10`)
+		_, _ = db.Exec(`ALTER TABLE local_school_homework_submissions ADD COLUMN IF NOT EXISTS reviewed_at VARCHAR(64) DEFAULT ''`)
+	} else {
+		_, _ = db.Exec(`ALTER TABLE local_school_homework_submissions ADD COLUMN max_marks REAL DEFAULT 10`)
+		_, _ = db.Exec(`ALTER TABLE local_school_homework_submissions ADD COLUMN reviewed_at VARCHAR(64) DEFAULT ''`)
 	}
 }
 
@@ -494,11 +502,82 @@ func handleSchoolHomeworkGo(w http.ResponseWriter, r *http.Request) {
 	defer db.Close()
 	ensureSchoolAcademicsTablesGo(db)
 
+	if len(parts) == 3 && parts[0] == "submissions" && parts[2] == "review" && r.Method == http.MethodPut {
+		if !isSchoolNormRoleAllowedGo(role, "principal", "teacher") {
+			writePhase3Error(w, http.StatusForbidden, "ROLE_FORBIDDEN", "Not authorized to review homework submissions.")
+			return
+		}
+		subID := parts[1]
+		var exMax sql.NullFloat64
+		if db.QueryRow(rebindSchoolNormSQLGo(`SELECT max_marks FROM local_school_homework_submissions WHERE id = ? AND tenant_id = ?`), subID, tid).Scan(&exMax) != nil {
+			writePhase3Error(w, http.StatusNotFound, "NOT_FOUND", "Submission record not found")
+			return
+		}
+		b := decodeJSONBodyMapGo(r)
+		status := strValOrGo(b["status"], "Checked")
+		maxMarks := floatValGo(b["maxMarks"])
+		if maxMarks <= 0 {
+			maxMarks = nullFloatVal(exMax, 10)
+		}
+		marksObtained := floatValGo(b["marksObtained"])
+		if _, hasMarks := b["marksObtained"]; hasMarks && (marksObtained < 0 || marksObtained > maxMarks) {
+			writePhase3Error(w, http.StatusBadRequest, "VALIDATION_ERROR", fmt.Sprintf("marksObtained must be between 0 and %.0f.", maxMarks))
+			return
+		}
+		remarks := strValGo(b["teacherRemarks"])
+		reviewedBy := strValOrGo(b["reviewedBy"], strValOrGo(r.Header.Get("X-User-Name"), "Subject Faculty"))
+		reviewedAt := time.Now().UTC().Format(time.RFC3339)
+		_, err = db.Exec(rebindSchoolNormSQLGo(`
+			UPDATE local_school_homework_submissions
+			SET status = ?, marks_obtained = ?, teacher_remarks = ?, reviewed_by = ?, reviewed_at = ?
+			WHERE id = ? AND tenant_id = ?
+		`), status, marksObtained, remarks, reviewedBy, reviewedAt, subID, tid)
+		if err != nil {
+			writePhase3Error(w, http.StatusInternalServerError, "DB_ERROR", err.Error())
+			return
+		}
+		writePhase3JSON(w, http.StatusOK, map[string]interface{}{
+			"ok": true,
+			"submission": map[string]interface{}{
+				"id": subID, "status": status, "marksObtained": marksObtained,
+				"teacherRemarks": remarks, "reviewedBy": reviewedBy, "reviewedAt": reviewedAt,
+			},
+		})
+		return
+	}
+
+	if len(parts) == 2 && parts[1] == "submissions" && r.Method == http.MethodGet {
+		rows, err := db.Query(rebindSchoolNormSQLGo(`SELECT id, homework_id, student_id, roll_no, student_name, grade, COALESCE(answer_text,''), status, COALESCE(marks_obtained,0), COALESCE(teacher_remarks,''), COALESCE(reviewed_by,''), COALESCE(submitted_at,'') FROM local_school_homework_submissions WHERE tenant_id = ? AND homework_id = ? ORDER BY created_at DESC`), tid, parts[0])
+		if err != nil {
+			writePhase3Error(w, http.StatusInternalServerError, "DB_ERROR", err.Error())
+			return
+		}
+		defer rows.Close()
+		subs := []map[string]interface{}{}
+		for rows.Next() {
+			var id, hid, sid, roll, sName, gr, ans, st, rem, rby, sat string
+			var mo float64
+			if rows.Scan(&id, &hid, &sid, &roll, &sName, &gr, &ans, &st, &mo, &rem, &rby, &sat) == nil {
+				subs = append(subs, map[string]interface{}{
+					"id": id, "homeworkId": hid, "studentId": sid, "rollNo": roll,
+					"studentName": vaultDecryptField(db, tid, sName), "grade": gr, "answerText": ans,
+					"status": st, "marksObtained": mo, "teacherRemarks": rem, "reviewedBy": rby, "submittedAt": sat,
+				})
+			}
+		}
+		writePhase3JSON(w, http.StatusOK, map[string]interface{}{"ok": true, "submissions": subs})
+		return
+	}
+
 	if len(parts) == 2 && parts[1] == "submit" && r.Method == http.MethodPost {
 		b := decodeJSONBodyMapGo(r)
 		subID := makeSchoolNormIDGo("HWS", "")
-		_, err = db.Exec(rebindSchoolNormSQLGo(`INSERT INTO local_school_homework_submissions (id, tenant_id, homework_id, student_id, roll_no, student_name, grade, answer_text, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
-			subID, tid, parts[0], strValGo(b["studentId"]), strValGo(b["rollNo"]), strValGo(b["studentName"]), strValGo(b["grade"]), strValGo(b["answerText"]), time.Now().UTC().Format(time.RFC3339))
+		maxMarks := floatValGo(b["maxMarks"])
+		if maxMarks <= 0 {
+			maxMarks = 10
+		}
+		_, err = db.Exec(rebindSchoolNormSQLGo(`INSERT INTO local_school_homework_submissions (id, tenant_id, homework_id, student_id, roll_no, student_name, grade, answer_text, max_marks, submitted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+			subID, tid, parts[0], strValGo(b["studentId"]), strValGo(b["rollNo"]), vaultEncryptField(db, tid, strValGo(b["studentName"])), strValGo(b["grade"]), strValGo(b["answerText"]), maxMarks, time.Now().UTC().Format(time.RFC3339))
 		if err != nil {
 			writePhase3Error(w, http.StatusInternalServerError, "DB_ERROR", err.Error())
 			return
@@ -570,7 +649,7 @@ func handleSchoolHomeworkSubmissionsGo(w http.ResponseWriter, r *http.Request) {
 	}
 	defer db.Close()
 	ensureSchoolAcademicsTablesGo(db)
-	rows, err := db.Query(rebindSchoolNormSQLGo(`SELECT id, homework_id, student_id, student_name, grade, status, marks_obtained FROM local_school_homework_submissions WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 200`), tid)
+	rows, err := db.Query(rebindSchoolNormSQLGo(`SELECT id, homework_id, student_id, student_name, grade, status, COALESCE(marks_obtained,0), COALESCE(teacher_remarks,''), COALESCE(reviewed_by,'') FROM local_school_homework_submissions WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 200`), tid)
 	if err != nil {
 		writePhase3Error(w, http.StatusInternalServerError, "DB_ERROR", err.Error())
 		return
@@ -578,16 +657,42 @@ func handleSchoolHomeworkSubmissionsGo(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	subs := []map[string]interface{}{}
 	for rows.Next() {
-		var id, hid, sid, sName, gr, st string
+		var id, hid, sid, sName, gr, st, rem, rby string
 		var mo float64
-		if rows.Scan(&id, &hid, &sid, &sName, &gr, &st, &mo) == nil {
-			subs = append(subs, map[string]interface{}{"id": id, "homeworkId": hid, "studentId": sid, "studentName": sName, "grade": gr, "status": st, "marksObtained": mo})
+		if rows.Scan(&id, &hid, &sid, &sName, &gr, &st, &mo, &rem, &rby) == nil {
+			subs = append(subs, map[string]interface{}{
+				"id": id, "homeworkId": hid, "studentId": sid, "studentName": vaultDecryptField(db, tid, sName),
+				"grade": gr, "status": st, "marksObtained": mo, "teacherRemarks": rem, "reviewedBy": rby,
+			})
 		}
 	}
 	writePhase3JSON(w, http.StatusOK, map[string]interface{}{"ok": true, "submissions": subs})
 }
 
 func handleSchoolStudyMaterialsGo(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/download") {
+		if phase3Begin(w, r) {
+			return
+		}
+		if !enforceAuthenticatedRequestScopeGo(w, r) {
+			return
+		}
+		tid := resolveSchoolTenantID(r, "")
+		matID := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/school/study-materials/"), "/download")
+		matID = strings.Trim(matID, "/")
+		ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+		defer cancel()
+		db, err := openSchoolDBWithScopeGo(ctx, tid)
+		if err != nil {
+			writePhase3Error(w, http.StatusServiceUnavailable, "DB_UNAVAILABLE", "Database unavailable")
+			return
+		}
+		defer db.Close()
+		ensureSchoolAcademicsTablesGo(db)
+		_, _ = db.Exec(rebindSchoolNormSQLGo(`UPDATE local_school_study_materials SET downloads_count = COALESCE(downloads_count, 0) + 1 WHERE id = ? AND tenant_id = ?`), matID, tid)
+		writePhase3JSON(w, http.StatusOK, map[string]interface{}{"ok": true, "id": matID})
+		return
+	}
 	handleSchoolSimpleEntityGo(w, r, "local_school_study_materials", "/api/school/study-materials", "MAT", "materials", []string{"principal", "teacher"})
 }
 
@@ -639,17 +744,114 @@ func handleSchoolSimpleEntityGo(w http.ResponseWriter, r *http.Request, table, p
 
 	switch r.Method {
 	case http.MethodGet:
-		rows, err := db.Query(rebindSchoolNormSQLGo(`SELECT id, branch_id, wing_id FROM `+table+` WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 200`), tid)
+		items := []map[string]interface{}{}
+		var query string
+		switch table {
+		case "local_school_study_materials":
+			query = `SELECT id, branch_id, wing_id, COALESCE(title,''), COALESCE(subject,''), COALESCE(grade,''), COALESCE(material_type,'Class Notes'), COALESCE(description,''), COALESCE(external_url,''), COALESCE(uploaded_by,''), COALESCE(downloads_count,0) FROM local_school_study_materials WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 200`
+		case "local_school_messages":
+			query = `SELECT id, branch_id, wing_id, COALESCE(sender,''), COALESCE(sender_role,''), COALESCE(recipient,''), COALESCE(child_id,''), COALESCE(student_name,''), COALESCE(subject,''), COALESCE(message,''), COALESCE(date,''), COALESCE(reply,''), COALESCE(reply_by,''), COALESCE(reply_date,''), COALESCE(status,'Open') FROM local_school_messages WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 200`
+		case "local_school_leaves":
+			query = `SELECT id, branch_id, wing_id, COALESCE(child_id,''), COALESCE(child_name,''), COALESCE(from_date,''), COALESCE(to_date,''), COALESCE(reason,''), COALESCE(status,'Pending Review'), COALESCE(submitted_date,''), COALESCE(leave_type,'Student Leave') FROM local_school_leaves WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 200`
+		case "local_school_concessions":
+			query = `SELECT id, branch_id, wing_id, COALESCE(student_id,''), COALESCE(student_name,''), COALESCE(grade,''), COALESCE(regular_fee,0), COALESCE(revised_fee,0), COALESCE(reason,''), COALESCE(status,'Pending Review'), COALESCE(approved_by,'') FROM local_school_concessions WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 200`
+		case "local_school_complaints":
+			query = `SELECT id, branch_id, wing_id, COALESCE(parent_name,''), COALESCE(student_name,''), COALESCE(category,''), COALESCE(subject,''), COALESCE(priority,'Routine'), COALESCE(investigation_notes,''), COALESCE(status,'In Progress'), COALESCE(date,'') FROM local_school_complaints WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 200`
+		case "local_school_lesson_plans":
+			query = `SELECT id, branch_id, wing_id, COALESCE(teacher_id,''), COALESCE(teacher_name,''), COALESCE(subject,''), COALESCE(grade,''), COALESCE(topic,''), COALESCE(objective,''), COALESCE(date,''), COALESCE(status,'Planned') FROM local_school_lesson_plans WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 200`
+		case "local_school_substitutions":
+			query = `SELECT id, branch_id, wing_id, COALESCE(absent_teacher,''), COALESCE(substitute_teacher,''), COALESCE(grade,''), COALESCE(subject,''), COALESCE(period,''), COALESCE(date,''), COALESCE(status,'Confirmed Cover') FROM local_school_substitutions WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 200`
+		default:
+			query = `SELECT id, branch_id, wing_id FROM ` + table + ` WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 200`
+		}
+		rows, err := db.Query(rebindSchoolNormSQLGo(query), tid)
 		if err != nil {
 			writePhase3Error(w, http.StatusInternalServerError, "DB_ERROR", err.Error())
 			return
 		}
 		defer rows.Close()
-		items := []map[string]interface{}{}
 		for rows.Next() {
-			var rid, bid, wid string
-			if rows.Scan(&rid, &bid, &wid) == nil {
-				items = append(items, map[string]interface{}{"id": rid, "branchId": bid, "wingId": wid})
+			switch table {
+			case "local_school_study_materials":
+				var rid, bid, wid, title, subj, gr, mt, desc, url, upby sql.NullString
+				var dl sql.NullInt64
+				if rows.Scan(&rid, &bid, &wid, &title, &subj, &gr, &mt, &desc, &url, &upby, &dl) == nil {
+					items = append(items, map[string]interface{}{
+						"id": nullStrVal(rid), "branchId": nullStrVal(bid), "wingId": nullStrVal(wid),
+						"title": nullStrVal(title), "subject": nullStrVal(subj), "grade": nullStrVal(gr),
+						"materialType": nullStrVal(mt), "description": nullStrVal(desc), "externalUrl": nullStrVal(url),
+						"uploadedBy": nullStrVal(upby), "downloadsCount": nullIntVal(dl, 0),
+					})
+				}
+			case "local_school_messages":
+				var rid, bid, wid, snd, srole, rec, cid, sn, subj, msg, dt, rep, rby, rdt, st sql.NullString
+				if rows.Scan(&rid, &bid, &wid, &snd, &srole, &rec, &cid, &sn, &subj, &msg, &dt, &rep, &rby, &rdt, &st) == nil {
+					items = append(items, map[string]interface{}{
+						"id": nullStrVal(rid), "branchId": nullStrVal(bid), "wingId": nullStrVal(wid),
+						"sender": vaultDecryptField(db, tid, nullStrVal(snd)), "senderRole": nullStrVal(srole),
+						"recipient": vaultDecryptField(db, tid, nullStrVal(rec)), "childId": nullStrVal(cid),
+						"studentName": vaultDecryptField(db, tid, nullStrVal(sn)), "subject": nullStrVal(subj),
+						"message": nullStrVal(msg), "date": nullStrVal(dt), "reply": nullStrVal(rep),
+						"replyBy": nullStrVal(rby), "replyDate": nullStrVal(rdt), "status": nullStrVal(st),
+					})
+				}
+			case "local_school_leaves":
+				var rid, bid, wid, cid, cname, fdt, tdt, rsn, st, sdt, lt sql.NullString
+				if rows.Scan(&rid, &bid, &wid, &cid, &cname, &fdt, &tdt, &rsn, &st, &sdt, &lt) == nil {
+					items = append(items, map[string]interface{}{
+						"id": nullStrVal(rid), "branchId": nullStrVal(bid), "wingId": nullStrVal(wid),
+						"childId": nullStrVal(cid), "childName": vaultDecryptField(db, tid, nullStrVal(cname)),
+						"fromDate": nullStrVal(fdt), "toDate": nullStrVal(tdt), "reason": nullStrVal(rsn),
+						"status": nullStrVal(st), "submittedDate": nullStrVal(sdt), "leaveType": nullStrVal(lt),
+					})
+				}
+			case "local_school_concessions":
+				var rid, bid, wid, sid, sname, gr, rsn, st, aby sql.NullString
+				var regF, revF sql.NullFloat64
+				if rows.Scan(&rid, &bid, &wid, &sid, &sname, &gr, &regF, &revF, &rsn, &st, &aby) == nil {
+					items = append(items, map[string]interface{}{
+						"id": nullStrVal(rid), "branchId": nullStrVal(bid), "wingId": nullStrVal(wid),
+						"studentId": nullStrVal(sid), "studentName": vaultDecryptField(db, tid, nullStrVal(sname)),
+						"grade": nullStrVal(gr), "regularFee": nullFloatVal(regF, 0), "revisedFee": nullFloatVal(revF, 0),
+						"reason": nullStrVal(rsn), "status": nullStrVal(st), "approvedBy": nullStrVal(aby),
+					})
+				}
+			case "local_school_complaints":
+				var rid, bid, wid, pname, sname, cat, subj, pri, notes, st, dt sql.NullString
+				if rows.Scan(&rid, &bid, &wid, &pname, &sname, &cat, &subj, &pri, &notes, &st, &dt) == nil {
+					items = append(items, map[string]interface{}{
+						"id": nullStrVal(rid), "branchId": nullStrVal(bid), "wingId": nullStrVal(wid),
+						"parentName": vaultDecryptField(db, tid, nullStrVal(pname)),
+						"studentName": vaultDecryptField(db, tid, nullStrVal(sname)),
+						"category": nullStrVal(cat), "subject": nullStrVal(subj), "priority": nullStrVal(pri),
+						"investigationNotes": nullStrVal(notes), "status": nullStrVal(st), "date": nullStrVal(dt),
+					})
+				}
+			case "local_school_lesson_plans":
+				var rid, bid, wid, tidCol, tname, subj, gr, top, obj, dt, st sql.NullString
+				if rows.Scan(&rid, &bid, &wid, &tidCol, &tname, &subj, &gr, &top, &obj, &dt, &st) == nil {
+					items = append(items, map[string]interface{}{
+						"id": nullStrVal(rid), "branchId": nullStrVal(bid), "wingId": nullStrVal(wid),
+						"teacherId": nullStrVal(tidCol), "teacherName": nullStrVal(tname), "subject": nullStrVal(subj),
+						"grade": nullStrVal(gr), "topic": nullStrVal(top), "objective": nullStrVal(obj),
+						"date": nullStrVal(dt), "status": nullStrVal(st),
+					})
+				}
+			case "local_school_substitutions":
+				var rid, bid, wid, at, stch, gr, subj, per, dt, st sql.NullString
+				if rows.Scan(&rid, &bid, &wid, &at, &stch, &gr, &subj, &per, &dt, &st) == nil {
+					items = append(items, map[string]interface{}{
+						"id": nullStrVal(rid), "branchId": nullStrVal(bid), "wingId": nullStrVal(wid),
+						"absentTeacher": nullStrVal(at), "substituteTeacher": nullStrVal(stch),
+						"grade": nullStrVal(gr), "subject": nullStrVal(subj), "period": nullStrVal(per),
+						"date": nullStrVal(dt), "status": nullStrVal(st),
+					})
+				}
+			default:
+				var rid, bid, wid sql.NullString
+				if rows.Scan(&rid, &bid, &wid) == nil {
+					items = append(items, map[string]interface{}{"id": nullStrVal(rid), "branchId": nullStrVal(bid), "wingId": nullStrVal(wid)})
+				}
 			}
 		}
 		writePhase3JSON(w, http.StatusOK, map[string]interface{}{"ok": true, "tenantId": tid, listKey: items})
@@ -670,28 +872,28 @@ func handleSchoolSimpleEntityGo(w http.ResponseWriter, r *http.Request, table, p
 					strValGo(b["reply"]), strValOrGo(r.Header.Get("X-User-Name"), role), time.Now().UTC().Format("2006-01-02"), recID, tid)
 			} else {
 				_, _ = db.Exec(rebindSchoolNormSQLGo(`INSERT INTO local_school_messages (id, tenant_id, sender, sender_role, recipient, child_id, student_name, subject, message, date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
-					recID, tid, strValOrGo(b["sender"], strValOrGo(r.Header.Get("X-User-Name"), role)), role, strValOrGo(b["recipient"], "Principal"), strValGo(b["childId"]), strValGo(b["studentName"]), strValOrGo(b["subject"], "Notice"), strValGo(b["message"]), time.Now().UTC().Format("2006-01-02"))
+					recID, tid, vaultEncryptField(db, tid, strValOrGo(b["sender"], strValOrGo(r.Header.Get("X-User-Name"), role))), role, vaultEncryptField(db, tid, strValOrGo(b["recipient"], "Principal")), strValGo(b["childId"]), vaultEncryptField(db, tid, strValGo(b["studentName"])), strValOrGo(b["subject"], "Notice"), strValGo(b["message"]), time.Now().UTC().Format("2006-01-02"))
 			}
 		case "local_school_leaves":
 			if r.Method == http.MethodPut {
 				_, _ = db.Exec(rebindSchoolNormSQLGo(`UPDATE local_school_leaves SET status = ? WHERE id = ? AND tenant_id = ?`), strValOrGo(b["status"], "Approved"), recID, tid)
 			} else {
 				_, _ = db.Exec(rebindSchoolNormSQLGo(`INSERT INTO local_school_leaves (id, tenant_id, child_id, child_name, from_date, to_date, reason, submitted_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
-					recID, tid, strValGo(b["childId"]), strValGo(b["childName"]), strValGo(b["fromDate"]), strValGo(b["toDate"]), strValGo(b["reason"]), time.Now().UTC().Format("2006-01-02"))
+					recID, tid, strValGo(b["childId"]), vaultEncryptField(db, tid, strValGo(b["childName"])), strValGo(b["fromDate"]), strValGo(b["toDate"]), strValGo(b["reason"]), time.Now().UTC().Format("2006-01-02"))
 			}
 		case "local_school_concessions":
 			if r.Method == http.MethodPut {
 				_, _ = db.Exec(rebindSchoolNormSQLGo(`UPDATE local_school_concessions SET status = ?, approved_by = ? WHERE id = ? AND tenant_id = ?`), strValOrGo(b["status"], "Approved"), strValOrGo(r.Header.Get("X-User-Name"), "Owner"), recID, tid)
 			} else {
 				_, _ = db.Exec(rebindSchoolNormSQLGo(`INSERT INTO local_school_concessions (id, tenant_id, student_id, student_name, grade, regular_fee, revised_fee, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
-					recID, tid, strValGo(b["studentId"]), strValGo(b["studentName"]), strValGo(b["grade"]), floatValGo(b["regularFee"]), floatValGo(b["revisedFee"]), strValGo(b["reason"]))
+					recID, tid, strValGo(b["studentId"]), vaultEncryptField(db, tid, strValGo(b["studentName"])), strValGo(b["grade"]), floatValGo(b["regularFee"]), floatValGo(b["revisedFee"]), strValGo(b["reason"]))
 			}
 		case "local_school_complaints":
 			if r.Method == http.MethodPut {
 				_, _ = db.Exec(rebindSchoolNormSQLGo(`UPDATE local_school_complaints SET status = ?, investigation_notes = ? WHERE id = ? AND tenant_id = ?`), strValOrGo(b["status"], "Resolved"), strValGo(b["investigationNotes"]), recID, tid)
 			} else {
 				_, _ = db.Exec(rebindSchoolNormSQLGo(`INSERT INTO local_school_complaints (id, tenant_id, parent_name, student_name, category, subject, date) VALUES (?, ?, ?, ?, ?, ?, ?)`),
-					recID, tid, strValGo(b["parentName"]), strValGo(b["studentName"]), strValOrGo(b["category"], "General"), strValGo(b["subject"]), time.Now().UTC().Format("2006-01-02"))
+					recID, tid, vaultEncryptField(db, tid, strValGo(b["parentName"])), vaultEncryptField(db, tid, strValGo(b["studentName"])), strValOrGo(b["category"], "General"), strValGo(b["subject"]), time.Now().UTC().Format("2006-01-02"))
 			}
 		case "local_school_lesson_plans":
 			_, _ = db.Exec(rebindSchoolNormSQLGo(`INSERT INTO local_school_lesson_plans (id, tenant_id, teacher_id, teacher_name, subject, grade, topic, objective, date, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),

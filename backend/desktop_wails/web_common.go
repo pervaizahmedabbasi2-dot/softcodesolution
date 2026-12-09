@@ -7,11 +7,15 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
+
+	school "scs-backend/backend/school_business"
 )
 
 func phase3CORSHeaders(w http.ResponseWriter) {
@@ -47,6 +51,301 @@ func writePhase3Error(w http.ResponseWriter, status int, errCode string, message
 		payload["error"] = errCode
 	}
 	writeAPIJSON(w, status, payload)
+}
+
+func writePhase3JSON(w http.ResponseWriter, status int, payload interface{}) {
+	writeAPIJSON(w, status, payload)
+}
+
+func decodeJSONBodyMapGo(r *http.Request) map[string]interface{} {
+	out := map[string]interface{}{}
+	if r == nil || r.Body == nil {
+		return out
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 8<<20))
+	if err != nil {
+		return out
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return out
+	}
+	_ = json.Unmarshal(trimmed, &out)
+	if out == nil {
+		return map[string]interface{}{}
+	}
+	return out
+}
+
+func openSchoolDBWithScopeGo(ctx context.Context, tid string) (*sql.DB, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	db, err := openRegisterDB(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := school.EnsureSchoolPhase3Schema(db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	ensureSchoolMissingBaseTablesGo(db)
+	setPostgresTenantContext(ctx, db, tid)
+	return db, nil
+}
+
+var (
+	globalWebDBMu  sync.Mutex
+	globalWebDB    *sql.DB
+	globalWebDBKey string
+)
+
+func getGlobalWebDB() *sql.DB {
+	globalWebDBMu.Lock()
+	defer globalWebDBMu.Unlock()
+
+	key := fmt.Sprintf("%v|%s|%s", isPostgresDriverConfigured(), getenvDefault("SOFTCODE_SQLITE_DB", ""), getenvDefault("DATABASE_URL", ""))
+	if globalWebDB != nil && globalWebDBKey == key {
+		if globalWebDB.Ping() == nil {
+			return globalWebDB
+		}
+		_ = globalWebDB.Close()
+		globalWebDB = nil
+	} else if globalWebDB != nil {
+		_ = globalWebDB.Close()
+		globalWebDB = nil
+	}
+
+	db, err := openRegisterDB(context.Background())
+	if err != nil {
+		return nil
+	}
+	_ = school.EnsureSchoolPhase3Schema(db)
+	ensureSchoolMissingBaseTablesGo(db)
+	ensureSchoolAcademicsTablesGo(db)
+	ensureSchoolRolloverReminderSchemaGo(db)
+	globalWebDB = db
+	globalWebDBKey = key
+	return db
+}
+
+func ensureSchoolMissingBaseTablesGo(db *sql.DB) {
+	if db == nil {
+		return
+	}
+	numType := "REAL"
+	tsType := "DATETIME DEFAULT CURRENT_TIMESTAMP"
+	if isPostgresDriverConfigured() {
+		numType = "DOUBLE PRECISION"
+		tsType = "TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP"
+	}
+	stmts := []string{
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS local_school_admissions (
+			id VARCHAR(128) PRIMARY KEY,
+			tenant_id VARCHAR(128) DEFAULT 'tenant-root-platform',
+			branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+			wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+			applicant VARCHAR(255) NOT NULL,
+			applied_for VARCHAR(128) NOT NULL,
+			section VARCHAR(64) DEFAULT 'A',
+			roll_no VARCHAR(64) DEFAULT '',
+			father_name VARCHAR(255) NOT NULL,
+			relation VARCHAR(64) DEFAULT 'Father',
+			father_cnic VARCHAR(128) DEFAULT '',
+			student_bform VARCHAR(128) DEFAULT '',
+			dob VARCHAR(64) DEFAULT '',
+			gender VARCHAR(32) DEFAULT 'Male',
+			blood_group VARCHAR(16) DEFAULT 'B+',
+			phone VARCHAR(255) NOT NULL,
+			email VARCHAR(255) DEFAULT '',
+			father_occupation VARCHAR(128) DEFAULT '',
+			address TEXT DEFAULT '',
+			previous_school VARCHAR(255) DEFAULT '',
+			emergency_contact VARCHAR(255) DEFAULT '',
+			medical_notes TEXT DEFAULT 'None',
+			admission_fee %s DEFAULT 25000,
+			tuition_fee %s DEFAULT 18000,
+			discount %s DEFAULT 0,
+			initial_payment_status VARCHAR(64) DEFAULT 'Paid',
+			score VARCHAR(64) DEFAULT 'Pending Assessment',
+			status VARCHAR(64) DEFAULT 'Pending',
+			source VARCHAR(128) DEFAULT 'School Office Direct',
+			decision_remarks TEXT DEFAULT '',
+			date VARCHAR(64) DEFAULT '',
+			is_synced INTEGER DEFAULT 0,
+			created_at %s
+		)`, numType, numType, numType, tsType),
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS local_school_reconciliation (
+			id VARCHAR(128) PRIMARY KEY,
+			tenant_id VARCHAR(128) DEFAULT 'tenant-root-platform',
+			branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+			wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+			date VARCHAR(64) NOT NULL,
+			counter_cash %s DEFAULT 0,
+			bank_meezan %s DEFAULT 0,
+			bank_hbl %s DEFAULT 0,
+			online_digital %s DEFAULT 0,
+			total_billed %s DEFAULT 0,
+			actual_collected %s DEFAULT 0,
+			variance_amount %s DEFAULT 0,
+			status VARCHAR(64) DEFAULT 'Balanced & Cleared',
+			cashier_name VARCHAR(255) DEFAULT '',
+			verified_by_auditor VARCHAR(255) DEFAULT '',
+			submitted_by_role VARCHAR(64) DEFAULT 'accountant',
+			principal_collected %s DEFAULT 0,
+			accountant_collected %s DEFAULT 0,
+			online_collected %s DEFAULT 0,
+			opening_vault_cash %s DEFAULT 0,
+			petty_expenses %s DEFAULT 0,
+			closing_vault_cash %s DEFAULT 0,
+			bank_deposit_slip_no VARCHAR(128) DEFAULT '',
+			owner_approval_status VARCHAR(64) DEFAULT 'Pending Owner Review',
+			owner_remarks TEXT DEFAULT '',
+			approved_by VARCHAR(255) DEFAULT '',
+			approved_at VARCHAR(64) DEFAULT '',
+			notes TEXT DEFAULT '',
+			created_at %s
+		)`, numType, numType, numType, numType, numType, numType, numType, numType, numType, numType, numType, numType, numType, tsType),
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS local_school_petty_vouchers (
+			id VARCHAR(128) PRIMARY KEY,
+			tenant_id VARCHAR(128) DEFAULT 'tenant-root-platform',
+			branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+			wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+			voucher_no VARCHAR(128) NOT NULL,
+			date VARCHAR(64) NOT NULL,
+			category VARCHAR(128) NOT NULL,
+			description TEXT NOT NULL,
+			amount %s NOT NULL,
+			paid_to VARCHAR(255) DEFAULT '',
+			recorded_by VARCHAR(255) DEFAULT '',
+			collector_role VARCHAR(64) DEFAULT 'accountant',
+			closing_id VARCHAR(128) DEFAULT '',
+			created_at %s
+		)`, numType, tsType),
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS local_school_master_invoices (
+			id VARCHAR(128) PRIMARY KEY,
+			tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+			branch_id VARCHAR(128) NOT NULL DEFAULT 'BR-LHR-01',
+			wing_id VARCHAR(128) NOT NULL DEFAULT 'WNG-LHR-SR',
+			invoice_no VARCHAR(128) DEFAULT '',
+			title VARCHAR(255) NOT NULL,
+			type VARCHAR(64) DEFAULT 'General',
+			recipient_name VARCHAR(255) DEFAULT '',
+			recipient_role VARCHAR(64) DEFAULT 'Vendor',
+			amount %s DEFAULT 0,
+			discount %s DEFAULT 0,
+			tax %s DEFAULT 0,
+			net_payable %s DEFAULT 0,
+			due_date VARCHAR(64) DEFAULT '',
+			status VARCHAR(32) DEFAULT 'UNPAID',
+			payment_method VARCHAR(64) DEFAULT '',
+			transaction_ref VARCHAR(128) DEFAULT '',
+			line_items_json TEXT DEFAULT '[]',
+			notes TEXT DEFAULT '',
+			version INTEGER DEFAULT 1,
+			is_synced INTEGER DEFAULT 0,
+			created_at %s,
+			updated_at %s
+		)`, numType, numType, numType, numType, tsType, tsType),
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS local_school_promissory_bonds (
+			id VARCHAR(128) PRIMARY KEY,
+			tenant_id VARCHAR(128) NOT NULL DEFAULT 'tenant-root-platform',
+			branch_id VARCHAR(128) NOT NULL DEFAULT 'BR-LHR-01',
+			wing_id VARCHAR(128) NOT NULL DEFAULT 'WNG-LHR-SR',
+			bond_no VARCHAR(128) DEFAULT '',
+			student_id VARCHAR(128) DEFAULT '',
+			roll_no VARCHAR(64) DEFAULT '',
+			student_name VARCHAR(255) DEFAULT '',
+			grade VARCHAR(128) DEFAULT '',
+			guardian_name VARCHAR(255) DEFAULT '',
+			guardian_phone VARCHAR(255) DEFAULT '',
+			cnic_no VARCHAR(255) DEFAULT '',
+			total_remaining_bakaya %s DEFAULT 0,
+			down_payment %s DEFAULT 0,
+			waiver_amount %s DEFAULT 0,
+			installments_count INTEGER DEFAULT 1,
+			installments_json TEXT DEFAULT '[]',
+			status VARCHAR(32) DEFAULT 'ACTIVE',
+			notes TEXT DEFAULT '',
+			version INTEGER DEFAULT 1,
+			is_synced INTEGER DEFAULT 0,
+			created_at %s,
+			updated_at %s
+		)`, numType, numType, numType, tsType, tsType),
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS local_school_face_profiles (
+			id VARCHAR(128) PRIMARY KEY,
+			tenant_id VARCHAR(128) DEFAULT 'tenant-root-platform',
+			branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+			wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+			member_id VARCHAR(128) NOT NULL,
+			member_category VARCHAR(64) NOT NULL,
+			member_name VARCHAR(255) NOT NULL,
+			member_code VARCHAR(128) DEFAULT '',
+			grade_or_dept VARCHAR(128) DEFAULT '',
+			face_descriptor_json TEXT NOT NULL,
+			face_photo_data TEXT DEFAULT '',
+			face_hash VARCHAR(255) NOT NULL,
+			quality_score %s DEFAULT 92,
+			lite_enabled INTEGER DEFAULT 1,
+			enrolled_by VARCHAR(128) DEFAULT 'owner',
+			enrolled_at VARCHAR(64) NOT NULL,
+			updated_at %s
+		)`, numType, tsType),
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS local_school_fingerprint_profiles (
+			id VARCHAR(128) PRIMARY KEY,
+			tenant_id VARCHAR(128) DEFAULT 'tenant-root-platform',
+			branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+			wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+			member_id VARCHAR(128) NOT NULL,
+			member_category VARCHAR(64) NOT NULL,
+			member_name VARCHAR(255) NOT NULL,
+			member_code VARCHAR(128) DEFAULT '',
+			grade_or_dept VARCHAR(128) DEFAULT '',
+			finger_label VARCHAR(64) DEFAULT 'Right Index',
+			scanner_type VARCHAR(64) DEFAULT 'device_webauthn',
+			credential_id TEXT DEFAULT '',
+			public_key_spki TEXT DEFAULT '',
+			device_user_pin VARCHAR(128) DEFAULT '',
+			rfid_uid VARCHAR(128) DEFAULT '',
+			hardware_device_id VARCHAR(128) DEFAULT '',
+			fingerprint_descriptor_json TEXT NOT NULL DEFAULT '[]',
+			fingerprint_preview_data TEXT DEFAULT '',
+			fingerprint_hash VARCHAR(255) NOT NULL,
+			quality_score %s DEFAULT 95,
+			lite_enabled INTEGER DEFAULT 1,
+			enrolled_by VARCHAR(128) DEFAULT 'owner',
+			enrolled_at VARCHAR(64) NOT NULL,
+			is_synced INTEGER DEFAULT 0,
+			updated_at %s
+		)`, numType, tsType),
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS local_school_hardware_devices (
+			id VARCHAR(128) PRIMARY KEY,
+			tenant_id VARCHAR(128) DEFAULT 'tenant-root-platform',
+			branch_id VARCHAR(128) DEFAULT 'BR-LHR-01',
+			wing_id VARCHAR(128) DEFAULT 'WNG-LHR-SR',
+			device_name VARCHAR(255) NOT NULL,
+			device_type VARCHAR(64) NOT NULL,
+			connection_mode VARCHAR(64) DEFAULT 'webhook_push',
+			host_or_endpoint VARCHAR(255) DEFAULT '',
+			gate_name VARCHAR(128) DEFAULT 'Main Gate 01',
+			device_secret_hash VARCHAR(255) NOT NULL,
+			status VARCHAR(32) DEFAULT 'ACTIVE',
+			last_heartbeat_at VARCHAR(64) DEFAULT '',
+			last_punch_at VARCHAR(64) DEFAULT '',
+			punch_count INTEGER DEFAULT 0,
+			is_synced INTEGER DEFAULT 0,
+			created_at %s,
+			updated_at %s
+		)`, tsType, tsType),
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS local_school_attendance_policy (
+			tenant_id VARCHAR(128) PRIMARY KEY,
+			policy_json TEXT NOT NULL,
+			updated_at %s
+		)`, tsType),
+	}
+	for _, stmt := range stmts {
+		_, _ = db.Exec(stmt)
+	}
 }
 
 // setPostgresTenantContext binds app.current_tenant_id for PostgreSQL Row-Level Security (no-op on SQLite).

@@ -35,6 +35,7 @@
 ## Track B: Domain & Hosting Launch Day (`[!] HOSTING_DAY` — Do Only When Going Live)
 
 > Nothing below is needed until you buy your domain & hosting server.
+> **Buying Checklist (Namecheap `.com` + Google Cloud Run + PostgreSQL options):** See **`SECURITY_AND_DEVELOPMENT_GUIDE.md` — Section 8**.
 
 - [ ] **H1 — Domain, SSL & Server Hosting**
   - Provision Cloud Run / VPS, connect custom domain + HTTPS/SSL, enable health probes (`/healthz`, `/readyz`).
