@@ -1112,6 +1112,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
     void this.selectSaasControlClient(String(clientId || ''));
   }
 
+  async openClientSubscriptions(client: SuperadminClient | null): Promise<void> {
+    if (!client) return;
+    await this.navigateTo('saas-control');
+    await this.selectSaasControlClient(String(client.id || ''));
+  }
+
   saasControlSetBillingCycle(value: any): void {
     this.saasClientSetBillingCycle(String(value || ''));
   }
@@ -5764,8 +5770,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
     const superAdminOnlyViews = [
       'all-tenants', 'tenants', 'analytics', 'rbac', 'system-health', 'admins-list',
       'teams-list', 'services-list', 'updater-list', 'license-list', 'plans-pricing',
-      'data-protection', 'backup-manager', 'compliance', 'saas-control', 'global-edge',
-      'support-desk'
+      'module-catalog', 'data-protection', 'backup-manager', 'compliance', 'saas-control',
+      'global-edge', 'support-desk'
     ];
     if (this.userRole !== 'SUPER_ADMIN' && superAdminOnlyViews.includes(target)) {
       this.showDynamicIsland('Access restricted: Only Super Administrator can access Super Admin platform controls.', false);
@@ -5784,6 +5790,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
       await this.loadSuperadminClients(true);
     if (target === 'saas-control' && this.backendRole === 'super_admin') {
       await this.loadSuperadminClients(true);
+      if (this.moduleCatalog.length === 0) await this.loadModuleCatalogForSuperadmin();
+    }
+    if (target === 'plans-pricing' && this.backendRole === 'super_admin') {
+      void this.businessPlanEnsureLoaded();
+    }
+    if (target === 'module-catalog' && this.backendRole === 'super_admin') {
       if (this.moduleCatalog.length === 0) await this.loadModuleCatalogForSuperadmin();
     }
   }
@@ -6450,13 +6462,15 @@ export class DashboardComponent implements OnInit, OnDestroy {
     const q = (this.omniSearchQuery || '').toLowerCase().trim();
     const views = [
       { type: 'view', title: 'Overview & Enterprise KPIs', route: 'home', icon: 'LayoutDashboard' },
-      { type: 'view', title: 'All Clients & Multi-Tenants', route: 'all-tenants', icon: 'Building2' },
+      { type: 'view', title: 'Clients & Subscriptions (Directory & Approvals)', route: 'all-tenants', icon: 'Building2' },
+      { type: 'view', title: 'Clients & Subscriptions · Assign Client Plan & Addons', route: 'saas-control', icon: 'Sparkles' },
+      { type: 'view', title: 'Plans, Store & Modules (Tier Pricing & Launch Control)', route: 'plans-pricing', icon: 'CreditCard' },
+      { type: 'view', title: 'Plans, Store & Modules · Master Module Catalog', route: 'module-catalog', icon: 'Package' },
       { type: 'view', title: 'Security & NOC Threat Center', route: 'security', icon: 'ShieldCheck' },
       { type: 'view', title: 'Developer Hub & Outgoing Webhooks', route: 'webhooks', icon: 'Network' },
       { type: 'view', title: 'Feature Flags & Canary Rollout', route: 'feature-flags', icon: 'Activity' },
       { type: 'view', title: 'Compliance & Sovereign Data Residency', route: 'compliance', icon: 'Globe' },
       { type: 'view', title: 'Global Edge & CDN Infrastructure', route: 'global-edge', icon: 'Zap' },
-      { type: 'view', title: 'Plans & Subscription Pricing', route: 'plans-pricing', icon: 'CreditCard' },
       { type: 'view', title: 'Role-Based Access Control (RBAC)', route: 'rbac', icon: 'Key' },
       { type: 'view', title: 'Disaster Recovery & Backup Manager', route: 'backup-manager', icon: 'Database' }
     ];
@@ -7139,7 +7153,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       },
       {
         view: 'all-tenants',
-        label: 'Clients',
+        label: 'Clients & Subscriptions',
         icon: this.icons.Users,
         count: this.clientTotals?.pending > 0 ? this.clientTotals.pending : (this.clientTotals?.all || undefined),
         activeClass: 'bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 border-blue-500/30 shadow-blue-600/25',
@@ -7152,14 +7166,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
         activeClass: 'bg-gradient-to-r from-indigo-600 via-purple-600 to-violet-600 border-indigo-500/30 shadow-indigo-600/25',
       },
       {
-        view: 'saas-control',
-        label: 'SaaS Control',
-        icon: this.icons.Sparkles,
-        activeClass: 'bg-gradient-to-r from-purple-600 via-indigo-600 to-pink-600 border-purple-500/30 shadow-purple-600/25',
-      },
-      {
         view: 'plans-pricing',
-        label: 'Plans & Pricing',
+        label: 'Plans, Store & Modules',
         icon: this.icons.Layers,
         activeClass: 'bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 border-violet-500/30 shadow-violet-600/25',
       },
@@ -7234,16 +7242,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
   getSuperAdminBreadcrumbLabel(view: string): string {
     const map: Record<string, string> = {
       'home': this.loc.t('overview') || 'Executive Overview',
-      'all-tenants': this.loc.t('clients') || 'Clients & Tenants',
+      'all-tenants': 'Clients & Subscriptions',
       'analytics': 'Revenue & Growth Analytics',
       'system-health': 'System Health & SLA',
       'global-edge': 'Global Edge & Hybrid Sync',
       'business-suites': 'All Business Suites',
-      'saas-control': 'SaaS Control Center',
-      'plans-pricing': 'Plans & Pricing Matrix',
+      'saas-control': 'Clients & Subscriptions · Plan Assignment',
+      'plans-pricing': 'Plans, Store & Modules · Pricing & Visibility',
       'payments-sys-list': 'Payments & Treasury',
       'license-list': 'License Key Vault',
-      'module-catalog': 'Global Module Catalog',
+      'module-catalog': 'Plans, Store & Modules · Module Catalog',
       'security': 'Security & NOC Operations',
       'rbac': 'RBAC & Access Matrix',
       'feature-flags': 'Feature Flags & Canary',

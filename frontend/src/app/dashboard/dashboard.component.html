@@ -654,72 +654,51 @@
            <div class="space-y-1">
              <button (click)="navigateTo('all-tenants')"
                      class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
-                     [class.bg-gradient-to-r]="activeView === 'all-tenants'"
-                     [class.from-indigo-600]="activeView === 'all-tenants'"
-                     [class.to-blue-600]="activeView === 'all-tenants'"
-                     [class.text-white]="activeView === 'all-tenants'"
-                     [class.shadow-md]="activeView === 'all-tenants'"
-                     [class.shadow-indigo-600/25]="activeView === 'all-tenants'"
-                     [class.font-extrabold]="activeView === 'all-tenants'"
-                     [class.scs-nav-3d-idle]="activeView !== 'all-tenants'"
-                     [class.text-slate-700]="activeView !== 'all-tenants'">
+                     [class.bg-gradient-to-r]="activeView === 'all-tenants' || activeView === 'saas-control'"
+                     [class.from-indigo-600]="activeView === 'all-tenants' || activeView === 'saas-control'"
+                     [class.to-blue-600]="activeView === 'all-tenants' || activeView === 'saas-control'"
+                     [class.text-white]="activeView === 'all-tenants' || activeView === 'saas-control'"
+                     [class.shadow-md]="activeView === 'all-tenants' || activeView === 'saas-control'"
+                     [class.shadow-indigo-600/25]="activeView === 'all-tenants' || activeView === 'saas-control'"
+                     [class.font-extrabold]="activeView === 'all-tenants' || activeView === 'saas-control'"
+                     [class.scs-nav-3d-idle]="activeView !== 'all-tenants' && activeView !== 'saas-control'"
+                     [class.text-slate-700]="activeView !== 'all-tenants' && activeView !== 'saas-control'">
                <div class="flex items-center gap-2.5 truncate">
                  <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                      [class]="getSuperAdminSidebarIconClass('all-tenants', activeView === 'all-tenants')">
+                      [class]="getSuperAdminSidebarIconClass('all-tenants', activeView === 'all-tenants' || activeView === 'saas-control')">
                    <lucide-icon [name]="icons.Users" class="w-3.5 h-3.5"></lucide-icon>
                  </div>
-                 <span class="truncate">Clients &amp; Tenants</span>
+                 <span class="truncate">Clients &amp; Subscriptions</span>
                </div>
                <span *ngIf="clientTotals.pending > 0"
                      class="text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 tabular-nums"
-                     [class.bg-white/20]="activeView === 'all-tenants'"
-                     [class.text-white]="activeView === 'all-tenants'"
-                     [class.bg-amber-100]="activeView !== 'all-tenants'"
-                     [class.text-amber-800]="activeView !== 'all-tenants'">
+                     [class.bg-white/20]="activeView === 'all-tenants' || activeView === 'saas-control'"
+                     [class.text-white]="activeView === 'all-tenants' || activeView === 'saas-control'"
+                     [class.bg-amber-100]="activeView !== 'all-tenants' && activeView !== 'saas-control'"
+                     [class.text-amber-800]="activeView !== 'all-tenants' && activeView !== 'saas-control'">
                  {{ clientTotals.pending }}
                </span>
              </button>
 
-             <button (click)="navigateTo('saas-control')"
-                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
-                     [class.bg-gradient-to-r]="activeView === 'saas-control'"
-                     [class.from-indigo-600]="activeView === 'saas-control'"
-                     [class.to-blue-600]="activeView === 'saas-control'"
-                     [class.text-white]="activeView === 'saas-control'"
-                     [class.shadow-md]="activeView === 'saas-control'"
-                     [class.shadow-indigo-600/25]="activeView === 'saas-control'"
-                     [class.font-extrabold]="activeView === 'saas-control'"
-                     [class.scs-nav-3d-idle]="activeView !== 'saas-control'"
-                     [class.text-slate-700]="activeView !== 'saas-control'">
-               <div class="flex items-center gap-2.5 truncate">
-                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                      [class]="getSuperAdminSidebarIconClass('saas-control', activeView === 'saas-control')">
-                   <lucide-icon [name]="icons.Sparkles" class="w-3.5 h-3.5"></lucide-icon>
-                 </div>
-                 <span class="truncate">SaaS Control Center</span>
-               </div>
-               <span *ngIf="activeView === 'saas-control'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
-             </button>
-
              <button (click)="navigateTo('plans-pricing')"
                      class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
-                     [class.bg-gradient-to-r]="activeView === 'plans-pricing'"
-                     [class.from-indigo-600]="activeView === 'plans-pricing'"
-                     [class.to-blue-600]="activeView === 'plans-pricing'"
-                     [class.text-white]="activeView === 'plans-pricing'"
-                     [class.shadow-md]="activeView === 'plans-pricing'"
-                     [class.shadow-indigo-600/25]="activeView === 'plans-pricing'"
-                     [class.font-extrabold]="activeView === 'plans-pricing'"
-                     [class.scs-nav-3d-idle]="activeView !== 'plans-pricing'"
-                     [class.text-slate-700]="activeView !== 'plans-pricing'">
+                     [class.bg-gradient-to-r]="activeView === 'plans-pricing' || activeView === 'module-catalog'"
+                     [class.from-indigo-600]="activeView === 'plans-pricing' || activeView === 'module-catalog'"
+                     [class.to-blue-600]="activeView === 'plans-pricing' || activeView === 'module-catalog'"
+                     [class.text-white]="activeView === 'plans-pricing' || activeView === 'module-catalog'"
+                     [class.shadow-md]="activeView === 'plans-pricing' || activeView === 'module-catalog'"
+                     [class.shadow-indigo-600/25]="activeView === 'plans-pricing' || activeView === 'module-catalog'"
+                     [class.font-extrabold]="activeView === 'plans-pricing' || activeView === 'module-catalog'"
+                     [class.scs-nav-3d-idle]="activeView !== 'plans-pricing' && activeView !== 'module-catalog'"
+                     [class.text-slate-700]="activeView !== 'plans-pricing' && activeView !== 'module-catalog'">
                <div class="flex items-center gap-2.5 truncate">
                  <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                      [class]="getSuperAdminSidebarIconClass('plans-pricing', activeView === 'plans-pricing')">
+                      [class]="getSuperAdminSidebarIconClass('plans-pricing', activeView === 'plans-pricing' || activeView === 'module-catalog')">
                    <lucide-icon [name]="icons.Layers" class="w-3.5 h-3.5"></lucide-icon>
                  </div>
-                 <span class="truncate">Plans &amp; Pricing</span>
+                 <span class="truncate">Plans, Store &amp; Modules</span>
                </div>
-               <span *ngIf="activeView === 'plans-pricing'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
+               <span *ngIf="activeView === 'plans-pricing' || activeView === 'module-catalog'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
              </button>
 
              <button (click)="navigateTo('payments-sys-list')"
@@ -764,26 +743,6 @@
                <span *ngIf="activeView === 'license-list'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
              </button>
 
-             <button (click)="navigateTo('module-catalog')"
-                     class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group cursor-pointer"
-                     [class.bg-gradient-to-r]="activeView === 'module-catalog'"
-                     [class.from-indigo-600]="activeView === 'module-catalog'"
-                     [class.to-blue-600]="activeView === 'module-catalog'"
-                     [class.text-white]="activeView === 'module-catalog'"
-                     [class.shadow-md]="activeView === 'module-catalog'"
-                     [class.shadow-indigo-600/25]="activeView === 'module-catalog'"
-                     [class.font-extrabold]="activeView === 'module-catalog'"
-                     [class.scs-nav-3d-idle]="activeView !== 'module-catalog'"
-                     [class.text-slate-700]="activeView !== 'module-catalog'">
-               <div class="flex items-center gap-2.5 truncate">
-                 <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                      [class]="getSuperAdminSidebarIconClass('module-catalog', activeView === 'module-catalog')">
-                   <lucide-icon [name]="icons.Package" class="w-3.5 h-3.5"></lucide-icon>
-                 </div>
-                 <span class="truncate">Module Catalog</span>
-               </div>
-               <span *ngIf="activeView === 'module-catalog'" class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
-             </button>
            </div>
          </div>
 
@@ -1192,7 +1151,7 @@
         <div class="flex items-center gap-1.5 text-xs sm:text-sm min-w-0 truncate">
           <span translate="no" class="notranslate font-black text-slate-800 uppercase tracking-tight hidden sm:inline">SoftCode</span>
           <span class="text-slate-300 hidden sm:inline">/</span>
-          <span class="font-bold text-slate-700 sm:font-medium sm:text-slate-500 capitalize truncate">{{ activeView === 'home' ? loc.t('overview') : activeView === 'all-tenants' ? loc.t('clients') : activeView === 'school-hub' ? loc.t('school_hub') : activeView }}</span>
+          <span class="font-bold text-slate-700 sm:font-medium sm:text-slate-500 capitalize truncate">{{ userRole === 'SUPER_ADMIN' && !previewMode ? getSuperAdminBreadcrumbLabel(activeView) : (activeView === 'home' ? loc.t('overview') : activeView === 'school-hub' ? loc.t('school_hub') : activeView) }}</span>
         </div>
       </div>
       <div class="flex items-center gap-2 sm:gap-3">
@@ -1598,6 +1557,116 @@
             </div>
           }
 
+      <!-- SCS_UNIFIED_HUB_1: CLIENTS & SUBSCRIPTIONS (all-tenants + saas-control) -->
+      @if ((activeView === 'all-tenants' || activeView === 'saas-control') && userRole === 'SUPER_ADMIN') {
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/95 backdrop-blur-md p-2 shadow-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" (click)="navigateTo('all-tenants')"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black tracking-tight transition-all cursor-pointer"
+                [class.bg-gradient-to-r]="activeView === 'all-tenants'"
+                [class.from-indigo-600]="activeView === 'all-tenants'"
+                [class.to-blue-600]="activeView === 'all-tenants'"
+                [class.text-white]="activeView === 'all-tenants'"
+                [class.shadow-md]="activeView === 'all-tenants'"
+                [class.shadow-indigo-600/20]="activeView === 'all-tenants'"
+                [class.text-slate-700]="activeView !== 'all-tenants'"
+                [class.hover:bg-slate-100]="activeView !== 'all-tenants'">
+                <lucide-icon [name]="icons.Users" class="w-4 h-4"></lucide-icon>
+                <span>Directory &amp; Approvals</span>
+                <span *ngIf="clientTotals.pending > 0"
+                  class="px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums"
+                  [class.bg-white/20]="activeView === 'all-tenants'"
+                  [class.text-white]="activeView === 'all-tenants'"
+                  [class.bg-amber-100]="activeView !== 'all-tenants'"
+                  [class.text-amber-800]="activeView !== 'all-tenants'">
+                  {{ clientTotals.pending }}
+                </span>
+              </button>
+
+              <button type="button" (click)="navigateTo('saas-control')"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black tracking-tight transition-all cursor-pointer"
+                [class.bg-gradient-to-r]="activeView === 'saas-control'"
+                [class.from-indigo-600]="activeView === 'saas-control'"
+                [class.to-blue-600]="activeView === 'saas-control'"
+                [class.text-white]="activeView === 'saas-control'"
+                [class.shadow-md]="activeView === 'saas-control'"
+                [class.shadow-indigo-600/20]="activeView === 'saas-control'"
+                [class.text-slate-700]="activeView !== 'saas-control'"
+                [class.hover:bg-slate-100]="activeView !== 'saas-control'">
+                <lucide-icon [name]="icons.Sparkles" class="w-4 h-4"></lucide-icon>
+                <span>Plan &amp; Addon Assignment</span>
+                <span *ngIf="selectedClient"
+                  class="hidden sm:inline-block max-w-[140px] truncate px-2 py-0.5 rounded-md text-[10px] font-bold"
+                  [class.bg-white/20]="activeView === 'saas-control'"
+                  [class.text-white]="activeView === 'saas-control'"
+                  [class.bg-indigo-50]="activeView !== 'saas-control'"
+                  [class.text-indigo-700]="activeView !== 'saas-control'">
+                  {{ selectedClient.company_name || selectedClient.full_name }}
+                </span>
+              </button>
+            </div>
+
+            <button type="button" (click)="navigateTo('plans-pricing')"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 text-slate-700 hover:text-indigo-700 text-xs font-bold transition-all cursor-pointer">
+              <lucide-icon [name]="icons.Layers" class="w-3.5 h-3.5"></lucide-icon>
+              <span>Edit Plans &amp; Store Visibility</span>
+            </button>
+          </div>
+        </div>
+      }
+
+      <!-- SCS_UNIFIED_HUB_2: PLANS, STORE & MODULES (plans-pricing + module-catalog) -->
+      @if ((activeView === 'plans-pricing' || activeView === 'module-catalog') && userRole === 'SUPER_ADMIN') {
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/95 backdrop-blur-md p-2 shadow-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" (click)="navigateTo('plans-pricing')"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black tracking-tight transition-all cursor-pointer"
+                [class.bg-gradient-to-r]="activeView === 'plans-pricing'"
+                [class.from-indigo-600]="activeView === 'plans-pricing'"
+                [class.to-blue-600]="activeView === 'plans-pricing'"
+                [class.text-white]="activeView === 'plans-pricing'"
+                [class.shadow-md]="activeView === 'plans-pricing'"
+                [class.shadow-indigo-600/20]="activeView === 'plans-pricing'"
+                [class.text-slate-700]="activeView !== 'plans-pricing'"
+                [class.hover:bg-slate-100]="activeView !== 'plans-pricing'">
+                <lucide-icon [name]="icons.Layers" class="w-4 h-4"></lucide-icon>
+                <span>Tier Pricing &amp; Store Visibility</span>
+              </button>
+
+              <button type="button" (click)="navigateTo('module-catalog')"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black tracking-tight transition-all cursor-pointer"
+                [class.bg-gradient-to-r]="activeView === 'module-catalog'"
+                [class.from-indigo-600]="activeView === 'module-catalog'"
+                [class.to-blue-600]="activeView === 'module-catalog'"
+                [class.text-white]="activeView === 'module-catalog'"
+                [class.shadow-md]="activeView === 'module-catalog'"
+                [class.shadow-indigo-600/20]="activeView === 'module-catalog'"
+                [class.text-slate-700]="activeView !== 'module-catalog'"
+                [class.hover:bg-slate-100]="activeView !== 'module-catalog'">
+                <lucide-icon [name]="icons.Package" class="w-4 h-4"></lucide-icon>
+                <span>Master Module Catalog</span>
+                <span *ngIf="moduleCatalog.length > 0"
+                  class="px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums"
+                  [class.bg-white/20]="activeView === 'module-catalog'"
+                  [class.text-white]="activeView === 'module-catalog'"
+                  [class.bg-indigo-50]="activeView !== 'module-catalog'"
+                  [class.text-indigo-700]="activeView !== 'module-catalog'">
+                  {{ moduleCatalog.length }}
+                </span>
+              </button>
+            </div>
+
+            <button type="button" (click)="navigateTo('saas-control')"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 text-slate-700 hover:text-indigo-700 text-xs font-bold transition-all cursor-pointer">
+              <lucide-icon [name]="icons.Sparkles" class="w-3.5 h-3.5"></lucide-icon>
+              <span>Assign to Clients</span>
+            </button>
+          </div>
+        </div>
+      }
+
       <!-- SCS_DASHBOARD_ALL_CLIENTS_HOST_V1 -->
       @if (activeView === 'all-tenants' && userRole === 'SUPER_ADMIN') {
         @defer (on immediate) {
@@ -1626,6 +1695,7 @@
             (searchChange)="searchClients($event)"
             (reloadClients)="loadSuperadminClients(true)"
             (clientOpen)="openClientDetail($event)"
+            (assignSubscription)="openClientSubscriptions($event)"
             (approveClient)="requestApproveClient($event)"
             (rejectClient)="requestRejectClient($event)"
             (bulkApprove)="bulkApproveClients($event)"
@@ -1640,6 +1710,139 @@
             Loading clients...
           </div>
         }
+      }
+
+      <!-- SCS_SAAS_BUSINESS_ASSIGNMENT_UI_V1_START -->
+      <!-- SCS_DASHBOARD_SAAS_CONTROL_HOST_V1 -->
+      @if (activeView === 'saas-control' && userRole === 'SUPER_ADMIN') {
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-2 pb-20 space-y-5">
+          @defer (on immediate) {
+            <app-dashboard-saas-control
+              [activeView]="activeView"
+              [selectedClient]="selectedClient"
+              [superadminClients]="superadminClients"
+              [tenantSubscription]="tenantSubscription"
+              [saasClientBillingCycle]="saasClientBillingCycle"
+              [saasClientPlanLoading]="saasClientPlanLoading"
+              [saasClientPlanSaving]="saasClientPlanSaving"
+              [saasClientPlanMessage]="saasClientPlanMessage"
+              [saasClientPlanOk]="saasClientPlanOk"
+              [saasClientSelectedPlanId]="saasClientSelectedPlanId"
+              [scsSuperModuleSearch]="scsSuperModuleSearch"
+              [scsSuperModuleCategory]="scsSuperModuleCategory"
+              [isModulesLoading]="isModulesLoading"
+              [businessLabelFn]="saasControlBusinessLabel"
+              [enabledCountFn]="saasControlEnabledCount"
+              [assignablePlansFn]="saasControlAssignablePlans"
+              [businessPlanPriceFn]="saasControlBusinessPlanPrice"
+              [businessPlanModuleCountFn]="saasControlBusinessPlanModuleCount"
+              [businessPlanModuleNamesFn]="saasControlBusinessPlanModuleNames"
+              [selectedPackageTotalFn]="saasControlSelectedPackageTotal"
+              [categoriesFn]="saasControlSuperCategories"
+              [moduleCategoryLabelFn]="saasControlModuleCategoryLabel"
+              [visibleModulesFn]="saasControlSuperVisibleModules"
+              [trackModuleFn]="saasControlSuperTrackModule"
+              [moduleSavingFn]="saasControlSuperModuleSaving"
+              [isModuleEnabledFn]="saasControlSuperIsModuleEnabled"
+              [modulePriceFn]="saasControlSuperModulePrice"
+              (clientSelect)="saasControlSelectClient($event)"
+              (billingCycleChange)="saasControlSetBillingCycle($event)"
+              (planSelect)="saasControlSelectPlan($event)"
+              (assignPlan)="saasControlAssignPlan()"
+              (moduleSearchChange)="saasControlSetModuleSearch($event)"
+              (moduleCategoryChange)="saasControlSetModuleCategory($event)"
+              (moduleEnabledChange)="saasControlSetModuleEnabled($event)">
+            </app-dashboard-saas-control>
+          } @loading (after 100ms; minimum 150ms) {
+            <div class="p-8 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+              <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+              Loading subscription assignments...
+            </div>
+          }
+        </div>
+      }
+      <!-- SCS_SAAS_BUSINESS_ASSIGNMENT_UI_V1_END -->
+
+      <!-- SCS_PLAN_BUILDER_REAL_START -->
+      <!-- SCS_DASHBOARD_PLANS_PRICING_HOST_V1 -->
+      @if (activeView === 'plans-pricing' && userRole === 'SUPER_ADMIN') {
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-2 pb-20 space-y-5">
+          @defer (on immediate) {
+            <app-dashboard-plans-pricing
+              [activeView]="activeView"
+              [businessPlanLoading]="businessPlanLoading"
+              [businessPlanMessage]="businessPlanMessage"
+              [businessPlanOk]="businessPlanOk"
+              [businessPlanPlans]="businessPlanPlans"
+              [businessPlanSaving]="businessPlanSaving"
+              [businessPlanSelectedInfo]="businessPlanSelectedInfo"
+              [businessPlanSelectedType]="businessPlanSelectedType"
+              [businessPlanTypes]="businessPlanTypes"
+              [planBuilderDraft]="planBuilderDraft"
+              [planBuilderSearch]="planBuilderSearch"
+              [planBuilderSelectedPlanId]="planBuilderSelectedPlanId"
+              [filteredBusinessPlanModules]="filteredBusinessPlanModules"
+              [businessPlanIsCustomFn]="plansPricingIsCustom"
+              [businessPlanModuleScopeFn]="plansPricingModuleScope"
+              [formatModuleCategoryFn]="plansPricingFormatModuleCategory"
+              [isPlanBuilderModuleSelectedFn]="plansPricingIsModuleSelected"
+              [planBuilderModuleCountFn]="plansPricingModuleCount"
+              (ensureLoaded)="businessPlanEnsureLoaded()"
+              (businessTypeSelect)="selectBusinessPlanType($event)"
+              (planOpen)="openBusinessPlanMatrixPlan($event)"
+              (draftFieldChange)="plansPricingSetDraftField($event)"
+              (savePlan)="saveBusinessPlanMatrix()"
+              (searchChange)="plansPricingSetSearch($event)"
+              (moduleToggle)="togglePlanBuilderModule($event)">
+            </app-dashboard-plans-pricing>
+          } @loading (after 100ms; minimum 150ms) {
+            <div class="p-8 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+              <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+              Loading plans &amp; pricing...
+            </div>
+          }
+        </div>
+      }
+      <!-- SCS_PLAN_BUILDER_REAL_END -->
+
+      <!-- SCS_DASHBOARD_MODULE_CATALOG_PANEL_HOST_V1 -->
+      @if (activeView === 'module-catalog' && userRole === 'SUPER_ADMIN') {
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-2 pb-20 space-y-5">
+          @defer (on immediate) {
+            <app-dashboard-module-catalog
+              mode="panel"
+              [activeView]="activeView"
+              [moduleCatalog]="moduleCatalog"
+              [moduleCatalogCategories]="moduleCatalogCategories"
+              [filteredModuleCatalog]="filteredModuleCatalog"
+              [moduleCatalogCategory]="moduleCatalogCategory"
+              [moduleCatalogSearch]="moduleCatalogSearch"
+              [moduleCatalogEditorOpen]="moduleCatalogEditorOpen"
+              [moduleCatalogEditorMode]="moduleCatalogEditorMode"
+              [moduleCatalogEditorBusy]="moduleCatalogEditorBusy"
+              [moduleCatalogEditorMessage]="moduleCatalogEditorMessage"
+              [moduleCatalogEditorOk]="moduleCatalogEditorOk"
+              [moduleCatalogDraft]="moduleCatalogDraft"
+              [countModulesByCategoryFn]="moduleCatalogCountByCategory"
+              [formatModuleCategoryFn]="moduleCatalogFormatCategory"
+              [editorTitleFn]="moduleCatalogEditorTitleFn"
+              (categoryChange)="moduleCatalogSetCategory($event)"
+              (searchChange)="moduleCatalogSetSearch($event)"
+              (createModule)="openModuleCatalogCreate()"
+              (reloadCatalog)="loadModuleCatalogForSuperadmin()"
+              (editModule)="openModuleCatalogEdit($event)"
+              (closeEditor)="closeModuleCatalogEditor()"
+              (draftFieldChange)="moduleCatalogSetDraftField($event)"
+              (saveEditor)="saveModuleCatalogEditor()"
+              (releaseAllModules)="releaseAllEnterpriseModules()"
+            ></app-dashboard-module-catalog>
+          } @loading (after 100ms; minimum 150ms) {
+            <div class="p-8 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
+              <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
+              Loading module catalog...
+            </div>
+          }
+        </div>
       }
 
       <!-- SCS_SUPERADMIN_PLATFORM_EXPANSION_PAGES_START -->
@@ -1659,8 +1862,8 @@
         }
       }
 
-      <!-- Shared renderer remains locked for other pages -->
-      <ng-container *ngIf="activeView !== 'system-health'">
+      <!-- Shared renderer remains locked for other expansion pages only -->
+      <ng-container *ngIf="activeView !== 'system-health' && activeView !== 'saas-control' && activeView !== 'plans-pricing' && activeView !== 'module-catalog'">
       <ng-container *ngIf="superadminSaasPages[activeView] as saasPage">
         <div *ngIf="userRole === 'SUPER_ADMIN'" class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 pb-20 space-y-5 animate-fade-in">
           <!-- Executive 3D Frosted SaaS Console Hero -->
@@ -1711,97 +1914,7 @@
             </button>
           </div>
 
-          <!-- SAAS_CONTROL_REAL_PANEL -->
-          <!-- SCS_SAAS_BUSINESS_ASSIGNMENT_UI_V1_START -->
-          <!-- SCS_DASHBOARD_SAAS_CONTROL_HOST_V1 -->
-          @if (activeView === 'saas-control') {
-            @defer (on immediate) {
-              <app-dashboard-saas-control
-                [activeView]="activeView"
-                [selectedClient]="selectedClient"
-                [superadminClients]="superadminClients"
-                [tenantSubscription]="tenantSubscription"
-                [saasClientBillingCycle]="saasClientBillingCycle"
-                [saasClientPlanLoading]="saasClientPlanLoading"
-                [saasClientPlanSaving]="saasClientPlanSaving"
-                [saasClientPlanMessage]="saasClientPlanMessage"
-                [saasClientPlanOk]="saasClientPlanOk"
-                [saasClientSelectedPlanId]="saasClientSelectedPlanId"
-                [scsSuperModuleSearch]="scsSuperModuleSearch"
-                [scsSuperModuleCategory]="scsSuperModuleCategory"
-                [isModulesLoading]="isModulesLoading"
-                [businessLabelFn]="saasControlBusinessLabel"
-                [enabledCountFn]="saasControlEnabledCount"
-                [assignablePlansFn]="saasControlAssignablePlans"
-                [businessPlanPriceFn]="saasControlBusinessPlanPrice"
-                [businessPlanModuleCountFn]="saasControlBusinessPlanModuleCount"
-                [businessPlanModuleNamesFn]="saasControlBusinessPlanModuleNames"
-                [selectedPackageTotalFn]="saasControlSelectedPackageTotal"
-                [categoriesFn]="saasControlSuperCategories"
-                [moduleCategoryLabelFn]="saasControlModuleCategoryLabel"
-                [visibleModulesFn]="saasControlSuperVisibleModules"
-                [trackModuleFn]="saasControlSuperTrackModule"
-                [moduleSavingFn]="saasControlSuperModuleSaving"
-                [isModuleEnabledFn]="saasControlSuperIsModuleEnabled"
-                [modulePriceFn]="saasControlSuperModulePrice"
-                (clientSelect)="saasControlSelectClient($event)"
-                (billingCycleChange)="saasControlSetBillingCycle($event)"
-                (planSelect)="saasControlSelectPlan($event)"
-                (assignPlan)="saasControlAssignPlan()"
-                (moduleSearchChange)="saasControlSetModuleSearch($event)"
-                (moduleCategoryChange)="saasControlSetModuleCategory($event)"
-                (moduleEnabledChange)="saasControlSetModuleEnabled($event)">
-              </app-dashboard-saas-control>
-            } @loading (after 100ms; minimum 150ms) {
-              <div class="p-8 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
-                <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
-                Loading SaaS control...
-              </div>
-            }
-          }
-          <!-- SCS_SAAS_BUSINESS_ASSIGNMENT_UI_V1_END -->
-
-          <!-- SCS_PLAN_BUILDER_REAL_START -->
-          <!-- SCS_DASHBOARD_PLANS_PRICING_HOST_V1 -->
-          @if (activeView === 'plans-pricing') {
-            @defer (on immediate) {
-              <app-dashboard-plans-pricing
-                [activeView]="activeView"
-                [businessPlanLoading]="businessPlanLoading"
-                [businessPlanMessage]="businessPlanMessage"
-                [businessPlanOk]="businessPlanOk"
-                [businessPlanPlans]="businessPlanPlans"
-                [businessPlanSaving]="businessPlanSaving"
-                [businessPlanSelectedInfo]="businessPlanSelectedInfo"
-                [businessPlanSelectedType]="businessPlanSelectedType"
-                [businessPlanTypes]="businessPlanTypes"
-                [planBuilderDraft]="planBuilderDraft"
-                [planBuilderSearch]="planBuilderSearch"
-                [planBuilderSelectedPlanId]="planBuilderSelectedPlanId"
-                [filteredBusinessPlanModules]="filteredBusinessPlanModules"
-                [businessPlanIsCustomFn]="plansPricingIsCustom"
-                [businessPlanModuleScopeFn]="plansPricingModuleScope"
-                [formatModuleCategoryFn]="plansPricingFormatModuleCategory"
-                [isPlanBuilderModuleSelectedFn]="plansPricingIsModuleSelected"
-                [planBuilderModuleCountFn]="plansPricingModuleCount"
-                (ensureLoaded)="businessPlanEnsureLoaded()"
-                (businessTypeSelect)="selectBusinessPlanType($event)"
-                (planOpen)="openBusinessPlanMatrixPlan($event)"
-                (draftFieldChange)="plansPricingSetDraftField($event)"
-                (savePlan)="saveBusinessPlanMatrix()"
-                (searchChange)="plansPricingSetSearch($event)"
-                (moduleToggle)="togglePlanBuilderModule($event)">
-              </app-dashboard-plans-pricing>
-            } @loading (after 100ms; minimum 150ms) {
-              <div class="p-8 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
-                <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
-                Loading plans & pricing...
-              </div>
-            }
-          }
-          <!-- SCS_PLAN_BUILDER_REAL_END -->
-
-          <div *ngIf="activeView !== 'module-catalog' && activeView !== 'saas-control' && activeView !== 'plans-pricing'" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
+          <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
             <div *ngFor="let group of saasPage.groups; let idx = index" class="scs-surface-3d rounded-2xl hover:shadow-md transition-all overflow-hidden flex flex-col">
               <div class="px-5 py-4 border-b border-slate-100/80 bg-white flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
@@ -1831,44 +1944,6 @@
               </div>
             </div>
           </div>
-
-          <!-- SCS_DASHBOARD_MODULE_CATALOG_PANEL_HOST_V1 -->
-          @if (activeView !== 'saas-control' && activeView !== 'plans-pricing') {
-            @defer (on immediate) {
-              <app-dashboard-module-catalog
-                mode="panel"
-                [activeView]="activeView"
-                [moduleCatalog]="moduleCatalog"
-                [moduleCatalogCategories]="moduleCatalogCategories"
-                [filteredModuleCatalog]="filteredModuleCatalog"
-                [moduleCatalogCategory]="moduleCatalogCategory"
-                [moduleCatalogSearch]="moduleCatalogSearch"
-                [moduleCatalogEditorOpen]="moduleCatalogEditorOpen"
-                [moduleCatalogEditorMode]="moduleCatalogEditorMode"
-                [moduleCatalogEditorBusy]="moduleCatalogEditorBusy"
-                [moduleCatalogEditorMessage]="moduleCatalogEditorMessage"
-                [moduleCatalogEditorOk]="moduleCatalogEditorOk"
-                [moduleCatalogDraft]="moduleCatalogDraft"
-                [countModulesByCategoryFn]="moduleCatalogCountByCategory"
-                [formatModuleCategoryFn]="moduleCatalogFormatCategory"
-                [editorTitleFn]="moduleCatalogEditorTitleFn"
-                (categoryChange)="moduleCatalogSetCategory($event)"
-                (searchChange)="moduleCatalogSetSearch($event)"
-                (createModule)="openModuleCatalogCreate()"
-                (reloadCatalog)="loadModuleCatalogForSuperadmin()"
-                (editModule)="openModuleCatalogEdit($event)"
-                (closeEditor)="closeModuleCatalogEditor()"
-                (draftFieldChange)="moduleCatalogSetDraftField($event)"
-                (saveEditor)="saveModuleCatalogEditor()"
-                (releaseAllModules)="releaseAllEnterpriseModules()"
-              ></app-dashboard-module-catalog>
-            } @loading (after 100ms; minimum 150ms) {
-              <div class="p-8 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
-                <span class="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></span>
-                Loading module catalog...
-              </div>
-            }
-          }
         </div>
       </ng-container>
       </ng-container>
@@ -3111,6 +3186,12 @@
                       [class.bg-emerald-50]="clientPopup.status === 'suspended'" [class.text-emerald-700]="clientPopup.status === 'suspended'" [class.border-emerald-200]="clientPopup.status === 'suspended'" [class.hover:bg-emerald-100]="clientPopup.status === 'suspended'">
                 <lucide-icon [name]="clientPopup.status === 'suspended' ? icons.ShieldCheck : icons.Lock" class="w-4 h-4"></lucide-icon>
                 <span>{{ clientPopup.status === 'suspended' ? 'Unfreeze Account' : 'Freeze / Suspend' }}</span>
+              </button>
+
+              <button type="button" (click)="openClientSubscriptions(clientPopup); closeClientPopupSecure()"
+                      class="w-full rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-4 py-2.5 text-xs font-bold text-indigo-700 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                <lucide-icon [name]="icons.Sparkles" class="w-4 h-4"></lucide-icon>
+                <span>Assign Plan &amp; Modules</span>
               </button>
 
               <button type="button" (click)="selectImpersonatedTenant(clientPopup); closeClientPopupSecure()"

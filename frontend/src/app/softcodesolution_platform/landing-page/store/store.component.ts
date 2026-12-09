@@ -99,10 +99,13 @@ export class StoreComponent implements OnInit {
   itemsPerPage = 6;
 
   gatewayStatuses: Record<string, { configured?: boolean; enabled?: boolean }> = {};
+  launchStatusMap: Record<string, 'live' | 'coming_soon' | 'hidden'> = { school_college: 'live' };
+  schoolOnlyMode = true;
   checkoutBannerMessage = '';
   checkoutBannerTone: 'error' | 'info' = 'info';
 
   ngOnInit(): void {
+    void this.loadCatalogLaunchStatuses();
     void this.loadGatewayStatuses();
     this.route.queryParams.subscribe(params => {
       const checkoutStatus = String(params['checkout_status'] || '').trim().toLowerCase();
@@ -135,6 +138,30 @@ export class StoreComponent implements OnInit {
         }, 120);
       }
     });
+  }
+
+  private async loadCatalogLaunchStatuses(): Promise<void> {
+    try {
+      const res = await fetch('/api/public/business-types?includeComingSoon=true');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.ok && Array.isArray(data.business_types)) {
+        const nextStatuses: Record<string, 'live' | 'coming_soon' | 'hidden'> = {};
+        for (const item of this.products) {
+          nextStatuses[this.getBusinessTypeSlug(item)] = 'hidden';
+        }
+        for (const bt of data.business_types) {
+          if (bt?.id) {
+            const st = String(bt.launch_status || 'coming_soon').toLowerCase();
+            nextStatuses[bt.id] = st === 'live' ? 'live' : st === 'hidden' ? 'hidden' : 'coming_soon';
+          }
+        }
+        this.launchStatusMap = nextStatuses;
+        this.schoolOnlyMode = Boolean(data.school_only_mode);
+        this.currentPage = 1;
+        this.cdr.detectChanges();
+      }
+    } catch {}
   }
 
   private async loadGatewayStatuses(): Promise<void> {
@@ -804,14 +831,30 @@ export class StoreComponent implements OnInit {
     return this.loc.convertStringPrice(priceStr);
   }
 
+  getProductLaunchStatus(p: StoreProduct): 'live' | 'coming_soon' | 'hidden' {
+    const slug = this.getBusinessTypeSlug(p);
+    return this.launchStatusMap[slug] || (slug === 'school_college' ? 'live' : 'coming_soon');
+  }
+
+  get visibleCatalogProducts(): StoreProduct[] {
+    return this.products
+      .filter(p => this.getProductLaunchStatus(p) !== 'hidden')
+      .sort((a, b) => {
+        const aLive = this.getProductLaunchStatus(a) === 'live' ? 0 : 1;
+        const bLive = this.getProductLaunchStatus(b) === 'live' ? 0 : 1;
+        return aLive - bLive;
+      });
+  }
+
   getCategoryCount(category: StoreCategory): number {
-    if (category === 'All') return this.products.length;
-    return this.products.filter(p => p.category === category).length;
+    const visible = this.visibleCatalogProducts;
+    if (category === 'All') return visible.length;
+    return visible.filter(p => p.category === category).length;
   }
 
   get filteredProducts(): StoreProduct[] {
     const query = this.searchText.trim().toLowerCase();
-    return this.products.filter(p => {
+    return this.visibleCatalogProducts.filter(p => {
       const matchesCategory = this.selectedCategory === 'All' || p.category === this.selectedCategory;
       if (!matchesCategory) return false;
       if (!query) return true;
@@ -1000,8 +1043,23 @@ export class StoreComponent implements OnInit {
     void this.router.navigateByUrl('/dashboard');
   }
 
+  requestEarlyAccess(p: StoreProduct, event?: Event) {
+    if (event) event.stopPropagation();
+    this.selectedProduct = null;
+    this.checkoutBannerTone = 'info';
+    this.checkoutBannerMessage = `${p.title} is currently in Coming Soon mode. Use the Support Desk below to request early access or custom onboarding.`;
+    this.cdr.detectChanges();
+    if (typeof document !== 'undefined') {
+      document.getElementById('contact-support-section')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+
   openCheckout(p: StoreProduct, event?: Event) {
     if (event) event.stopPropagation();
+    if (this.getProductLaunchStatus(p) !== 'live') {
+      this.requestEarlyAccess(p);
+      return;
+    }
     this.selectedProduct = null;
 
     const authUser = this.getAuthenticatedUser();

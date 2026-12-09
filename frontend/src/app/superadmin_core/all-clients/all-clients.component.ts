@@ -100,6 +100,9 @@ export class DashboardAllClientsComponent {
   @Output() pageSelect =
     new EventEmitter<number>();
 
+  @Output() assignSubscription =
+    new EventEmitter<any>();
+
   selectedClientIds = new Set<string>();
 
   isAllSelected(): boolean {
@@ -236,6 +239,10 @@ export class DashboardAllClientsComponent {
 
   openClientDetail(client: any): void {
     this.clientOpen.emit(client);
+  }
+
+  openAssignSubscription(client: any): void {
+    this.assignSubscription.emit(client);
   }
 
   requestApproveClient(client: any): void {
