@@ -22,6 +22,29 @@ export interface StoreProduct {
   features: string[];
 }
 
+export interface SchoolPlanTier {
+  id: 'starter' | 'pro' | 'enterprise' | 'custom';
+  name: string;
+  badge: string;
+  tagline: string;
+  monthlyPrice: number;
+  yearlyPrice: number;
+  moduleCount: number;
+  popular?: boolean;
+  highlights: string[];
+  moduleIds: string[];
+}
+
+export interface SchoolComparisonGroup {
+  groupTitle: string;
+  subtitle: string;
+  items: {
+    id: string;
+    label: string;
+    detail: string;
+  }[];
+}
+
 export interface CheckoutTransaction {
   invoiceNumber: string;
   softwareTitle: string;
@@ -104,8 +127,212 @@ export class StoreComponent implements OnInit {
   checkoutBannerMessage = '';
   checkoutBannerTone: 'error' | 'info' = 'info';
 
+  schoolPreviewBilling: 'monthly' | 'yearly' = 'monthly';
+  selectedSchoolPlanId: 'starter' | 'pro' | 'enterprise' = 'pro';
+  checkoutPlanId: '' | 'starter' | 'pro' | 'enterprise' = '';
+
+  schoolPlanTiers: SchoolPlanTier[] = [
+    {
+      id: 'starter',
+      name: 'Starter',
+      badge: 'Core Campus',
+      tagline: 'Essential campus setup for primary & growing schools.',
+      monthlyPrice: 4500,
+      yearlyPrice: 43200,
+      moduleCount: 9,
+      highlights: [
+        'Campus Core & 6 Role Portals',
+        'Students Directory & Admissions',
+        'Teachers & Stage-Wise Wings (Nursery-10)',
+        'Daily Attendance & Late Policy',
+        'Fees, Invoices, Expenses & Reports'
+      ],
+      moduleIds: [
+        'school_management',
+        'students',
+        'school_admissions',
+        'teachers',
+        'classes_sections',
+        'attendance',
+        'fees',
+        'school_invoices_expenses',
+        'school_reports'
+      ]
+    },
+    {
+      id: 'pro',
+      name: 'Pro Campus',
+      badge: 'Most Popular',
+      tagline: 'AI Biometric attendance, Live Classes, Exams & Parent Hub.',
+      monthlyPrice: 9500,
+      yearlyPrice: 91200,
+      moduleCount: 19,
+      popular: true,
+      highlights: [
+        'Everything in Starter, plus:',
+        'AI Face (0-Delay & 30m Lock) + Finger Gate',
+        'Anti-Fake QR Gate & Hall Pass Scanner',
+        'Live WebRTC Classes & Whiteboard Studio',
+        'Timetable, Lesson Plans, Homework & Library',
+        'Exams Moderation, DMC/SLC Certificates & Parent Hub'
+      ],
+      moduleIds: [
+        'school_management',
+        'students',
+        'school_admissions',
+        'teachers',
+        'classes_sections',
+        'attendance',
+        'fees',
+        'school_invoices_expenses',
+        'school_reports',
+        'school_biometric_face_ai',
+        'school_qr_scanner',
+        'school_live_classes',
+        'timetable',
+        'school_lesson_plans',
+        'school_homework',
+        'exams_results',
+        'school_certificates',
+        'parents_portal',
+        'library'
+      ]
+    },
+    {
+      id: 'enterprise',
+      name: 'Enterprise Full Suite',
+      badge: 'All 28 Modules',
+      tagline: 'Multi-wing campuses with gateways, print studio & full audit.',
+      monthlyPrice: 16500,
+      yearlyPrice: 158400,
+      moduleCount: 28,
+      highlights: [
+        'Everything in Pro Campus, plus:',
+        '1Bill, JazzCash, Easypaisa & Raast Fee Gateways',
+        '80mm Thermal POS, A4 Bank Challans & Bulk IDs',
+        'Faculty & Staff Payroll HRMS & Salary Slips',
+        'Transport Fleet, Hostel Boarding & Mess',
+        'Visitors Gate, Assets, Feed, Alumni & Safeguarding Audit'
+      ],
+      moduleIds: [
+        'school_management',
+        'students',
+        'school_admissions',
+        'teachers',
+        'classes_sections',
+        'attendance',
+        'fees',
+        'school_invoices_expenses',
+        'school_reports',
+        'school_biometric_face_ai',
+        'school_qr_scanner',
+        'school_live_classes',
+        'timetable',
+        'school_lesson_plans',
+        'school_homework',
+        'exams_results',
+        'school_certificates',
+        'parents_portal',
+        'library',
+        'school_payment_gateway',
+        'school_print_studio',
+        'school_staff_payroll',
+        'school_transport',
+        'school_hostel',
+        'school_visitors_assets',
+        'school_feed_events',
+        'school_alumni',
+        'school_audit_compliance'
+      ]
+    },
+    {
+      id: 'custom',
+      name: 'Custom Pick & Mix',
+      badge: 'Pay-Per-Module',
+      tagline: 'Choose only the exact modules your campus requires.',
+      monthlyPrice: 0,
+      yearlyPrice: 0,
+      moduleCount: 28,
+      highlights: [
+        'Mix any Starter, Pro or Enterprise modules',
+        'Monthly or Annual (Save 20%) flexible billing',
+        'Instant provisioning from SaaS Control Center',
+        'Upgrade or add individual modules anytime'
+      ],
+      moduleIds: []
+    }
+  ];
+
+  readonly schoolComparisonGroups: SchoolComparisonGroup[] = [
+    {
+      groupTitle: '1. Campus Core & Admissions',
+      subtitle: 'Foundation portals, student lifecycle & stage-wise wings',
+      items: [
+        { id: 'school_management', label: 'Campus Core & 6 Role Portals', detail: 'Owner, Principal, Teacher, Student, Parent & Accountant views' },
+        { id: 'students', label: 'Students Directory & Roll Lifecycle', detail: 'Profiles, class history, promotion & archive records' },
+        { id: 'school_admissions', label: 'Online & Walk-In Admissions', detail: 'Inquiry pipeline, document intake & seat allocation' },
+        { id: 'teachers', label: 'Teachers, Workload & Allocation', detail: 'Subject specialization & weekly lecture balance' },
+        { id: 'classes_sections', label: 'Classes, Wings & Sections (Nursery–10)', detail: 'Stage-wise wings, sections & class teachers' }
+      ]
+    },
+    {
+      groupTitle: '2. Biometric, AI Face & QR Gate',
+      subtitle: 'Zero-delay anti-duplicate verification & attendance policy',
+      items: [
+        { id: 'attendance', label: 'Daily Attendance & Late Policy', detail: 'Morning roll call, leave approvals & registers' },
+        { id: 'school_biometric_face_ai', label: 'AI Face (0-Delay & 30m Lock) + Finger Gate', detail: 'Instant duplicate/unenrolled alerts & 30-min IN lock across face/finger' },
+        { id: 'school_qr_scanner', label: 'QR Gate & Hall Pass Scanner', detail: 'Encrypted QR student IDs & anti-spoof gate check-in' }
+      ]
+    },
+    {
+      groupTitle: '3. Live Classes, Academics & Portals',
+      subtitle: 'Digital classroom delivery, grading & parent communication',
+      items: [
+        { id: 'school_live_classes', label: 'Live WebRTC Classroom Studio', detail: 'Video rooms, screen share, whiteboard & recording vault' },
+        { id: 'timetable', label: 'Timetable & Teacher Substitutions', detail: 'Conflict-free period grid & daily cover alerts' },
+        { id: 'school_lesson_plans', label: 'Lesson Plans & Syllabus Mapping', detail: 'Weekly unit tracking & curriculum completion' },
+        { id: 'school_homework', label: 'Homework, Assignments & Study Vault', detail: 'Digital submissions, attachments & grading feedback' },
+        { id: 'exams_results', label: 'Exams, Marks Entry & Moderation', detail: 'Date sheets, subject marks, GPA/grades & merit lists' },
+        { id: 'school_certificates', label: 'Certificates Hub (DMC, SLC, Character)', detail: 'One-click verified report cards & school leaving certificates' },
+        { id: 'parents_portal', label: 'Parent, Student & Teacher Hub + Chat', detail: 'Direct announcements, notices & live progress updates' },
+        { id: 'library', label: 'Library Catalog & Book Circulation', detail: 'ISBN inventory, issue/return tracking & fine rules' }
+      ]
+    },
+    {
+      groupTitle: '4. Fees, Payment Gateways & Print Studio',
+      subtitle: 'Revenue collection, challans & hardware receipts',
+      items: [
+        { id: 'fees', label: 'Fee Structures, Concessions & Vouchers', detail: 'Monthly fee runs, discounts & defaulter alerts' },
+        { id: 'school_invoices_expenses', label: 'Fee Invoices, Receipts & Campus Expenses', detail: 'Cashbook entries, petty cash & expense heads' },
+        { id: 'school_reports', label: 'Campus Finance & Academic Reports', detail: 'Collection summaries, attendance & performance exports' },
+        { id: 'school_payment_gateway', label: '1Bill, JazzCash, Easypaisa & Raast', detail: 'Automated digital fee reconciliation & instant receipts' },
+        { id: 'school_print_studio', label: 'Print Studio (80mm Thermal + A4 & IDs)', detail: 'POS thermal slips, 3-copy bank challans & bulk PVC ID cards' }
+      ]
+    },
+    {
+      groupTitle: '5. Staff HRMS, Fleet & Boarding',
+      subtitle: 'Payroll, campus transport & residential hostel management',
+      items: [
+        { id: 'school_staff_payroll', label: 'Faculty & Staff Payroll HRMS', detail: 'Attendance-linked salaries, deductions & payslips' },
+        { id: 'school_transport', label: 'Transport Fleet, Routes & Stops', detail: 'Bus passes, driver logs & route fee tracking' },
+        { id: 'school_hostel', label: 'Hostel Rooms, Boarding & Mess', detail: 'Hostel wing beds, warden attendance & mess billing' }
+      ]
+    },
+    {
+      groupTitle: '6. Security, Community & Audit Governance',
+      subtitle: 'Visitors, assets, alumni & safeguarding audit compliance',
+      items: [
+        { id: 'school_visitors_assets', label: 'Visitor Gate Passes & Campus Assets', detail: 'CNIC visitor slips & lab/furniture asset register' },
+        { id: 'school_feed_events', label: 'School Notices, Feed & Events Calendar', detail: 'Campus circulars, PTM dates & photo highlights' },
+        { id: 'school_alumni', label: 'Alumni Directory & Past Records', detail: 'Graduated batches, verification & alumni network' },
+        { id: 'school_audit_compliance', label: 'Audit Trail, Inspections & Safeguarding', detail: 'Appraisals, compliance logs & full action history' }
+      ]
+    }
+  ];
+
   ngOnInit(): void {
     void this.loadCatalogLaunchStatuses();
+    void this.loadSchoolPlanMatrix();
     void this.loadGatewayStatuses();
     this.route.queryParams.subscribe(params => {
       const checkoutStatus = String(params['checkout_status'] || '').trim().toLowerCase();
@@ -161,6 +388,46 @@ export class StoreComponent implements OnInit {
         this.currentPage = 1;
         this.cdr.detectChanges();
       }
+    } catch {}
+  }
+
+  private async loadSchoolPlanMatrix(): Promise<void> {
+    try {
+      const res = await fetch('/api/public/business-plan-matrix?business_type=school_college');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data?.ok || !Array.isArray(data.plans) || data.plans.length === 0) return;
+
+      const byId = new Map<string, any>();
+      for (const plan of data.plans) {
+        const pid = String(plan?.id || plan?.plan_id || '').toLowerCase();
+        if (pid) byId.set(pid, plan);
+      }
+
+      this.schoolPlanTiers = this.schoolPlanTiers.map((tier) => {
+        const remote = byId.get(tier.id);
+        if (!remote) return tier;
+        const remoteIds = Array.isArray(remote.module_ids)
+          ? remote.module_ids.map((m: any) => String(m || '')).filter(Boolean)
+          : tier.moduleIds;
+        return {
+          ...tier,
+          name: String(remote.name || tier.name),
+          monthlyPrice: tier.id === 'custom' ? 0 : Math.max(0, Number(remote.monthly_price || tier.monthlyPrice)),
+          yearlyPrice: tier.id === 'custom' ? 0 : Math.max(0, Number(remote.yearly_price || tier.yearlyPrice)),
+          moduleIds: remoteIds,
+          moduleCount: tier.id === 'custom' ? (Array.isArray(data.modules) ? data.modules.length : tier.moduleCount) : remoteIds.length
+        };
+      });
+
+      const starter = this.schoolPlanTiers.find((t) => t.id === 'starter');
+      if (starter && starter.monthlyPrice > 0) {
+        const schoolProduct = this.products.find((p) => this.getBusinessTypeSlug(p) === 'school_college');
+        if (schoolProduct) {
+          schoolProduct.price = `RS ${starter.monthlyPrice.toLocaleString('en-US')}`;
+        }
+      }
+      this.cdr.detectChanges();
     } catch {}
   }
 
@@ -377,34 +644,22 @@ export class StoreComponent implements OnInit {
     {
       title: 'School / College Management',
       category: 'Education',
-      desc: 'Complete Next-Gen School Campus LMS & SIS managing dynamic classes (Nursery to 10), computer/coding & STEM robotics labs, 1-Link bank fee challans, live virtual classes, report cards, and student/parent/teacher portals.',
+      desc: 'Complete school and college ERP managing admissions, AI biometric & QR attendance, live WebRTC classes, fee challans, exams, parent portals, and campus operations.',
       image: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?q=80&w=600&auto=format&fit=crop',
-      price: 'RS 12,000',
+      price: 'RS 4,500',
       features: [
-        'Dynamic Classes & Sections (Nursery to Class 10 & Wing Setup)',
-        'Computer & IT Lab Practical Suites & Terminal Roster',
-        'STEM Robotics & Coding Academy Innovation Lab',
-        'Live Interactive Classes & Virtual Rooms (WebRTC & Cloud Archive)',
-        'Academic Curriculum & Chapter Syllabus Mapping',
-        'Academic Wings & Grade Level Management (Pre-Primary to Matric)',
-        'Students Admission & Promotion Matrix (Roll No & Documents)',
-        'Faculty & Staff HR Rosters & Teaching Class Assignments',
-        'Teacher Faculty Portal with Real-Time Gradebook & Roster',
-        'Biometric RFID Gate Attendance & Shift Punching Logs',
-        'Monthly Tuition Fee Challans & 1-Link Online Bank Gateways',
-        'Exams, Term Report Cards, GPA & Automated Grade Compilation',
-        'Lecture Timetables, Period Scheduling & Teacher Substitutions',
-        'Formal Transfer, Character & School Leaving Certificates',
-        'Faculty & Staff Monthly Payroll HRMS (Allowances & Deductions)',
-        'Campus Inventory & Asset Procurement (Labs, Sports, Library)',
-        'Hostel, Dormitory & Mess Dining Allocation (Room & Warden Logs)',
-        'Student Health Clinic & Campus Infirmary Medical Records',
-        'Transport Fleet Management, GPS Tracking & Student Bus Passes',
-        'Campus Security Turnstile & Visitor Gate Pass System',
-        'Alumni Network Directory & Career Placement Services',
-        'Parents & Students Communication Portal & SMS Broadcast Alerts',
-        'Library Catalog, Barcode Circulation & ISBN Registry',
-        'Multi-Campus Education Centralized Administration'
+        'Campus Core & 6 Role Portals',
+        'Students Directory & Admissions',
+        'AI Face & Fingerprint Attendance',
+        'QR Gate & Hall Pass Scanner',
+        'Live WebRTC Classroom Studio',
+        'Fees, Challans & 1Bill/JazzCash',
+        '80mm Thermal & A4 Print Studio',
+        'Exams, Moderation & Certificates',
+        'Timetable, Lesson Plans & Homework',
+        'Faculty Payroll & Role Matrix',
+        'Transport Fleet, Hostel & Library',
+        'Visitors, Assets & Audit Trail'
       ]
     },
     {
@@ -981,8 +1236,63 @@ export class StoreComponent implements OnInit {
     return Boolean(this.getAuthenticatedUser());
   }
 
+  isSchoolProduct(p: StoreProduct | null): boolean {
+    return Boolean(p && this.getBusinessTypeSlug(p) === 'school_college');
+  }
+
+  setSchoolBillingCycle(cycle: 'monthly' | 'yearly') {
+    this.schoolPreviewBilling = cycle;
+    this.cdr.detectChanges();
+  }
+
+  selectSchoolPlan(planId: 'starter' | 'pro' | 'enterprise') {
+    this.selectedSchoolPlanId = planId;
+    this.cdr.detectChanges();
+  }
+
+  getSchoolPlanTier(planId: string): SchoolPlanTier | undefined {
+    return this.schoolPlanTiers.find((t) => t.id === planId);
+  }
+
+  getSchoolPlanPriceNumeric(tier: SchoolPlanTier | undefined): number {
+    if (!tier || tier.id === 'custom') return 0;
+    return this.schoolPreviewBilling === 'yearly' ? tier.yearlyPrice : tier.monthlyPrice;
+  }
+
+  getSchoolPlanPriceFormatted(tier: SchoolPlanTier | undefined): string {
+    const amount = this.getSchoolPlanPriceNumeric(tier);
+    return this.formatProductPrice(`RS ${amount}`);
+  }
+
+  getSchoolPlanAnnualPercent(tier: SchoolPlanTier): number {
+    if (!tier.monthlyPrice || !tier.yearlyPrice) return 0;
+    const full = tier.monthlyPrice * 12;
+    if (tier.yearlyPrice >= full) return 0;
+    return Math.round(((full - tier.yearlyPrice) / full) * 100);
+  }
+
+  isSchoolModuleInTier(moduleId: string, tierId: 'starter' | 'pro' | 'enterprise'): boolean {
+    const tier = this.getSchoolPlanTier(tierId);
+    return Boolean(tier && tier.moduleIds.includes(moduleId));
+  }
+
+  requestCustomSchoolQuote() {
+    this.selectedProduct = null;
+    this.checkoutBannerTone = 'info';
+    this.checkoutBannerMessage =
+      'Need a Custom Pick & Mix School ERP bundle? Send us your required modules below and our team will provision your custom package in SaaS Control.';
+    this.cdr.detectChanges();
+    if (typeof document !== 'undefined') {
+      document.getElementById('contact-support-section')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+
   openModal(p: StoreProduct) {
     this.selectedProduct = p;
+    if (this.isSchoolProduct(p)) {
+      this.schoolPreviewBilling = 'monthly';
+      if (!this.selectedSchoolPlanId) this.selectedSchoolPlanId = 'pro';
+    }
     this.cdr.detectChanges();
   }
 
@@ -1054,7 +1364,12 @@ export class StoreComponent implements OnInit {
     }
   }
 
-  openCheckout(p: StoreProduct, event?: Event) {
+  openCheckout(
+    p: StoreProduct,
+    event?: Event,
+    preferredPlanId?: 'starter' | 'pro' | 'enterprise',
+    preferredCycle?: 'monthly' | 'yearly'
+  ) {
     if (event) event.stopPropagation();
     if (this.getProductLaunchStatus(p) !== 'live') {
       this.requestEarlyAccess(p);
@@ -1073,7 +1388,8 @@ export class StoreComponent implements OnInit {
     this.checkoutProduct = p;
     this.checkoutSuccessData = null;
     this.validationError = '';
-    this.billingCycle = 'monthly';
+    this.checkoutPlanId = this.isSchoolProduct(p) ? (preferredPlanId || 'starter') : '';
+    this.billingCycle = preferredCycle || 'monthly';
     this.gatewayId = 'stripe';
     this.paymentMethod = 'Stripe Hosted Checkout (Cards / Apple Pay)';
     this.appliedCouponCode = '';
@@ -1155,8 +1471,31 @@ export class StoreComponent implements OnInit {
     }
   }
 
+  setCheckoutSchoolPlan(planId: 'starter' | 'pro' | 'enterprise') {
+    this.checkoutPlanId = planId;
+    if (this.appliedCouponCode) {
+      void this.applyCoupon();
+      return;
+    }
+    this.cdr.detectChanges();
+  }
+
+  getCheckoutPlanLabel(): string {
+    if (!this.checkoutProduct || !this.isSchoolProduct(this.checkoutProduct)) return '';
+    const tier = this.getSchoolPlanTier(this.checkoutPlanId || 'starter');
+    return tier ? `${tier.name} (${tier.moduleCount} Modules)` : 'Starter Plan';
+  }
+
   getBaseAmountNumeric(): number {
     if (!this.checkoutProduct) return 0;
+    if (this.isSchoolProduct(this.checkoutProduct)) {
+      const tier = this.getSchoolPlanTier(this.checkoutPlanId || 'starter');
+      if (tier && tier.monthlyPrice > 0) {
+        return this.billingCycle === 'yearly'
+          ? (tier.yearlyPrice > 0 ? tier.yearlyPrice : Math.round(tier.monthlyPrice * 12 * 0.8))
+          : tier.monthlyPrice;
+      }
+    }
     const basePriceNum = parseInt(this.checkoutProduct.price.replace(/[^0-9]/g, ''), 10) || 12000;
     if (this.billingCycle === 'yearly') {
       return Math.round(basePriceNum * 12 * 0.8);
@@ -1331,6 +1670,7 @@ export class StoreComponent implements OnInit {
       slipReference: this.gatewayId === 'bank_transfer' ? this.checkoutForm.controls.slipRef.value.trim() : '',
       tenantId,
       businessType: businessTypeSlug,
+      planId: this.checkoutPlanId || '',
       couponCode: this.appliedCouponCode || ''
     };
 

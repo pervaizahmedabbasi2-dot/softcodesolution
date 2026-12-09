@@ -87,6 +87,13 @@ export class DashboardModuleCatalogComponent {
   @Output() saveEditor =
     new EventEmitter<void>();
 
+  @Output() navigateView =
+    new EventEmitter<string>();
+
+  goToView(view: string): void {
+    this.navigateView.emit(view);
+  }
+
   setModuleCatalogCategory(
     category: any
   ): void {

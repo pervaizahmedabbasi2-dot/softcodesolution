@@ -1738,6 +1738,7 @@
               [businessPlanModuleCountFn]="saasControlBusinessPlanModuleCount"
               [businessPlanModuleNamesFn]="saasControlBusinessPlanModuleNames"
               [selectedPackageTotalFn]="saasControlSelectedPackageTotal"
+              [manualAddonsTotalFn]="saasControlManualAddonsTotal"
               [categoriesFn]="saasControlSuperCategories"
               [moduleCategoryLabelFn]="saasControlModuleCategoryLabel"
               [visibleModulesFn]="saasControlSuperVisibleModules"
@@ -1751,7 +1752,8 @@
               (assignPlan)="saasControlAssignPlan()"
               (moduleSearchChange)="saasControlSetModuleSearch($event)"
               (moduleCategoryChange)="saasControlSetModuleCategory($event)"
-              (moduleEnabledChange)="saasControlSetModuleEnabled($event)">
+              (moduleEnabledChange)="saasControlSetModuleEnabled($event)"
+              (navigateView)="navigateTo($event)">
             </app-dashboard-saas-control>
           } @loading (after 100ms; minimum 150ms) {
             <div class="p-8 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
@@ -1793,7 +1795,8 @@
               (draftFieldChange)="plansPricingSetDraftField($event)"
               (savePlan)="saveBusinessPlanMatrix()"
               (searchChange)="plansPricingSetSearch($event)"
-              (moduleToggle)="togglePlanBuilderModule($event)">
+              (moduleToggle)="togglePlanBuilderModule($event)"
+              (navigateView)="navigateTo($event)">
             </app-dashboard-plans-pricing>
           } @loading (after 100ms; minimum 150ms) {
             <div class="p-8 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">
@@ -1835,6 +1838,7 @@
               (draftFieldChange)="moduleCatalogSetDraftField($event)"
               (saveEditor)="saveModuleCatalogEditor()"
               (releaseAllModules)="releaseAllEnterpriseModules()"
+              (navigateView)="navigateTo($event)"
             ></app-dashboard-module-catalog>
           } @loading (after 100ms; minimum 150ms) {
             <div class="p-8 flex items-center justify-center gap-2 text-xs font-bold text-slate-500">

@@ -18,7 +18,7 @@ export const SUITE_PRICING_PKR = {
   hospital_management: 24000,
   dental_clinic: 11000,
   pharmacy_medical: 15000,
-  school_college: 12000,
+  school_college: 4500,
   coaching_academy: 8000,
   ecommerce_fulfillment: 16000,
   retail_store: 10000,
@@ -78,18 +78,43 @@ const TITLE_TO_SUITE_SLUG = {
 
 export const PAYMENT_TRANSACTIONS = [];
 
-function resolveSuitePricing({ businessType, softwareTitle, billingCycle }) {
+function resolveSuitePricing({ businessType, softwareTitle, billingCycle, planId = '', sqliteDb = null }) {
   const cycle = String(billingCycle || 'monthly').toLowerCase() === 'yearly' ? 'yearly' : 'monthly';
   const normalizedSlug = String(businessType || '').trim().toLowerCase();
   const normalizedTitle = String(softwareTitle || '').trim().toLowerCase();
+  const normalizedPlan = String(planId || '').trim().toLowerCase();
   const slug =
     (normalizedSlug && SUITE_PRICING_PKR[normalizedSlug] ? normalizedSlug : '') ||
     TITLE_TO_SUITE_SLUG[normalizedTitle] ||
     'retail_store';
-  const monthlyPkr = SUITE_PRICING_PKR[slug] || 12000;
-  const totalPkr = cycle === 'yearly' ? Math.round(monthlyPkr * 12 * 0.8) : monthlyPkr;
+
+  let monthlyPkr = SUITE_PRICING_PKR[slug] || 12000;
+  let totalPkr = cycle === 'yearly' ? Math.round(monthlyPkr * 12 * 0.8) : monthlyPkr;
+
+  const schoolTierFallback = { starter: 4500, pro: 9500, enterprise: 16500 };
+  if (normalizedPlan && ['starter', 'pro', 'enterprise'].includes(normalizedPlan)) {
+    let matchedMatrix = null;
+    if (sqliteDb) {
+      try {
+        matchedMatrix = sqliteDb
+          .prepare('SELECT monthly_price, yearly_price FROM platform_business_plan_matrix WHERE business_type = ? AND plan_id = ?')
+          .get(slug, normalizedPlan);
+      } catch {}
+    }
+    if (matchedMatrix && Number(matchedMatrix.monthly_price || 0) > 0) {
+      monthlyPkr = Number(matchedMatrix.monthly_price);
+      totalPkr = cycle === 'yearly'
+        ? (Number(matchedMatrix.yearly_price || 0) > 0 ? Number(matchedMatrix.yearly_price) : Math.round(monthlyPkr * 12 * 0.8))
+        : monthlyPkr;
+    } else if (slug === 'school_college' && schoolTierFallback[normalizedPlan]) {
+      monthlyPkr = schoolTierFallback[normalizedPlan];
+      totalPkr = cycle === 'yearly' ? Math.round(monthlyPkr * 12 * 0.8) : monthlyPkr;
+    }
+  }
+
   return {
     slug,
+    planId: normalizedPlan || 'starter',
     billingCycle: cycle,
     currency: 'PKR',
     monthlyPkr,
@@ -1811,6 +1836,7 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
     const slipReference = String(body.slipReference || '').trim();
     const requestedTenantId = String(body.tenantId || '').trim();
     const businessType = String(body.businessType || '').trim();
+    const planId = String(body.planId || body.plan_id || '').trim().toLowerCase();
     const couponCode = String(body.couponCode || body.coupon_code || '').trim().toUpperCase();
     const taxCountry = String(body.country || body.taxCountry || '').trim();
     const taxState = String(body.state || 'All').trim() || 'All';
@@ -1856,7 +1882,7 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
       effectiveTenantId = String(callerSession.tid);
     }
 
-    const pricing = resolveSuitePricing({ businessType, softwareTitle, billingCycle });
+    const pricing = resolveSuitePricing({ businessType, softwareTitle, billingCycle, planId, sqliteDb });
     const subtotal = pricing.amountNumeric;
     let discountAmount = 0;
     let appliedCoupon = null;

@@ -162,8 +162,8 @@ export class FaceVerificationService {
 
     try {
       const options = new faceapi.TinyFaceDetectorOptions({
-        inputSize: 256,
-        scoreThreshold: 0.28
+        inputSize: 224,
+        scoreThreshold: 0.20
       });
 
       const detections = await faceapi
@@ -219,18 +219,18 @@ export class FaceVerificationService {
         h: Math.max(0.08, Math.min(1, rh / vh))
       };
 
-      const brightness = this.estimateRegionBrightness(videoEl, rx, ry, rw, rh);
+      const { brightness, edgeContrast } = this.estimateRegionMetrics(videoEl, rx, ry, rw, rh);
       const boxWidthRatio = box.width / vw;
       const boxHeightRatio = box.height / vh;
 
       let unclearReason = '';
-      if (brightness < 16) {
-        unclearReason = 'Face too dark — step into brighter light or turn toward screen.';
+      if (brightness < 15) {
+        unclearReason = 'Face not clear — too dark. Step into brighter light or turn Fill Light ON.';
       } else if (brightness > 96) {
-        unclearReason = 'Too much glare/backlight — avoid bright light behind you.';
-      } else if (boxWidthRatio < 0.12 || boxHeightRatio < 0.14) {
-        unclearReason = 'Face too far — move closer to the camera.';
-      } else if (score < 0.40) {
+        unclearReason = 'Face not clear — too much glare/backlight behind you.';
+      } else if (boxWidthRatio < 0.11 || boxHeightRatio < 0.13) {
+        unclearReason = 'Face not clear — move closer to the camera.';
+      } else if (score < 0.42 || edgeContrast < 1.6) {
         unclearReason = 'Face not clear — hold steady and look straight at the camera.';
       }
 
@@ -481,23 +481,49 @@ export class FaceVerificationService {
   }
 
   private estimateRegionBrightness(source: CanvasImageSource, sx: number, sy: number, sw: number, sh: number): number {
-    if (typeof document === 'undefined' || sw <= 0 || sh <= 0) return 60;
+    return this.estimateRegionMetrics(source, sx, sy, sw, sh).brightness;
+  }
+
+  private estimateRegionMetrics(
+    source: CanvasImageSource,
+    sx: number,
+    sy: number,
+    sw: number,
+    sh: number
+  ): { brightness: number; edgeContrast: number } {
+    if (typeof document === 'undefined' || sw <= 0 || sh <= 0) {
+      return { brightness: 60, edgeContrast: 10 };
+    }
     if (!this.lumaCanvas) {
       this.lumaCanvas = document.createElement('canvas');
       this.lumaCanvas.width = 32;
       this.lumaCanvas.height = 32;
     }
-    const ctx = this.lumaCanvas.getContext('2d');
-    if (!ctx) return 60;
+    const ctx = this.lumaCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return { brightness: 60, edgeContrast: 10 };
     ctx.drawImage(source, sx, sy, sw, sh, 0, 0, 32, 32);
     const data = ctx.getImageData(0, 0, 32, 32).data;
     let sum = 0;
-    const total = 32 * 32;
+    let edgeSum = 0;
+    const width = 32;
+    const total = width * width;
+    let prevRowLuma = 0;
+    const luma = new Float32Array(total);
     for (let i = 0; i < total; i++) {
       const idx = i * 4;
-      sum += data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114;
+      const lum = data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114;
+      luma[i] = lum;
+      sum += lum;
+      const x = i % width;
+      const y = (i - x) / width;
+      if (x > 0) edgeSum += Math.abs(lum - prevRowLuma);
+      if (y > 0) edgeSum += Math.abs(lum - luma[i - width]);
+      prevRowLuma = lum;
     }
-    return Math.round((sum / total / 255) * 100);
+    return {
+      brightness: Math.round((sum / total / 255) * 100),
+      edgeContrast: edgeSum / (total * 2)
+    };
   }
 
   private getThumbCanvas(): HTMLCanvasElement | null {

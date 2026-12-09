@@ -12,17 +12,17 @@
                   </div>
                   <div class="min-w-0 flex-1 space-y-1">
                     <div class="flex items-center gap-2 flex-wrap">
-                      <h2 class="text-base sm:text-lg md:text-xl font-black tracking-tight text-slate-900 leading-snug">Business Plans &amp; Pricing</h2>
+                      <h2 class="text-base sm:text-lg md:text-xl font-black tracking-tight text-slate-900 leading-snug">Business Plans &amp; Pricing Matrix</h2>
                       <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-black uppercase tracking-wider">
-                        Plan Matrix
+                        Monthly + Annual (20% Off)
                       </span>
                       <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                        {{ businessPlanTypes.length || 0 }} Official Verticals
+                        {{ businessPlanTypes.length || 35 }} Official Verticals
                       </span>
                     </div>
                     <p class="text-[11px] sm:text-xs font-medium leading-snug text-slate-600">
-                      Official 35-business list me se business select karo. Starter, Pro aur Enterprise ka price aur included modules yahin save honge.
+                      Configure affordable <strong>Starter</strong>, <strong>Pro</strong>, and <strong>Enterprise</strong> PKR pricing (Monthly &amp; Annual) and bundled modules per business. Changes sync directly to <strong>SaaS Control</strong> &amp; client workspaces.
                     </p>
                   </div>
                 </div>
@@ -41,6 +41,66 @@
                     </option>
                   </select>
                 </label>
+              </div>
+            </div>
+
+            <!-- Real End-to-End SaaS Flow Map (Catalog -> Plans Matrix -> SaaS Control -> Live School ERP) -->
+            <div class="rounded-2xl scs-surface-3d p-4 sm:p-5 border border-indigo-100/80">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-3.5 border-b border-slate-100">
+                <div>
+                  <span class="text-[10px] font-black uppercase tracking-widest text-indigo-600">End-to-End Architecture</span>
+                  <h3 class="text-sm sm:text-base font-black text-slate-900 tracking-tight">Live SaaS Provisioning Flow Map</h3>
+                </div>
+                <span class="text-[11px] font-bold text-slate-500">Click any stage to jump &amp; manage live</span>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+                <button type="button" (click)="goToView('module-catalog')"
+                  class="group text-left rounded-2xl border border-slate-200 bg-white p-3.5 hover:border-indigo-400 hover:shadow-md transition-all cursor-pointer">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[10px] font-black uppercase tracking-wider">1 · Catalog</span>
+                    <span class="text-[11px] font-black text-indigo-600 group-hover:translate-x-0.5 transition-transform">Open &rarr;</span>
+                  </div>
+                  <p class="text-xs sm:text-sm font-black text-slate-900">Real School Modules</p>
+                  <p class="mt-1 text-[11px] font-medium text-slate-500 leading-snug">
+                    28 live School modules (AI Face/Finger, QR Gate, Live Classes, 1Bill/JazzCash, Print Studio, Portals) priced in PKR.
+                  </p>
+                </button>
+
+                <div class="rounded-2xl border-2 border-indigo-500 bg-indigo-50/40 p-3.5 shadow-sm">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="px-2 py-0.5 rounded-lg bg-indigo-600 text-white text-[10px] font-black uppercase tracking-wider">2 · Plans Matrix (Active)</span>
+                    <span class="text-[11px] font-black text-indigo-700 tabular-nums">{{ businessPlanPlans.length || 4 }} Tiers</span>
+                  </div>
+                  <p class="text-xs sm:text-sm font-black text-slate-900">Starter / Pro / Enterprise</p>
+                  <p class="mt-1 text-[11px] font-medium text-slate-600 leading-snug">
+                    Bundle catalog modules into affordable Monthly &amp; Annual (20% off) tiers or leave Custom pick-and-mix.
+                  </p>
+                </div>
+
+                <button type="button" (click)="goToView('saas-control')"
+                  class="group text-left rounded-2xl border border-slate-200 bg-white p-3.5 hover:border-emerald-500 hover:shadow-md transition-all cursor-pointer">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black uppercase tracking-wider">3 · SaaS Control</span>
+                    <span class="text-[11px] font-black text-emerald-600 group-hover:translate-x-0.5 transition-transform">Assign &rarr;</span>
+                  </div>
+                  <p class="text-xs sm:text-sm font-black text-slate-900">Client Plan &amp; Add-ons</p>
+                  <p class="mt-1 text-[11px] font-medium text-slate-500 leading-snug">
+                    Pick approved school client &rarr; assign Starter/Pro/Enterprise/Custom (Monthly or Yearly) + toggle manual add-ons.
+                  </p>
+                </button>
+
+                <button type="button" (click)="goToView('school-hub')"
+                  class="group text-left rounded-2xl border border-slate-200 bg-white p-3.5 hover:border-blue-500 hover:shadow-md transition-all cursor-pointer">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-black uppercase tracking-wider">4 · Tenant Runtime</span>
+                    <span class="text-[11px] font-black text-blue-600 group-hover:translate-x-0.5 transition-transform">Preview &rarr;</span>
+                  </div>
+                  <p class="text-xs sm:text-sm font-black text-slate-900">Live School ERP Access</p>
+                  <p class="mt-1 text-[11px] font-medium text-slate-500 leading-snug">
+                    Client session syncs <code class="font-mono text-[10px]">/api/client/modules</code> to unlock exact subscribed portals &amp; campus tabs.
+                  </p>
+                </button>
               </div>
             </div>
 
@@ -83,22 +143,42 @@
                   <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ businessPlanSelectedInfo.pricing_weight || 1 }}×</span>
                   <div class="mt-1 flex items-center justify-between gap-2">
                     <p class="text-xs font-bold text-slate-600 truncate">Tier Weighting</p>
-                    <span class="text-[11px] font-bold text-amber-700 shrink-0">Base Index</span>
+                    <span class="text-[11px] font-bold text-amber-700 shrink-0">PKR Matrix</span>
                   </div>
                 </div>
               </div>
             </div>
 
             <!-- Plan Tiers Executive Cards Grid -->
-            <div class="rounded-2xl scs-surface-3d p-4 sm:p-5">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-100">
+            <div class="rounded-2xl scs-surface-3d p-4 sm:p-5 space-y-5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
                 <div>
-                  <span class="text-[10px] font-black uppercase tracking-widest text-indigo-600">Subscription Tiers</span>
-                  <h3 class="text-sm sm:text-base font-black text-slate-900 tracking-tight">Configure Tier Pricing & Bundled Modules</h3>
+                  <span class="text-[10px] font-black uppercase tracking-widest text-indigo-600">Subscription Tiers (PKR)</span>
+                  <h3 class="text-sm sm:text-base font-black text-slate-900 tracking-tight">Configure Monthly &amp; Annual Plan Pricing + Bundled Modules</h3>
                 </div>
-                <span class="text-[11px] font-bold text-slate-500 scs-tile-3d px-3 py-1.5 rounded-xl">
-                  Click any tier card to edit pricing & modules
-                </span>
+                <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/80 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    (click)="setPreviewBillingCycle('monthly')"
+                    class="rounded-lg px-3.5 py-1.5 text-xs font-black transition-all cursor-pointer"
+                    [class.bg-white]="previewBillingCycle === 'monthly'"
+                    [class.text-slate-900]="previewBillingCycle === 'monthly'"
+                    [class.shadow-sm]="previewBillingCycle === 'monthly'"
+                    [class.text-slate-600]="previewBillingCycle !== 'monthly'">
+                    Monthly
+                  </button>
+                  <button
+                    type="button"
+                    (click)="setPreviewBillingCycle('yearly')"
+                    class="rounded-lg px-3.5 py-1.5 text-xs font-black transition-all cursor-pointer flex items-center gap-1.5"
+                    [class.bg-emerald-600]="previewBillingCycle === 'yearly'"
+                    [class.text-white]="previewBillingCycle === 'yearly'"
+                    [class.shadow-sm]="previewBillingCycle === 'yearly'"
+                    [class.text-slate-600]="previewBillingCycle !== 'yearly'">
+                    <span>Annual</span>
+                    <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase">-20%</span>
+                  </button>
+                </div>
               </div>
 
               <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
@@ -107,43 +187,215 @@
                   *ngFor="let plan of businessPlanPlans"
                   (click)="openBusinessPlanMatrixPlan(plan)"
                   class="group text-left rounded-2xl border bg-white p-5 transition-all cursor-pointer flex flex-col justify-between relative overflow-hidden scs-tile-3d"
-                  [class.border-indigo-500]="plan.plan_type === 'enterprise'"
-                  [class.ring-1]="plan.plan_type === 'enterprise'"
-                  [class.ring-indigo-500/20]="plan.plan_type === 'enterprise'">
+                  [class.border-indigo-600]="planBuilderSelectedPlanId === ($any(plan).id || $any(plan).plan_id)"
+                  [class.ring-2]="planBuilderSelectedPlanId === ($any(plan).id || $any(plan).plan_id)"
+                  [class.ring-indigo-500/25]="planBuilderSelectedPlanId === ($any(plan).id || $any(plan).plan_id)">
                   <div>
                     <div class="flex items-center justify-between gap-2 mb-3">
                       <span class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest border"
-                            [class.bg-indigo-600]="plan.plan_type === 'enterprise'"
-                            [class.text-white]="plan.plan_type === 'enterprise'"
-                            [class.border-indigo-600]="plan.plan_type === 'enterprise'"
-                            [class.bg-slate-100]="plan.plan_type !== 'enterprise'"
-                            [class.text-slate-700]="plan.plan_type !== 'enterprise'"
-                            [class.border-slate-200]="plan.plan_type !== 'enterprise'">
-                        {{ plan.plan_type }} Tier
+                            [class.bg-indigo-600]="($any(plan).id || $any(plan).plan_id) === 'enterprise'"
+                            [class.text-white]="($any(plan).id || $any(plan).plan_id) === 'enterprise'"
+                            [class.border-indigo-600]="($any(plan).id || $any(plan).plan_id) === 'enterprise'"
+                            [class.bg-emerald-50]="($any(plan).id || $any(plan).plan_id) === 'pro'"
+                            [class.text-emerald-700]="($any(plan).id || $any(plan).plan_id) === 'pro'"
+                            [class.border-emerald-200]="($any(plan).id || $any(plan).plan_id) === 'pro'"
+                            [class.bg-slate-100]="($any(plan).id || $any(plan).plan_id) !== 'enterprise' && ($any(plan).id || $any(plan).plan_id) !== 'pro'"
+                            [class.text-slate-700]="($any(plan).id || $any(plan).plan_id) !== 'enterprise' && ($any(plan).id || $any(plan).plan_id) !== 'pro'"
+                            [class.border-slate-200]="($any(plan).id || $any(plan).plan_id) !== 'enterprise' && ($any(plan).id || $any(plan).plan_id) !== 'pro'">
+                        {{ $any(plan).name || ($any(plan).id || $any(plan).plan_id) }}
                       </span>
                       <div class="w-8 h-8 rounded-xl bg-slate-100 group-hover:bg-indigo-600 text-slate-500 group-hover:text-white flex items-center justify-center transition-colors">
                         <lucide-icon [name]="'chevron-right'" class="w-4 h-4"></lucide-icon>
                       </div>
                     </div>
 
-                    <div class="flex items-baseline gap-1 mt-2">
-                      <span class="text-3xl font-black text-slate-900 tabular-nums">${{ plan.price_usd }}</span>
-                      <span class="text-[11px] font-bold text-slate-500 uppercase tracking-widest">/month</span>
+                    <div class="flex items-baseline gap-1.5 mt-2">
+                      <span class="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">
+                        {{ ($any(plan).id || $any(plan).plan_id) === 'custom' ? 'Pay-Per-Module' : ('Rs ' + (planDisplayPrice(plan) | number:'1.0-0')) }}
+                      </span>
+                      <span *ngIf="($any(plan).id || $any(plan).plan_id) !== 'custom'" class="text-[11px] font-bold text-slate-500 uppercase tracking-widest">
+                        /{{ previewBillingCycle === 'yearly' ? 'yr' : 'mo' }}
+                      </span>
                     </div>
+                    <p *ngIf="previewBillingCycle === 'yearly' && planAnnualSavingsPercent(plan) > 0" class="mt-1 text-[11px] font-black text-emerald-700">
+                      Save {{ planAnnualSavingsPercent(plan) }}% vs monthly (Rs {{ $any(plan).monthly_price | number:'1.0-0' }}/mo)
+                    </p>
+                    <p *ngIf="previewBillingCycle === 'monthly' && ($any(plan).yearly_price || 0) > 0" class="mt-1 text-[11px] font-bold text-slate-500">
+                      Annual: Rs {{ $any(plan).yearly_price | number:'1.0-0' }}/yr
+                    </p>
                     <p class="mt-1.5 text-xs font-medium text-slate-500">
-                      {{ plan.plan_type === 'enterprise' ? 'Full suite governance, priority NOC & multi-branch modules' : 'Tailored vertical bundle with automated provisioning' }}
+                      {{
+                        ($any(plan).id || $any(plan).plan_id) === 'starter'
+                          ? 'Affordable entry suite: core admissions, students, classes, daily attendance & fees'
+                          : ($any(plan).id || $any(plan).plan_id) === 'pro'
+                            ? 'Growth campus: AI Face/Finger biometric, QR gate, Live WebRTC classes, exams & portals'
+                            : ($any(plan).id || $any(plan).plan_id) === 'enterprise'
+                              ? 'Full campus suite: 1Bill/JazzCash gateways, Print Studio, payroll, fleet, hostel & audit'
+                              : 'Pick-and-mix specific modules per client inside SaaS Control'
+                      }}
                     </p>
                   </div>
 
                   <div class="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
                     <span class="text-[10px] font-black uppercase tracking-widest text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2.5 py-1 rounded-lg tabular-nums">
-                      {{ planBuilderModuleCountFn(plan) }} modules
+                      {{ ($any(plan).id || $any(plan).plan_id) === 'custom' ? 'Flexible' : (planBuilderModuleCount(plan) + ' modules') }}
                     </span>
                     <span class="text-[11px] font-black text-indigo-600 group-hover:translate-x-0.5 transition-transform">
-                      Configure &rarr;
+                      {{ planBuilderSelectedPlanId === ($any(plan).id || $any(plan).plan_id) ? 'Editing Now' : 'Configure &rarr;' }}
                     </span>
                   </div>
                 </button>
+              </div>
+
+              <!-- Plan Builder & Bundled Modules Editor Drawer -->
+              <div *ngIf="planBuilderDraft" class="rounded-2xl border border-indigo-200/90 bg-slate-50/70 p-4 sm:p-5 space-y-4">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-slate-200/80">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="px-2.5 py-0.5 rounded-lg bg-indigo-600 text-white text-[10px] font-black uppercase tracking-wider">
+                        Editing {{ planBuilderDraft.name || planBuilderDraft.plan_id }}
+                      </span>
+                      <span class="text-xs font-bold text-slate-600">
+                        {{ businessPlanSelectedInfo?.name || businessPlanSelectedType }}
+                      </span>
+                    </div>
+                    <p class="mt-1 text-xs font-medium text-slate-500">
+                      Set Monthly &amp; Annual PKR prices and select which modules come included in this tier.
+                    </p>
+                  </div>
+
+                  <div *ngIf="!businessPlanIsCustom()" class="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      (click)="applySuggestedAnnualDiscount()"
+                      class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-black text-emerald-700 hover:bg-emerald-100 transition-all cursor-pointer">
+                      Auto 20% Annual Price
+                    </button>
+                    <button
+                      type="button"
+                      [disabled]="businessPlanSaving"
+                      (click)="saveBusinessPlanMatrix()"
+                      class="rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white shadow-md shadow-indigo-600/20 disabled:opacity-50 cursor-pointer transition-all">
+                      {{ businessPlanSaving ? 'Saving...' : 'Save Plan Matrix' }}
+                    </button>
+                  </div>
+                </div>
+
+                <div *ngIf="businessPlanMessage"
+                  class="rounded-xl px-4 py-2.5 text-xs font-bold border"
+                  [class.bg-emerald-50]="businessPlanOk"
+                  [class.text-emerald-800]="businessPlanOk"
+                  [class.border-emerald-200]="businessPlanOk"
+                  [class.bg-rose-50]="!businessPlanOk"
+                  [class.text-rose-800]="!businessPlanOk"
+                  [class.border-rose-200]="!businessPlanOk">
+                  {{ businessPlanMessage }}
+                </div>
+
+                <div *ngIf="businessPlanIsCustom()" class="rounded-2xl bg-white border border-amber-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h4 class="text-sm font-black text-slate-900">Custom Package Builder Lives in SaaS Control</h4>
+                    <p class="mt-1 text-xs font-medium text-slate-600">
+                      Agar kisi client ko apni marzi ke specific modules chahiye (Monthly ya Annual), to SaaS Control me us client ko select karke <strong>Custom Pick &amp; Mix</strong> assign karo aur jo modules chahiye unhein toggle karo.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="goToView('saas-control')"
+                    class="shrink-0 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white shadow-sm cursor-pointer transition-all">
+                    Open SaaS Control &rarr;
+                  </button>
+                </div>
+
+                <ng-container *ngIf="!businessPlanIsCustom()">
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <label class="block rounded-xl bg-white p-3.5 border border-slate-200">
+                      <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Monthly Price (PKR / Rs)</span>
+                      <input
+                        type="number"
+                        min="0"
+                        [value]="planBuilderDraft.monthly_price || 0"
+                        (input)="setPlanBuilderDraftField('monthly_price', $any($event.target).value)"
+                        class="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-black text-slate-900 outline-none focus:border-indigo-500 focus:bg-white">
+                    </label>
+
+                    <label class="block rounded-xl bg-white p-3.5 border border-slate-200">
+                      <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Annual Price (PKR / Year)</span>
+                      <input
+                        type="number"
+                        min="0"
+                        [value]="planBuilderDraft.yearly_price || 0"
+                        (input)="setPlanBuilderDraftField('yearly_price', $any($event.target).value)"
+                        class="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-black text-slate-900 outline-none focus:border-indigo-500 focus:bg-white">
+                    </label>
+
+                    <label class="block rounded-xl bg-white p-3.5 border border-slate-200">
+                      <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Plan Status</span>
+                      <select
+                        [value]="planBuilderDraft.status || 'active'"
+                        (change)="setPlanBuilderDraftField('status', $any($event.target).value)"
+                        class="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-black text-slate-900 outline-none focus:border-indigo-500 focus:bg-white cursor-pointer">
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                        <option value="archived">Archived</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <div class="rounded-2xl bg-white border border-slate-200 p-4 space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <p class="text-[10px] font-black uppercase tracking-widest text-indigo-600">
+                          Included Catalog Modules ({{ (planBuilderDraft.module_ids || []).length }} selected)
+                        </p>
+                        <p class="text-xs font-medium text-slate-500">
+                          Checked modules activate automatically when this plan is assigned in SaaS Control.
+                        </p>
+                      </div>
+                      <input
+                        type="search"
+                        [value]="planBuilderSearch"
+                        (input)="setPlanBuilderSearch($any($event.target).value)"
+                        placeholder="Search modules (e.g. biometric, live, fee)..."
+                        class="w-full sm:w-72 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-900 outline-none focus:border-indigo-500 focus:bg-white">
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 max-h-[340px] overflow-y-auto pr-1">
+                      <button
+                        type="button"
+                        *ngFor="let mod of filteredBusinessPlanModules"
+                        (click)="togglePlanBuilderModule(mod)"
+                        class="flex items-center justify-between gap-3 rounded-xl border p-3 text-left transition-all cursor-pointer"
+                        [class.border-indigo-500]="isPlanBuilderModuleSelected(mod)"
+                        [class.bg-indigo-50/50]="isPlanBuilderModuleSelected(mod)"
+                        [class.border-slate-200]="!isPlanBuilderModuleSelected(mod)"
+                        [class.bg-white]="!isPlanBuilderModuleSelected(mod)">
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full shrink-0"
+                              [class.bg-indigo-600]="isPlanBuilderModuleSelected(mod)"
+                              [class.bg-slate-300]="!isPlanBuilderModuleSelected(mod)"></span>
+                            <p class="text-xs font-black text-slate-900 truncate">{{ mod.name }}</p>
+                          </div>
+                          <div class="mt-1 flex items-center gap-2 text-[10px] font-bold text-slate-500">
+                            <span class="uppercase">{{ formatModuleCategory(mod.category) }}</span>
+                            <span>·</span>
+                            <span>{{ businessPlanModuleScope(mod) }}</span>
+                            <span>·</span>
+                            <span class="text-slate-700 tabular-nums">Rs {{ mod.price_monthly || 0 | number:'1.0-0' }}/mo</span>
+                          </div>
+                        </div>
+                        <span class="shrink-0 rounded-lg px-2 py-1 text-[10px] font-black uppercase"
+                          [class.bg-indigo-600]="isPlanBuilderModuleSelected(mod)"
+                          [class.text-white]="isPlanBuilderModuleSelected(mod)"
+                          [class.bg-slate-100]="!isPlanBuilderModuleSelected(mod)"
+                          [class.text-slate-600]="!isPlanBuilderModuleSelected(mod)">
+                          {{ isPlanBuilderModuleSelected(mod) ? 'Included' : 'Add' }}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </ng-container>
               </div>
             </div>
 

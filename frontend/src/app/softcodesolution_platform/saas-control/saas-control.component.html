@@ -21,10 +21,10 @@
                         <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
                         Subscription Engine
                       </span>
-                      <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Business-wise Assignment</span>
+                      <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Starter · Pro · Enterprise · Custom</span>
                     </div>
                     <p class="max-w-3xl text-[11px] sm:text-xs font-medium leading-snug text-slate-600">
-                      Client ka official business resolve hota hai, phir usi business ka Starter, Pro ya Enterprise price aur included modules assign hote hain.
+                      Client ka business resolve hota hai, phir usi business ka Starter, Pro, Enterprise ya Custom Pick &amp; Mix package (Monthly ya Annual -20%) aur modules assign hote hain.
                     </p>
                   </div>
                 </div>
@@ -52,6 +52,26 @@
                   </select>
                 </div>
               </div>
+            </div>
+
+            <!-- Real End-to-End SaaS Flow Map Strip -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <button type="button" (click)="goToView('module-catalog')" class="text-left rounded-xl border border-slate-200 bg-white/95 hover:border-indigo-400 px-3.5 py-2.5 transition-all cursor-pointer">
+                <span class="text-[9px] font-black uppercase tracking-widest text-slate-500">1 · Catalog &rarr;</span>
+                <p class="text-xs font-black text-slate-900 truncate">Real School Modules (PKR)</p>
+              </button>
+              <button type="button" (click)="goToView('plans-pricing')" class="text-left rounded-xl border border-slate-200 bg-white/95 hover:border-indigo-400 px-3.5 py-2.5 transition-all cursor-pointer">
+                <span class="text-[9px] font-black uppercase tracking-widest text-indigo-600">2 · Plans Matrix &rarr;</span>
+                <p class="text-xs font-black text-slate-900 truncate">Configure Tier Prices &amp; Bundles</p>
+              </button>
+              <div class="rounded-xl border-2 border-emerald-500 bg-emerald-50/60 px-3.5 py-2.5">
+                <span class="text-[9px] font-black uppercase tracking-widest text-emerald-700">3 · SaaS Control (Active)</span>
+                <p class="text-xs font-black text-slate-900 truncate">Assign Client Plan &amp; Add-ons</p>
+              </div>
+              <button type="button" (click)="goToView('school-hub')" class="text-left rounded-xl border border-slate-200 bg-white/95 hover:border-blue-500 px-3.5 py-2.5 transition-all cursor-pointer">
+                <span class="text-[9px] font-black uppercase tracking-widest text-blue-700">4 · School ERP &rarr;</span>
+                <p class="text-xs font-black text-slate-900 truncate">Preview Live Campus Portals</p>
+              </button>
             </div>
 
             <div *ngIf="!selectedClient"
@@ -163,12 +183,13 @@
                     <button
                       type="button"
                       (click)="saasClientSetBillingCycle('yearly')"
-                      class="rounded-lg px-4 py-2 text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
+                      class="rounded-lg px-4 py-2 text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5"
                       [class.bg-emerald-600]="saasClientBillingCycle === 'yearly'"
                       [class.text-white]="saasClientBillingCycle === 'yearly'"
                       [class.shadow-sm]="saasClientBillingCycle === 'yearly'"
                       [class.text-slate-600]="saasClientBillingCycle !== 'yearly'">
-                      Yearly
+                      <span>Yearly</span>
+                      <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase">-20%</span>
                     </button>
                   </div>
                 </div>
@@ -179,7 +200,7 @@
                 </div>
 
                 <div *ngIf="!saasClientPlanLoading"
-                  class="grid gap-4 lg:grid-cols-3">
+                  class="grid gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-4">
                   <button
                     type="button"
                     *ngFor="let plan of saasAssignablePlans()"
@@ -200,20 +221,20 @@
                             {{ $any(plan).name || $any(plan).plan_name || ($any(plan).id || $any(plan).plan_id) }}
                           </p>
                           <p class="mt-2 text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">
-                            Rs {{ saasBusinessPlanPrice(plan) | number:'1.0-0' }}
+                            {{ ($any(plan).id || $any(plan).plan_id) === 'custom' ? 'Pay-Per-Module' : ('Rs ' + (saasBusinessPlanPrice(plan) | number:'1.0-0')) }}
                           </p>
                           <p class="mt-0.5 text-xs font-bold text-slate-500">
-                            per {{ saasClientBillingCycle === 'yearly' ? 'year' : 'month' }}
+                            {{ ($any(plan).id || $any(plan).plan_id) === 'custom' ? 'Custom module total' : ('per ' + (saasClientBillingCycle === 'yearly' ? 'year' : 'month')) }}
                           </p>
                         </div>
 
                         <span class="rounded-lg bg-emerald-100/90 border border-emerald-200/80 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-800 tabular-nums shrink-0">
-                          {{ saasBusinessPlanModuleCount(plan) }} modules
+                          {{ ($any(plan).id || $any(plan).plan_id) === 'custom' ? 'Pick & Mix' : (saasBusinessPlanModuleCount(plan) + ' modules') }}
                         </span>
                       </div>
 
                       <p class="mt-4 pt-3 border-t border-slate-200/70 text-xs font-semibold leading-relaxed text-slate-600">
-                        {{ saasBusinessPlanModuleNames(plan) }}
+                        {{ ($any(plan).id || $any(plan).plan_id) === 'custom' ? 'Toggle exact needed modules below (Monthly or Yearly billing)' : saasBusinessPlanModuleNames(plan) }}
                       </p>
                     </div>
                   </button>
@@ -226,12 +247,12 @@
                       <p class="text-[10px] font-black uppercase tracking-widest text-emerald-700">
                         Selected package total
                       </p>
-                      <div class="flex items-baseline gap-3 mt-1">
+                      <div class="flex flex-wrap items-baseline gap-3 mt-1">
                         <p class="text-2xl sm:text-3xl font-black tabular-nums text-slate-900">
                           Rs {{ saasSelectedPackageTotal() | number:'1.0-0' }}
                         </p>
-                        <span class="text-xs font-medium text-slate-500">
-                          Plan base + enabled manual addons only
+                        <span class="text-xs font-bold text-slate-600 tabular-nums">
+                          Base Rs {{ saasSelectedPlanBasePrice() | number:'1.0-0' }} + Modules/Add-ons Rs {{ saasSelectedManualAddonsTotal() | number:'1.0-0' }}
                         </span>
                       </div>
                     </div>
@@ -252,18 +273,26 @@
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    (click)="assignSaasClientBusinessPlan()"
-                    [disabled]="
-                      saasClientPlanSaving ||
-                      saasClientPlanLoading ||
-                      !saasClientSelectedPlanId ||
-                      selectedClient.status !== 'approved'
-                    "
-                    class="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-6 py-3.5 text-xs font-black uppercase tracking-wider text-white shadow-[0_10px_24px_-6px_rgba(16,185,129,0.45)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer transition-all shrink-0">
-                    {{ saasClientPlanSaving ? 'Assigning...' : 'Assign Business Plan' }}
-                  </button>
+                  <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      (click)="goToView('plans-pricing')"
+                      class="rounded-xl bg-white border border-slate-200 hover:border-indigo-400 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-700 cursor-pointer transition-all">
+                      Edit Matrix
+                    </button>
+                    <button
+                      type="button"
+                      (click)="assignSaasClientBusinessPlan()"
+                      [disabled]="
+                        saasClientPlanSaving ||
+                        saasClientPlanLoading ||
+                        !saasClientSelectedPlanId ||
+                        selectedClient.status !== 'approved'
+                      "
+                      class="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-6 py-3.5 text-xs font-black uppercase tracking-wider text-white shadow-[0_10px_24px_-6px_rgba(16,185,129,0.45)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer transition-all shrink-0">
+                      {{ saasClientPlanSaving ? 'Assigning...' : 'Assign Business Plan' }}
+                    </button>
+                  </div>
                 </div>
 
                 <!-- Concise Metadata Verification Strip -->
@@ -339,17 +368,43 @@
                   </div>
                 </div>
 
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+                  <div class="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 gap-1 border border-slate-200/80">
+                    <button type="button" (click)="setModuleAccessFilter('all')"
+                      class="rounded-lg px-3 py-1.5 text-[11px] font-black transition-all cursor-pointer"
+                      [class.bg-white]="moduleAccessFilter === 'all'" [class.text-slate-900]="moduleAccessFilter === 'all'" [class.shadow-xs]="moduleAccessFilter === 'all'" [class.text-slate-600]="moduleAccessFilter !== 'all'">
+                      All ({{ scsSuperVisibleModules().length }})
+                    </button>
+                    <button type="button" (click)="setModuleAccessFilter('enabled')"
+                      class="rounded-lg px-3 py-1.5 text-[11px] font-black transition-all cursor-pointer"
+                      [class.bg-emerald-600]="moduleAccessFilter === 'enabled'" [class.text-white]="moduleAccessFilter === 'enabled'" [class.shadow-xs]="moduleAccessFilter === 'enabled'" [class.text-slate-600]="moduleAccessFilter !== 'enabled'">
+                      Enabled ({{ scsSuperEnabledCount() }})
+                    </button>
+                    <button type="button" (click)="setModuleAccessFilter('plan')"
+                      class="rounded-lg px-3 py-1.5 text-[11px] font-black transition-all cursor-pointer"
+                      [class.bg-indigo-600]="moduleAccessFilter === 'plan'" [class.text-white]="moduleAccessFilter === 'plan'" [class.shadow-xs]="moduleAccessFilter === 'plan'" [class.text-slate-600]="moduleAccessFilter !== 'plan'">
+                      Plan Included
+                    </button>
+                    <button type="button" (click)="setModuleAccessFilter('addon')"
+                      class="rounded-lg px-3 py-1.5 text-[11px] font-black transition-all cursor-pointer"
+                      [class.bg-amber-500]="moduleAccessFilter === 'addon'" [class.text-white]="moduleAccessFilter === 'addon'" [class.shadow-xs]="moduleAccessFilter === 'addon'" [class.text-slate-600]="moduleAccessFilter !== 'addon'">
+                      Manual Add-ons
+                    </button>
+                  </div>
+                  <p class="text-[11px] font-bold text-slate-500">Click any module card to toggle access immediately</p>
+                </div>
+
                 <div *ngIf="isModulesLoading"
                   class="mt-5 rounded-2xl scs-tile-3d p-8 text-center text-sm font-black text-slate-400">
                   Loading tenant modules...
                 </div>
 
                 <div *ngIf="!isModulesLoading"
-                  class="mt-5 grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+                  class="mt-4 grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
 
                   <button
                     type="button"
-                    *ngFor="let module of scsSuperVisibleModules(); trackBy: scsSuperTrackModule"
+                    *ngFor="let module of filteredSaasModules(); trackBy: scsSuperTrackModule"
                     (click)="scsSuperSetModuleEnabled(module, !scsSuperIsModuleEnabled(module))"
                     [disabled]="scsSuperModuleSaving(module)"
                     class="flex items-center justify-between gap-4 rounded-2xl border p-4 text-left transition-all duration-200 cursor-pointer disabled:opacity-50 hover:-translate-y-0.5 hover:shadow-sm"
@@ -384,7 +439,7 @@
                         </span>
 
                         <span class="text-xs font-black text-slate-700 tabular-nums">
-                          Rs {{ scsSuperModulePrice(module) | number:'1.0-0' }}
+                          Rs {{ scsSuperModulePrice(module) | number:'1.0-0' }}/{{ saasClientBillingCycle === 'yearly' ? 'yr' : 'mo' }}
                         </span>
                       </div>
                     </div>
@@ -405,7 +460,7 @@
                 </div>
 
                 <div
-                  *ngIf="!isModulesLoading && scsSuperVisibleModules().length===0"
+                  *ngIf="!isModulesLoading && filteredSaasModules().length===0"
                   class="mt-6 rounded-2xl border-dashed border-slate-300 scs-tile-3d p-10 text-center">
                   <div class="w-12 h-12 mx-auto rounded-2xl bg-white border border-slate-200 text-slate-400 flex items-center justify-center mb-3 shadow-2xs">
                     <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>

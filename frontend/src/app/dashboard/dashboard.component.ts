@@ -1090,6 +1090,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   readonly saasControlSelectedPackageTotal = (): number => this.saasSelectedPackageTotal();
 
+  readonly saasControlManualAddonsTotal = (): number => this.saasSelectedManualAddonsTotal();
+
   readonly saasControlSuperCategories = (): string[] => this.scsSuperCategories();
 
   readonly saasControlModuleCategoryLabel = (category: any): string =>
@@ -1385,6 +1387,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   scsSuperAddons(): number {
     const selectedPlan = this.saasSelectedBusinessPlan();
+    const selectedID = String(
+      this.saasClientSelectedPlanId || this.selectedPlanId || '',
+    ).toLowerCase();
+    const isCustom = selectedID === 'custom';
 
     const includedIDs = new Set<string>(
       Array.isArray(selectedPlan?.module_ids)
@@ -1396,11 +1402,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
       .filter((module: any) => {
         if (!this.scsSuperIsModuleEnabled(module)) return false;
 
-        const moduleID = String(module?.id || '');
-        const source = String(module?.source || 'manual');
+        if (!isCustom) {
+          const moduleID = String(module?.id || '');
+          const source = String(module?.source || 'manual').toLowerCase();
 
-        if (source === 'plan') return false;
-        if (includedIDs.has(moduleID)) return false;
+          if (source === 'plan') return false;
+          if (includedIDs.has(moduleID)) return false;
+        }
 
         return true;
       })
@@ -4997,13 +5005,20 @@ export class DashboardComponent implements OnInit, OnDestroy {
     const result: any = await response.json().catch(() => null);
     if (!response.ok || !result?.ok) {
       this.moduleCatalog = [
-        { id: 'school_management', name: 'School Management', route: 'school-hub', icon: 'graduation-cap', category: 'school', enabled: true, price_monthly: 3500, price_yearly: 35000, source: 'system' },
-        { id: 'students', name: 'Students Admission', route: 'school-hub', icon: 'users', category: 'school', enabled: true, price_monthly: 1000, price_yearly: 10000, source: 'system' },
-        { id: 'classes_sections', name: 'Classes & Sections', route: 'school-hub', icon: 'layers', category: 'school', enabled: true, price_monthly: 900, price_yearly: 9000, source: 'system' },
-        { id: 'school_computer_labs', name: 'Computer & IT Labs', route: 'school-hub', icon: 'monitor', category: 'school', enabled: true, price_monthly: 1200, price_yearly: 12000, source: 'system' },
-        { id: 'hr', name: 'Human Resources', route: 'hr', icon: 'users', category: 'core', enabled: true, price_monthly: 10, price_yearly: 100, source: 'system' },
-        { id: 'crm', name: 'CRM', route: 'crm', icon: 'briefcase', category: 'sales', enabled: true, price_monthly: 15, price_yearly: 150, source: 'system' },
-        { id: 'finance', name: 'Finance', route: 'finance', icon: 'dollar-sign', category: 'core', enabled: true, price_monthly: 20, price_yearly: 200, source: 'system' },
+        { id: 'school_management', name: 'Campus Core & 6 Role Portals', route: 'school-hub', icon: 'graduation-cap', category: 'school', enabled: true, price_monthly: 1500, price_yearly: 14400, source: 'system' },
+        { id: 'students', name: 'Students Directory & Roll Lifecycle', route: 'school-hub:students', icon: 'users', category: 'school', enabled: true, price_monthly: 600, price_yearly: 5760, source: 'system' },
+        { id: 'school_admissions', name: 'Online & Walk-In Admissions', route: 'school-hub:admissions', icon: 'user-plus', category: 'school', enabled: true, price_monthly: 500, price_yearly: 4800, source: 'system' },
+        { id: 'teachers', name: 'Teachers, Workload & Allocation', route: 'school-hub:teachers', icon: 'user-check', category: 'school', enabled: true, price_monthly: 600, price_yearly: 5760, source: 'system' },
+        { id: 'classes_sections', name: 'Classes, Wings & Sections (Nursery-10)', route: 'school-hub:classes', icon: 'layers', category: 'school', enabled: true, price_monthly: 500, price_yearly: 4800, source: 'system' },
+        { id: 'attendance', name: 'Daily Attendance & Late Policy', route: 'school-hub:attendance', icon: 'check-square', category: 'school', enabled: true, price_monthly: 600, price_yearly: 5760, source: 'system' },
+        { id: 'fees', name: 'Fee Structures, Concessions & Vouchers', route: 'school-hub:fees', icon: 'credit-card', category: 'school', enabled: true, price_monthly: 700, price_yearly: 6720, source: 'system' },
+        { id: 'school_biometric_face_ai', name: 'AI Face (0-Delay & 30m Lock) + Finger Gate', route: 'school-hub:biometric-attendance', icon: 'scan', category: 'school', enabled: true, price_monthly: 1800, price_yearly: 17280, source: 'system' },
+        { id: 'school_qr_scanner', name: 'QR Gate & Hall Pass Scanner', route: 'school-hub:qr-scanner', icon: 'qr-code', category: 'school', enabled: true, price_monthly: 700, price_yearly: 6720, source: 'system' },
+        { id: 'school_live_classes', name: 'Live WebRTC Classroom Studio', route: 'school-hub:live-classes', icon: 'video', category: 'school', enabled: true, price_monthly: 1400, price_yearly: 13440, source: 'system' },
+        { id: 'school_payment_gateway', name: '1Bill / JazzCash / Raast / Easypaisa', route: 'school-hub:payment-gateway', icon: 'wallet', category: 'school', enabled: true, price_monthly: 1200, price_yearly: 11520, source: 'system' },
+        { id: 'school_print_studio', name: 'Print Studio (80mm Thermal + A4 Challans & IDs)', route: 'school-hub:print-studio', icon: 'printer', category: 'school', enabled: true, price_monthly: 900, price_yearly: 8640, source: 'system' },
+        { id: 'hr', name: 'Human Resources & Staff Registry', route: 'hr', icon: 'users', category: 'core', enabled: true, price_monthly: 800, price_yearly: 7680, source: 'system' },
+        { id: 'finance', name: 'General Finance & Cashbook', route: 'finance', icon: 'dollar-sign', category: 'core', enabled: true, price_monthly: 900, price_yearly: 8640, source: 'system' },
       ];
       this.moduleRegistry.updateModules(
         this.moduleCatalog.map((module) => ({
@@ -5044,7 +5059,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
   // SCS_SAAS_BUSINESS_ASSIGNMENT_METHODS_V1
   saasAssignablePlans(): any[] {
-    const allowed = new Set(['starter', 'pro', 'enterprise']);
+    const allowed = new Set(['starter', 'pro', 'enterprise', 'custom']);
 
     return this.saasClientPlans
       .filter((plan: any) => allowed.has(String(plan?.id || plan?.plan_id || '').toLowerCase()))
@@ -5078,6 +5093,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   saasBusinessPlanModuleNames(plan: any): string {
+    if (String(plan?.id || plan?.plan_id || '').toLowerCase() === 'custom') {
+      return 'Toggle exact needed modules below (Monthly or Yearly billing)';
+    }
     const ids: string[] = Array.isArray(plan?.module_ids)
       ? plan.module_ids.map((id: any) => String(id))
       : [];
@@ -5100,6 +5118,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
   // SCS_SAAS_SELECTED_TOTAL_V1
   saasSelectedManualAddonsTotal(): number {
     const selectedPlan = this.saasSelectedBusinessPlan();
+    const selectedID = String(
+      this.saasClientSelectedPlanId || this.selectedPlanId || '',
+    ).toLowerCase();
+    const isCustom = selectedID === 'custom';
 
     const includedModules = new Set(
       Array.isArray(selectedPlan?.module_ids)
@@ -5116,14 +5138,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
         return total;
       }
 
-      if (includedModules.has(moduleID)) {
-        return total;
-      }
+      if (!isCustom) {
+        if (includedModules.has(moduleID)) {
+          return total;
+        }
 
-      const source = String(module?.source || '').toLowerCase();
+        const source = String(module?.source || '').toLowerCase();
 
-      if (source === 'plan') {
-        return total;
+        if (source === 'plan') {
+          return total;
+        }
       }
 
       const price =
@@ -5257,7 +5281,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     }
 
     if (!this.saasClientSelectedPlanId) {
-      this.showActionPopup('Plan Required', 'Starter, Pro ya Enterprise select karo.', false);
+      this.showActionPopup('Plan Required', 'Starter, Pro, Enterprise ya Custom select karo.', false);
       return;
     }
 

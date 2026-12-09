@@ -388,9 +388,12 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   private gateLastDecodedAt = 0;
   private gateQrResolving = false;
   private activeCameraSlot: 'verify' | 'enroll' | null = null;
-  private autoScanTimerId: ReturnType<typeof setInterval> | null = null;
+  private autoScanTimerId: ReturnType<typeof setTimeout> | null = null;
+  private autoScanRunToken = 0;
   private overlayTimerId: ReturnType<typeof setTimeout> | null = null;
   private gateClockTimerId: ReturnType<typeof setInterval> | null = null;
+  private backendSyncTimerId: ReturnType<typeof setInterval> | null = null;
+  private isSyncingBackendPunches = false;
   private hidBuffer = '';
   private hidLastKeyAt = 0;
   private hidResetTimerId: ReturnType<typeof setTimeout> | null = null;
@@ -408,8 +411,10 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   private unknownConsecutiveHits = 0;
   private unknownLastFeedbackAt = 0;
   private unknownWarnedThisVisit = false;
+  private lastUnknownDescriptor: number[] = [];
   private unclearConsecutiveHits = 0;
   private unclearWarnedThisVisit = false;
+  private lastUnclearAlertAt = 0;
   private noFaceStreak = 0;
 
   constructor() {
@@ -571,6 +576,12 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       setTimeout(() => this.focusGateBarcodeInput(), 80);
     }
     void this.refreshFingerprintCapabilities();
+    void this.syncBackendTodayPunches();
+    this.backendSyncTimerId = setInterval(() => {
+      if (this.activeSubTab() === 'terminal' && this.isBrowserOnline()) {
+        void this.syncBackendTodayPunches();
+      }
+    }, 10000);
     if (this.isOwner() || this.canVerifyCameraCurrentPortal()) {
       void this.loadHardwareDevices();
     }
@@ -587,6 +598,77 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  private parseTimestampEpochMs(raw: unknown): number | null {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    const normalized = s.includes('T') ? s : `${s.replace(' ', 'T')}Z`;
+    const parsed = Date.parse(normalized);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  private async syncBackendTodayPunches(): Promise<void> {
+    if (this.isSyncingBackendPunches || !this.isBrowserOnline()) return;
+    this.isSyncingBackendPunches = true;
+    try {
+      const res = await this.backend.getSchoolAttendance();
+      const rows = Array.isArray(res?.attendance) ? res.attendance : [];
+      if (rows.length === 0) return;
+
+      const todayIso = new Date().toISOString().split('T')[0];
+      let updated = false;
+      for (const r of rows) {
+        if (String(r?.date || '') !== todayIso) continue;
+        const st = String(r?.status || '').trim().toLowerCase();
+        if (st === 'rejected' || st === 'absent' || st === 'on leave' || st === 'on_leave') continue;
+        const cat = String(r?.memberCategory || 'student').trim().toLowerCase() as AttendanceMemberCategory;
+        const id = String(r?.studentId || r?.memberId || '').trim();
+        if (!id) continue;
+        const key = `${cat}:${id}`;
+        const existing = this.localSessionPunches.get(key) || {};
+        const isOut = String(r?.punchType || '').toUpperCase() === 'OUT' || String(r?.verifiedBy || '').includes('· OUT');
+        const tsLabel = String(r?.checkInTime || r?.timestamp || '').trim();
+        const createdMs = this.parseTimestampEpochMs(r?.createdAt);
+
+        if (isOut) {
+          if (!existing.outTime) {
+            this.localSessionPunches.set(key, {
+              ...existing,
+              outTime: tsLabel || 'OUT',
+              outAtMs: createdMs || Date.now()
+            });
+            updated = true;
+          }
+        } else if (!existing.inTime) {
+          let resolvedInAtMs = createdMs;
+          if (!resolvedInAtMs && tsLabel) {
+            const mins = this.parseTimeMinutes(tsLabel);
+            if (mins !== null) {
+              const d = new Date();
+              d.setHours(Math.floor(mins / 60), mins % 60, 0, 0);
+              resolvedInAtMs = d.getTime();
+            }
+          }
+          this.localSessionPunches.set(key, {
+            ...existing,
+            inTime: tsLabel || 'IN',
+            inAtMs: resolvedInAtMs || Date.now(),
+            scheduledStartTime: r?.scheduledStartTime || existing.scheduledStartTime,
+            lateMinutes: typeof r?.lateMinutes === 'number' ? r.lateMinutes : existing.lateMinutes,
+            lateByLabel: r?.lateByLabel || existing.lateByLabel
+          });
+          updated = true;
+        }
+      }
+      if (updated) {
+        this.punchRevision.update((v) => v + 1);
+      }
+    } catch {
+      // Keep local state resilient when offline
+    } finally {
+      this.isSyncingBackendPunches = false;
+    }
+  }
+
   ngOnDestroy(): void {
     if (typeof window !== 'undefined') {
       window.removeEventListener('online', this.boundOnlineHandler);
@@ -598,6 +680,10 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     if (this.gateClockTimerId !== null) {
       clearInterval(this.gateClockTimerId);
       this.gateClockTimerId = null;
+    }
+    if (this.backendSyncTimerId !== null) {
+      clearInterval(this.backendSyncTimerId);
+      this.backendSyncTimerId = null;
     }
     if (this.hidResetTimerId !== null) {
       clearTimeout(this.hidResetTimerId);
@@ -894,7 +980,8 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     >();
 
     for (const l of logs) {
-      if (l.status === 'Rejected' || l.status === 'Absent') continue;
+      const normalizedStatus = String(l.status || '').trim().toLowerCase();
+      if (normalizedStatus === 'rejected' || normalizedStatus === 'absent') continue;
       const key = `${l.memberCategory}:${l.memberId}`;
       const cur = perMember.get(key) || {
         inTime: '',
@@ -910,10 +997,10 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
         totalInCount: 0,
         totalOutCount: 0
       };
-      const isOut = l.punchType === 'OUT' || String(l.verifiedBy || '').includes('· OUT');
+      const isOut = String(l.punchType || '').toUpperCase() === 'OUT' || String(l.verifiedBy || '').includes('· OUT');
       if (isOut) {
         cur.totalOutCount++;
-      } else if (l.status === 'Present' || l.status === 'Late') {
+      } else if (normalizedStatus === 'present' || normalizedStatus === 'late') {
         cur.totalInCount++;
       }
       if (l.date === targetDate) {
@@ -1439,6 +1526,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     this.fingerScanStatus.set('');
     this.lastVerificationResult.set(null);
     this.scanOverlay.set(null);
+    void this.syncBackendTodayPunches();
     if (channel === 'fingerprint') {
       this.stopGateQrCamera();
       this.stopCamera(false);
@@ -2380,6 +2468,8 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     this.multiFaceDetected.set(false);
     this.noFaceStreak = 0;
     this.unknownWarnedThisVisit = false;
+    this.unknownLastFeedbackAt = 0;
+    this.lastUnknownDescriptor = [];
     this.lastActiveFaceKey = '';
     this.lastDuplicateAlertAt = 0;
     this.stableCandidateKey = '';
@@ -2387,6 +2477,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     this.unknownConsecutiveHits = 0;
     this.unclearConsecutiveHits = 0;
     this.unclearWarnedThisVisit = false;
+    this.lastUnclearAlertAt = 0;
     if (this.overlayTimerId !== null) {
       clearTimeout(this.overlayTimerId);
       this.overlayTimerId = null;
@@ -2416,20 +2507,37 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   private startAutoScanLoop(): void {
     this.stopAutoScanLoop();
     this.autoScanActive.set(true);
+    const token = ++this.autoScanRunToken;
     void this.faceVerifier.ensureModelsLoaded();
-    this.autoScanTimerId = setInterval(() => {
-      if (!this.cameraActive() || this.activeCameraSlot !== 'verify' || !this.autoScanEnabled()) {
-        this.stopAutoScanLoop();
+    const step = async () => {
+      if (token !== this.autoScanRunToken || !this.cameraActive() || this.activeCameraSlot !== 'verify' || !this.autoScanEnabled()) {
+        if (token === this.autoScanRunToken) {
+          this.stopAutoScanLoop();
+        }
         return;
       }
-      if (this.isProcessingScan()) return;
-      void this.runSingleAutoScanTick();
-    }, 130);
+      if (!this.isProcessingScan()) {
+        await this.runSingleAutoScanTick();
+      }
+      if (token !== this.autoScanRunToken || !this.cameraActive() || this.activeCameraSlot !== 'verify' || !this.autoScanEnabled()) {
+        if (token === this.autoScanRunToken) {
+          this.stopAutoScanLoop();
+        }
+        return;
+      }
+      this.autoScanTimerId = setTimeout(() => {
+        void step();
+      }, 16);
+    };
+    this.autoScanTimerId = setTimeout(() => {
+      void step();
+    }, 0);
   }
 
   private stopAutoScanLoop(): void {
+    this.autoScanRunToken++;
     if (this.autoScanTimerId !== null) {
-      clearInterval(this.autoScanTimerId);
+      clearTimeout(this.autoScanTimerId);
       this.autoScanTimerId = null;
     }
     this.autoScanActive.set(false);
@@ -2447,35 +2555,43 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     try {
       const mirror = this.cameraFacingMode() === 'user';
       const extraction = await this.faceVerifier.extractFromVideoAsync(videoEl, mirror, false);
+      const nowMs = Date.now();
 
       if (extraction?.faceUnclear) {
         this.noFaceStreak = 0;
+        this.stableCandidateKey = '';
+        this.stableCandidateHits = 0;
+        this.unknownConsecutiveHits = 0;
+        this.unknownWarnedThisVisit = false;
+        this.lastUnknownDescriptor = [];
         this.detectedFaceBox.set(extraction.faceBox || null);
         this.multiFaceDetected.set(Boolean(extraction.detectedCount && extraction.detectedCount > 1));
         this.unclearConsecutiveHits++;
-        if (!this.unclearWarnedThisVisit && this.unclearConsecutiveHits >= 3) {
+
+        const unclearMsg = extraction.reason || 'Face not clear — hold steady and look straight at the camera.';
+        this.lastVerificationResult.set({
+          matched: false,
+          resultType: 'unclear',
+          confidence: 0,
+          threshold: this.effectiveThreshold(),
+          message: unclearMsg,
+          memberName: 'Face Not Clear',
+          memberCode: '-',
+          category: 'student',
+          statusMarked: 'Not Clear'
+        });
+        this.triggerScanOverlay(
+          {
+            kind: 'unclear',
+            title: 'Face Not Clear',
+            subtitle: unclearMsg,
+            badgeText: 'FACE NOT CLEAR · ADJUST POSITION'
+          },
+          1800
+        );
+        if (!this.unclearWarnedThisVisit || nowMs - this.lastUnclearAlertAt >= 2000) {
           this.unclearWarnedThisVisit = true;
-          const unclearMsg = extraction.reason || 'Face not clear — move closer and look straight at the camera.';
-          this.lastVerificationResult.set({
-            matched: false,
-            resultType: 'unclear',
-            confidence: 0,
-            threshold: this.effectiveThreshold(),
-            message: unclearMsg,
-            memberName: 'Clear Face Needed',
-            memberCode: '-',
-            category: 'student',
-            statusMarked: 'Not Clear'
-          });
-          this.triggerScanOverlay(
-            {
-              kind: 'unclear',
-              title: 'Face Not Clear',
-              subtitle: unclearMsg,
-              badgeText: 'ADJUST FACE / LIGHTING'
-            },
-            1800
-          );
+          this.lastUnclearAlertAt = nowMs;
           this.playAlertTone('unclear');
           this.emitToast(unclearMsg, 'warning');
         }
@@ -2488,22 +2604,19 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
         this.multiFaceDetected.set(false);
         this.unclearConsecutiveHits = 0;
         this.unclearWarnedThisVisit = false;
+        this.lastUnclearAlertAt = 0;
 
-        if (this.noFaceStreak >= 2) {
-          this.lastActiveFaceKey = '';
-          this.lastDuplicateAlertAt = 0;
-          this.stableCandidateKey = '';
-          this.stableCandidateHits = 0;
-          this.unknownConsecutiveHits = 0;
-          this.unknownWarnedThisVisit = false;
-          const activeOv = this.scanOverlay();
-          if (activeOv && (activeOv.kind === 'mismatch' || activeOv.kind === 'duplicate' || activeOv.kind === 'unclear')) {
-            this.scanOverlay.set(null);
-          }
-        }
+        // Instant reset as soon as person steps away so next student in line catches with 0 delay
+        this.lastActiveFaceKey = '';
+        this.lastDuplicateAlertAt = 0;
+        this.stableCandidateKey = '';
+        this.stableCandidateHits = 0;
+        this.unknownConsecutiveHits = 0;
+        this.unknownWarnedThisVisit = false;
+        this.unknownLastFeedbackAt = 0;
+        this.lastUnknownDescriptor = [];
 
-        // After ~1.1s with no face in front of camera, return screen to clean idle standby
-        if (this.noFaceStreak >= 9) {
+        if (this.noFaceStreak >= 6) {
           if (this.overlayTimerId !== null) {
             clearTimeout(this.overlayTimerId);
             this.overlayTimerId = null;
@@ -2521,6 +2634,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       this.noFaceStreak = 0;
       this.unclearConsecutiveHits = 0;
       this.unclearWarnedThisVisit = false;
+      this.lastUnclearAlertAt = 0;
       if (this.scanOverlay()?.kind === 'unclear') {
         this.scanOverlay.set(null);
       }
@@ -2529,17 +2643,36 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       const profiles = this.activeFaceProfiles();
       if (profiles.length === 0) {
         this.unknownConsecutiveHits++;
-        if (!this.unknownWarnedThisVisit && this.unknownConsecutiveHits >= 3) {
+        const isDifferentFace =
+          this.lastUnknownDescriptor.length === 0 ||
+          this.faceVerifier.compareDescriptors(extraction.descriptor, this.lastUnknownDescriptor) < 70;
+        if (isDifferentFace) {
+          this.lastUnknownDescriptor = extraction.descriptor;
+          this.unknownWarnedThisVisit = false;
+        }
+        this.lastVerificationResult.set({
+          matched: false,
+          resultType: 'mismatch',
+          confidence: 0,
+          threshold: this.effectiveThreshold(),
+          message: 'Face not enrolled yet — tap Enroll Now to register.',
+          memberName: 'Not Enrolled',
+          memberCode: '-',
+          category: 'student',
+          statusMarked: 'Not Enrolled'
+        });
+        this.triggerScanOverlay(
+          {
+            kind: 'mismatch',
+            title: 'Face Not Enrolled',
+            subtitle: 'No faces registered yet — tap Enroll Now to register this person',
+            badgeText: 'NOT ENROLLED · ENROLL FIRST'
+          },
+          2000
+        );
+        if (!this.unknownWarnedThisVisit || nowMs - this.unknownLastFeedbackAt >= 2200) {
           this.unknownWarnedThisVisit = true;
-          this.triggerScanOverlay(
-            {
-              kind: 'mismatch',
-              title: 'Face Not Enrolled',
-              subtitle: 'No faces registered yet — tap Enroll Now to register this person',
-              badgeText: 'UNREGISTERED · ENROLL FIRST'
-            },
-            2200
-          );
+          this.unknownLastFeedbackAt = nowMs;
           this.playAlertTone('mismatch');
           this.emitToast('Face not enrolled yet — tap Enroll Now to register.', 'warning');
         }
@@ -2705,36 +2838,65 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     };
 
     const targetId = this.scanScope() === 'targeted' ? this.selectedTargetMemberId() : undefined;
+    const nowMs = Date.now();
     if (this.scanScope() === 'targeted' && targetId && !profiles.some((p) => p.memberId === targetId)) {
-      if (isAutoScan) return;
       const targetMember = this.activeCategoryMembers().find((m) => m.id === targetId);
+      const msg = `${targetMember?.name || 'Selected member'} is not enrolled yet.`;
       this.lastVerificationResult.set({
         matched: false,
+        resultType: 'mismatch',
         confidence: 0,
         threshold: this.effectiveThreshold(),
-        message: `${targetMember?.name || 'Selected member'} has no enrolled face yet.`,
-        memberName: targetMember?.name || 'Unenrolled Member',
+        message: msg,
+        memberName: targetMember?.name || 'Not Enrolled',
         memberCode: targetMember?.code || '-',
         category: targetMember?.category || 'student',
-        statusMarked: 'Unenrolled',
+        statusMarked: 'Not Enrolled',
         livePhoto: resolveSnapUrl()
       });
+      this.triggerScanOverlay(
+        {
+          kind: 'mismatch',
+          title: 'Face Not Enrolled',
+          subtitle: msg,
+          badgeText: 'NOT ENROLLED · ENROLL NOW'
+        },
+        2000
+      );
+      if (!isAutoScan || !this.unknownWarnedThisVisit || nowMs - this.unknownLastFeedbackAt >= 2200) {
+        this.unknownWarnedThisVisit = true;
+        this.unknownLastFeedbackAt = nowMs;
+        this.playAlertTone('mismatch');
+        this.emitToast(msg, 'warning');
+      }
       return;
     }
 
     if (!extraction.faceDetectedLikely) {
-      if (isAutoScan) return;
+      const unclearMsg = extraction.reason || 'Face not clear — look straight at the camera in good light.';
       this.lastVerificationResult.set({
         matched: false,
+        resultType: 'unclear',
         confidence: 0,
         threshold: this.effectiveThreshold(),
-        message: extraction.reason || 'Face not clearly centered. Turn Light ON and look straight at the camera.',
-        memberName: 'Align Face',
+        message: unclearMsg,
+        memberName: 'Face Not Clear',
         memberCode: '-',
         category: 'student',
-        statusMarked: 'Retry',
+        statusMarked: 'Not Clear',
         livePhoto: resolveSnapUrl()
       });
+      this.triggerScanOverlay(
+        {
+          kind: 'unclear',
+          title: 'Face Not Clear',
+          subtitle: unclearMsg,
+          badgeText: 'FACE NOT CLEAR · ADJUST POSITION'
+        },
+        1800
+      );
+      this.playAlertTone('unclear');
+      this.emitToast(unclearMsg, 'warning');
       return;
     }
 
@@ -2747,20 +2909,26 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     }
 
     const match = this.faceVerifier.matchAgainstProfiles(extraction.descriptor, profiles, threshold, targetId);
-    const nowMs = Date.now();
 
     if (!match.matched || !match.profile) {
       this.stableCandidateKey = '';
       this.stableCandidateHits = 0;
 
+      let shouldPlayAlert = true;
       if (isAutoScan) {
         this.unknownConsecutiveHits++;
-        // Wait for 3 neural frames (~390ms) with a real human face, then alert ONCE per walk-up
-        if (this.unknownWarnedThisVisit || this.unknownConsecutiveHits < 3 || nowMs - this.unknownLastFeedbackAt < 2500) {
-          return;
+        const isDifferentUnknown =
+          this.lastUnknownDescriptor.length === 0 ||
+          this.faceVerifier.compareDescriptors(extraction.descriptor, this.lastUnknownDescriptor) < 70;
+        if (isDifferentUnknown) {
+          this.lastUnknownDescriptor = extraction.descriptor;
+          this.unknownWarnedThisVisit = false;
         }
-        this.unknownLastFeedbackAt = nowMs;
-        this.unknownWarnedThisVisit = true;
+        shouldPlayAlert = !this.unknownWarnedThisVisit || nowMs - this.unknownLastFeedbackAt >= 2200;
+        if (shouldPlayAlert) {
+          this.unknownLastFeedbackAt = nowMs;
+          this.unknownWarnedThisVisit = true;
+        }
       }
 
       const closestName = match.candidateScores[0]?.profile?.memberName || 'Unregistered';
@@ -2783,19 +2951,22 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
           kind: 'mismatch',
           title: 'Face Not Enrolled',
           subtitle: `Match ${match.confidence}% (min ${match.thresholdUsed}%) · Tap Enroll Now to register this person`,
-          badgeText: 'UNREGISTERED · ENROLL NOW',
+          badgeText: 'NOT ENROLLED · ENROLL NOW',
           confidence: match.confidence
         },
-        2200
+        2000
       );
-      this.lastAlertBeepAt = nowMs;
-      this.playAlertTone('mismatch');
-      this.emitToast('Unregistered face detected — tap Enroll Now to register.', 'warning');
+      if (shouldPlayAlert) {
+        this.lastAlertBeepAt = nowMs;
+        this.playAlertTone('mismatch');
+        this.emitToast('Face not enrolled — unregistered person detected.', 'warning');
+      }
       return;
     }
 
     this.unknownConsecutiveHits = 0;
     this.unknownWarnedThisVisit = false;
+    this.lastUnknownDescriptor = [];
     const prof = match.profile;
     if (!this.isOwner() && !this.allowedCategories().includes(prof.memberCategory)) {
       return;
@@ -2806,18 +2977,9 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    // 2-frame neural stability lock (or instant 1-frame if confidence is very clear)
-    if (isAutoScan) {
-      if (this.stableCandidateKey === memberKey) {
-        this.stableCandidateHits++;
-      } else {
-        this.stableCandidateKey = memberKey;
-        this.stableCandidateHits = 1;
-      }
-      if (this.stableCandidateHits < 2 && match.confidence < threshold + 6) {
-        return;
-      }
-    }
+    // 0-delay instant verification on verified match (matchAgainstProfiles already enforces clearWinner & threshold)
+    this.stableCandidateKey = memberKey;
+    this.stableCandidateHits = 1;
 
     const modeTag = this.liteVerifyActive() ? 'face_camera_lite' : `face_camera_${this.policy().verificationMode}`;
     const verifiedByLabel = isAutoScan
@@ -2924,8 +3086,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
         return;
       }
 
-      this.fingerScanStatus.set(`Verified: ${prof.memberName} (${prof.fingerLabel})`);
-      this.processMatchedMemberPunch({
+      const punchResult = this.processMatchedMemberPunch({
         memberKey: `${prof.memberCategory}:${prof.memberId}`,
         memberId: prof.memberId,
         memberCategory: prof.memberCategory,
@@ -2939,6 +3100,11 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
         verifiedByLabel: `Mobile Fingerprint (${prof.fingerLabel})`,
         isAutoScan: false
       });
+      this.fingerScanStatus.set(
+        punchResult === 'duplicate'
+          ? `${prof.memberName} already checked IN — stays IN (30m & OUT lock active).`
+          : `Verified: ${prof.memberName} (${prof.fingerLabel}) · ${punchResult}`
+      );
     } finally {
       this.isProcessingFingerScan.set(false);
     }
@@ -2976,9 +3142,81 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
         });
         if (res?.ok && res.record) {
           this.externalMachinePinInput.set('');
-          this.fingerScanStatus.set(`Verified on Hardware: ${res.record.studentName} (${res.record.punchType})`);
-          this.playMatchChime();
-          this.emitToast(res.message || `Hardware attendance recorded for ${res.record.studentName}.`, 'success');
+          const rec = res.record;
+          const cat = (String(rec.memberCategory || 'student').toLowerCase() as AttendanceMemberCategory);
+          const key = `${cat}:${rec.studentId}`;
+          const nowMs = Date.now();
+          const prevSession = this.localSessionPunches.get(key) || {};
+          const recPunch = String(rec.punchType || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN';
+          if (recPunch === 'OUT') {
+            this.localSessionPunches.set(key, {
+              ...prevSession,
+              outTime: rec.checkInTime || prevSession.outTime,
+              outAtMs: nowMs
+            });
+          } else if (!prevSession.inTime) {
+            let inAtMs = nowMs;
+            const parsedInMins = this.parseTimeMinutes(rec.checkInTime || '');
+            if (parsedInMins !== null) {
+              const d = new Date();
+              d.setHours(Math.floor(parsedInMins / 60), parsedInMins % 60, 0, 0);
+              inAtMs = d.getTime();
+            }
+            this.localSessionPunches.set(key, {
+              ...prevSession,
+              inTime: rec.checkInTime || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              inAtMs
+            });
+          }
+          this.punchRevision.update((v) => v + 1);
+
+          if (res.duplicate) {
+            const dupMsg = res.message || `${rec.studentName} already checked IN — stays IN (30m & OUT lock active).`;
+            this.fingerScanStatus.set(dupMsg);
+            this.lastVerificationResult.set({
+              matched: true,
+              resultType: 'duplicate',
+              confidence: Number(rec.confidenceScore ?? 100),
+              threshold: this.effectiveFingerprintThreshold(),
+              message: dupMsg,
+              memberName: rec.studentName,
+              memberCode: rec.rollNo || raw,
+              category: cat,
+              statusMarked: res.staysIn ? 'Already Checked IN (Stays IN)' : 'Duplicate · Already Checked OUT',
+              savedOffline: false
+            });
+            this.triggerScanOverlay(
+              {
+                kind: 'duplicate',
+                title: rec.studentName,
+                subtitle: dupMsg,
+                badgeText: res.staysIn ? 'ALREADY CHECKED IN · STAYS IN' : 'DUPLICATE · ALREADY IN & OUT',
+                confidence: Number(rec.confidenceScore ?? 100),
+                memberCode: rec.rollNo || raw,
+                storageLabel: 'SQLite + Cloud Synced'
+              },
+              1800
+            );
+            this.playAlertTone('duplicate');
+            this.emitToast(dupMsg, 'warning');
+          } else {
+            this.fingerScanStatus.set(`Verified on Hardware: ${rec.studentName} (${recPunch})`);
+            this.triggerScanOverlay(
+              {
+                kind: 'success',
+                title: rec.studentName,
+                subtitle: `${this.singleCategoryLabel(cat)} · ${rec.grade || 'Campus'} · ${recPunch} ${rec.checkInTime || ''}`,
+                badgeText: recPunch === 'OUT' ? 'CHECKED OUT · VERIFIED' : 'ATTENDANCE MARKED · OK',
+                punchType: recPunch,
+                confidence: Number(rec.confidenceScore ?? 100),
+                memberCode: rec.rollNo || raw,
+                storageLabel: 'SQLite + Cloud Synced'
+              },
+              1800
+            );
+            this.playMatchChime();
+            this.emitToast(res.message || `Hardware attendance recorded for ${rec.studentName}.`, 'success');
+          }
           return;
         }
         const errMsg = res?.message || `No student or staff profile matched PIN / RFID "${raw}".`;
@@ -2993,8 +3231,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     this.externalMachinePinInput.set('');
     this.fingerSensorError.set('');
     const prof = matched.fingerprintProfile;
-    this.fingerScanStatus.set(`Hardware Verified: ${matched.name} (${prof?.deviceUserPin || matched.code})`);
-    this.processMatchedMemberPunch({
+    const punchResult = this.processMatchedMemberPunch({
       memberKey: `${matched.category}:${matched.id}`,
       memberId: matched.id,
       memberCategory: matched.category,
@@ -3008,6 +3245,11 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       verifiedByLabel: `External Biometric / Machine (${prof?.deviceUserPin || matched.code})`,
       isAutoScan: false
     });
+    this.fingerScanStatus.set(
+      punchResult === 'duplicate'
+        ? `${matched.name} already checked IN — stays IN (30m & OUT lock active).`
+        : `Hardware Verified: ${matched.name} (${prof?.deviceUserPin || matched.code}) · ${punchResult}`
+    );
   }
 
   async scanUsbBridgeInTerminal(): Promise<void> {
@@ -3042,8 +3284,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
         return;
       }
       const prof = match.profile;
-      this.fingerScanStatus.set(`USB Optical Matched: ${prof.memberName} (${match.confidence}%)`);
-      this.processMatchedMemberPunch({
+      const punchResult = this.processMatchedMemberPunch({
         memberKey: `${prof.memberCategory}:${prof.memberId}`,
         memberId: prof.memberId,
         memberCategory: prof.memberCategory,
@@ -3057,6 +3298,11 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
         verifiedByLabel: `USB Optical Scanner (${prof.fingerLabel})`,
         isAutoScan: false
       });
+      this.fingerScanStatus.set(
+        punchResult === 'duplicate'
+          ? `${prof.memberName} already checked IN — stays IN (30m & OUT lock active).`
+          : `USB Optical Matched: ${prof.memberName} (${match.confidence}%) · ${punchResult}`
+      );
     } finally {
       this.isProcessingFingerScan.set(false);
     }
@@ -3207,8 +3453,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       return;
     }
     const prof = match.profile;
-    this.fingerScanStatus.set(`Verified via Phone Finger Camera: ${prof.memberName} (${match.confidence}%)`);
-    this.processMatchedMemberPunch({
+    const punchResult = this.processMatchedMemberPunch({
       memberKey: `${prof.memberCategory}:${prof.memberId}`,
       memberId: prof.memberId,
       memberCategory: prof.memberCategory,
@@ -3223,6 +3468,11 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       verifiedByLabel: `Phone Optical Finger (${prof.fingerLabel})`,
       isAutoScan: false
     });
+    this.fingerScanStatus.set(
+      punchResult === 'duplicate'
+        ? `${prof.memberName} already checked IN — stays IN (30m & OUT lock active).`
+        : `Verified via Phone Finger Camera: ${prof.memberName} (${match.confidence}%) · ${punchResult}`
+    );
   }
 
   async capturePhoneCameraFingerForEnroll(): Promise<void> {
@@ -3343,7 +3593,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     modeTag: string;
     verifiedByLabel: string;
     isAutoScan: boolean;
-  }): void {
+  }): 'IN' | 'OUT' | 'duplicate' {
     const {
       memberKey,
       memberId,
@@ -3364,15 +3614,22 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     const nowDate = new Date();
     const session = this.localSessionPunches.get(memberKey);
 
-    const todayLogs = this.verificationLogs().filter(
-      (l) =>
+    const todayLogs = this.verificationLogs().filter((l) => {
+      const st = String(l.status || '').trim().toLowerCase();
+      const idMatches = l.memberId === memberId || (Boolean(memberCode) && l.memberCode === memberCode);
+      return (
         l.memberCategory === memberCategory &&
-        l.memberId === memberId &&
+        idMatches &&
         l.date === todayIso &&
-        (l.status === 'Present' || l.status === 'Late')
+        (st === 'present' || st === 'late')
+      );
+    });
+    const inLog = todayLogs.find(
+      (l) => String(l.punchType || '').toUpperCase() !== 'OUT' && !String(l.verifiedBy || '').includes('· OUT')
     );
-    const inLog = todayLogs.find((l) => l.punchType !== 'OUT' && !String(l.verifiedBy || '').includes('· OUT'));
-    const outLog = todayLogs.find((l) => l.punchType === 'OUT' || String(l.verifiedBy || '').includes('· OUT'));
+    const outLog = todayLogs.find(
+      (l) => String(l.punchType || '').toUpperCase() === 'OUT' || String(l.verifiedBy || '').includes('· OUT')
+    );
 
     const hasIn = Boolean(session?.inTime || inLog);
     const hasOut = Boolean(session?.outTime || outLog);
@@ -3387,7 +3644,13 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     let inElapsedMs = 0;
     if (session?.inAtMs) {
       inElapsedMs = Math.max(0, nowMs - session.inAtMs);
-    } else if (inLog?.timestamp) {
+    } else if (inLog?.createdAt) {
+      const createdEpoch = this.parseTimestampEpochMs(inLog.createdAt);
+      if (createdEpoch !== null) {
+        inElapsedMs = Math.max(0, nowMs - createdEpoch);
+      }
+    }
+    if (inElapsedMs === 0 && inLog?.timestamp) {
       const parsedInMins = this.parseTimeMinutes(inLog.timestamp);
       if (parsedInMins !== null) {
         inElapsedMs = Math.max(0, (nowMins - parsedInMins) * 60 * 1000);
@@ -3404,7 +3667,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       if (!hasIn) {
         nextPunch = 'IN';
       } else {
-        blockReason = `Duplicate Entry — Already Checked IN at ${inTimeDisplay}`;
+        blockReason = `Already Checked IN at ${inTimeDisplay} — Stays IN`;
       }
     } else if (mode === 'out') {
       if (!hasIn) {
@@ -3415,10 +3678,11 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
         blockReason = `Duplicate Entry — Already Checked OUT at ${outTimeDisplay}`;
       } else {
         const waitMins = Math.max(1, Math.ceil((minStayMs - inElapsedMs) / 60000));
-        blockReason = `Duplicate Entry — Checked IN at ${inTimeDisplay} (OUT allowed after ${waitMins}m)`;
+        blockReason = `Already Checked IN at ${inTimeDisplay} — Stays IN (OUT opens in ${waitMins}m)`;
       }
     } else {
-      // Real Biometric Gate Rule: 1st scan = IN; OUT only unlocks after checkOutEnableTime AND min 30m stay
+      // Unified Biometric Gate Rule (Face, Finger, Barcode, Machine):
+      // 1st scan = IN; OUT only unlocks after checkOutEnableTime AND min 30m stay
       if (!hasIn) {
         nextPunch = 'IN';
       } else if (twoPunch && !hasOut && inElapsedMs >= minStayMs && nowMins >= checkOutMins) {
@@ -3427,25 +3691,25 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
         blockReason = `Duplicate Entry — Already Checked IN (${inTimeDisplay}) & OUT (${outTimeDisplay}) today`;
       } else if (twoPunch && !hasOut) {
         if (nowMins < checkOutMins) {
-          blockReason = `Duplicate Entry — Checked IN at ${inTimeDisplay} (OUT opens at ${checkOutTimeStr})`;
+          blockReason = `Already Checked IN at ${inTimeDisplay} — Stays IN (OUT opens at ${checkOutTimeStr})`;
         } else {
           const waitMins = Math.max(1, Math.ceil((minStayMs - inElapsedMs) / 60000));
-          blockReason = `Duplicate Entry — Checked IN at ${inTimeDisplay} (OUT opens in ${waitMins}m)`;
+          blockReason = `Already Checked IN at ${inTimeDisplay} — Stays IN (OUT opens in ${waitMins}m)`;
         }
       } else {
-        blockReason = `Duplicate Entry — Attendance already marked IN at ${inTimeDisplay}`;
+        blockReason = `Already Checked IN at ${inTimeDisplay} — Stays IN`;
       }
     }
 
     if (!nextPunch) {
-      if (isAutoScan && this.lastActiveFaceKey === memberKey && nowMs - this.lastSuccessAtMs < 2000) {
-        return;
+      if (isAutoScan && this.lastActiveFaceKey === memberKey && nowMs - this.lastSuccessAtMs < 1800) {
+        return 'duplicate';
       }
 
       const isNewVisit = this.lastActiveFaceKey !== memberKey;
       this.lastActiveFaceKey = memberKey;
 
-      const alreadySubtitle = blockReason || 'Duplicate Entry — Attendance already marked today';
+      const alreadySubtitle = blockReason || 'Already Checked IN — Stays IN today';
       this.lastVerificationResult.set({
         matched: true,
         resultType: 'duplicate',
@@ -3455,7 +3719,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
         memberName,
         memberCode,
         category: memberCategory,
-        statusMarked: hasOut ? 'Duplicate · Already Checked OUT' : 'Duplicate · Already Checked IN',
+        statusMarked: hasOut ? 'Duplicate · Already Checked OUT' : 'Already Checked IN (Stays IN)',
         enrolledPhoto,
         livePhoto: isAutoScan ? undefined : snapUrl,
         savedOffline: !this.isBrowserOnline()
@@ -3465,20 +3729,20 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
           kind: 'duplicate',
           title: memberName,
           subtitle: alreadySubtitle,
-          badgeText: hasOut ? 'DUPLICATE · ALREADY IN & OUT' : 'DUPLICATE · ALREADY CHECKED IN',
+          badgeText: hasOut ? 'DUPLICATE · ALREADY IN & OUT' : 'ALREADY CHECKED IN · STAYS IN',
           confidence,
           memberCode,
           storageLabel: this.isBrowserOnline() ? 'SQLite + Cloud Synced' : 'SQLite Offline Saved'
         },
-        1600
+        1800
       );
 
-      if (!isAutoScan || isNewVisit || nowMs - this.lastDuplicateAlertAt >= 4000) {
+      if (!isAutoScan || isNewVisit || nowMs - this.lastDuplicateAlertAt >= 2500) {
         this.lastDuplicateAlertAt = nowMs;
         this.playAlertTone('duplicate');
         this.emitToast(`${memberName} — ${alreadySubtitle}`, 'warning');
       }
-      return;
+      return 'duplicate';
     }
 
     // Fresh Attendance Verification -> GREEN TICK + SQLite Offline-First Save
@@ -3585,6 +3849,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       verifiedBy: `${verifiedByLabel} · ${nextPunch}`,
       snapshotData: snapUrl
     });
+    return nextPunch;
   }
 
   private triggerScanOverlay(

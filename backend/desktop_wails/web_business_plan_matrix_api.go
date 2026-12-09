@@ -58,8 +58,18 @@ INSERT INTO business_plan_matrix (
 SELECT
   bt.id,
   p.id,
-  0,
-  0,
+  CASE
+    WHEN bt.id = 'school_college' AND p.id = 'starter' THEN 4500
+    WHEN bt.id = 'school_college' AND p.id = 'pro' THEN 9500
+    WHEN bt.id = 'school_college' AND p.id = 'enterprise' THEN 16500
+    ELSE 0
+  END,
+  CASE
+    WHEN bt.id = 'school_college' AND p.id = 'starter' THEN 43200
+    WHEN bt.id = 'school_college' AND p.id = 'pro' THEN 91200
+    WHEN bt.id = 'school_college' AND p.id = 'enterprise' THEN 158400
+    ELSE 0
+  END,
   'active',
   p.sort_order,
   now()
@@ -67,6 +77,93 @@ FROM business_types bt
 JOIN plans p ON p.id IN ('starter','pro','enterprise','custom')
 WHERE bt.status='active'
 ON CONFLICT (business_type, plan_id) DO NOTHING;
+
+UPDATE business_plan_matrix
+SET monthly_price = CASE
+      WHEN plan_id = 'starter' THEN 4500
+      WHEN plan_id = 'pro' THEN 9500
+      WHEN plan_id = 'enterprise' THEN 16500
+      ELSE monthly_price
+    END,
+    yearly_price = CASE
+      WHEN plan_id = 'starter' THEN 43200
+      WHEN plan_id = 'pro' THEN 91200
+      WHEN plan_id = 'enterprise' THEN 158400
+      ELSE yearly_price
+    END,
+    updated_at = now()
+WHERE business_type = 'school_college'
+  AND monthly_price = 0
+  AND yearly_price = 0
+  AND plan_id IN ('starter','pro','enterprise');
+
+INSERT INTO business_plan_modules (business_type, plan_id, module_id)
+SELECT 'school_college', v.plan_id, m.id
+FROM (VALUES
+  ('starter','school_management'),
+  ('starter','students'),
+  ('starter','school_admissions'),
+  ('starter','teachers'),
+  ('starter','classes_sections'),
+  ('starter','attendance'),
+  ('starter','fees'),
+  ('starter','school_invoices_expenses'),
+  ('starter','school_reports'),
+  ('pro','school_management'),
+  ('pro','students'),
+  ('pro','school_admissions'),
+  ('pro','teachers'),
+  ('pro','classes_sections'),
+  ('pro','attendance'),
+  ('pro','fees'),
+  ('pro','school_invoices_expenses'),
+  ('pro','school_reports'),
+  ('pro','school_biometric_face_ai'),
+  ('pro','school_qr_scanner'),
+  ('pro','school_live_classes'),
+  ('pro','timetable'),
+  ('pro','school_lesson_plans'),
+  ('pro','school_homework'),
+  ('pro','exams_results'),
+  ('pro','school_certificates'),
+  ('pro','parents_portal'),
+  ('pro','library'),
+  ('enterprise','school_management'),
+  ('enterprise','students'),
+  ('enterprise','school_admissions'),
+  ('enterprise','teachers'),
+  ('enterprise','classes_sections'),
+  ('enterprise','attendance'),
+  ('enterprise','fees'),
+  ('enterprise','school_invoices_expenses'),
+  ('enterprise','school_reports'),
+  ('enterprise','school_biometric_face_ai'),
+  ('enterprise','school_qr_scanner'),
+  ('enterprise','school_live_classes'),
+  ('enterprise','timetable'),
+  ('enterprise','school_lesson_plans'),
+  ('enterprise','school_homework'),
+  ('enterprise','exams_results'),
+  ('enterprise','school_certificates'),
+  ('enterprise','parents_portal'),
+  ('enterprise','library'),
+  ('enterprise','school_payment_gateway'),
+  ('enterprise','school_print_studio'),
+  ('enterprise','school_staff_payroll'),
+  ('enterprise','school_transport'),
+  ('enterprise','school_hostel'),
+  ('enterprise','school_visitors_assets'),
+  ('enterprise','school_feed_events'),
+  ('enterprise','school_alumni'),
+  ('enterprise','school_audit_compliance')
+) AS v(plan_id, module_id)
+JOIN modules m ON m.id = v.module_id AND m.status = 'active'
+WHERE NOT EXISTS (
+  SELECT 1 FROM business_plan_modules existing
+  WHERE existing.business_type = 'school_college'
+    AND existing.plan_id = v.plan_id
+)
+ON CONFLICT DO NOTHING;
 `)
 	return err
 }

@@ -264,6 +264,7 @@ export interface FaceVerificationLogRecord {
   branchName?: string;
   wingId?: string;
   wingName?: string;
+  createdAt?: string;
 }
 
 export type LateSeverityKind = 'early' | 'on_time' | 'grace' | 'late' | 'none';

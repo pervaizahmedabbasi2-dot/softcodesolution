@@ -329,20 +329,11 @@ func handleSuperadminSubscriptionSave(
 		return
 	}
 
-	if payload.PlanID == "custom" {
-		writeAPIError(
-			w,
-			http.StatusBadRequest,
-			"custom_client_level",
-			"Custom plan client-specific phase mein save hoga",
-		)
-		return
-	}
-
 	allowedPlans := map[string]bool{
 		"starter":    true,
 		"pro":        true,
 		"enterprise": true,
+		"custom":     true,
 	}
 
 	if !allowedPlans[payload.PlanID] {
@@ -350,7 +341,7 @@ func handleSuperadminSubscriptionSave(
 			w,
 			http.StatusBadRequest,
 			"invalid_plan",
-			"Starter, Pro ya Enterprise plan select karo",
+			"Starter, Pro, Enterprise ya Custom plan select karo",
 		)
 		return
 	}

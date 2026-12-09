@@ -247,6 +247,41 @@ export class DashboardPlansPricingComponent implements OnInit {
   @Output() moduleToggle =
     new EventEmitter<any>();
 
+  @Output() navigateView =
+    new EventEmitter<string>();
+
+  previewBillingCycle: 'monthly' | 'yearly' = 'monthly';
+
+  setPreviewBillingCycle(cycle: 'monthly' | 'yearly'): void {
+    this.previewBillingCycle = cycle;
+  }
+
+  planDisplayPrice(plan: any): number {
+    if (!plan) return 0;
+    return this.previewBillingCycle === 'yearly'
+      ? Number(plan.yearly_price || 0)
+      : Number(plan.monthly_price || 0);
+  }
+
+  planAnnualSavingsPercent(plan: any): number {
+    const m = Number(plan?.monthly_price || 0);
+    const y = Number(plan?.yearly_price || 0);
+    if (m <= 0 || y <= 0) return 0;
+    const full = m * 12;
+    if (y >= full) return 0;
+    return Math.round(((full - y) / full) * 100);
+  }
+
+  applySuggestedAnnualDiscount(): void {
+    const monthly = Number(this.planBuilderDraft?.monthly_price || 0);
+    const suggested = Math.round(monthly * 12 * 0.8);
+    this.setPlanBuilderDraftField('yearly_price', suggested);
+  }
+
+  goToView(view: string): void {
+    this.navigateView.emit(view);
+  }
+
   businessPlanEnsureLoaded(): void {
     this.ensureLoaded.emit();
   }

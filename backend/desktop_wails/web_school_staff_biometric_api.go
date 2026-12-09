@@ -1351,7 +1351,7 @@ func handleSchoolAttendanceGo(w http.ResponseWriter, r *http.Request) {
 		scSQL, scArgs := buildSchoolScopeSQL(scope)
 		args := append([]interface{}{tid}, scArgs...)
 		cat := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("category")))
-		q := `SELECT id, tenant_id, branch_id, wing_id, student_id, roll_no, student_name, grade, member_category, status, date, check_in_time, scheduled_start_time, late_minutes, late_by_label, punch_type, gate_name, verification_mode, confidence_score, verified_by, marked_by_role, remarks, is_synced FROM local_school_attendance WHERE tenant_id = ?` + scSQL
+		q := `SELECT id, tenant_id, branch_id, wing_id, student_id, roll_no, student_name, grade, member_category, status, date, check_in_time, scheduled_start_time, late_minutes, late_by_label, punch_type, gate_name, verification_mode, confidence_score, verified_by, marked_by_role, remarks, is_synced, created_at FROM local_school_attendance WHERE tenant_id = ?` + scSQL
 		if cat != "" && cat != "all" {
 			q += " AND LOWER(member_category) = ?"
 			args = append(args, cat)
@@ -1366,11 +1366,11 @@ func handleSchoolAttendanceGo(w http.ResponseWriter, r *http.Request) {
 		list := []map[string]interface{}{}
 		for rows.Next() {
 			var (
-				id, rtid, bid, wid, sid, roll, sname, grade, mcat, st, dt, cit, sst, lbl, pt, gate, vmode, vby, mbr, rem sql.NullString
-				lateMins, isSynced                                                                                     sql.NullInt64
-				conf                                                                                                   sql.NullFloat64
+				id, rtid, bid, wid, sid, roll, sname, grade, mcat, st, dt, cit, sst, lbl, pt, gate, vmode, vby, mbr, rem, createdAt sql.NullString
+				lateMins, isSynced                                                                                                sql.NullInt64
+				conf                                                                                                              sql.NullFloat64
 			)
-			if rows.Scan(&id, &rtid, &bid, &wid, &sid, &roll, &sname, &grade, &mcat, &st, &dt, &cit, &sst, &lateMins, &lbl, &pt, &gate, &vmode, &conf, &vby, &mbr, &rem, &isSynced) != nil {
+			if rows.Scan(&id, &rtid, &bid, &wid, &sid, &roll, &sname, &grade, &mcat, &st, &dt, &cit, &sst, &lateMins, &lbl, &pt, &gate, &vmode, &conf, &vby, &mbr, &rem, &isSynced, &createdAt) != nil {
 				continue
 			}
 			studentID := nullStrVal(sid)
@@ -1402,6 +1402,7 @@ func handleSchoolAttendanceGo(w http.ResponseWriter, r *http.Request) {
 				"confidenceScore": nullFloatVal(conf, 0), "verifiedBy": nullStrVal(vby),
 				"markedByRole": firstNonEmpty(nullStrVal(mbr), "owner"), "remarks": nullStrVal(rem),
 				"isSynced": nullIntVal(isSynced, 0) == 1,
+				"createdAt": nullStrVal(createdAt),
 			})
 		}
 		writePhase3JSON(w, http.StatusOK, map[string]interface{}{"ok": true, "tenantId": tid, "attendance": list})
@@ -1409,27 +1410,56 @@ func handleSchoolAttendanceGo(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		policy := loadTenantAttendancePolicyGo(db, tid)
 		mCat := strValOrGo(b["memberCategory"], "student")
-		vMode := strValOrGo(b["verificationMode"], "manual")
+		vMode := strValOrGo(b["verificationMode"], strValOrGo(b["verification_mode"], "manual"))
+		vLower := strings.ToLower(vMode)
+		isFingerprintScan := strings.HasPrefix(vLower, "fingerprint") || strings.HasPrefix(vLower, "biometric_finger")
+		isBarcodeScan := strings.HasPrefix(vLower, "barcode") || strings.HasPrefix(vLower, "rfid")
+		isBiometricScan := strings.HasPrefix(vLower, "face_camera") || strings.HasPrefix(vLower, "face_kiosk") || isFingerprintScan || strings.HasPrefix(vLower, "biometric")
+		isHardwareScan := isBiometricScan || isBarcodeScan
 		if allowed, msg := canRolePerformAttendanceGo(policy, role, mCat, vMode); !allowed {
 			writePhase3Error(w, http.StatusForbidden, "ROLE_FORBIDDEN", msg)
 			return
 		}
-		if strings.Contains(strings.ToLower(vMode), "finger") && policy["allowFingerprintAttendance"] == false {
+		if (isFingerprintScan || strings.Contains(vLower, "finger")) && policy["allowFingerprintAttendance"] == false {
 			writePhase3Error(w, http.StatusForbidden, "FINGERPRINT_DISABLED", "Fingerprint attendance is currently disabled by School Owner policy.")
 			return
 		}
 		sName := strValOrGo(b["studentName"], strValGo(b["memberName"]))
 		sid := strValOrGo(b["studentId"], strValGo(b["memberId"]))
+		rollNo := strValOrGo(b["rollNo"], strValOrGo(b["memberCode"], strValGo(b["roll_no"])))
 		if sName == "" && sid == "" {
 			writePhase3Error(w, http.StatusBadRequest, "VALIDATION_ERROR", "studentId or studentName is required.")
 			return
 		}
 		dt := strValOrGo(b["date"], time.Now().UTC().Format("2006-01-02"))
 		pType := strings.ToUpper(strValOrGo(b["punchType"], "IN"))
-		checkIn := strValOrGo(b["checkInTime"], time.Now().Format("15:04"))
+		if pType != "OUT" && pType != "AUTO" {
+			pType = "IN"
+		}
+		rawCheckIn := strValOrGo(b["checkInTime"], strValGo(b["timestamp"]))
+		explicitTimeProvided := rawCheckIn != ""
+		checkIn := firstNonEmpty(rawCheckIn, time.Now().Format("15:04"))
 		schedStart := strValOrGo(policy["scheduledStartTime"], "08:00")
 		cutoff := strValOrGo(policy["lateCutoffTime"], "08:15")
 		status := strings.ToUpper(strValOrGo(b["status"], "PRESENT"))
+
+		if isHardwareScan && (status == "PRESENT" || status == "LATE") {
+			eval := evaluateUnifiedSchoolPunchStateGo(db, tid, sid, rollNo, dt, pType, checkIn, explicitTimeProvided, policy, sName, rollNo)
+			if eval.blockedAsDuplicate {
+				writePhase3JSON(w, http.StatusOK, map[string]interface{}{
+					"ok":        true,
+					"duplicate": true,
+					"staysIn":   eval.staysIn,
+					"message":   eval.blockMessage,
+					"record":    eval.existingRecord,
+				})
+				return
+			}
+			pType = eval.punchType
+		} else if pType == "AUTO" {
+			pType = "IN"
+		}
+
 		if status == "PRESENT" && pType == "IN" {
 			if m1, ok1 := parseClockToMinutesGo(checkIn); ok1 {
 				if m2, ok2 := parseClockToMinutesGo(cutoff); ok2 && m1 > m2 {
@@ -1452,7 +1482,7 @@ func handleSchoolAttendanceGo(w http.ResponseWriter, r *http.Request) {
 				punch_type, gate_name, verification_mode, confidence_score, verified_by, marked_by_role, remarks, is_synced
 			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
 		`),
-			id, tid, branchID, wingID, sid, strValGo(b["rollNo"]), vaultEncryptField(db, tid, sName),
+			id, tid, branchID, wingID, sid, rollNo, vaultEncryptField(db, tid, sName),
 			strValOrGo(b["grade"], "Campus"), mCat, status, dt, checkIn, schedStart, lateMins, lateLabel,
 			pType, strValOrGo(b["gateName"], "Main Turnstile 01"), vMode, floatValGo(b["confidenceScore"]),
 			strValOrGo(b["verifiedBy"], strValOrGo(r.Header.Get("X-User-Name"), firstNonEmpty(role, "owner"))),
@@ -1483,7 +1513,7 @@ func handleSchoolAttendanceGo(w http.ResponseWriter, r *http.Request) {
 			"ok": true,
 			"record": map[string]interface{}{
 				"id": id, "tenantId": tid, "branchId": branchID, "wingId": wingID,
-				"studentId": sid, "studentName": sName, "memberCategory": mCat, "status": status,
+				"studentId": sid, "rollNo": rollNo, "studentName": sName, "memberCategory": mCat, "status": status,
 				"date": dt, "checkInTime": checkIn, "lateMinutes": lateMins, "lateByLabel": lateLabel, "punchType": pType,
 			},
 		})
@@ -1607,6 +1637,231 @@ func handleSchoolAttendanceAlertParentsGo(w http.ResponseWriter, r *http.Request
 		"count":   absentCnt,
 		"message": fmt.Sprintf("Dispatched guardian alerts for %d absent record(s).", absentCnt),
 	})
+}
+
+const minStayBeforeOutGo = 30 * time.Minute
+
+type unifiedSchoolPunchEvalGo struct {
+	blockedAsDuplicate bool
+	staysIn            bool
+	punchType          string
+	blockMessage       string
+	existingRecord     map[string]interface{}
+}
+
+func parseSchoolTimestampMsGo(raw string) (int64, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return 0, false
+	}
+	layouts := []string{
+		time.RFC3339Nano,
+		time.RFC3339,
+		"2006-01-02 15:04:05.999999999-07:00",
+		"2006-01-02 15:04:05-07:00",
+		"2006-01-02 15:04:05.999999999-07",
+		"2006-01-02 15:04:05-07",
+		"2006-01-02 15:04:05.999999999",
+		"2006-01-02 15:04:05",
+	}
+	for _, layout := range layouts {
+		if t, err := time.Parse(layout, s); err == nil {
+			return t.UnixMilli(), true
+		}
+	}
+	return 0, false
+}
+
+func evaluateUnifiedSchoolPunchStateGo(
+	db *sql.DB,
+	tid, studentID, rollNo, date, requestedPunch, checkInTime string,
+	explicitTimeProvided bool,
+	policy map[string]interface{},
+	memberName, memberCode string,
+) unifiedSchoolPunchEvalGo {
+	req := strings.ToUpper(strings.TrimSpace(requestedPunch))
+	if req == "" {
+		req = "AUTO"
+	}
+	if db == nil {
+		pt := "IN"
+		if req == "OUT" {
+			pt = "OUT"
+		}
+		return unifiedSchoolPunchEvalGo{punchType: pt}
+	}
+
+	var (
+		inRow, outRow                 map[string]interface{}
+		inCheckInTime, outCheckInTime string
+		inCreatedAt                   string
+	)
+
+	rows, qErr := db.Query(rebindSchoolNormSQLGo(`
+		SELECT id, tenant_id, branch_id, wing_id, student_id, roll_no, grade, member_category, status, date,
+		       check_in_time, scheduled_start_time, late_minutes, late_by_label, punch_type, gate_name,
+		       verification_mode, confidence_score, verified_by, marked_by_role, created_at
+		FROM local_school_attendance
+		WHERE tenant_id = ? AND date = ? AND (student_id = ? OR (roll_no != '' AND LOWER(roll_no) = LOWER(?)))
+		ORDER BY created_at ASC
+	`), tid, date, studentID, firstNonEmpty(rollNo, studentID))
+	if qErr == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var (
+				id, rtid, bid, wid, sid, roll, grade, mcat, st, dt, cit, sst, lbl, pt, gate, vmode, vby, mbr, createdAt sql.NullString
+				lateMins                                                                                               sql.NullInt64
+				conf                                                                                                   sql.NullFloat64
+			)
+			if rows.Scan(&id, &rtid, &bid, &wid, &sid, &roll, &grade, &mcat, &st, &dt, &cit, &sst, &lateMins, &lbl, &pt, &gate, &vmode, &conf, &vby, &mbr, &createdAt) != nil {
+				continue
+			}
+			upperSt := strings.ToUpper(strings.TrimSpace(nullStrVal(st)))
+			if upperSt == "REJECTED" || upperSt == "ABSENT" || upperSt == "ON LEAVE" || upperSt == "ON_LEAVE" {
+				continue
+			}
+			upperPT := strings.ToUpper(firstNonEmpty(nullStrVal(pt), "IN"))
+			mappedPT := "IN"
+			if upperPT == "OUT" {
+				mappedPT = "OUT"
+			}
+			rec := map[string]interface{}{
+				"id":                 nullStrVal(id),
+				"tenantId":           firstNonEmpty(nullStrVal(rtid), tid),
+				"branchId":           nullStrVal(bid),
+				"wingId":             nullStrVal(wid),
+				"studentId":          nullStrVal(sid),
+				"rollNo":             nullStrVal(roll),
+				"studentName":        memberName,
+				"grade":              nullStrVal(grade),
+				"memberCategory":     firstNonEmpty(nullStrVal(mcat), "student"),
+				"status":             firstNonEmpty(nullStrVal(st), "PRESENT"),
+				"date":               firstNonEmpty(nullStrVal(dt), date),
+				"checkInTime":        firstNonEmpty(nullStrVal(cit), checkInTime),
+				"scheduledStartTime": firstNonEmpty(nullStrVal(sst), strValOrGo(policy["scheduledStartTime"], "08:00")),
+				"lateMinutes":        nullIntVal(lateMins, 0),
+				"lateByLabel":        nullStrVal(lbl),
+				"punchType":          mappedPT,
+				"gateName":           nullStrVal(gate),
+				"verificationMode":   nullStrVal(vmode),
+				"confidenceScore":    nullFloatVal(conf, 100),
+				"verifiedBy":         nullStrVal(vby),
+				"markedByRole":       nullStrVal(mbr),
+				"isSynced":           true,
+			}
+			if mappedPT == "OUT" {
+				if outRow == nil {
+					outRow = rec
+					outCheckInTime = nullStrVal(cit)
+				}
+			} else if inRow == nil {
+				inRow = rec
+				inCheckInTime = nullStrVal(cit)
+				inCreatedAt = nullStrVal(createdAt)
+			}
+		}
+	}
+
+	hasInToday := inRow != nil
+	hasOutToday := outRow != nil
+	checkOutTimeStr := strValOrGo(policy["checkOutEnableTime"], "13:30")
+	checkOutMins, okCheckOut := parseClockToMinutesGo(checkOutTimeStr)
+	if !okCheckOut {
+		checkOutMins = 13*60 + 30
+	}
+	incomingMins, hasIncomingMins := parseClockToMinutesGo(checkInTime)
+	minStayMs := int64(minStayBeforeOutGo / time.Millisecond)
+
+	var inElapsedMs int64
+	if hasInToday {
+		var clockElapsedMs int64
+		if inMins, okIn := parseClockToMinutesGo(inCheckInTime); okIn && hasIncomingMins && incomingMins > inMins {
+			clockElapsedMs = int64(incomingMins-inMins) * 60 * 1000
+		}
+		createdAtMs, hasCreatedAt := parseSchoolTimestampMsGo(inCreatedAt)
+		if explicitTimeProvided {
+			inElapsedMs = clockElapsedMs
+		} else if hasCreatedAt {
+			wallMs := time.Now().UnixMilli() - createdAtMs
+			if wallMs > inElapsedMs {
+				inElapsedMs = wallMs
+			}
+			if clockElapsedMs > inElapsedMs {
+				inElapsedMs = clockElapsedMs
+			}
+		} else {
+			inElapsedMs = clockElapsedMs
+		}
+	}
+
+	inTimeDisplay := firstNonEmpty(inCheckInTime, "earlier today")
+	outTimeDisplay := firstNonEmpty(outCheckInTime, "earlier today")
+	twoPunch := boolValOrGo(policy["twoPunchEnabled"], true)
+	dispName := firstNonEmpty(memberName, "Member")
+	dispCode := firstNonEmpty(memberCode, studentID)
+
+	resolvedPunch := ""
+	blockMessage := ""
+
+	switch req {
+	case "IN":
+		if !hasInToday {
+			resolvedPunch = "IN"
+		} else {
+			blockMessage = fmt.Sprintf("%s (%s) already checked IN at %s — stays IN.", dispName, dispCode, inTimeDisplay)
+		}
+	case "OUT":
+		if !hasInToday {
+			blockMessage = fmt.Sprintf("No Check-IN recorded today for %s — check IN first.", dispName)
+		} else if hasOutToday {
+			blockMessage = fmt.Sprintf("%s already checked OUT at %s.", dispName, outTimeDisplay)
+		} else if inElapsedMs < minStayMs {
+			waitMins := int64(math.Ceil(float64(minStayMs-inElapsedMs) / 60000.0))
+			if waitMins < 1 {
+				waitMins = 1
+			}
+			blockMessage = fmt.Sprintf("%s already checked IN at %s — stays IN (OUT opens in %dm).", dispName, inTimeDisplay, waitMins)
+		} else {
+			resolvedPunch = "OUT"
+		}
+	default:
+		if !hasInToday {
+			resolvedPunch = "IN"
+		} else if twoPunch && !hasOutToday && inElapsedMs >= minStayMs && (!hasIncomingMins || incomingMins >= checkOutMins) {
+			resolvedPunch = "OUT"
+		} else if hasOutToday {
+			blockMessage = fmt.Sprintf("%s already checked IN (%s) & OUT (%s) today.", dispName, inTimeDisplay, outTimeDisplay)
+		} else if twoPunch && !hasOutToday {
+			if hasIncomingMins && incomingMins < checkOutMins {
+				blockMessage = fmt.Sprintf("%s already checked IN at %s — stays IN (OUT opens at %s).", dispName, inTimeDisplay, checkOutTimeStr)
+			} else {
+				waitMins := int64(math.Ceil(float64(minStayMs-inElapsedMs) / 60000.0))
+				if waitMins < 1 {
+					waitMins = 1
+				}
+				blockMessage = fmt.Sprintf("%s already checked IN at %s — stays IN (OUT opens in %dm).", dispName, inTimeDisplay, waitMins)
+			}
+		} else {
+			blockMessage = fmt.Sprintf("%s already checked IN at %s — stays IN.", dispName, inTimeDisplay)
+		}
+	}
+
+	if resolvedPunch != "" {
+		return unifiedSchoolPunchEvalGo{
+			blockedAsDuplicate: false,
+			punchType:          resolvedPunch,
+		}
+	}
+	refRow := inRow
+	if hasOutToday {
+		refRow = outRow
+	}
+	return unifiedSchoolPunchEvalGo{
+		blockedAsDuplicate: true,
+		staysIn:            hasInToday && !hasOutToday,
+		blockMessage:       blockMessage,
+		existingRecord:     refRow,
+	}
 }
 
 func handleSchoolAttendanceHardwarePunchGo(w http.ResponseWriter, r *http.Request) {
@@ -1835,29 +2090,33 @@ func handleSchoolAttendanceHardwarePunchGo(w http.ResponseWriter, r *http.Reques
 
 	dt := strValOrGo(b["date"], time.Now().UTC().Format("2006-01-02"))
 	reqPunch := strings.ToUpper(strValOrGo(b["punchType"], "AUTO"))
-	var hasInToday bool
-	if rows, qErr := db.Query(rebindSchoolNormSQLGo(`SELECT punch_type FROM local_school_attendance WHERE tenant_id = ? AND student_id = ? AND date = ?`), tid, resolved.ID, dt); qErr == nil {
-		for rows.Next() {
-			var pt sql.NullString
-			if rows.Scan(&pt) == nil && strings.ToUpper(nullStrVal(pt)) != "OUT" {
-				hasInToday = true
-			}
-		}
-		rows.Close()
-	}
-	punchType := "IN"
-	switch reqPunch {
-	case "OUT":
-		punchType = "OUT"
-	case "IN":
-		punchType = "IN"
-	default:
-		if policy["twoPunchEnabled"] == true && hasInToday {
-			punchType = "OUT"
-		}
-	}
+	rawCheckIn := strValOrGo(b["checkInTime"], strValGo(b["punchTime"]))
+	explicitTimeProvided := rawCheckIn != ""
+	checkIn := firstNonEmpty(rawCheckIn, time.Now().Format("15:04"))
 
-	checkIn := strValOrGo(b["checkInTime"], strValOrGo(b["punchTime"], time.Now().Format("15:04")))
+	eval := evaluateUnifiedSchoolPunchStateGo(
+		db, tid, resolved.ID, resolved.Code, dt, reqPunch, checkIn, explicitTimeProvided,
+		policy, resolved.Name, resolved.Code,
+	)
+	if eval.blockedAsDuplicate {
+		if hasDevice {
+			nowIso := time.Now().UTC().Format(time.RFC3339)
+			_, _ = db.Exec(rebindSchoolNormSQLGo(`
+				UPDATE local_school_hardware_devices
+				SET last_heartbeat_at = ?, updated_at = ?
+				WHERE id = ? AND tenant_id = ?
+			`), nowIso, nowIso, verifiedDevID, tid)
+		}
+		writePhase3JSON(w, http.StatusOK, map[string]interface{}{
+			"ok":        true,
+			"duplicate": true,
+			"staysIn":   eval.staysIn,
+			"message":   eval.blockMessage,
+			"record":    eval.existingRecord,
+		})
+		return
+	}
+	punchType := eval.punchType
 	schedStart := strValOrGo(policy["scheduledStartTime"], "08:00")
 	cutoff := strValOrGo(policy["lateCutoffTime"], "08:15")
 	status := "PRESENT"

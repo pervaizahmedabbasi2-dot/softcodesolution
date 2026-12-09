@@ -21,10 +21,51 @@
             </span>
           </div>
           <p class="text-[11px] sm:text-xs font-medium text-slate-600 leading-snug">
-            <strong class="text-slate-900 tabular-nums">{{ moduleCatalog.length || 0 }}</strong> modules ready across <strong class="text-slate-900 tabular-nums">{{ moduleCatalogCategories.length || 0 }}</strong> business groups. Filter below to inspect or edit routes &amp; pricing.
+            <strong class="text-slate-900 tabular-nums">{{ moduleCatalog.length || 0 }}</strong> modules ready across <strong class="text-slate-900 tabular-nums">{{ moduleCatalogCategories.length || 0 }}</strong> business groups. Click <strong>School</strong> to inspect all 28 live School ERP features synced to Plans &amp; SaaS Control.
           </p>
         </div>
       </div>
+
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button type="button" (click)="setModuleCatalogCategory('school')"
+          class="px-3.5 py-2 rounded-xl border text-xs font-black transition-all cursor-pointer"
+          [class.bg-indigo-600]="moduleCatalogCategory === 'school'"
+          [class.text-white]="moduleCatalogCategory === 'school'"
+          [class.border-indigo-600]="moduleCatalogCategory === 'school'"
+          [class.bg-white]="moduleCatalogCategory !== 'school'"
+          [class.text-indigo-700]="moduleCatalogCategory !== 'school'"
+          [class.border-indigo-200]="moduleCatalogCategory !== 'school'">
+          School Modules ({{ countModulesByCategory('school') }})
+        </button>
+        <button type="button" (click)="goToView('plans-pricing')"
+          class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-indigo-400 text-xs font-black text-slate-800 transition-all cursor-pointer">
+          Plans Matrix &rarr;
+        </button>
+        <button type="button" (click)="goToView('saas-control')"
+          class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-black text-white transition-all cursor-pointer shadow-sm">
+          SaaS Control &rarr;
+        </button>
+      </div>
+    </div>
+
+    <!-- Real End-to-End SaaS Flow Map Strip -->
+    <div class="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-4">
+      <div class="rounded-xl border-2 border-indigo-500 bg-indigo-50/60 px-3.5 py-2.5">
+        <span class="text-[9px] font-black uppercase tracking-widest text-indigo-700">1 · Catalog (Active)</span>
+        <p class="text-xs font-black text-slate-900 truncate">Real School Modules (PKR)</p>
+      </div>
+      <button type="button" (click)="goToView('plans-pricing')" class="text-left rounded-xl border border-slate-200 bg-white/90 hover:border-indigo-400 px-3.5 py-2.5 transition-all cursor-pointer">
+        <span class="text-[9px] font-black uppercase tracking-widest text-slate-500">2 · Plans &amp; Pricing &rarr;</span>
+        <p class="text-xs font-black text-slate-900 truncate">Starter / Pro / Enterprise / Annual</p>
+      </button>
+      <button type="button" (click)="goToView('saas-control')" class="text-left rounded-xl border border-slate-200 bg-white/90 hover:border-emerald-500 px-3.5 py-2.5 transition-all cursor-pointer">
+        <span class="text-[9px] font-black uppercase tracking-widest text-emerald-700">3 · SaaS Control &rarr;</span>
+        <p class="text-xs font-black text-slate-900 truncate">Assign Client Plan &amp; Add-ons</p>
+      </button>
+      <button type="button" (click)="goToView('school-hub')" class="text-left rounded-xl border border-slate-200 bg-white/90 hover:border-blue-500 px-3.5 py-2.5 transition-all cursor-pointer">
+        <span class="text-[9px] font-black uppercase tracking-widest text-blue-700">4 · School ERP &rarr;</span>
+        <p class="text-xs font-black text-slate-900 truncate">Live Subscribed Campus Portals</p>
+      </button>
     </div>
 
     <div class="relative z-10 scs-surface-3d rounded-2xl p-4 sm:p-5">
@@ -101,7 +142,7 @@
         </p>
       </div>
 
-      <div class="max-h-[360px] overflow-y-auto scrollbar-thin pr-1 space-y-2">
+      <div class="max-h-[420px] overflow-y-auto scrollbar-thin pr-1 space-y-2">
         <div *ngFor="let m of filteredModuleCatalog" class="group flex items-center justify-between gap-4 p-3.5 rounded-2xl scs-tile-3d transition-all">
           <div class="flex items-center gap-3.5 min-w-0">
             <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-50 to-slate-100 border border-indigo-100/80 flex items-center justify-center shrink-0 group-hover:from-indigo-600 group-hover:to-blue-600 group-hover:text-white text-indigo-600 transition-all">
@@ -116,7 +157,9 @@
               </div>
               <p class="text-[11px] font-semibold text-slate-500 truncate mt-0.5 tracking-wide">
                 <span class="font-mono text-slate-400">{{ $any(m).id }}</span>
-                <span *ngIf="$any(m).price_monthly !== undefined && $any(m).price_monthly !== null" class="text-indigo-600 font-bold ml-2 tabular-nums">${{ $any(m).price_monthly }}/mo</span>
+                <span *ngIf="$any(m).route" class="font-mono text-slate-400 ml-2">{{ $any(m).route }}</span>
+                <span *ngIf="$any(m).price_monthly !== undefined && $any(m).price_monthly !== null" class="text-indigo-600 font-bold ml-2 tabular-nums">Rs {{ $any(m).price_monthly | number:'1.0-0' }}/mo</span>
+                <span *ngIf="($any(m).price_yearly || 0) > 0" class="text-emerald-700 font-bold ml-1.5 tabular-nums">· Rs {{ $any(m).price_yearly | number:'1.0-0' }}/yr</span>
               </p>
             </div>
           </div>
@@ -181,12 +224,12 @@
           </label>
 
           <label>
-            <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Monthly Price</span>
+            <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Monthly Price (PKR)</span>
             <input type="number" min="0" [value]="moduleCatalogDraft.price_monthly || 0" (input)="setModuleCatalogDraftField('price_monthly', $any($event.target).value)" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10">
           </label>
 
           <label>
-            <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Yearly Price</span>
+            <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Yearly Price (PKR)</span>
             <input type="number" min="0" [value]="moduleCatalogDraft.price_yearly || 0" (input)="setModuleCatalogDraftField('price_yearly', $any($event.target).value)" class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10">
           </label>
 

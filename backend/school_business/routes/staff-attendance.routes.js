@@ -1321,6 +1321,160 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     return { scheduledStartTime: scheduledStartStr || '08:00', lateMinutes: diff, lateByLabel: `+${formatDelayDuration(diff)} late` };
   };
 
+  const MIN_STAY_BEFORE_OUT_MS = 30 * 60 * 1000;
+
+  const parseSqliteTimestampMs = (raw) => {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    const normalized = s.includes('T') ? s : `${s.replace(' ', 'T')}Z`;
+    const parsed = Date.parse(normalized);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+
+  const evaluateUnifiedPunchState = ({
+    tid,
+    studentId,
+    rollNo,
+    date,
+    requestedPunch,
+    checkInTime,
+    explicitTimeProvided,
+    policy,
+    memberName,
+    memberCode
+  }) => {
+    if (!sqliteDb) {
+      return { blockedAsDuplicate: false, punchType: requestedPunch === 'OUT' ? 'OUT' : 'IN' };
+    }
+    let rows = [];
+    try {
+      rows = sqliteDb
+        .prepare(
+          `SELECT id, tenant_id, branch_id, wing_id, student_id, roll_no, grade, member_category, status, date, check_in_time, scheduled_start_time, late_minutes, late_by_label, punch_type, gate_name, verification_mode, confidence_score, verified_by, marked_by_role, created_at
+           FROM local_school_attendance
+           WHERE tenant_id = ? AND date = ? AND (student_id = ? OR (roll_no != '' AND LOWER(roll_no) = LOWER(?)))
+           ORDER BY created_at ASC`
+        )
+        .all(tid, date, studentId, rollNo || studentId);
+    } catch {
+      rows = [];
+    }
+
+    const validRows = rows.filter((r) => {
+      const st = String(r.status || '').trim().toUpperCase();
+      return st !== 'REJECTED' && st !== 'ABSENT' && st !== 'ON LEAVE' && st !== 'ON_LEAVE';
+    });
+
+    const inRow = validRows.find((r) => String(r.punch_type || 'IN').trim().toUpperCase() !== 'OUT');
+    const outRow = validRows.find((r) => String(r.punch_type || '').trim().toUpperCase() === 'OUT');
+    const hasInToday = Boolean(inRow);
+    const hasOutToday = Boolean(outRow);
+
+    const req = String(requestedPunch || 'AUTO').trim().toUpperCase();
+    const checkOutTimeStr = String(policy?.checkOutEnableTime || '13:30');
+    const checkOutMins = parseClockToMinutes(checkOutTimeStr) ?? (13 * 60 + 30);
+    const incomingMins = parseClockToMinutes(checkInTime);
+
+    let inElapsedMs = 0;
+    if (inRow) {
+      const inMins = parseClockToMinutes(inRow.check_in_time);
+      const clockElapsedMs =
+        inMins !== null && incomingMins !== null ? Math.max(0, (incomingMins - inMins) * 60 * 1000) : 0;
+      const createdAtMs = parseSqliteTimestampMs(inRow.created_at);
+      if (explicitTimeProvided) {
+        inElapsedMs = clockElapsedMs;
+      } else if (createdAtMs !== null) {
+        inElapsedMs = Math.max(0, Date.now() - createdAtMs, clockElapsedMs);
+      } else {
+        inElapsedMs = clockElapsedMs;
+      }
+    }
+
+    const inTimeDisplay = inRow?.check_in_time || 'earlier today';
+    const outTimeDisplay = outRow?.check_in_time || 'earlier today';
+    const twoPunch = Boolean(policy?.twoPunchEnabled);
+
+    let resolvedPunch = null;
+    let blockMessage = '';
+
+    if (req === 'IN') {
+      if (!hasInToday) {
+        resolvedPunch = 'IN';
+      } else {
+        blockMessage = `${memberName || 'Member'} (${memberCode || studentId}) already checked IN at ${inTimeDisplay} — stays IN.`;
+      }
+    } else if (req === 'OUT') {
+      if (!hasInToday) {
+        blockMessage = `No Check-IN recorded today for ${memberName || 'Member'} — check IN first.`;
+      } else if (hasOutToday) {
+        blockMessage = `${memberName || 'Member'} already checked OUT at ${outTimeDisplay}.`;
+      } else if (inElapsedMs < MIN_STAY_BEFORE_OUT_MS) {
+        const waitMins = Math.max(1, Math.ceil((MIN_STAY_BEFORE_OUT_MS - inElapsedMs) / 60000));
+        blockMessage = `${memberName || 'Member'} already checked IN at ${inTimeDisplay} — stays IN (OUT opens in ${waitMins}m).`;
+      } else {
+        resolvedPunch = 'OUT';
+      }
+    } else {
+      // Unified AUTO gate rule across Face, Fingerprint, Barcode & Hardware Machine:
+      // 1st scan = IN; OUT only unlocks after checkOutEnableTime AND 30m minimum stay.
+      if (!hasInToday) {
+        resolvedPunch = 'IN';
+      } else if (twoPunch && !hasOutToday && inElapsedMs >= MIN_STAY_BEFORE_OUT_MS && (incomingMins === null || incomingMins >= checkOutMins)) {
+        resolvedPunch = 'OUT';
+      } else if (hasOutToday) {
+        blockMessage = `${memberName || 'Member'} already checked IN (${inTimeDisplay}) & OUT (${outTimeDisplay}) today.`;
+      } else if (twoPunch && !hasOutToday) {
+        if (incomingMins !== null && incomingMins < checkOutMins) {
+          blockMessage = `${memberName || 'Member'} already checked IN at ${inTimeDisplay} — stays IN (OUT opens at ${checkOutTimeStr}).`;
+        } else {
+          const waitMins = Math.max(1, Math.ceil((MIN_STAY_BEFORE_OUT_MS - inElapsedMs) / 60000));
+          blockMessage = `${memberName || 'Member'} already checked IN at ${inTimeDisplay} — stays IN (OUT opens in ${waitMins}m).`;
+        }
+      } else {
+        blockMessage = `${memberName || 'Member'} already checked IN at ${inTimeDisplay} — stays IN.`;
+      }
+    }
+
+    if (resolvedPunch) {
+      return { blockedAsDuplicate: false, punchType: resolvedPunch, hasInToday, hasOutToday };
+    }
+
+    const refRow = hasOutToday ? outRow : inRow;
+    return {
+      blockedAsDuplicate: true,
+      staysIn: hasInToday && !hasOutToday,
+      hasInToday,
+      hasOutToday,
+      message: blockMessage,
+      existingRecord: refRow
+        ? {
+            id: refRow.id,
+            tenantId: refRow.tenant_id || tid,
+            branchId: refRow.branch_id,
+            wingId: refRow.wing_id,
+            studentId: refRow.student_id,
+            rollNo: refRow.roll_no,
+            studentName: memberName,
+            grade: refRow.grade,
+            memberCategory: refRow.member_category,
+            status: refRow.status || 'PRESENT',
+            date: refRow.date || date,
+            checkInTime: refRow.check_in_time || checkInTime,
+            scheduledStartTime: refRow.scheduled_start_time || policy?.scheduledStartTime || '08:00',
+            lateMinutes: Number(refRow.late_minutes ?? 0),
+            lateByLabel: refRow.late_by_label || '',
+            punchType: String(refRow.punch_type || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN',
+            gateName: refRow.gate_name,
+            verificationMode: refRow.verification_mode,
+            confidenceScore: Number(refRow.confidence_score ?? 100),
+            verifiedBy: refRow.verified_by,
+            markedByRole: refRow.marked_by_role,
+            isSynced: true
+          }
+        : null
+    };
+  };
+
   router.get('/attendance', async (req, res) => {
     const tid = resolveTenantId(req);
     const scope = resolveBranchWingScope(req);
@@ -1481,7 +1635,38 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     }
     const status = String(body.status || 'PRESENT').toUpperCase();
     const date = String(body.date || new Date().toISOString().split('T')[0]);
-    const punchType = String(body.punchType || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN';
+    const requestedPunch = String(body.punchType || 'IN').toUpperCase() === 'OUT' ? 'OUT' : 'IN';
+    const scheduledStartTime = String(body.scheduledStartTime || policy.scheduledStartTime || '08:00');
+    const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const checkInTime = String(body.checkInTime || body.timestamp || nowTimeStr);
+    const explicitTimeProvided = Boolean(body.checkInTime || body.timestamp);
+
+    let punchType = requestedPunch;
+    if (isHardwareScan && (status === 'PRESENT' || status === 'LATE')) {
+      const punchCheck = evaluateUnifiedPunchState({
+        tid,
+        studentId,
+        rollNo,
+        date,
+        requestedPunch,
+        checkInTime,
+        explicitTimeProvided,
+        policy,
+        memberName: studentName,
+        memberCode: rollNo
+      });
+      if (punchCheck.blockedAsDuplicate) {
+        return res.json({
+          ok: true,
+          duplicate: true,
+          staysIn: punchCheck.staysIn,
+          message: punchCheck.message,
+          record: punchCheck.existingRecord
+        });
+      }
+      punchType = punchCheck.punchType;
+    }
+
     const gateName = String(
       body.gateName || (isFingerprintScan ? `Biometric Fingerprint Terminal · ${punchType}` : (isBarcodeScan ? `Barcode Gate Scanner · ${punchType}` : `Camera Face Terminal · ${punchType}`))
     );
@@ -1492,9 +1677,6 @@ export function registerStaffAttendanceRoutes(router, ctx) {
     const markedByRole = String(body.markedByRole || role || 'kiosk');
     const remarks = String(body.remarks || '').trim();
 
-    const scheduledStartTime = String(body.scheduledStartTime || policy.scheduledStartTime || '08:00');
-    const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const checkInTime = String(body.checkInTime || body.timestamp || nowTimeStr);
     const computedLate = punchType === 'IN'
       ? computeLateTimingMeta(checkInTime, scheduledStartTime, policy.lateCutoffTime || '08:15', status)
       : { scheduledStartTime, lateMinutes: 0, lateByLabel: '' };
@@ -2040,19 +2222,44 @@ export function registerStaffAttendanceRoutes(router, ctx) {
 
     const date = String(b.date || new Date().toISOString().split('T')[0]);
     const requestedPunch = String(b.punchType || 'AUTO').trim().toUpperCase();
-    const todayRows = sqliteDb
-      .prepare('SELECT punch_type FROM local_school_attendance WHERE tenant_id = ? AND student_id = ? AND date = ?')
-      .all(tid, resolvedMember.memberId, date);
-    const hasInToday = todayRows.some((r) => String(r.punch_type || 'IN').toUpperCase() !== 'OUT');
-    const punchType =
-      requestedPunch === 'OUT'
-        ? 'OUT'
-        : requestedPunch === 'IN'
-          ? 'IN'
-          : (policy.twoPunchEnabled && hasInToday ? 'OUT' : 'IN');
-
     const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const checkInTime = String(b.checkInTime || b.punchTime || nowTimeStr);
+    const explicitTimeProvided = Boolean(b.checkInTime || b.punchTime);
+
+    const punchCheck = evaluateUnifiedPunchState({
+      tid,
+      studentId: resolvedMember.memberId,
+      rollNo: resolvedMember.memberCode,
+      date,
+      requestedPunch,
+      checkInTime,
+      explicitTimeProvided,
+      policy,
+      memberName: resolvedMember.memberName,
+      memberCode: resolvedMember.memberCode
+    });
+
+    if (punchCheck.blockedAsDuplicate) {
+      if (verifiedDevice) {
+        const nowIso = new Date().toISOString();
+        try {
+          sqliteDb.prepare(`
+            UPDATE local_school_hardware_devices
+            SET last_heartbeat_at = ?, updated_at = ?
+            WHERE id = ? AND tenant_id = ?
+          `).run(nowIso, nowIso, verifiedDevice.id, tid);
+        } catch {}
+      }
+      return res.json({
+        ok: true,
+        duplicate: true,
+        staysIn: punchCheck.staysIn,
+        message: punchCheck.message,
+        record: punchCheck.existingRecord
+      });
+    }
+
+    const punchType = punchCheck.punchType;
     const scheduledStartTime = String(policy.scheduledStartTime || '08:00');
     const cutoffStr = String(policy.lateCutoffTime || '08:15');
     const inMins = parseClockToMinutes(checkInTime);

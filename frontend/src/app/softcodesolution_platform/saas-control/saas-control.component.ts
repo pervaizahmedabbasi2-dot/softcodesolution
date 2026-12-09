@@ -106,6 +106,10 @@ export class DashboardSaasControlComponent {
     () => number =
       () => 0;
 
+  @Input() manualAddonsTotalFn:
+    () => number =
+      () => 0;
+
   @Input() categoriesFn:
     () => string[] =
       () => [];
@@ -157,6 +161,19 @@ export class DashboardSaasControlComponent {
       module: any;
       enabled: boolean;
     }>();
+
+  @Output() navigateView =
+    new EventEmitter<string>();
+
+  moduleAccessFilter: 'all' | 'enabled' | 'plan' | 'addon' = 'all';
+
+  goToView(view: string): void {
+    this.navigateView.emit(view);
+  }
+
+  setModuleAccessFilter(filter: 'all' | 'enabled' | 'plan' | 'addon'): void {
+    this.moduleAccessFilter = filter;
+  }
 
   selectSaasControlClient(
     value: any
@@ -246,6 +263,18 @@ export class DashboardSaasControlComponent {
     return this.selectedPackageTotalFn();
   }
 
+  saasSelectedManualAddonsTotal(): number {
+    return this.manualAddonsTotalFn();
+  }
+
+  saasSelectedPlanBasePrice(): number {
+    const selectedId = String(this.saasClientSelectedPlanId || '').toLowerCase();
+    const match = this.saasAssignablePlans().find(
+      (p: any) => String(p?.id || p?.plan_id || '').toLowerCase() === selectedId
+    );
+    return match ? this.saasBusinessPlanPrice(match) : 0;
+  }
+
   scsSuperCategories(): string[] {
     return this.categoriesFn();
   }
@@ -258,6 +287,21 @@ export class DashboardSaasControlComponent {
 
   scsSuperVisibleModules(): any[] {
     return this.visibleModulesFn();
+  }
+
+  filteredSaasModules(): any[] {
+    const base = this.scsSuperVisibleModules();
+    if (this.moduleAccessFilter === 'all') return base;
+    if (this.moduleAccessFilter === 'enabled') {
+      return base.filter((m) => this.scsSuperIsModuleEnabled(m));
+    }
+    if (this.moduleAccessFilter === 'plan') {
+      return base.filter((m) => String(m?.source || '') === 'plan');
+    }
+    if (this.moduleAccessFilter === 'addon') {
+      return base.filter((m) => String(m?.source || '') !== 'plan' && this.scsSuperIsModuleEnabled(m));
+    }
+    return base;
   }
 
   scsSuperTrackModule = (
