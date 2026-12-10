@@ -1954,6 +1954,66 @@ export class DashboardComponent implements OnInit, OnDestroy {
   tenantId = '';
   isAuthLoading = true;
 
+  accountStatus: string = 'ACTIVE';
+  hasActiveSubscription: boolean = true;
+  requiresActivation: boolean = false;
+  pendingPaymentApproval: boolean = false;
+  pendingInvoice: any = null;
+  activeSubscriptionDetails: any = null;
+  activationBillingCycle: 'monthly' | 'yearly' = 'monthly';
+  selectedActivationPlanId: 'starter' | 'pro' | 'enterprise' = 'pro';
+
+  get isAccountActivationRequired(): boolean {
+    if (this.userRole === 'SUPER_ADMIN' || this.backendRole === 'super_admin') return false;
+    if (this.requiresActivation) return true;
+    if (this.hasActiveSubscription === false) return true;
+    const st = String(this.accountStatus || '').toUpperCase();
+    if (st === 'PENDING' || st === 'PENDING_VERIFICATION' || st === 'PAYMENT_VERIFICATION_PENDING') {
+      return true;
+    }
+    return false;
+  }
+
+  get isPaymentVerificationPending(): boolean {
+    const st = String(this.accountStatus || '').toUpperCase();
+    return this.pendingPaymentApproval || st === 'PAYMENT_VERIFICATION_PENDING';
+  }
+
+  payAndActivatePlan(planId: 'starter' | 'pro' | 'enterprise'): void {
+    const payload = {
+      title: 'School / College Management',
+      businessType: 'school_college',
+      planId: planId,
+      billingCycle: this.activationBillingCycle,
+      timestamp: Date.now()
+    };
+    try {
+      localStorage.setItem('scs_pending_checkout', JSON.stringify(payload));
+    } catch {}
+    void this.router.navigate(['/'], {
+      fragment: 'store',
+      queryParams: {
+        checkoutSuite: 'school_college',
+        planId: planId,
+        billingCycle: this.activationBillingCycle
+      }
+    });
+  }
+
+  launchDemoFromDashboard(): void {
+    void this.router.navigate(['/demo/school_college']);
+  }
+
+  async refreshActivationStatus(): Promise<void> {
+    await this.loadCurrentUser();
+    if (!this.isAccountActivationRequired) {
+      this.showActionPopup('Activated ✓', 'Workspace activated successfully! Welcome to your dashboard.', true);
+    } else {
+      this.showActionPopup('Pending Review', 'Account is still pending payment approval. Please check back shortly.', false);
+    }
+    this.cdr.detectChanges();
+  }
+
   get displayCompanyName(): string {
     if (this.previewClient?.company_name) {
       return this.previewClient.company_name;
@@ -1989,6 +2049,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   get isSchoolPreviewActive(): boolean {
+    if (this.isAccountActivationRequired) {
+      return false;
+    }
     if (this.activeSimulatedBusiness?.id === 'school_college') {
       return true;
     }

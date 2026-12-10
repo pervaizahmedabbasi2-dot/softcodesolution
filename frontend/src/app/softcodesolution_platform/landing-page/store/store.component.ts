@@ -370,6 +370,12 @@ export class StoreComponent implements OnInit {
     });
   }
 
+  launchLiveDemo(p: StoreProduct, event?: Event): void {
+    if (event) event.stopPropagation();
+    const suiteSlug = this.getBusinessTypeSlug(p);
+    void this.router.navigate(['/demo', suiteSlug]);
+  }
+
   private async loadCatalogLaunchStatuses(): Promise<void> {
     try {
       const res = await fetch('/api/public/business-types?includeComingSoon=true');

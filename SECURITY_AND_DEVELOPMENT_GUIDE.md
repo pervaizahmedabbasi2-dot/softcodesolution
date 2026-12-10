@@ -239,7 +239,7 @@ Google Cloud Run stateless hota hai (container restart hone par andar ki local f
   - Shuru mein **$0 (Free Tier)** milta hai, PostgreSQL + RLS 100% support karta hai, aur Cloud Run mein sirf `DATABASE_URL` lagane se chal jata hai. Jab schools & data barhen tab paid plan par upgrade kar lein.
 - **Option B — All-in-One Google Enterprise (Google Cloud SQL for PostgreSQL):**
   - Sabse fast aur private GCP network par, lekin smallest instance bhi taqreeban **$7 – $15/mahina** se shuru hota hai (paid/trial credits se).
-  - **Zaroori:** Database create karne ke baad `database/cloud_schema.sql` aur `database/school_postgres_schema.sql` run karein (aur backup schedule ON rakhein).
+  - **Zaroori:** Database create karne ke baad `backend/auth/database/cloud_schema.sql` aur `backend/school_business/school_postgres_schema.sql` run karein (aur backup schedule ON rakhein).
 
 ### 4. Alternative: Agar Kabhi All-in-One VPS Lena Ho
 - Agar kabhi Cloud Run + alag DB ke bajaye ek hi server par sab rakhna ho, to Namecheap Shared Hosting nahi balke **VPS** (minimum **2–4 GB RAM**, jaise Namecheap Pulsar VPS ya Hetzner/DigitalOcean, ~$6–$12/mo) le kar usi par **Docker/Go/Node + PostgreSQL + Caddy/Certbot Free SSL** chalayein.

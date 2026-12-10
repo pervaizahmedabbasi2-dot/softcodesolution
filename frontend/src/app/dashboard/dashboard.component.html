@@ -1444,6 +1444,236 @@
     </div>
     
     <div id="scs-main-scroll-canvas" class="flex-1 overflow-y-auto scs-canvas-3d h-full flex flex-col">
+      @if (isAccountActivationRequired) {
+        <div class="max-w-5xl mx-auto px-4 py-8 sm:py-12 w-full space-y-8 animate-fade-in">
+          <!-- Status Banner -->
+          <div class="rounded-3xl border p-6 sm:p-8 backdrop-blur-xl shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6 transition-all"
+            [class.bg-amber-50/90]="isPaymentVerificationPending"
+            [class.border-amber-200]="isPaymentVerificationPending"
+            [class.bg-indigo-50/70]="!isPaymentVerificationPending"
+            [class.border-indigo-100]="!isPaymentVerificationPending">
+            <div class="flex items-start gap-4">
+              <div class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-xs"
+                [class.bg-amber-500]="isPaymentVerificationPending"
+                [class.text-white]="isPaymentVerificationPending"
+                [class.bg-indigo-600]="!isPaymentVerificationPending"
+                [class.text-white]="!isPaymentVerificationPending">
+                <mat-icon class="!w-6 !h-6 !text-[24px]">{{ isPaymentVerificationPending ? 'schedule' : 'lock' }}</mat-icon>
+              </div>
+              <div>
+                <div class="flex items-center gap-2.5 flex-wrap mb-1.5">
+                  <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                    {{ isPaymentVerificationPending ? 'Payment Verification Pending' : 'Activate Your Business Plan' }}
+                  </h2>
+                  <span class="text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border shadow-2xs"
+                    [class.bg-amber-100]="isPaymentVerificationPending"
+                    [class.text-amber-900]="isPaymentVerificationPending"
+                    [class.border-amber-300]="isPaymentVerificationPending"
+                    [class.bg-indigo-100]="!isPaymentVerificationPending"
+                    [class.text-indigo-900]="!isPaymentVerificationPending"
+                    [class.border-indigo-200]="!isPaymentVerificationPending">
+                    {{ isPaymentVerificationPending ? 'Manual Review' : 'Pending Activation' }}
+                  </span>
+                </div>
+                @if (isPaymentVerificationPending) {
+                  <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
+                    We received your payment reference for invoice <strong>{{ pendingInvoice?.invoice_number || 'SCS-INV' }}</strong> ({{ pendingInvoice?.amount ? ('RS ' + pendingInvoice.amount) : 'Bank Wire' }}).
+                    SoftCode SuperAdmin verifies all offline and wire transactions. Your ERP workspace and database will unlock immediately upon approval.
+                  </p>
+                } @else {
+                  <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
+                    Your tenant account is registered. Select a subscription tier below to activate your School &amp; College ERP workspace with instant automated provisioning.
+                  </p>
+                }
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                (click)="refreshActivationStatus()"
+                class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold shadow-xs transition-colors cursor-pointer flex items-center gap-1.5">
+                <mat-icon class="!w-4 !h-4 !text-[16px]">refresh</mat-icon>
+                <span>Refresh Status</span>
+              </button>
+              <button
+                type="button"
+                (click)="launchDemoFromDashboard()"
+                class="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5">
+                <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-600">play_circle</mat-icon>
+                <span>Try 1-Hour Live Demo</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Pricing / Plan Tier Options -->
+          <div class="space-y-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h3 class="text-base sm:text-lg font-bold text-slate-900">Choose Your Subscription Tier</h3>
+                <p class="text-xs text-slate-500">Pick Starter, Pro Campus, or Enterprise to unlock all role portals.</p>
+              </div>
+              <!-- Billing Toggle -->
+              <div class="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold">
+                <button
+                  type="button"
+                  (click)="activationBillingCycle = 'monthly'"
+                  class="px-3 py-1 rounded-lg transition-all cursor-pointer"
+                  [class.bg-white]="activationBillingCycle === 'monthly'"
+                  [class.text-slate-900]="activationBillingCycle === 'monthly'"
+                  [class.shadow-xs]="activationBillingCycle === 'monthly'"
+                  [class.text-slate-500]="activationBillingCycle !== 'monthly'">
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  (click)="activationBillingCycle = 'yearly'"
+                  class="px-3 py-1 rounded-lg transition-all cursor-pointer flex items-center gap-1"
+                  [class.bg-white]="activationBillingCycle === 'yearly'"
+                  [class.text-indigo-700]="activationBillingCycle === 'yearly'"
+                  [class.shadow-xs]="activationBillingCycle === 'yearly'"
+                  [class.text-slate-500]="activationBillingCycle !== 'yearly'">
+                  <span>Annual</span>
+                  <span class="text-[10px] font-bold px-1.5 py-0.2 rounded-md bg-emerald-100 text-emerald-800">Save 20%</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <!-- Starter Card -->
+              <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <h4 class="font-extrabold text-slate-900 text-lg">Starter</h4>
+                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Core Campus</span>
+                  </div>
+                  <p class="text-xs text-slate-500 min-h-[32px] mb-4">
+                    9 Core modules: Students, Teachers, Admissions, Attendance &amp; Finance.
+                  </p>
+                  <div class="mb-5">
+                    <div class="text-2xl font-black text-indigo-700 tabular-nums">
+                      {{ activationBillingCycle === 'yearly' ? 'RS 43,200' : 'RS 4,500' }}
+                    </div>
+                    <div class="text-[11px] text-slate-400">per {{ activationBillingCycle === 'yearly' ? 'year' : 'month' }}</div>
+                  </div>
+                  <ul class="space-y-2 text-xs text-slate-600 border-t border-slate-100 pt-4 mb-6">
+                    <li class="flex items-center gap-2">
+                      <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-600">check</mat-icon>
+                      <span>6 Role Portals (Owner, Principal, Teacher, Student, Parent, Accountant)</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                      <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-600">check</mat-icon>
+                      <span>Admissions &amp; Roll Lifecycle</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                      <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-600">check</mat-icon>
+                      <span>Fee Vouchers, Expenses &amp; Ledger</span>
+                    </li>
+                  </ul>
+                </div>
+                <button
+                  type="button"
+                  (click)="payAndActivatePlan('starter')"
+                  class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm">
+                  <mat-icon class="!w-4 !h-4 !text-[16px]">credit_card</mat-icon>
+                  <span>Pay &amp; Activate Starter</span>
+                </button>
+              </div>
+
+              <!-- Pro Campus Card -->
+              <div class="rounded-3xl border-2 border-indigo-500 bg-indigo-50/20 p-6 shadow-md flex flex-col justify-between relative ring-2 ring-indigo-500/20">
+                <div class="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black uppercase tracking-wider shadow-xs">
+                  Most Popular
+                </div>
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <h4 class="font-extrabold text-slate-900 text-lg">Pro Campus</h4>
+                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800">19 Modules</span>
+                  </div>
+                  <p class="text-xs text-slate-500 min-h-[32px] mb-4">
+                    AI Biometric attendance, Live Video classes, Exams &amp; Parent chat hub.
+                  </p>
+                  <div class="mb-5">
+                    <div class="text-2xl font-black text-indigo-700 tabular-nums">
+                      {{ activationBillingCycle === 'yearly' ? 'RS 91,200' : 'RS 9,500' }}
+                    </div>
+                    <div class="text-[11px] text-slate-400">per {{ activationBillingCycle === 'yearly' ? 'year' : 'month' }}</div>
+                  </div>
+                  <ul class="space-y-2 text-xs text-slate-600 border-t border-indigo-100 pt-4 mb-6">
+                    <li class="flex items-center gap-2">
+                      <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-600">check</mat-icon>
+                      <span>Everything in Starter included</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                      <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-600">check</mat-icon>
+                      <span>AI Face + Finger Biometric Gate (0-Delay)</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                      <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-600">check</mat-icon>
+                      <span>Live WebRTC Classroom Studio &amp; Whiteboard</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                      <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-600">check</mat-icon>
+                      <span>Exams, GPA/DMC Cards &amp; Parent Hub</span>
+                    </li>
+                  </ul>
+                </div>
+                <button
+                  type="button"
+                  (click)="payAndActivatePlan('pro')"
+                  class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm">
+                  <mat-icon class="!w-4 !h-4 !text-[16px]">credit_card</mat-icon>
+                  <span>Pay &amp; Activate Pro Campus</span>
+                </button>
+              </div>
+
+              <!-- Enterprise Card -->
+              <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <h4 class="font-extrabold text-slate-900 text-lg">Enterprise</h4>
+                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">All 28 Modules</span>
+                  </div>
+                  <p class="text-xs text-slate-500 min-h-[32px] mb-4">
+                    Multi-wing campuses, 1Bill/JazzCash/Easypaisa gateways, Fleet, Hostel &amp; Audit.
+                  </p>
+                  <div class="mb-5">
+                    <div class="text-2xl font-black text-indigo-700 tabular-nums">
+                      {{ activationBillingCycle === 'yearly' ? 'RS 158,400' : 'RS 16,500' }}
+                    </div>
+                    <div class="text-[11px] text-slate-400">per {{ activationBillingCycle === 'yearly' ? 'year' : 'month' }}</div>
+                  </div>
+                  <ul class="space-y-2 text-xs text-slate-600 border-t border-slate-100 pt-4 mb-6">
+                    <li class="flex items-center gap-2">
+                      <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-600">check</mat-icon>
+                      <span>All 28 Modules Unlocked</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                      <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-600">check</mat-icon>
+                      <span>1Bill, JazzCash, Easypaisa &amp; Raast Gateways</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                      <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-600">check</mat-icon>
+                      <span>80mm Thermal POS + A4 Bank Challans</span>
+                    </li>
+                    <li class="flex items-center gap-2">
+                      <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-600">check</mat-icon>
+                      <span>Staff Payroll, Transport Fleet &amp; Hostel Boarding</span>
+                    </li>
+                  </ul>
+                </div>
+                <button
+                  type="button"
+                  (click)="payAndActivatePlan('enterprise')"
+                  class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm">
+                  <mat-icon class="!w-4 !h-4 !text-[16px]">credit_card</mat-icon>
+                  <span>Pay &amp; Activate Enterprise</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      } @else {
       <!-- Persistent Executive 3D iOS / hi-OS SuperAdmin Hero Card (Keeps Quick Strip & Docked Sidebar cleanly anchored underneath across all options) -->
       @if (isSuperAdminDockedLayout) {
         <div class="max-w-[1600px] w-full mx-auto px-3 sm:px-6 lg:px-8 pt-6 shrink-0">
@@ -3053,6 +3283,7 @@
         </div>
       </footer>
 
+      }
     </div>
   
 </main>
