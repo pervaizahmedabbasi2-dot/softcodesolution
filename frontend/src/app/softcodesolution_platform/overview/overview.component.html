@@ -157,7 +157,7 @@
                     </button>
                   }
                   @for (item of quickStripItems; track item.view) {
-                    @let isStripActive = activeView === item.view;
+                    @let isStripActive = item.matchViews ? item.matchViews.includes(activeView) : activeView === item.view;
                     <button type="button" (click)="navigateTo(item.view)"
                       class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95 shrink-0"
                       [class]="isStripActive ? item.activeClass + ' text-white shadow-md font-black border' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">

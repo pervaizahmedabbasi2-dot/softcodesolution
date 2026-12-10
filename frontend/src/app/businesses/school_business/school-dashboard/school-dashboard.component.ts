@@ -190,6 +190,14 @@ import { SchoolModalsPrimaryComponent } from '../components/school-modals-primar
 import { SchoolModalsSecondaryComponent } from '../components/school-modals-secondary/school-modals-secondary.component';
 import { OwnerAuditReadOnlyDirective } from '../directives/owner-audit-readonly.directive';
 import { setOwnerAuditReadOnlyRuntime } from '../utils/owner-audit-readonly.util';
+import {
+  RuntimeCatalogModuleState,
+  SCHOOL_CANONICAL_NAME_MAP,
+  SCHOOL_TAB_TO_CATALOG_IDS,
+  isSchoolCatalogModule,
+  resolveSchoolTabEnabled,
+  resolveSchoolTabLabel
+} from '../utils/school-module-sync.util';
 
 @Component({
   selector: 'app-school-dashboard',
@@ -1090,7 +1098,17 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     this.switchPortal(role, personaId);
   }
 
+  private _inputTenantId = '';
+  @Input()
+  set activeTenantId(val: string) {
+    const clean = String(val || '').trim();
+    if (clean === this._inputTenantId) return;
+    this._inputTenantId = clean;
+    this.tableSchemaService.setTenantId(this.activeTenantId);
+    void this.loadRuntimeSchoolModules();
+  }
   get activeTenantId(): string {
+    if (this._inputTenantId) return this._inputTenantId;
     if (typeof localStorage === 'undefined') return 'tenant-root-platform';
     try {
       const raw = localStorage.getItem('user_data');
@@ -1102,6 +1120,19 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       }
     } catch {}
     return 'tenant-root-platform';
+  }
+
+  private _catalogRevision = 0;
+  @Input()
+  set catalogRevision(val: number) {
+    const num = Number(val || 0);
+    if (num !== this._catalogRevision) {
+      this._catalogRevision = num;
+      void this.loadRuntimeSchoolModules();
+    }
+  }
+  get catalogRevision(): number {
+    return this._catalogRevision;
   }
 
   private tKey(base: string): string {
@@ -1630,14 +1661,17 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   get canPrincipalUseQrScanner(): boolean {
+    if (!this.isModuleEnabled('qr_scanner')) return false;
     return this.isQrScannerAllowedForRole('principal', this.activePrincipalProfile?.name || 'Principal');
   }
 
   get canTeacherUseQrScanner(): boolean {
+    if (!this.isModuleEnabled('qr_scanner')) return false;
     return this.isQrScannerAllowedForRole('teacher', this.currentTeacherProfile?.name || '');
   }
 
   get canAccountantUseQrScanner(): boolean {
+    if (!this.isModuleEnabled('qr_scanner')) return false;
     return this.isQrScannerAllowedForRole('accountant', 'Muhammad Rizwan');
   }
 
@@ -1671,7 +1705,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
-  currentTab: SchoolDashboardTab = 'overview';
+  currentTab: SchoolDashboardTab | string = 'overview';
   principalTab: 'overview' | 'live_classes' | 'timetable' | 'stage_wise' | 'master_registries' | 'supervision' | 'substitutions' | 'syllabus' | 'inspections' | 'discipline' | 'directives' | 'appraisals' | 'exam_moderation' | 'academic_reports' | 'faculty_tasks' | 'teacher_leaves' | 'student_certificates' | 'ptm_interventions' | 'admissions_review' | 'fee_oversight' | 'parent_complaints' | 'safeguarding' | 'facilities_transport' | 'library' | 'biometric_attendance' | 'qr_scanner' = 'overview';
   teacherTab: 'overview' | 'schedule' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'marks' | 'lessons' | 'homework' | 'students' | 'duties' | 'communication' | 'library' | 'qr_scanner' = 'overview';
   studentTab: 'overview' | 'id_card' | 'live_classes' | 'feed' | 'events' | 'routine' | 'academics' | 'attendance' | 'fee' | 'homework' | 'library' = 'overview';
@@ -2140,16 +2174,19 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   get canPrincipalUseAttendanceVerification(): boolean {
+    if (!this.isModuleEnabled('biometric')) return false;
     const perm = this.ownerAttendancePolicy?.roleAccess?.principal;
     return Boolean(perm?.enabled && this.getAllowedAttendanceCategoriesForRole('principal').length > 0);
   }
 
   get canTeacherUseAttendanceVerification(): boolean {
+    if (!this.isModuleEnabled('biometric')) return false;
     const perm = this.ownerAttendancePolicy?.roleAccess?.teacher;
     return Boolean(perm?.enabled && this.getAllowedAttendanceCategoriesForRole('teacher').length > 0);
   }
 
   get canStudentUseAttendanceVerification(): boolean {
+    if (!this.isModuleEnabled('biometric')) return false;
     const policy = this.ownerAttendancePolicy;
     const stuPerm = policy?.roleAccess?.student;
     if (!stuPerm?.enabled || !policy?.categories?.student?.enabled) return false;
@@ -2197,6 +2234,10 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     }
     if (tab === 'qr_scanner' && !this.canPrincipalUseQrScanner) {
       this.showToast('QR Scanner access is locked for Principal by the School Owner. Ask Owner to enable it in QR Scanner > Owner Access Controls.', 'warning');
+      return;
+    }
+    if (!this.isModuleEnabled(`principal-${tab}`)) {
+      this.showToast('This module is disabled for the school plan. Enable it from SuperAdmin > Plans & SaaS Control.', 'warning');
       return;
     }
     this.principalTab = tab;
@@ -2293,7 +2334,40 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
+  private resolveRoleFeatureKey(tab: string): string {
+    switch (tab) {
+      case 'live_classes': return 'live_classes';
+      case 'library': return 'library';
+      case 'qr_scanner': return 'qr_scanner';
+      case 'homework': return 'homework';
+      case 'feed': return 'feed';
+      case 'events': return 'events';
+      case 'communication': return 'portals';
+      case 'students':
+      case 'id_card': return 'students';
+      case 'duties': return 'teachers';
+      case 'marks':
+      case 'academics': return 'exams';
+      case 'lessons': return 'lesson_plans';
+      case 'schedule':
+      case 'routine': return 'timetable';
+      case 'fee':
+      case 'challans':
+      case 'collect':
+      case 'defaulters':
+      case 'daily_closing': return 'finance';
+      case 'rfid_log':
+      case 'leave':
+      case 'attendance': return 'attendance';
+      default: return 'overview';
+    }
+  }
+
   setParentTab(tab: 'overview' | 'rfid_log' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'academics' | 'fee' | 'leave' | 'library' | 'communication'): void {
+    if (!this.isModuleEnabled(this.resolveRoleFeatureKey(tab))) {
+      this.showToast('This module is disabled for the school plan. Enable it from SuperAdmin > Plans & SaaS Control.', 'warning');
+      return;
+    }
     this.parentTab = tab;
     if (!this.isOwnerPortal) {
       void this.tableSchemaService.loadFromBackend();
@@ -2320,14 +2394,14 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   get currentParentTabLabel(): string {
     switch (this.parentTab) {
       case 'rfid_log': return 'Child Live Summary & RFID';
-      case 'live_classes': return 'Live Classes & PTM';
-      case 'feed': return 'Campus Top Feed & Notice';
-      case 'events': return 'School Events & Galas';
-      case 'attendance': return 'Attendance Record';
+      case 'live_classes': return this.getModuleDisplayLabel('live_classes', 'Live Classes & PTM');
+      case 'feed': return this.getModuleDisplayLabel('feed', 'Campus Top Feed & Notice');
+      case 'events': return this.getModuleDisplayLabel('events', 'School Events & Galas');
+      case 'attendance': return this.getModuleDisplayLabel('attendance', 'Attendance Record');
       case 'academics': return 'Terminal Report Card';
       case 'fee': return 'Fee Vouchers & Pay Online';
       case 'leave': return 'Leave Applications';
-      case 'library': return 'Child Library & Books';
+      case 'library': return this.getModuleDisplayLabel('library', 'Child Library & Books');
       case 'communication': return 'Teacher Messaging';
       default: return 'Overview';
     }
@@ -2336,20 +2410,24 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   get currentStudentTabLabel(): string {
     switch (this.studentTab) {
       case 'id_card': return 'Digital ID Card Pass';
-      case 'live_classes': return 'My Live Classes';
-      case 'feed': return 'Campus Top Feed & Notice';
-      case 'events': return 'Events & Passes';
-      case 'routine': return 'Weekly Class Timetable';
+      case 'live_classes': return this.getModuleDisplayLabel('live_classes', 'My Live Classes');
+      case 'feed': return this.getModuleDisplayLabel('feed', 'Campus Top Feed & Notice');
+      case 'events': return this.getModuleDisplayLabel('events', 'Events & Passes');
+      case 'routine': return this.getModuleDisplayLabel('timetable', 'Weekly Class Timetable');
       case 'academics': return 'Report Card & Grades';
-      case 'attendance': return 'Attendance & Gate Logs';
+      case 'attendance': return this.getModuleDisplayLabel('attendance', 'Attendance & Gate Logs');
       case 'fee': return 'Fee Status & Challan';
-      case 'homework': return 'Homework & Tasks';
-      case 'library': return 'My Library & E-Books';
+      case 'homework': return this.getModuleDisplayLabel('homework', 'Homework & Tasks');
+      case 'library': return this.getModuleDisplayLabel('library', 'My Library & E-Books');
       default: return 'Overview';
     }
   }
 
   setStudentTab(tab: 'overview' | 'id_card' | 'live_classes' | 'feed' | 'events' | 'routine' | 'academics' | 'attendance' | 'fee' | 'homework' | 'library'): void {
+    if (!this.isModuleEnabled(this.resolveRoleFeatureKey(tab))) {
+      this.showToast('This module is disabled for the school plan. Enable it from SuperAdmin > Plans & SaaS Control.', 'warning');
+      return;
+    }
     this.studentTab = tab;
     if (!this.isOwnerPortal) {
       void this.tableSchemaService.loadFromBackend();
@@ -2374,13 +2452,17 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   setTeacherTab(tab: 'overview' | 'schedule' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'marks' | 'lessons' | 'homework' | 'students' | 'duties' | 'communication' | 'library' | 'qr_scanner'): void {
-    const teacherAllowed = this.canTeacherUseAttendanceVerification || Boolean(this.ownerAttendancePolicy?.roleAccess?.teacher?.enabled);
+    const teacherAllowed = this.canTeacherUseAttendanceVerification || (this.isModuleEnabled('biometric') && Boolean(this.ownerAttendancePolicy?.roleAccess?.teacher?.enabled));
     if (tab === 'attendance' && !teacherAllowed) {
       this.showToast('Class Attendance Verification access is disabled by School Owner Setup.', 'warning');
       return;
     }
     if (tab === 'qr_scanner' && !this.canTeacherUseQrScanner) {
       this.showToast('QR Scanner access is locked for Teachers by the School Owner.', 'warning');
+      return;
+    }
+    if (!this.isModuleEnabled(this.resolveRoleFeatureKey(tab))) {
+      this.showToast('This module is disabled for the school plan. Enable it from SuperAdmin > Plans & SaaS Control.', 'warning');
       return;
     }
     this.teacherTab = tab;
@@ -3209,16 +3291,220 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     qr_scanner: true
   };
 
+  runtimeCatalogById: Map<string, RuntimeCatalogModuleState> = new Map();
+  customSchoolModules: Array<RuntimeCatalogModuleState & { tabId: string; price_monthly?: number; price_yearly?: number; description?: string }> = [];
+  activeCustomCatalogModule: (RuntimeCatalogModuleState & { tabId: string; price_monthly?: number; price_yearly?: number; description?: string }) | null = null;
+  hasRuntimeCatalogLoaded = false;
+  activeSubscriptionPlanId = '';
+  activeSubscriptionPlanName = '';
+  activeSubscriptionBillingCycle: 'monthly' | 'yearly' = 'monthly';
+  activeSubscriptionAmount = 0;
+  schoolCatalogActiveCount = 28;
+  schoolCatalogTotalCount = 28;
+
+  get activePlanDisplayName(): string {
+    if (this.activeSubscriptionPlanName) return this.activeSubscriptionPlanName;
+    if (this.isSuperAdminPreview && !this._inputTenantId) return 'Master Preview Suite';
+    switch (String(this.activeSubscriptionPlanId || '').toLowerCase()) {
+      case 'starter': return 'Starter Plan';
+      case 'pro': return 'Pro Campus Plan';
+      case 'enterprise': return 'Enterprise Full Suite';
+      case 'custom': return 'Custom Pick & Mix';
+      default: return this.schoolCatalogActiveCount < this.schoolCatalogTotalCount ? 'Custom Package' : 'Enterprise Full Suite';
+    }
+  }
+
+  get activePlanModulesBadge(): string {
+    const active = Math.max(0, Number(this.schoolCatalogActiveCount || 0));
+    const total = Math.max(active, Number(this.schoolCatalogTotalCount || 28));
+    return `${this.activePlanDisplayName} · ${active}/${total} Modules`;
+  }
+
+  get isSchoolPlanLimited(): boolean {
+    return this.hasRuntimeCatalogLoaded && this.schoolCatalogActiveCount < this.schoolCatalogTotalCount;
+  }
+
+  async loadRuntimeSchoolModules(): Promise<void> {
+    if (typeof fetch === 'undefined') return;
+    try {
+      const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('scs_auth_session') || '') : '';
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      let mods: any[] = [];
+      let subData: any = null;
+      let plansList: any[] = [];
+      if (this.isSuperAdminPreview && !this._inputTenantId && token) {
+        const res = await fetch(`/api/superadmin/modules?_live=${Date.now()}`, { headers, cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          mods = Array.isArray(data?.catalog?.modules) ? data.catalog.modules : [];
+          plansList = Array.isArray(data?.catalog?.plans) ? data.catalog.plans : [];
+        }
+      } else if (token) {
+        const tidQuery = this._inputTenantId ? `&tenant_id=${encodeURIComponent(this._inputTenantId)}` : '';
+        const res = await fetch(`/api/client/modules?_live=${Date.now()}${tidQuery}`, { headers, cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          mods = Array.isArray(data?.modules) ? data.modules : [];
+          subData = data?.subscription || null;
+          plansList = Array.isArray(data?.plans) ? data.plans : [];
+        }
+      }
+
+      if (!mods.length) {
+        const pubRes = await fetch(`/api/public/business-plan-matrix?business_type=school_college&_live=${Date.now()}`, { cache: 'no-store' });
+        if (pubRes.ok) {
+          const pubData = await pubRes.json();
+          mods = Array.isArray(pubData?.modules) ? pubData.modules : [];
+          if (!plansList.length && Array.isArray(pubData?.plans)) {
+            plansList = pubData.plans;
+          }
+        }
+      }
+
+      if (!mods.length) return;
+
+      const schoolMods = mods.filter((m: any) => {
+        const id = String(m?.id || '').trim();
+        const cat = String(m?.category || '').toLowerCase();
+        return cat === 'school' || Boolean(SCHOOL_CANONICAL_NAME_MAP[id]) || isSchoolCatalogModule(id);
+      });
+
+      const nextMap = new Map<string, RuntimeCatalogModuleState>();
+      const nextCustom: Array<RuntimeCatalogModuleState & { tabId: string; price_monthly?: number; price_yearly?: number; description?: string }> = [];
+
+      for (const m of schoolMods) {
+        const id = String(m?.id || '').trim();
+        if (!id) continue;
+        const enabledFlag = m.enabled !== false && m.enabled !== 0 && String(m.status || 'active') === 'active';
+        const state: RuntimeCatalogModuleState = {
+          id,
+          name: String(m.name || SCHOOL_CANONICAL_NAME_MAP[id] || id).trim(),
+          category: String(m.category || 'school').toLowerCase(),
+          enabled: enabledFlag,
+          status: String(m.status || 'active'),
+          route: String(m.route || ''),
+          icon: String(m.icon || 'Package'),
+          sort_order: Number(m.sort_order || 0)
+        };
+        nextMap.set(id, state);
+
+        if (!isSchoolCatalogModule(id) && state.enabled && String(m.category || '').toLowerCase() === 'school') {
+          nextCustom.push({
+            ...state,
+            tabId: `custom_mod:${id}`,
+            price_monthly: Number(m.price_monthly || 0),
+            price_yearly: Number(m.price_yearly || 0),
+            description: String(m.description || '')
+          });
+        }
+      }
+
+      this.runtimeCatalogById = nextMap;
+      this.customSchoolModules = nextCustom;
+      this.hasRuntimeCatalogLoaded = true;
+
+      const totalCount = Array.from(nextMap.values()).filter((m) => m.category === 'school' || isSchoolCatalogModule(m.id)).length;
+      const activeCount = Array.from(nextMap.values()).filter((m) => (m.category === 'school' || isSchoolCatalogModule(m.id)) && m.enabled).length;
+      this.schoolCatalogTotalCount = totalCount > 0 ? totalCount : 28;
+      this.schoolCatalogActiveCount = activeCount;
+
+      const rawPlanId = String(subData?.plan_id || '').trim().toLowerCase();
+      this.activeSubscriptionPlanId = rawPlanId;
+      this.activeSubscriptionBillingCycle = String(subData?.billing_cycle || '').toLowerCase() === 'yearly' ? 'yearly' : 'monthly';
+      this.activeSubscriptionAmount = Number(subData?.amount || 0);
+      const matchedPlan = plansList.find((p: any) => String(p?.id || p?.plan_id || '').toLowerCase() === rawPlanId);
+      this.activeSubscriptionPlanName = matchedPlan?.name ? String(matchedPlan.name) : '';
+
+      for (const [tabKey] of Object.entries(SCHOOL_TAB_TO_CATALOG_IDS)) {
+        this.enabledModules[tabKey] = resolveSchoolTabEnabled(tabKey, nextMap);
+      }
+
+      this.rebuildSyncedSidebarItems();
+
+      if (String(this.currentTab).startsWith('custom_mod:')) {
+        const activeMatch = nextCustom.find((c) => c.tabId === String(this.currentTab)) || null;
+        this.activeCustomCatalogModule = activeMatch;
+        if (!activeMatch) {
+          this.currentTab = 'overview';
+        }
+      } else if (this.currentTab !== 'overview' && !this.isModuleEnabled(String(this.currentTab))) {
+        this.currentTab = 'overview';
+      }
+
+      if (this.principalTab !== 'overview' && !this.isModuleEnabled(`principal-${this.principalTab}`)) {
+        this.principalTab = 'overview';
+      }
+      if (this.teacherTab !== 'overview' && !this.isModuleEnabled(this.resolveRoleFeatureKey(this.teacherTab))) {
+        this.teacherTab = 'overview';
+      }
+      if (this.studentTab !== 'overview' && !this.isModuleEnabled(this.resolveRoleFeatureKey(this.studentTab))) {
+        this.studentTab = 'overview';
+      }
+      if (this.parentTab !== 'overview' && !this.isModuleEnabled(this.resolveRoleFeatureKey(this.parentTab))) {
+        this.parentTab = 'overview';
+      }
+      if (this.accountantTab !== 'overview' && !this.isModuleEnabled(this.resolveRoleFeatureKey(this.accountantTab))) {
+        this.accountantTab = 'overview';
+      }
+
+      this.cdr.detectChanges();
+    } catch {}
+  }
+
+  private rebuildSyncedSidebarItems(): void {
+    const built = this.baseSidebarItems
+      .filter((item) => this.isModuleEnabled(item.id))
+      .map((item) => {
+        const syncedLabel = resolveSchoolTabLabel(item.id, item.label, this.runtimeCatalogById);
+        return {
+          ...item,
+          label: syncedLabel,
+          shortLabel: syncedLabel
+        };
+      });
+
+    for (const cmod of this.customSchoolModules) {
+      built.push({
+        id: cmod.tabId,
+        label: cmod.name || cmod.id,
+        shortLabel: cmod.name || cmod.id,
+        icon: Layers,
+        badge: 'Catalog'
+      });
+    }
+
+    this.sidebarItems = built;
+  }
+
+  getModuleDisplayLabel(tabId: string, fallback: string): string {
+    return resolveSchoolTabLabel(tabId, fallback, this.runtimeCatalogById);
+  }
+
+  getPrincipalModuleLabel(tabId: string, defaultLabel: string): string {
+    return resolveSchoolTabLabel(`principal-${tabId}`, defaultLabel, this.runtimeCatalogById);
+  }
+
+  get biometricFeatureLabel(): string {
+    return this.runtimeCatalogById.get('school_biometric_face_ai')?.name?.trim() || '';
+  }
+
   releaseAllModules(): void {
     Object.keys(this.enabledModules).forEach((k) => {
       this.enabledModules[k] = true;
     });
+    this.rebuildSyncedSidebarItems();
     this.showToast('All Modules Released, Active & Fully Accessible ✓', 'success');
   }
 
   isModuleEnabled(key: string): boolean {
-    // All campus modules released and fully accessible
-    return true;
+    const cleanKey = String(key || '').trim();
+    if (!cleanKey) return true;
+    if (this.runtimeCatalogById.size === 0) {
+      return this.enabledModules[cleanKey] !== false;
+    }
+    return resolveSchoolTabEnabled(cleanKey, this.runtimeCatalogById, this.enabledModules);
   }
 
   getTabIcon(id: string): string {
@@ -5455,7 +5741,7 @@ INSTRUCTIONS:
   } | null = null;
   admissionAlertTimeout: any = null;
 
-  sidebarItems = [
+  private readonly baseSidebarItems: Array<{ id: string; label: string; shortLabel: string; icon: any; badge?: string; count?: string }> = [
     { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard, badge: 'LIVE' },
     { id: 'live_classes', label: 'Live Classes & Meetings', shortLabel: 'Live Classes & Meetings', icon: Activity, badge: 'LIVE' },
     { id: 'feed', label: 'Campus Top Feed & Notice', shortLabel: 'Campus Top Feed & Notice', icon: MessageSquare, badge: 'LIVE' },
@@ -5486,6 +5772,8 @@ INSTRUCTIONS:
     { id: 'qr_scanner', label: 'QR Scanner', shortLabel: 'QR Scanner', icon: QrCode, badge: 'Anti-Fake' },
     { id: 'settings', label: 'School Settings', shortLabel: 'School Settings', icon: Settings }
   ];
+
+  sidebarItems: Array<{ id: string; label: string; shortLabel: string; icon: any; badge?: string; count?: string }> = this.baseSidebarItems.map((item) => ({ ...item }));
 
   gradeOptions = ['All', 'Class Nursery', 'Class KG', 'Class 1', 'Class 2', 'Class 3', 'Class 4', 'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10'];
 
@@ -10838,10 +11126,12 @@ INSTRUCTIONS:
     this.flushPendingStateSave();
   };
   private readonly boundModulesUpdatedHandler = (ev: any) => {
-    if (ev.detail) {
-      this.enabledModules = ev.detail;
-      this.cdr.detectChanges();
+    if (ev?.detail) {
+      this.enabledModules = { ...this.enabledModules, ...ev.detail };
+      this.rebuildSyncedSidebarItems();
     }
+    void this.loadRuntimeSchoolModules();
+    this.cdr.detectChanges();
   };
   private readonly boundRoleChangedHandler = (ev: any) => {
     if (ev.detail?.role) {
@@ -10886,6 +11176,7 @@ INSTRUCTIONS:
     this.loadStateFromStorage();
     this.loadOfflineQueue();
     void this.loadStateFromBackend();
+    void this.loadRuntimeSchoolModules();
     void this.loadAcademicDocPolicy();
     void this.refreshLiveWorkspace();
     this.loadStateFromCloud();
@@ -16788,6 +17079,29 @@ INSTRUCTIONS:
           window.dispatchEvent(new CustomEvent('school-role-changed', { detail: { role: 'owner' } }));
         }
       } catch {}
+    }
+    if (String(tab).startsWith('custom_mod:')) {
+      const match = this.customSchoolModules.find((c) => c.tabId === String(tab)) || null;
+      if (!match) {
+        this.showToast('This custom catalog module is not active for this school plan.', 'warning');
+        return;
+      }
+      if (this.currentPortalRole !== 'owner' && this.isOwnerSession) {
+        this.currentPortalRole = 'owner';
+        this.tableSchemaService.setPortalRole('owner');
+      }
+      this.activeCustomCatalogModule = match;
+      this.currentTab = String(tab);
+      this._lastEmittedTab = String(tab);
+      this.tabChanged.emit(String(tab));
+      this.cdr.detectChanges();
+      this.resetScrollToTop();
+      return;
+    }
+    this.activeCustomCatalogModule = null;
+    if (nextTab !== 'overview' && !this.isModuleEnabled(String(nextTab))) {
+      this.showToast('This module is disabled for the school plan. Enable it from SuperAdmin > Plans & SaaS Control.', 'warning');
+      return;
     }
     if (nextTab === 'print_studio' && !this.canManagePrintStudio) {
       this.showToast('Access Restricted: Print & Hardware Studio is restricted to the School Owner.', 'warning');
@@ -31947,6 +32261,10 @@ INSTRUCTIONS:
   setAccountantTab(tab: 'overview' | 'challans' | 'collect' | 'defaulters' | 'daily_closing' | 'qr_scanner' | 'live_classes'): void {
     if (tab === 'qr_scanner' && !this.canAccountantUseQrScanner) {
       this.showToast('QR Scanner access is locked for Accountant Desk by the School Owner.', 'warning');
+      return;
+    }
+    if (!this.isModuleEnabled(this.resolveRoleFeatureKey(tab))) {
+      this.showToast('This module is disabled for the school plan. Enable it from SuperAdmin > Plans & SaaS Control.', 'warning');
       return;
     }
     this.accountantTab = tab;

@@ -557,29 +557,38 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
 
   ensurePlatformBillingSchema(sqliteDb);
 
-  const decryptTxRow = (r) => ({
-    id: r.id,
-    invoiceNumber: r.invoice_number,
-    tenantId: r.tenant_id || '',
-    businessType: r.business_type || '',
-    customerName: vault.decryptField(rootTid, r.customer_name),
-    customerEmail: vault.decryptField(rootTid, r.customer_email),
-    customerPhone: vault.decryptField(rootTid, r.customer_phone),
-    softwareTitle: r.software_title,
-    billingCycle: r.billing_cycle,
-    currency: r.currency || 'PKR',
-    amount: r.amount,
-    amountNumeric: Number(r.amount_numeric || 0),
-    gatewayId: r.gateway_id,
-    paymentMethod: r.payment_method,
-    status: r.status,
-    slipReference: vault.decryptField(rootTid, r.slip_reference),
-    rejectionReason: r.rejection_reason || '',
-    gatewaySessionId: r.gateway_session_id || '',
-    gatewayPaymentIntent: r.gateway_payment_intent || '',
-    paidAt: r.paid_at || null,
-    createdAt: r.created_at
-  });
+  const decryptTxRow = (r) => {
+    let parsedMeta = {};
+    try {
+      parsedMeta = r.metadata_json ? JSON.parse(r.metadata_json) : {};
+    } catch {
+      parsedMeta = {};
+    }
+    return {
+      id: r.id,
+      invoiceNumber: r.invoice_number,
+      tenantId: r.tenant_id || '',
+      businessType: r.business_type || '',
+      planId: String(parsedMeta?.planId || ''),
+      customerName: vault.decryptField(rootTid, r.customer_name),
+      customerEmail: vault.decryptField(rootTid, r.customer_email),
+      customerPhone: vault.decryptField(rootTid, r.customer_phone),
+      softwareTitle: r.software_title,
+      billingCycle: r.billing_cycle,
+      currency: r.currency || 'PKR',
+      amount: r.amount,
+      amountNumeric: Number(r.amount_numeric || 0),
+      gatewayId: r.gateway_id,
+      paymentMethod: r.payment_method,
+      status: r.status,
+      slipReference: vault.decryptField(rootTid, r.slip_reference),
+      rejectionReason: r.rejection_reason || '',
+      gatewaySessionId: r.gateway_session_id || '',
+      gatewayPaymentIntent: r.gateway_payment_intent || '',
+      paidAt: r.paid_at || null,
+      createdAt: r.created_at
+    };
+  };
 
   const formatMoneyDisplay = (amountNum, currency = 'PKR') => {
     const val = Number(amountNum || 0);
@@ -870,17 +879,86 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
         }
 
         if (txRecord.tenantId) {
-          const planSlug = txRecord.businessType || txRecord.softwareTitle || 'enterprise';
+          const tenantKey = String(txRecord.tenantId);
+          let resolvedPlanId = String(txRecord.planId || '').trim().toLowerCase();
+          if (!resolvedPlanId) {
+            try {
+              const existingSub = sqliteDb
+                .prepare('SELECT plan_id FROM platform_subscriptions WHERE tenant_id = ?')
+                .get(tenantKey);
+              const existingPlan = String(existingSub?.plan_id || '').trim().toLowerCase();
+              if (['starter', 'pro', 'enterprise', 'custom'].includes(existingPlan)) {
+                resolvedPlanId = existingPlan;
+              }
+            } catch {}
+          }
+          if (!['starter', 'pro', 'enterprise', 'custom'].includes(resolvedPlanId)) {
+            resolvedPlanId = 'enterprise';
+          }
+
           sqliteDb.prepare(`
             INSERT OR REPLACE INTO platform_subscriptions (tenant_id, plan_id, status, billing_cycle, amount, updated_at)
             VALUES (?, ?, 'active', ?, ?, ?)
           `).run(
-            String(txRecord.tenantId),
-            String(planSlug),
+            tenantKey,
+            resolvedPlanId,
             txRecord.billingCycle || 'monthly',
             Number(txRecord.amountNumeric || 0),
             nowIso
           );
+
+          try {
+            sqliteDb.prepare(`
+              UPDATE platform_subscriptions
+              SET plan_base_amount = ?, module_addons_amount = COALESCE(module_addons_amount, 0)
+              WHERE tenant_id = ?
+            `).run(Number(txRecord.amountNumeric || 0), tenantKey);
+          } catch {}
+
+          // Provision included plan modules for the settled tier in platform_tenant_modules (preserving manual add-ons)
+          let matchedPlanName = resolvedPlanId;
+          try {
+            const bizType = String(txRecord.businessType || 'school_college').trim().toLowerCase() || 'school_college';
+            const matrixRow = sqliteDb
+              .prepare('SELECT name, module_ids_json FROM platform_business_plan_matrix WHERE business_type = ? AND plan_id = ?')
+              .get(bizType, resolvedPlanId);
+            if (matrixRow?.name) {
+              matchedPlanName = String(matrixRow.name);
+            }
+            const includedIds = matrixRow?.module_ids_json ? JSON.parse(matrixRow.module_ids_json) : [];
+            if (Array.isArray(includedIds) && includedIds.length > 0) {
+              sqliteDb.prepare(`
+                UPDATE platform_tenant_modules
+                SET enabled = 0, updated_at = ?
+                WHERE tenant_id = ? AND source = 'plan'
+              `).run(nowIso, tenantKey);
+
+              const getModMeta = sqliteDb.prepare('SELECT price_monthly, price_yearly FROM platform_modules WHERE id = ?');
+              const upsertTenantMod = sqliteDb.prepare(`
+                INSERT INTO platform_tenant_modules (
+                  id, tenant_id, module_id, enabled, source, monthly_price_snapshot, yearly_price_snapshot, price_override, updated_at
+                ) VALUES (?, ?, ?, 1, 'plan', ?, ?, 0, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                  enabled = 1,
+                  source = CASE WHEN platform_tenant_modules.source = 'manual' THEN 'manual' ELSE 'plan' END,
+                  updated_at = excluded.updated_at
+              `);
+
+              for (const rawMid of includedIds) {
+                const mid = String(rawMid || '').trim();
+                if (!mid) continue;
+                const meta = getModMeta.get(mid);
+                upsertTenantMod.run(
+                  `${tenantKey}__${mid}`,
+                  tenantKey,
+                  mid,
+                  Number(meta?.price_monthly || 0),
+                  Number(meta?.price_yearly || 0),
+                  nowIso
+                );
+              }
+            }
+          } catch {}
 
           sqliteDb.prepare(`
             UPDATE local_tenants
@@ -888,7 +966,15 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
                 business_type = COALESCE(NULLIF(?, ''), business_type),
                 updated_at = ?
             WHERE tenant_id = ? OR id = ?
-          `).run(String(txRecord.businessType || ''), nowIso, String(txRecord.tenantId), String(txRecord.tenantId));
+          `).run(String(txRecord.businessType || ''), nowIso, tenantKey, tenantKey);
+
+          try {
+            sqliteDb.prepare(`
+              UPDATE local_tenants
+              SET plan_name = ?, billing_cycle = ?, amount = ?
+              WHERE tenant_id = ? OR id = ?
+            `).run(matchedPlanName, txRecord.billingCycle || 'monthly', Number(txRecord.amountNumeric || 0), tenantKey, tenantKey);
+          } catch {}
         }
         sqliteDb.exec('COMMIT');
       } catch (txErr) {
@@ -2089,6 +2175,7 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
       gatewaySessionId,
       tenantId: effectiveTenantId,
       businessType: pricing.slug,
+      planId: pricing.planId,
       createdAt: nowIso
     };
 
@@ -2134,6 +2221,7 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
           transaction.gatewaySessionId || null,
           JSON.stringify({
             source: 'public_checkout',
+            planId: pricing.planId,
             cycle: pricing.billingCycle,
             subtotal,
             discountAmount,
@@ -2205,7 +2293,7 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
               billing_cycle = excluded.billing_cycle,
               amount = excluded.amount,
               updated_at = excluded.updated_at
-          `).run(effectiveTenantId, pricing.slug, pendingSubStatus, pricing.billingCycle, finalAmountNumeric, nowIso);
+          `).run(effectiveTenantId, pricing.planId, pendingSubStatus, pricing.billingCycle, finalAmountNumeric, nowIso);
         }
 
         sqliteDb.exec('COMMIT');

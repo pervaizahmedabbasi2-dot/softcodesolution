@@ -21,7 +21,7 @@
             </span>
           </div>
           <p class="text-[11px] sm:text-xs font-medium text-slate-600 leading-snug">
-            <strong class="text-slate-900 tabular-nums">{{ moduleCatalog.length || 0 }}</strong> modules ready across <strong class="text-slate-900 tabular-nums">{{ moduleCatalogCategories.length || 0 }}</strong> business groups. Click <strong>School</strong> to inspect all 28 live School ERP features synced to Plans &amp; SaaS Control.
+            <strong class="text-slate-900 tabular-nums">{{ moduleCatalog.length || 0 }}</strong> modules ready across <strong class="text-slate-900 tabular-nums">{{ moduleCatalogCategories.length || 0 }}</strong> business groups. Click <strong>School</strong> to inspect all <strong class="text-slate-900 tabular-nums">{{ countModulesByCategory('school') }}</strong> live School ERP features synced to Plans &amp; SaaS Control.
           </p>
         </div>
       </div>

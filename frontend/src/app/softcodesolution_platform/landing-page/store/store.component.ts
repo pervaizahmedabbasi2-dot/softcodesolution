@@ -130,6 +130,7 @@ export class StoreComponent implements OnInit {
   schoolPreviewBilling: 'monthly' | 'yearly' = 'monthly';
   selectedSchoolPlanId: 'starter' | 'pro' | 'enterprise' = 'pro';
   checkoutPlanId: '' | 'starter' | 'pro' | 'enterprise' = '';
+  schoolTotalModulesCount = 28;
 
   schoolPlanTiers: SchoolPlanTier[] = [
     {
@@ -263,7 +264,7 @@ export class StoreComponent implements OnInit {
     }
   ];
 
-  readonly schoolComparisonGroups: SchoolComparisonGroup[] = [
+  readonly baseSchoolComparisonGroups: SchoolComparisonGroup[] = [
     {
       groupTitle: '1. Campus Core & Admissions',
       subtitle: 'Foundation portals, student lifecycle & stage-wise wings',
@@ -272,7 +273,7 @@ export class StoreComponent implements OnInit {
         { id: 'students', label: 'Students Directory & Roll Lifecycle', detail: 'Profiles, class history, promotion & archive records' },
         { id: 'school_admissions', label: 'Online & Walk-In Admissions', detail: 'Inquiry pipeline, document intake & seat allocation' },
         { id: 'teachers', label: 'Teachers, Workload & Allocation', detail: 'Subject specialization & weekly lecture balance' },
-        { id: 'classes_sections', label: 'Classes, Wings & Sections (Nursery–10)', detail: 'Stage-wise wings, sections & class teachers' }
+        { id: 'classes_sections', label: 'Classes, Wings & Sections (Nursery-10)', detail: 'Stage-wise wings, sections & class teachers' }
       ]
     },
     {
@@ -305,8 +306,8 @@ export class StoreComponent implements OnInit {
         { id: 'fees', label: 'Fee Structures, Concessions & Vouchers', detail: 'Monthly fee runs, discounts & defaulter alerts' },
         { id: 'school_invoices_expenses', label: 'Fee Invoices, Receipts & Campus Expenses', detail: 'Cashbook entries, petty cash & expense heads' },
         { id: 'school_reports', label: 'Campus Finance & Academic Reports', detail: 'Collection summaries, attendance & performance exports' },
-        { id: 'school_payment_gateway', label: '1Bill, JazzCash, Easypaisa & Raast', detail: 'Automated digital fee reconciliation & instant receipts' },
-        { id: 'school_print_studio', label: 'Print Studio (80mm Thermal + A4 & IDs)', detail: 'POS thermal slips, 3-copy bank challans & bulk PVC ID cards' }
+        { id: 'school_payment_gateway', label: '1Bill, JazzCash, Easypaisa & Raast Gateways', detail: 'Automated digital fee reconciliation & instant receipts' },
+        { id: 'school_print_studio', label: 'Print Studio (80mm Thermal + A4 Challans & IDs)', detail: 'POS thermal slips, 3-copy bank challans & bulk PVC ID cards' }
       ]
     },
     {
@@ -329,6 +330,8 @@ export class StoreComponent implements OnInit {
       ]
     }
   ];
+
+  schoolComparisonGroups: SchoolComparisonGroup[] = this.baseSchoolComparisonGroups;
 
   ngOnInit(): void {
     void this.loadCatalogLaunchStatuses();
@@ -393,16 +396,86 @@ export class StoreComponent implements OnInit {
 
   private async loadSchoolPlanMatrix(): Promise<void> {
     try {
-      const res = await fetch('/api/public/business-plan-matrix?business_type=school_college');
+      const res = await fetch('/api/public/business-plan-matrix?business_type=school_college&_live=' + Date.now(), {
+        cache: 'no-store'
+      });
       if (!res.ok) return;
       const data = await res.json();
       if (!data?.ok || !Array.isArray(data.plans) || data.plans.length === 0) return;
+
+      const liveMods: any[] = Array.isArray(data.modules) ? data.modules : [];
+      const modById = new Map<string, any>();
+      for (const m of liveMods) {
+        const id = String(m?.id || '').trim();
+        if (id) modById.set(id, m);
+      }
+
+      const schoolVerticalMods = liveMods.filter((m) => String(m?.category || '').toLowerCase() === 'school');
+      const totalMods = Number(data.total_modules ?? (schoolVerticalMods.length > 0 ? schoolVerticalMods.length : liveMods.length)) || 28;
+      this.schoolTotalModulesCount = totalMods;
+
+      // Sync comparison groups with live module names, visibility & any newly added catalog modules
+      if (modById.size > 0) {
+        const presetIds = new Set<string>();
+        const updatedGroups: SchoolComparisonGroup[] = this.baseSchoolComparisonGroups
+          .map((group) => {
+            const items = group.items
+              .filter((item) => modById.has(item.id))
+              .map((item) => {
+                presetIds.add(item.id);
+                const live = modById.get(item.id);
+                return {
+                  ...item,
+                  label: String(live?.name || item.label)
+                };
+              });
+            return { ...group, items };
+          })
+          .filter((group) => group.items.length > 0);
+
+        const extraItems = liveMods
+          .filter((m) => m?.id && !presetIds.has(String(m.id)))
+          .map((m) => ({
+            id: String(m.id),
+            label: String(m.name || m.id),
+            detail: 'Live synced catalog module · Activated via Plans & SaaS Control'
+          }));
+
+        if (extraItems.length > 0) {
+          updatedGroups.push({
+            groupTitle: '7. Additional & Custom Catalog Modules',
+            subtitle: 'Newly added or custom modules synced live from SuperAdmin Catalog',
+            items: extraItems
+          });
+        }
+        this.schoolComparisonGroups = updatedGroups;
+      }
 
       const byId = new Map<string, any>();
       for (const plan of data.plans) {
         const pid = String(plan?.id || plan?.plan_id || '').toLowerCase();
         if (pid) byId.set(pid, plan);
       }
+
+      const buildLiveHighlights = (tierId: string, remoteIds: string[], fallback: string[]): string[] => {
+        if (tierId === 'custom' || modById.size === 0 || remoteIds.length === 0) return fallback;
+        const starterSet = new Set<string>(byId.get('starter')?.module_ids || []);
+        const proSet = new Set<string>(byId.get('pro')?.module_ids || []);
+        if (tierId === 'starter') {
+          return remoteIds.slice(0, 6).map((id) => String(modById.get(id)?.name || id));
+        }
+        if (tierId === 'pro') {
+          const delta = remoteIds.filter((id) => !starterSet.has(id));
+          const list = (delta.length > 0 ? delta : remoteIds).slice(0, 5).map((id) => String(modById.get(id)?.name || id));
+          return ['Everything in Starter, plus:', ...list];
+        }
+        if (tierId === 'enterprise') {
+          const delta = remoteIds.filter((id) => !proSet.has(id));
+          const list = (delta.length > 0 ? delta : remoteIds).slice(0, 5).map((id) => String(modById.get(id)?.name || id));
+          return ['Everything in Pro Campus, plus:', ...list];
+        }
+        return fallback;
+      };
 
       this.schoolPlanTiers = this.schoolPlanTiers.map((tier) => {
         const remote = byId.get(tier.id);
@@ -413,18 +486,56 @@ export class StoreComponent implements OnInit {
         return {
           ...tier,
           name: String(remote.name || tier.name),
+          badge: tier.id === 'enterprise' ? `All ${totalMods} Modules` : tier.badge,
           monthlyPrice: tier.id === 'custom' ? 0 : Math.max(0, Number(remote.monthly_price || tier.monthlyPrice)),
           yearlyPrice: tier.id === 'custom' ? 0 : Math.max(0, Number(remote.yearly_price || tier.yearlyPrice)),
           moduleIds: remoteIds,
-          moduleCount: tier.id === 'custom' ? (Array.isArray(data.modules) ? data.modules.length : tier.moduleCount) : remoteIds.length
+          moduleCount: tier.id === 'custom' ? totalMods : remoteIds.length,
+          highlights: buildLiveHighlights(tier.id, remoteIds, tier.highlights)
         };
       });
 
       const starter = this.schoolPlanTiers.find((t) => t.id === 'starter');
-      if (starter && starter.monthlyPrice > 0) {
-        const schoolProduct = this.products.find((p) => this.getBusinessTypeSlug(p) === 'school_college');
-        if (schoolProduct) {
+      const schoolProduct = this.products.find((p) => this.getBusinessTypeSlug(p) === 'school_college');
+      if (schoolProduct) {
+        if (starter && starter.monthlyPrice > 0) {
           schoolProduct.price = `RS ${starter.monthlyPrice.toLocaleString('en-US')}`;
+        }
+        if (liveMods.length > 0) {
+          const featuredPriority = [
+            'school_management',
+            'students',
+            'school_biometric_face_ai',
+            'school_qr_scanner',
+            'school_live_classes',
+            'fees',
+            'school_payment_gateway',
+            'school_print_studio',
+            'exams_results',
+            'school_certificates',
+            'school_staff_payroll',
+            'school_audit_compliance'
+          ];
+          const featuredNames: string[] = [];
+          const seen = new Set<string>();
+          for (const pid of featuredPriority) {
+            const m = modById.get(pid);
+            if (m?.name && !seen.has(pid)) {
+              seen.add(pid);
+              featuredNames.push(String(m.name));
+            }
+          }
+          for (const m of liveMods) {
+            if (featuredNames.length >= 12) break;
+            const id = String(m?.id || '');
+            if (id && m?.name && !seen.has(id)) {
+              seen.add(id);
+              featuredNames.push(String(m.name));
+            }
+          }
+          if (featuredNames.length > 0) {
+            schoolProduct.features = featuredNames;
+          }
         }
       }
       this.cdr.detectChanges();
@@ -1287,11 +1398,21 @@ export class StoreComponent implements OnInit {
     }
   }
 
+  getCheckoutPlanButtonPrice(planId: 'starter' | 'pro' | 'enterprise'): string {
+    const tier = this.getSchoolPlanTier(planId);
+    if (!tier) return this.formatProductPrice('RS 0');
+    const num = this.billingCycle === 'yearly'
+      ? (tier.yearlyPrice > 0 ? tier.yearlyPrice : Math.round(tier.monthlyPrice * 12 * 0.8))
+      : tier.monthlyPrice;
+    return this.formatProductPrice(`RS ${num}`);
+  }
+
   openModal(p: StoreProduct) {
     this.selectedProduct = p;
     if (this.isSchoolProduct(p)) {
       this.schoolPreviewBilling = 'monthly';
       if (!this.selectedSchoolPlanId) this.selectedSchoolPlanId = 'pro';
+      void this.loadSchoolPlanMatrix();
     }
     this.cdr.detectChanges();
   }
@@ -1397,6 +1518,9 @@ export class StoreComponent implements OnInit {
     this.couponFeedback = '';
     this.couponError = '';
     this.checkoutForm.patchValue({ couponCode: '' });
+    if (this.isSchoolProduct(p)) {
+      void this.loadSchoolPlanMatrix();
+    }
     void this.loadGatewayStatuses();
 
     if (typeof localStorage !== 'undefined') {

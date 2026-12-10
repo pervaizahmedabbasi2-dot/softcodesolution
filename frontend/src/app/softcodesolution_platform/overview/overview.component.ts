@@ -461,6 +461,7 @@ export class DashboardOverviewComponent {
 
   @Input() quickStripItems: Array<{
     view: string;
+    matchViews?: string[];
     label: string;
     icon: any;
     count?: number | string;

@@ -23,14 +23,16 @@
         </div>
 
         <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 w-full xl:w-auto xl:shrink-0 xl:justify-end relative z-20">
-          <button data-audit-nav="1" (click)="vm.setAccountantTab('collect')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-teal-600/20 active:scale-95 whitespace-nowrap">
-            <lucide-icon [name]="'wallet'" class="w-4 h-4 shrink-0"></lucide-icon>
-            <span>Receive Fee Payment</span>
-          </button>
-          <button data-audit-nav="1" (click)="vm.setAccountantTab('daily_closing')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md active:scale-95 whitespace-nowrap">
-            <lucide-icon [name]="'shield-check'" class="w-4 h-4 text-white shrink-0"></lucide-icon>
-            <span>Submit Daily Closing to Owner</span>
-          </button>
+          @if (vm.isModuleEnabled('finance')) {
+            <button data-audit-nav="1" (click)="vm.setAccountantTab('collect')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-teal-600/20 active:scale-95 whitespace-nowrap">
+              <lucide-icon [name]="'wallet'" class="w-4 h-4 shrink-0"></lucide-icon>
+              <span>Receive Fee Payment</span>
+            </button>
+            <button data-audit-nav="1" (click)="vm.setAccountantTab('daily_closing')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md active:scale-95 whitespace-nowrap">
+              <lucide-icon [name]="'shield-check'" class="w-4 h-4 text-white shrink-0"></lucide-icon>
+              <span>Submit Daily Closing to Owner</span>
+            </button>
+          }
           <button (click)="vm.openPasskeyProfileModal()" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs active:scale-95 whitespace-nowrap">
             <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-indigo-600 shrink-0">fingerprint</mat-icon>
             <span>Passkey</span>
@@ -94,47 +96,51 @@
                 <lucide-icon [name]="'layout-dashboard'" class="w-4 h-4"></lucide-icon>
                 <span>Overview</span>
               </button>
-              <button (click)="vm.setAccountantTab('challans')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
-                [class]="vm.accountantTab === 'challans' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
-                <lucide-icon [name]="'receipt'" class="w-4 h-4"></lucide-icon>
-                <span>Generate Fee Challans</span>
-              </button>
-              <button (click)="vm.setAccountantTab('collect')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
-                [class]="vm.accountantTab === 'collect' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
-                <lucide-icon [name]="'credit-card'" class="w-4 h-4"></lucide-icon>
-                <span>Receive Cash &amp; Bank Slips</span>
-              </button>
-              <button (click)="vm.setAccountantTab('defaulters')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
-                [class]="vm.accountantTab === 'defaulters' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
-                <lucide-icon [name]="'alert-circle'" class="w-4 h-4"></lucide-icon>
-                <span>Defaulters &amp; Reminders</span>
-              </button>
-              <button (click)="vm.setAccountantTab('daily_closing')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
-                [class]="vm.accountantTab === 'daily_closing' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
-                <div class="flex items-center gap-2.5">
-                  <lucide-icon [name]="'shield-check'" class="w-4 h-4"></lucide-icon>
-                  <span>Daily Closing &amp; Owner Report</span>
-                </div>
-                @if (vm.pendingOwnerClosingsCount > 0) {
-                  <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-amber-100 text-amber-800">{{ vm.pendingOwnerClosingsCount }}</span>
-                }
-              </button>
-              <button type="button" (click)="vm.setAccountantTab('live_classes')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
-                [class]="vm.accountantTab === 'live_classes' ? 'bg-gradient-to-r from-[#1D8EFF] via-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30 border border-blue-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
-                <div class="flex items-center gap-2.5">
-                  <mat-icon class="!w-4 !h-4 !text-[16px]">video_camera_front</mat-icon>
-                  <span>Live Briefings</span>
-                </div>
-                @if (vm.liveRoomsRunningCount > 0) {
-                  <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black" [class]="vm.accountantTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-700'">{{ vm.liveRoomsRunningCount }}</span>
-                }
-              </button>
+              @if (vm.isModuleEnabled('finance')) {
+                <button (click)="vm.setAccountantTab('challans')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
+                  [class]="vm.accountantTab === 'challans' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
+                  <lucide-icon [name]="'receipt'" class="w-4 h-4"></lucide-icon>
+                  <span>Generate Fee Challans</span>
+                </button>
+                <button (click)="vm.setAccountantTab('collect')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
+                  [class]="vm.accountantTab === 'collect' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
+                  <lucide-icon [name]="'credit-card'" class="w-4 h-4"></lucide-icon>
+                  <span>Receive Cash &amp; Bank Slips</span>
+                </button>
+                <button (click)="vm.setAccountantTab('defaulters')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
+                  [class]="vm.accountantTab === 'defaulters' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
+                  <lucide-icon [name]="'alert-circle'" class="w-4 h-4"></lucide-icon>
+                  <span>Defaulters &amp; Reminders</span>
+                </button>
+                <button (click)="vm.setAccountantTab('daily_closing')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
+                  [class]="vm.accountantTab === 'daily_closing' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
+                  <div class="flex items-center gap-2.5">
+                    <lucide-icon [name]="'shield-check'" class="w-4 h-4"></lucide-icon>
+                    <span>Daily Closing &amp; Owner Report</span>
+                  </div>
+                  @if (vm.pendingOwnerClosingsCount > 0) {
+                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-amber-100 text-amber-800">{{ vm.pendingOwnerClosingsCount }}</span>
+                  }
+                </button>
+              }
+              @if (vm.isModuleEnabled('live_classes')) {
+                <button type="button" (click)="vm.setAccountantTab('live_classes')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
+                  [class]="vm.accountantTab === 'live_classes' ? 'bg-gradient-to-r from-[#1D8EFF] via-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30 border border-blue-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
+                  <div class="flex items-center gap-2.5">
+                    <mat-icon class="!w-4 !h-4 !text-[16px]">video_camera_front</mat-icon>
+                    <span>{{ vm.getModuleDisplayLabel('live_classes', 'Live Briefings') }}</span>
+                  </div>
+                  @if (vm.liveRoomsRunningCount > 0) {
+                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black" [class]="vm.accountantTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-700'">{{ vm.liveRoomsRunningCount }}</span>
+                  }
+                </button>
+              }
               @if (vm.canAccountantUseQrScanner) {
                 <button (click)="vm.setAccountantTab('qr_scanner')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
                   [class]="vm.accountantTab === 'qr_scanner' ? 'bg-gradient-to-r from-[#1D8EFF] via-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30 border border-blue-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
                   <div class="flex items-center gap-2.5">
                     <lucide-icon [name]="'qr-code'" class="w-4 h-4"></lucide-icon>
-                    <span>QR Scanner</span>
+                    <span>{{ vm.getModuleDisplayLabel('qr_scanner', 'QR Scanner') }}</span>
                   </div>
                   <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black" [class]="vm.accountantTab === 'qr_scanner' ? 'bg-white/20 text-white' : 'bg-blue-50 text-blue-700'">Verify</span>
                 </button>
@@ -172,47 +178,51 @@
                 </div>
                 <span>Overview</span>
               </button>
-              <button type="button" (click)="vm.setAccountantTab('challans')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
-                [class]="vm.accountantTab === 'challans' ? 'bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 text-white shadow-md font-black border border-indigo-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-                <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                     [class]="vm.accountantTab === 'challans' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-blue-600 to-indigo-700 text-white shadow-2xs'">
-                  <lucide-icon [name]="'receipt'" class="w-3.5 h-3.5"></lucide-icon>
-                </div>
-                <span>Generate Fee Challans</span>
-              </button>
-              <button type="button" (click)="vm.setAccountantTab('collect')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
-                [class]="vm.accountantTab === 'collect' ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-                <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                     [class]="vm.accountantTab === 'collect' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-2xs'">
-                  <lucide-icon [name]="'wallet'" class="w-3.5 h-3.5"></lucide-icon>
-                </div>
-                <span>Receive Cash &amp; Bank Slips</span>
-              </button>
-              <button type="button" (click)="vm.setAccountantTab('defaulters')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
-                [class]="vm.accountantTab === 'defaulters' ? 'bg-gradient-to-r from-rose-600 via-rose-600 to-orange-600 text-white shadow-md font-black border border-rose-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-                <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                     [class]="vm.accountantTab === 'defaulters' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-orange-600 text-white shadow-2xs'">
-                  <lucide-icon [name]="'alert-circle'" class="w-3.5 h-3.5"></lucide-icon>
-                </div>
-                <span>Defaulters &amp; Reminders</span>
-                <span class="px-1.5 py-0.5 rounded-md text-[10px] font-black" [class]="vm.accountantTab === 'defaulters' ? 'bg-white/20 text-white' : 'bg-rose-50 text-rose-700'">{{ vm.filteredAccountantDefaulters.length }}</span>
-              </button>
-              <button type="button" (click)="vm.setAccountantTab('daily_closing')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
-                [class]="vm.accountantTab === 'daily_closing' ? 'bg-gradient-to-r from-amber-600 via-amber-600 to-orange-600 text-white shadow-md font-black border border-amber-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-                <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                     [class]="vm.accountantTab === 'daily_closing' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-600 text-white shadow-2xs'">
-                  <lucide-icon [name]="'shield-check'" class="w-3.5 h-3.5"></lucide-icon>
-                </div>
-                <span>Daily Closing &amp; Owner Report</span>
-              </button>
-              <button type="button" (click)="vm.setAccountantTab('live_classes')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
-                [class]="vm.accountantTab === 'live_classes' ? 'bg-gradient-to-r from-rose-600 via-rose-600 to-amber-600 text-white shadow-md font-black border border-rose-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-                <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                     [class]="vm.accountantTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-2xs'">
-                  <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">video_camera_front</mat-icon>
-                </div>
-                <span>Live Briefings</span>
-              </button>
+              @if (vm.isModuleEnabled('finance')) {
+                <button type="button" (click)="vm.setAccountantTab('challans')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.accountantTab === 'challans' ? 'bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 text-white shadow-md font-black border border-indigo-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.accountantTab === 'challans' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-blue-600 to-indigo-700 text-white shadow-2xs'">
+                    <lucide-icon [name]="'receipt'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Generate Fee Challans</span>
+                </button>
+                <button type="button" (click)="vm.setAccountantTab('collect')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.accountantTab === 'collect' ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.accountantTab === 'collect' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'wallet'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Receive Cash &amp; Bank Slips</span>
+                </button>
+                <button type="button" (click)="vm.setAccountantTab('defaulters')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.accountantTab === 'defaulters' ? 'bg-gradient-to-r from-rose-600 via-rose-600 to-orange-600 text-white shadow-md font-black border border-rose-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.accountantTab === 'defaulters' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-orange-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'alert-circle'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Defaulters &amp; Reminders</span>
+                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-black" [class]="vm.accountantTab === 'defaulters' ? 'bg-white/20 text-white' : 'bg-rose-50 text-rose-700'">{{ vm.filteredAccountantDefaulters.length }}</span>
+                </button>
+                <button type="button" (click)="vm.setAccountantTab('daily_closing')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.accountantTab === 'daily_closing' ? 'bg-gradient-to-r from-amber-600 via-amber-600 to-orange-600 text-white shadow-md font-black border border-amber-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.accountantTab === 'daily_closing' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-600 text-white shadow-2xs'">
+                    <lucide-icon [name]="'shield-check'" class="w-3.5 h-3.5"></lucide-icon>
+                  </div>
+                  <span>Daily Closing &amp; Owner Report</span>
+                </button>
+              }
+              @if (vm.isModuleEnabled('live_classes')) {
+                <button type="button" (click)="vm.setAccountantTab('live_classes')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                  [class]="vm.accountantTab === 'live_classes' ? 'bg-gradient-to-r from-rose-600 via-rose-600 to-amber-600 text-white shadow-md font-black border border-rose-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                       [class]="vm.accountantTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-2xs'">
+                    <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">video_camera_front</mat-icon>
+                  </div>
+                  <span>{{ vm.getModuleDisplayLabel('live_classes', 'Live Briefings') }}</span>
+                </button>
+              }
               @if (vm.canAccountantUseQrScanner) {
                 <button type="button" (click)="vm.setAccountantTab('qr_scanner')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
                   [class]="vm.accountantTab === 'qr_scanner' ? 'bg-gradient-to-r from-[#1D8EFF] via-blue-600 to-indigo-600 text-white shadow-md font-black border border-blue-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
@@ -220,7 +230,7 @@
                        [class]="vm.accountantTab === 'qr_scanner' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-[#1D8EFF] via-blue-600 to-slate-900 text-white shadow-2xs'">
                     <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5"></lucide-icon>
                   </div>
-                  <span>QR Scanner</span>
+                  <span>{{ vm.getModuleDisplayLabel('qr_scanner', 'QR Scanner') }}</span>
                 </button>
               }
             </div>
@@ -232,76 +242,78 @@
             @let accChart = vm.accountantOverviewCharts;
             <div class="space-y-6">
               <!-- TOP 4 ACCOUNTANT KPI CARDS (Standardized Owner-Style Executive Layout) -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4 items-stretch">
-                <div (click)="vm.setAccountantTab('collect')" class="h-full apple-card rounded-2xl p-4 sm:p-5 scs-tile-3d border border-slate-200/90 flex items-center gap-3 sm:gap-3.5 cursor-pointer group min-w-0 overflow-hidden">
-                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-teal-600 to-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-teal-600/20 border border-white/30 group-hover:scale-105 transition-transform">
-                    <lucide-icon [name]="'wallet'" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+              @if (vm.isModuleEnabled('finance')) {
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4 items-stretch">
+                  <div (click)="vm.setAccountantTab('collect')" class="h-full apple-card rounded-2xl p-4 sm:p-5 scs-tile-3d border border-slate-200/90 flex items-center gap-3 sm:gap-3.5 cursor-pointer group min-w-0 overflow-hidden">
+                    <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-teal-600 to-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-teal-600/20 border border-white/30 group-hover:scale-105 transition-transform">
+                      <lucide-icon [name]="'wallet'" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <span class="text-lg sm:text-xl 2xl:text-2xl font-black text-slate-900 font-mono tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(vm.accountantCollectedTotal) }}</span>
+                      <p class="text-xs font-bold text-slate-600 mt-1 truncate">Accountant Collected</p>
+                      <p class="text-[11px] font-bold text-teal-700 mt-0.5 truncate">Tagged to Accountant Desk</p>
+                    </div>
                   </div>
-                  <div class="min-w-0 flex-1">
-                    <span class="text-lg sm:text-xl 2xl:text-2xl font-black text-slate-900 font-mono tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(vm.accountantCollectedTotal) }}</span>
-                    <p class="text-xs font-bold text-slate-600 mt-1 truncate">Accountant Collected</p>
-                    <p class="text-[11px] font-bold text-teal-700 mt-0.5 truncate">Tagged to Accountant Desk</p>
+
+                  <div (click)="vm.setAccountantTab('collect')" class="h-full apple-card rounded-2xl p-4 sm:p-5 scs-tile-3d border border-slate-200/90 flex items-center gap-3 sm:gap-3.5 cursor-pointer group min-w-0 overflow-hidden">
+                    <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20 border border-white/30 group-hover:scale-105 transition-transform">
+                      <lucide-icon [name]="'credit-card'" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <span class="text-lg sm:text-xl 2xl:text-2xl font-black text-slate-900 font-mono tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(vm.principalCollectedTotal) }}</span>
+                      <p class="text-xs font-bold text-slate-600 mt-1 truncate">Principal Desk Synced</p>
+                      <p class="text-[11px] font-bold text-amber-700 mt-0.5 truncate">Live synced with Owner ERP</p>
+                    </div>
+                  </div>
+
+                  <div (click)="vm.setAccountantTab('challans')" class="h-full apple-card rounded-2xl p-4 sm:p-5 scs-tile-3d border border-slate-200/90 flex items-center gap-3 sm:gap-3.5 cursor-pointer group min-w-0 overflow-hidden">
+                    <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-600/20 border border-white/30 group-hover:scale-105 transition-transform">
+                      <lucide-icon [name]="'receipt'" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <span class="text-lg sm:text-xl 2xl:text-2xl font-black text-indigo-700 font-mono tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.scopedAccountantGeneratedChallans.length }}</span>
+                      <p class="text-xs font-bold text-slate-600 mt-1 truncate">Generated Challans</p>
+                      <p class="text-[11px] font-bold text-indigo-700 mt-0.5 truncate">3-Copy Bank Vouchers</p>
+                    </div>
+                  </div>
+
+                  <div (click)="vm.setAccountantTab('daily_closing')" class="h-full apple-card rounded-2xl p-4 sm:p-5 scs-tile-3d border border-slate-200/90 flex items-center gap-3 sm:gap-3.5 cursor-pointer group min-w-0 overflow-hidden">
+                    <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-rose-600 to-pink-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-rose-600/20 border border-white/30 group-hover:scale-105 transition-transform">
+                      <lucide-icon [name]="'shield-check'" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <span class="text-lg sm:text-xl 2xl:text-2xl font-black text-rose-700 font-mono tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.pendingOwnerClosingsCount }} Closings</span>
+                      <p class="text-xs font-bold text-slate-600 mt-1 truncate">Pending Owner Review</p>
+                      <p class="text-[11px] font-bold text-rose-700 mt-0.5 truncate">Awaiting School Owner sign-off</p>
+                    </div>
                   </div>
                 </div>
 
-                <div (click)="vm.setAccountantTab('collect')" class="h-full apple-card rounded-2xl p-4 sm:p-5 scs-tile-3d border border-slate-200/90 flex items-center gap-3 sm:gap-3.5 cursor-pointer group min-w-0 overflow-hidden">
-                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20 border border-white/30 group-hover:scale-105 transition-transform">
-                    <lucide-icon [name]="'credit-card'" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <span class="text-lg sm:text-xl 2xl:text-2xl font-black text-slate-900 font-mono tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(vm.principalCollectedTotal) }}</span>
-                    <p class="text-xs font-bold text-slate-600 mt-1 truncate">Principal Desk Synced</p>
-                    <p class="text-[11px] font-bold text-amber-700 mt-0.5 truncate">Live synced with Owner ERP</p>
-                  </div>
+                <!-- Quick Counter Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+                  <button data-audit-nav="1" (click)="vm.setAccountantTab('challans')" class="h-full rounded-2xl p-5 scs-tile-3d border border-slate-200/90 text-left space-y-2 cursor-pointer transition-all flex flex-col justify-start">
+                    <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
+                      <lucide-icon [name]="'receipt'" class="w-5 h-5"></lucide-icon>
+                    </div>
+                    <h4 class="font-black text-slate-900 text-sm">1. Generate &amp; Print Fee Challan</h4>
+                    <p class="text-xs text-slate-500">Issue single or class-wide bank challans with instant 3-copy voucher printing.</p>
+                  </button>
+                  <button data-audit-nav="1" (click)="vm.setAccountantTab('collect')" class="h-full rounded-2xl p-5 scs-tile-3d border border-slate-200/90 text-left space-y-2 cursor-pointer transition-all flex flex-col justify-start">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                      <lucide-icon [name]="'wallet'" class="w-5 h-5"></lucide-icon>
+                    </div>
+                    <h4 class="font-black text-slate-900 text-sm">2. Receive Cash / Bank Slip</h4>
+                    <p class="text-xs text-slate-500">Record cash, Meezan Bank, HBL, JazzCash, EasyPaisa or Raast IBFT receipts.</p>
+                  </button>
+                  <button data-audit-nav="1" (click)="vm.setAccountantTab('daily_closing')" class="h-full rounded-2xl p-5 scs-tile-3d border border-slate-200/90 text-left space-y-2 cursor-pointer transition-all flex flex-col justify-start">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                      <lucide-icon [name]="'shield-check'" class="w-5 h-5"></lucide-icon>
+                    </div>
+                    <h4 class="font-black text-slate-900 text-sm">3. Submit Daily Closing to Owner</h4>
+                    <p class="text-xs text-slate-500">Reconcile cash drawer, deposit slip &amp; petty vouchers and send directly to Owner.</p>
+                  </button>
                 </div>
-
-                <div (click)="vm.setAccountantTab('challans')" class="h-full apple-card rounded-2xl p-4 sm:p-5 scs-tile-3d border border-slate-200/90 flex items-center gap-3 sm:gap-3.5 cursor-pointer group min-w-0 overflow-hidden">
-                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-600/20 border border-white/30 group-hover:scale-105 transition-transform">
-                    <lucide-icon [name]="'receipt'" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <span class="text-lg sm:text-xl 2xl:text-2xl font-black text-indigo-700 font-mono tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.scopedAccountantGeneratedChallans.length }}</span>
-                    <p class="text-xs font-bold text-slate-600 mt-1 truncate">Generated Challans</p>
-                    <p class="text-[11px] font-bold text-indigo-700 mt-0.5 truncate">3-Copy Bank Vouchers</p>
-                  </div>
-                </div>
-
-                <div (click)="vm.setAccountantTab('daily_closing')" class="h-full apple-card rounded-2xl p-4 sm:p-5 scs-tile-3d border border-slate-200/90 flex items-center gap-3 sm:gap-3.5 cursor-pointer group min-w-0 overflow-hidden">
-                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-rose-600 to-pink-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-rose-600/20 border border-white/30 group-hover:scale-105 transition-transform">
-                    <lucide-icon [name]="'shield-check'" class="w-5 h-5 sm:w-6 sm:h-6"></lucide-icon>
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <span class="text-lg sm:text-xl 2xl:text-2xl font-black text-rose-700 font-mono tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.pendingOwnerClosingsCount }} Closings</span>
-                    <p class="text-xs font-bold text-slate-600 mt-1 truncate">Pending Owner Review</p>
-                    <p class="text-[11px] font-bold text-rose-700 mt-0.5 truncate">Awaiting School Owner sign-off</p>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Quick Counter Cards -->
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
-                <button data-audit-nav="1" (click)="vm.setAccountantTab('challans')" class="h-full rounded-2xl p-5 scs-tile-3d border border-slate-200/90 text-left space-y-2 cursor-pointer transition-all flex flex-col justify-start">
-                  <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
-                    <lucide-icon [name]="'receipt'" class="w-5 h-5"></lucide-icon>
-                  </div>
-                  <h4 class="font-black text-slate-900 text-sm">1. Generate &amp; Print Fee Challan</h4>
-                  <p class="text-xs text-slate-500">Issue single or class-wide bank challans with instant 3-copy voucher printing.</p>
-                </button>
-                <button data-audit-nav="1" (click)="vm.setAccountantTab('collect')" class="h-full rounded-2xl p-5 scs-tile-3d border border-slate-200/90 text-left space-y-2 cursor-pointer transition-all flex flex-col justify-start">
-                  <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                    <lucide-icon [name]="'wallet'" class="w-5 h-5"></lucide-icon>
-                  </div>
-                  <h4 class="font-black text-slate-900 text-sm">2. Receive Cash / Bank Slip</h4>
-                  <p class="text-xs text-slate-500">Record cash, Meezan Bank, HBL, JazzCash, EasyPaisa or Raast IBFT receipts.</p>
-                </button>
-                <button data-audit-nav="1" (click)="vm.setAccountantTab('daily_closing')" class="h-full rounded-2xl p-5 scs-tile-3d border border-slate-200/90 text-left space-y-2 cursor-pointer transition-all flex flex-col justify-start">
-                  <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
-                    <lucide-icon [name]="'shield-check'" class="w-5 h-5"></lucide-icon>
-                  </div>
-                  <h4 class="font-black text-slate-900 text-sm">3. Submit Daily Closing to Owner</h4>
-                  <p class="text-xs text-slate-500">Reconcile cash drawer, deposit slip &amp; petty vouchers and send directly to Owner.</p>
-                </button>
-              </div>
+              }
 
               <!-- ACCOUNTANT FINANCIAL ANALYTICS CHARTS ROW -->
               <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
@@ -338,7 +350,9 @@
                   </div>
                   <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 mt-auto">
                     <span>Cash &amp; Bank Reconciliation Ready</span>
-                    <button type="button" (click)="vm.setAccountantTab('collect')" class="font-bold text-teal-700 hover:underline cursor-pointer">Open Receipt Counter →</button>
+                    @if (vm.isModuleEnabled('finance')) {
+                      <button type="button" (click)="vm.setAccountantTab('collect')" class="font-bold text-teal-700 hover:underline cursor-pointer">Open Receipt Counter →</button>
+                    }
                   </div>
                 </div>
 
@@ -384,7 +398,9 @@
                   </div>
                   <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 mt-auto">
                     <span>Fee Defaulter Watchlist Active</span>
-                    <button type="button" (click)="vm.setAccountantTab('defaulters')" class="font-bold text-rose-700 hover:underline cursor-pointer">Open Defaulters &amp; Reminders →</button>
+                    @if (vm.isModuleEnabled('finance')) {
+                      <button type="button" (click)="vm.setAccountantTab('defaulters')" class="font-bold text-rose-700 hover:underline cursor-pointer">Open Defaulters &amp; Reminders →</button>
+                    }
                   </div>
                 </div>
               </div>

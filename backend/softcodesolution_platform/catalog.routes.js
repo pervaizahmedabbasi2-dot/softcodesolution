@@ -442,8 +442,17 @@ export function createCatalogRouter(sqliteDb, db, existingSessionAuth = null) {
     const selectedBusiness = allBusinesses.find((b) => b.id === selectedId) || allBusinesses[0] || null;
     const plans = loadPlansForBusinessFromDb(selectedId).filter((p) => String(p.status || 'active') === 'active');
     const category = BUSINESS_CATEGORY_ALIAS_MAP[selectedId] || String(selectedBusiness?.module_category || 'school').toLowerCase();
-    const modules = listModulesFromDb().filter(
-      (m) => String(m.category || '').toLowerCase() === category && String(m.status || 'active') === 'active'
+    const allActiveModules = listModulesFromDb().filter(
+      (m) => String(m.status || 'active') === 'active' && Boolean(m.enabled)
+    );
+    const referencedIds = new Set(
+      plans.flatMap((p) => (Array.isArray(p.module_ids) ? p.module_ids.map((id) => String(id || '')) : []))
+    );
+    const verticalModules = allActiveModules.filter(
+      (m) => String(m.category || '').toLowerCase() === category
+    );
+    const modules = allActiveModules.filter(
+      (m) => String(m.category || '').toLowerCase() === category || referencedIds.has(m.id)
     );
 
     res.json({
@@ -451,7 +460,8 @@ export function createCatalogRouter(sqliteDb, db, existingSessionAuth = null) {
       business_type: selectedId,
       selected_business: selectedBusiness,
       plans,
-      modules
+      modules,
+      total_modules: verticalModules.length
     });
   });
 
@@ -597,7 +607,7 @@ export function createCatalogRouter(sqliteDb, db, existingSessionAuth = null) {
     safeAlter('ALTER TABLE platform_subscriptions ADD COLUMN plan_base_amount REAL DEFAULT 0');
     safeAlter('ALTER TABLE platform_subscriptions ADD COLUMN module_addons_amount REAL DEFAULT 0');
 
-    // Sync seed catalog into SQLite: preserve custom edits for non-school modules, refresh canonical school modules cleanly
+    // Sync seed catalog into SQLite: populate fresh databases while preserving SuperAdmin edits across restarts
     const modCountRow = sqliteDb.prepare('SELECT COUNT(*) as cnt FROM platform_modules').get();
     const isFreshMods = !modCountRow || Number(modCountRow.cnt || 0) === 0;
     const upsertMod = sqliteDb.prepare(`
@@ -619,7 +629,7 @@ export function createCatalogRouter(sqliteDb, db, existingSessionAuth = null) {
     `);
 
     for (const m of ALL_ENTERPRISE_MODULES) {
-      if (isFreshMods || m.category === 'school') {
+      if (isFreshMods) {
         upsertMod.run(
           m.id,
           m.name,
@@ -768,13 +778,19 @@ export function createCatalogRouter(sqliteDb, db, existingSessionAuth = null) {
       if (!rows || rows.length === 0) return DEFAULT_PLANS;
 
       const allMods = listModulesFromDb();
-      const modMap = new Map(allMods.map((m) => [m.id, m]));
+      const modMap = new Map(
+        allMods
+          .filter((m) => String(m.status || 'active') === 'active' && Boolean(m.enabled))
+          .map((m) => [m.id, m])
+      );
 
       return rows.map((r) => {
         let moduleIds = [];
         try {
           const parsed = JSON.parse(r.module_ids_json || '[]');
-          if (Array.isArray(parsed)) moduleIds = parsed.map((id) => String(id));
+          if (Array.isArray(parsed)) {
+            moduleIds = parsed.map((id) => String(id)).filter((id) => modMap.has(id));
+          }
         } catch {}
         return {
           id: r.plan_id,
@@ -1000,9 +1016,8 @@ export function createCatalogRouter(sqliteDb, db, existingSessionAuth = null) {
     const modules = scopedMods.map((m) => {
       const ov = dbOverrides.get(m.id);
       const inPlan = planModSet.has(m.id);
-      const enabled = ov
-        ? Boolean(ov.enabled)
-        : inPlan;
+      const globalActive = Boolean(m.enabled) && String(m.status || 'active') === 'active';
+      const enabled = globalActive && (ov ? Boolean(ov.enabled) : inPlan);
       const source = ov?.source
         ? String(ov.source)
         : (inPlan ? 'plan' : 'manual');
@@ -1016,6 +1031,7 @@ export function createCatalogRouter(sqliteDb, db, existingSessionAuth = null) {
       return {
         ...m,
         business_type: cleanBt,
+        global_enabled: globalActive,
         enabled,
         source,
         in_plan: inPlan,
@@ -1163,10 +1179,13 @@ export function createCatalogRouter(sqliteDb, db, existingSessionAuth = null) {
       : false;
     const hasActiveSub = payload.subscription && payload.subscription.status !== 'none' && payload.subscription.plan_id;
 
-    // If a client hasn't been restricted by a specific plan/module toggle yet, keep modules accessible by default
+    // If a client hasn't been restricted by a specific plan/module toggle yet, keep all globally active modules accessible by default
     const finalModules = (hasConfiguredRows || hasActiveSub)
       ? payload.modules
-      : payload.modules.map((m) => ({ ...m, enabled: true }));
+      : payload.modules.map((m) => ({
+          ...m,
+          enabled: String(m.status || 'active') === 'active' && Boolean(m.global_enabled ?? true)
+        }));
 
     res.json({
       ok: true,
@@ -1462,6 +1481,7 @@ export function createCatalogRouter(sqliteDb, db, existingSessionAuth = null) {
           business_type, plan_id, name, monthly_price, yearly_price, status, sort_order, module_ids_json, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
         ON CONFLICT(business_type, plan_id) DO UPDATE SET
+          name = excluded.name,
           monthly_price = excluded.monthly_price,
           yearly_price = excluded.yearly_price,
           status = excluded.status,

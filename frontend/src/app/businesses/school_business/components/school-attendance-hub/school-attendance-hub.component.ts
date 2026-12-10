@@ -107,6 +107,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   activeWingScope = input<string>('ALL');
   activeBranchLabel = input<string>('All Branches (Group HQ)');
   readOnlyAudit = input<boolean>(false);
+  biometricTitle = input<string>('');
 
   // Outputs
   policySaved = output<OwnerAttendancePolicy>();

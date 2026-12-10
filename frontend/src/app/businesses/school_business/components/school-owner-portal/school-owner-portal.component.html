@@ -43,6 +43,10 @@
                 <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200/80 shrink-0">
                   {{ vm.regionTerms.authorityBadge }} · {{ vm.activeCurrencyCode }}
                 </span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 border"
+                      [class]="vm.isSchoolPlanLimited ? 'bg-amber-50 text-amber-800 border-amber-200/80' : 'bg-slate-900 text-white border-slate-800'">
+                  {{ vm.activePlanModulesBadge }}
+                </span>
               </div>
               <p class="text-[11px] sm:text-xs text-slate-600 font-medium leading-snug break-words max-w-full">
                 Administrative Access &amp; Executive Management · Scope: <strong class="text-slate-900">{{ vm.activeScopeSummaryLabel }}</strong>
@@ -157,537 +161,389 @@
                     <span class="w-1.5 h-1.5 rounded-full bg-white shrink-0"></span>
                   }
                 </button>
-                <button (click)="vm.setTab('live_classes')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'live_classes' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-2xs'">
-                      <mat-icon class="!w-4 !h-4 !text-[16px]">podcasts</mat-icon>
+                @if (vm.isModuleEnabled('live_classes')) {
+                  <button (click)="vm.setTab('live_classes')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'live_classes' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-2xs'">
+                        <mat-icon class="!w-4 !h-4 !text-[16px]">podcasts</mat-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('live_classes', 'Live Classes & Meetings') }}</span>
                     </div>
-                    <span class="text-xs truncate">Live Classes &amp; Meetings</span>
-                  </div>
-                  @if (vm.liveRoomsRunningCount > 0) {
-                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black shrink-0" [class]="vm.currentTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200/70'">
-                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                      <span>{{ vm.liveRoomsRunningCount }} Live</span>
-                    </span>
-                  } @else {
-                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold shrink-0" [class]="vm.currentTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-indigo-50 text-indigo-700 border border-indigo-200/70'">WFH Hub</span>
-                  }
-                </button>
-                <button (click)="vm.switchPortal('principal')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'award'" class="w-4 h-4"></lucide-icon>
+                    @if (vm.liveRoomsRunningCount > 0) {
+                      <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-black shrink-0" [class]="vm.currentTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-rose-50 text-rose-700 border border-rose-200/70'">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span>{{ vm.liveRoomsRunningCount }} Live</span>
+                      </span>
+                    } @else {
+                      <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold shrink-0" [class]="vm.currentTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-indigo-50 text-indigo-700 border border-indigo-200/70'">WFH Hub</span>
+                    }
+                  </button>
+                }
+                @if (vm.isSuperAdminPreview) {
+                  <button (click)="vm.switchPortal('principal')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                        <lucide-icon [name]="'award'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">Principal Portal</span>
                     </div>
-                    <span class="text-xs truncate">Principal Portal</span>
-                  </div>
-                </button>
-                <button (click)="vm.switchPortal('accountant')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-teal-600 via-emerald-600 to-cyan-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'wallet'" class="w-4 h-4"></lucide-icon>
+                  </button>
+                  <button (click)="vm.switchPortal('accountant')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-teal-600 via-emerald-600 to-cyan-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                        <lucide-icon [name]="'wallet'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">Accountant Portal</span>
                     </div>
-                    <span class="text-xs truncate">Accountant Portal</span>
-                  </div>
-                  @if (vm.pendingOwnerClosingsCount > 0) {
-                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200/60 shrink-0">{{ vm.pendingOwnerClosingsCount }}</span>
-                  }
-                </button>
-                <button (click)="vm.switchPortal('teacher')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'users'" class="w-4 h-4"></lucide-icon>
+                    @if (vm.pendingOwnerClosingsCount > 0) {
+                      <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200/60 shrink-0">{{ vm.pendingOwnerClosingsCount }}</span>
+                    }
+                  </button>
+                  <button (click)="vm.switchPortal('teacher')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                        <lucide-icon [name]="'users'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">Teacher Portal</span>
                     </div>
-                    <span class="text-xs truncate">Teacher Portal</span>
-                  </div>
-                </button>
-                <button (click)="vm.switchPortal('student')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-sky-500 via-blue-600 to-indigo-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'backpack'" class="w-4 h-4"></lucide-icon>
+                  </button>
+                  <button (click)="vm.switchPortal('student')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-sky-500 via-blue-600 to-indigo-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                        <lucide-icon [name]="'backpack'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">Student Portal</span>
                     </div>
-                    <span class="text-xs truncate">Student Portal</span>
-                  </div>
-                </button>
-                <button (click)="vm.switchPortal('parent')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-purple-600 via-purple-600 to-indigo-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'heart'" class="w-4 h-4"></lucide-icon>
+                  </button>
+                  <button (click)="vm.switchPortal('parent')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-purple-600 via-purple-600 to-indigo-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                        <lucide-icon [name]="'heart'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">Parent Portal</span>
                     </div>
-                    <span class="text-xs truncate">Parent Portal</span>
-                  </div>
-                </button>
+                  </button>
+                }
               </div>
 
               <!-- STUDENTS -->
+              @if (vm.isModuleEnabled('admissions') || vm.isModuleEnabled('students') || vm.isModuleEnabled('alumni') || vm.isModuleEnabled('result_cards') || vm.isModuleEnabled('reports')) {
               <div class="space-y-1">
                 <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">STUDENTS</span>
-                <button (click)="vm.setTab('admissions')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'admissions' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'admissions' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-blue-500 via-blue-600 to-cyan-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'book-open'" class="w-4 h-4"></lucide-icon>
+                @if (vm.isModuleEnabled('admissions')) {
+                  <button (click)="vm.setTab('admissions')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'admissions' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'admissions' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-blue-500 via-blue-600 to-cyan-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'book-open'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('admissions', 'Admissions & Inquiries') }}</span>
                     </div>
-                    <span class="text-xs truncate">Admissions &amp; Inquiries</span>
-                  </div>
-                </button>
-                <button (click)="vm.openAddAdmissionModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'user-plus'" class="w-4 h-4"></lucide-icon>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('students')) {
+                  <button (click)="vm.setTab('students')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'students' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'students' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'users'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('students', 'Students & Parents') }}</span>
                     </div>
-                    <span class="text-xs truncate">New Admission</span>
-                  </div>
-                </button>
-                <button (click)="vm.openRegistryDirectory('students')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'students' && vm.studentSubTab !== 'parents' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'students' && vm.studentSubTab !== 'parents' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'users'" class="w-4 h-4"></lucide-icon>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0 tabular-nums" [class]="vm.currentTab === 'students' ? 'bg-white/20 text-white border-white/20' : 'bg-sky-100/80 text-sky-800 border-sky-200/60'">{{ vm.campusDirectorySummary.students.total }}</span>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('alumni')) {
+                  <button (click)="vm.setTab('alumni')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'alumni' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'alumni' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'award'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('alumni', 'Alumni & Graduate Archive') }}</span>
                     </div>
-                    <span class="text-xs truncate">Students &amp; Parents</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0 tabular-nums" [class]="vm.currentTab === 'students' && vm.studentSubTab !== 'parents' ? 'bg-white/20 text-white border-white/20' : 'bg-sky-100/80 text-sky-800 border-sky-200/60'">{{ vm.campusDirectorySummary.students.total }}</span>
-                </button>
-                <button (click)="vm.openRegistryDirectory('parents')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'students' && vm.studentSubTab === 'parents' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'students' && vm.studentSubTab === 'parents' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-fuchsia-500 to-pink-500 text-white shadow-2xs'">
-                      <lucide-icon [name]="'heart'" class="w-4 h-4"></lucide-icon>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('result_cards')) {
+                  <button (click)="vm.setTab('result_cards')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'result_cards' ? 'bg-gradient-to-r from-[#0f2e63] via-blue-700 to-indigo-700 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'result_cards' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-[#0f2e63] via-blue-700 to-indigo-700 text-white shadow-2xs'">
+                        <lucide-icon [name]="'award'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('result_cards', 'All Certificates') }}</span>
                     </div>
-                    <span class="text-xs truncate">Parents &amp; Guardians</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0 tabular-nums" [class]="vm.currentTab === 'students' && vm.studentSubTab === 'parents' ? 'bg-white/20 text-white border-white/20' : 'bg-purple-100/80 text-purple-800 border-purple-200/60'">{{ vm.campusDirectorySummary.parents.total }}</span>
-                </button>
-                <button (click)="vm.setTab('alumni')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'alumni' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'alumni' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'award'" class="w-4 h-4"></lucide-icon>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('reports')) {
+                  <button (click)="vm.setTab('reports')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'reports' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'reports' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-500 via-indigo-600 to-blue-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'file-text'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('reports', 'All Reports') }}</span>
                     </div>
-                    <span class="text-xs truncate">Alumni &amp; Graduate Archive</span>
-                  </div>
-                </button>
-                <button (click)="vm.openPromotionModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-500 via-indigo-600 to-purple-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'graduation-cap'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Promotion</span>
-                  </div>
-                </button>
-                <button (click)="vm.openSessionReportModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-pink-500 via-pink-600 to-rose-500 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'file-text'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Session Report</span>
-                  </div>
-                </button>
-                <button (click)="vm.setTab('result_cards')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'result_cards' ? 'bg-gradient-to-r from-[#0f2e63] via-blue-700 to-indigo-700 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'result_cards' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-[#0f2e63] via-blue-700 to-indigo-700 text-white shadow-2xs'">
-                      <lucide-icon [name]="'award'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">All Certificates</span>
-                  </div>
-                </button>
-                <button (click)="vm.setTab('reports')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'reports' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'reports' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-500 via-indigo-600 to-blue-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'file-text'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">All Reports</span>
-                  </div>
-                </button>
+                  </button>
+                }
               </div>
+              }
 
-              <!-- FEES -->
+              <!-- FEES & FINANCE -->
+              @if (vm.isModuleEnabled('finance') || vm.isModuleEnabled('invoices') || vm.isModuleEnabled('expenses') || vm.isModuleEnabled('payment_gateway')) {
               <div class="space-y-1">
-                <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">FEES</span>
-                <button (click)="vm.openFeeStructureModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'file-text'" class="w-4 h-4"></lucide-icon>
+                <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">FEES &amp; FINANCE</span>
+                @if (vm.isModuleEnabled('finance')) {
+                  <button (click)="vm.setTab('finance')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'finance' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'finance' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-blue-600 via-blue-600 to-indigo-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'credit-card'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('finance', 'Fees & Finance Ledger') }}</span>
                     </div>
-                    <span class="text-xs truncate">Fee Structure</span>
-                  </div>
-                </button>
-                <button (click)="vm.openFinancialMonitoring()" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'finance' && vm.financeSubTab === 'monitoring' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'finance' && vm.financeSubTab === 'monitoring' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-teal-500 via-emerald-600 to-indigo-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'trending-up'" class="w-4 h-4"></lucide-icon>
+                    @if (vm.pendingOwnerClosingsCount > 0) {
+                      <span class="px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums" [class]="vm.currentTab === 'finance' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'">{{ vm.pendingOwnerClosingsCount }}</span>
+                    }
+                  </button>
+                }
+                @if (vm.isModuleEnabled('invoices')) {
+                  <button (click)="vm.setTab('invoices')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'invoices' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'invoices' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-blue-600 via-indigo-600 to-sky-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'receipt'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('invoices', 'Invoices & Billing Hub') }}</span>
                     </div>
-                    <span class="text-xs truncate">Financial Monitoring</span>
-                  </div>
-                  @if (vm.pendingOwnerClosingsCount > 0) {
-                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums" [class]="vm.currentTab === 'finance' && vm.financeSubTab === 'monitoring' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'">{{ vm.pendingOwnerClosingsCount }}</span>
-                  }
-                </button>
-                <button (click)="vm.setTab('finance'); vm.financeSubTab = 'ledger'" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'finance' && vm.financeSubTab !== 'monitoring' && vm.financeSubTab !== 'alerts_log' && vm.financeSubTab !== 'profit_loss' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'finance' && vm.financeSubTab !== 'monitoring' && vm.financeSubTab !== 'alerts_log' && vm.financeSubTab !== 'profit_loss' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-blue-600 via-blue-600 to-indigo-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'credit-card'" class="w-4 h-4"></lucide-icon>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('expenses')) {
+                  <button (click)="vm.setTab('expenses')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'expenses' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'expenses' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-orange-500 via-orange-600 to-amber-500 text-white shadow-2xs'">
+                        <lucide-icon [name]="'receipt'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('expenses', 'School Expenses Ledger') }}</span>
                     </div>
-                    <span class="text-xs truncate">Fees &amp; Finance Ledger</span>
-                  </div>
-                </button>
-                <button (click)="vm.openQuickFeeModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-blue-600 via-blue-600 to-indigo-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'zap'" class="w-4 h-4"></lucide-icon>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('payment_gateway')) {
+                  <button (click)="vm.setTab('payment_gateway')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'payment_gateway' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'payment_gateway' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-teal-600 to-cyan-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'wallet-cards'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('payment_gateway', 'Payment Gateway & Online Fees') }}</span>
                     </div>
-                    <span class="text-xs truncate">Quick Fee Collect</span>
-                  </div>
-                </button>
-                <button (click)="vm.setTab('payment_gateway')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'payment_gateway' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'payment_gateway' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-teal-600 to-cyan-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'wallet-cards'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Payment Gateway &amp; Online Fees</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0 tabular-nums" [class]="vm.currentTab === 'payment_gateway' ? 'bg-white/20 text-white border-white/20' : 'bg-emerald-50 text-emerald-700 border-emerald-200/70'">{{ vm.enabledSchoolPaymentGateways.length }}</span>
-                </button>
-                <button (click)="vm.setTab('finance'); vm.financeSubTab = 'alerts_log'" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'finance' && vm.financeSubTab === 'alerts_log' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'finance' && vm.financeSubTab === 'alerts_log' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-2xs'">
-                      <lucide-icon [name]="'send'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">WhatsApp Reminder</span>
-                  </div>
-                </button>
-                <button (click)="vm.openFeeDeletionLogModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-rose-500 via-rose-600 to-pink-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'trash-2'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Fee Deletion Log</span>
-                  </div>
-                </button>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0 tabular-nums" [class]="vm.currentTab === 'payment_gateway' ? 'bg-white/20 text-white border-white/20' : 'bg-emerald-50 text-emerald-700 border-emerald-200/70'">{{ vm.enabledSchoolPaymentGateways.length }}</span>
+                  </button>
+                }
               </div>
+              }
 
               <!-- ACADEMICS -->
+              @if (vm.isModuleEnabled('stage_wise') || vm.isModuleEnabled('attendance') || vm.isModuleEnabled('timetable') || vm.isModuleEnabled('lesson_plans') || vm.isModuleEnabled('exams')) {
               <div class="space-y-1">
                 <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">ACADEMICS</span>
-                <button (click)="vm.openStageWiseView('All')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'stage_wise' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'stage_wise' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'graduation-cap'" class="w-4 h-4"></lucide-icon>
+                @if (vm.isModuleEnabled('stage_wise')) {
+                  <button (click)="vm.openStageWiseView('All')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'stage_wise' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'stage_wise' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'graduation-cap'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('stage_wise', 'Stage-Wise Operations') }}</span>
                     </div>
-                    <span class="text-xs truncate">Stage-Wise Operations</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0" [class]="vm.currentTab === 'stage_wise' ? 'bg-white/20 text-white border-white/20' : 'bg-indigo-100/80 text-indigo-800 border-indigo-200/60'">Nur-10</span>
-                </button>
-                <button (click)="vm.setTab('attendance')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'attendance' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'attendance' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-purple-600 to-violet-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'calendar'" class="w-4 h-4"></lucide-icon>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0" [class]="vm.currentTab === 'stage_wise' ? 'bg-white/20 text-white border-white/20' : 'bg-indigo-100/80 text-indigo-800 border-indigo-200/60'">Nur-10</span>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('attendance')) {
+                  <button (click)="vm.setTab('attendance')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'attendance' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'attendance' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-purple-600 to-violet-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'calendar'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('attendance', 'Attendance & Biometrics') }}</span>
                     </div>
-                    <span class="text-xs truncate">Attendance &amp; Biometrics</span>
-                  </div>
-                </button>
-                <button (click)="vm.setTab('timetable')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'timetable' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'timetable' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-cyan-500 via-blue-600 to-indigo-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'calendar'" class="w-4 h-4"></lucide-icon>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('timetable')) {
+                  <button (click)="vm.setTab('timetable')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'timetable' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'timetable' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-cyan-500 via-blue-600 to-indigo-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'calendar'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('timetable', 'Timetable & Routine') }}</span>
                     </div>
-                    <span class="text-xs truncate">Timetable &amp; Routine</span>
-                  </div>
-                </button>
-                <button (click)="vm.setTab('lesson_plans')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'lesson_plans' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'lesson_plans' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-purple-600 to-blue-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'book-open'" class="w-4 h-4"></lucide-icon>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('lesson_plans')) {
+                  <button (click)="vm.setTab('lesson_plans')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'lesson_plans' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'lesson_plans' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-purple-600 to-blue-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'book-open'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('lesson_plans', 'Lesson Plans & Syllabus') }}</span>
                     </div>
-                    <span class="text-xs truncate">Lesson Plans &amp; Syllabus</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0 tabular-nums" [class]="vm.currentTab === 'lesson_plans' ? 'bg-white/20 text-white border-white/20' : 'bg-indigo-50 text-indigo-700 border-indigo-200/70'">{{ vm.scopedTeacherLessonPlans.length }}</span>
-                </button>
-                <button (click)="vm.setTab('exams'); vm.examsSubTab = 'schedules'" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'exams' && vm.examsSubTab !== 'marks_entry' && vm.examsSubTab !== 'class_results' && vm.examsSubTab !== 'subjects' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'exams' && vm.examsSubTab !== 'marks_entry' && vm.examsSubTab !== 'class_results' && vm.examsSubTab !== 'subjects' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'trophy'" class="w-4 h-4"></lucide-icon>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0 tabular-nums" [class]="vm.currentTab === 'lesson_plans' ? 'bg-white/20 text-white border-white/20' : 'bg-indigo-50 text-indigo-700 border-indigo-200/70'">{{ vm.scopedTeacherLessonPlans.length }}</span>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('exams')) {
+                  <button (click)="vm.setTab('exams')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'exams' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'exams' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'trophy'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('exams', 'Examinations & Grades') }}</span>
                     </div>
-                    <span class="text-xs truncate">Examinations &amp; Grades</span>
-                  </div>
-                </button>
-                <button (click)="vm.setTab('exams'); vm.examsSubTab = 'marks_entry'" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'exams' && vm.examsSubTab === 'marks_entry' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'exams' && vm.examsSubTab === 'marks_entry' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-orange-500 to-amber-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'pencil'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Marks Entry</span>
-                  </div>
-                </button>
-                <button (click)="vm.setTab('exams'); vm.examsSubTab = 'class_results'" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'exams' && vm.examsSubTab === 'class_results' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'exams' && vm.examsSubTab === 'class_results' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-pink-500 via-pink-600 to-rose-500 text-white shadow-2xs'">
-                      <lucide-icon [name]="'file-text'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Merit List &amp; Results</span>
-                  </div>
-                </button>
-                <button (click)="vm.setTab('exams'); vm.examsSubTab = 'subjects'" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'exams' && vm.examsSubTab === 'subjects' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'exams' && vm.examsSubTab === 'subjects' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-blue-500 via-blue-600 to-cyan-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'book-open'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Subjects</span>
-                  </div>
-                </button>
-                <button (click)="vm.openClassSubjectMapModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-indigo-600 to-blue-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'layers'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Class-Subject Map</span>
-                  </div>
-                </button>
+                  </button>
+                }
               </div>
-
-              <!-- FINANCE -->
-              <div class="space-y-1">
-                <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">FINANCE</span>
-                <button (click)="vm.setTab('invoices')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'invoices' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'invoices' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-blue-600 via-indigo-600 to-sky-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'receipt'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Invoices &amp; Billing Hub</span>
-                  </div>
-                </button>
-                <button (click)="vm.setTab('expenses')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'expenses' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'expenses' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-orange-500 via-orange-600 to-amber-500 text-white shadow-2xs'">
-                      <lucide-icon [name]="'receipt'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">School Expenses Ledger</span>
-                  </div>
-                </button>
-                <button (click)="vm.setTab('finance'); vm.financeSubTab = 'profit_loss'" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'finance' && vm.financeSubTab === 'profit_loss' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'finance' && vm.financeSubTab === 'profit_loss' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-pink-500 via-pink-600 to-rose-500 text-white shadow-2xs'">
-                      <lucide-icon [name]="'file-text'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Statements &amp; P&amp;L</span>
-                  </div>
-                </button>
-              </div>
+              }
 
               <!-- STAFF & PAYROLL -->
+              @if (vm.isModuleEnabled('teachers')) {
               <div class="space-y-1">
                 <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">STAFF &amp; PAYROLL</span>
-                <button (click)="vm.openRegistryDirectory('all_staff')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'all_staff' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                <button (click)="vm.setTab('teachers')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'teachers' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
                   <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'all_staff' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-slate-800 via-slate-700 to-indigo-700 text-white shadow-2xs'">
-                      <lucide-icon [name]="'users'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">All Campus Personnel</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0 tabular-nums" [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'all_staff' ? 'bg-white/20 text-white border-white/20' : 'bg-slate-100 text-slate-800 border-slate-200'">{{ vm.allCampusPersonnelRecords.length }} Staff</span>
-                </button>
-                <button (click)="vm.openRegistryDirectory('principals')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'principals' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'principals' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'award'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Principals Registry</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0 tabular-nums" [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'principals' ? 'bg-white/20 text-white border-white/20' : 'bg-amber-50 text-amber-800 border-amber-200/60'">{{ vm.campusDirectorySummary.principals.total }}</span>
-                </button>
-                <button (click)="vm.openRegistryDirectory('accountants')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'accountants' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'accountants' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-teal-600 via-emerald-600 to-cyan-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'wallet'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Accountants / Fee Clerks</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0 tabular-nums" [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'accountants' ? 'bg-white/20 text-white border-white/20' : 'bg-teal-50 text-teal-800 border-teal-200/60'">{{ vm.campusDirectorySummary.accountants.total }}</span>
-                </button>
-                <button (click)="vm.openRegistryDirectory('teachers')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'directory' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'directory' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-teal-500 via-teal-600 to-emerald-500 text-white shadow-2xs'">
+                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'teachers' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-teal-500 via-teal-600 to-emerald-500 text-white shadow-2xs'">
                       <lucide-icon [name]="'graduation-cap'" class="w-4 h-4"></lucide-icon>
                     </div>
-                    <span class="text-xs truncate">Faculty &amp; Staff</span>
+                    <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('teachers', 'Faculty & Staff') }}</span>
                   </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0 tabular-nums" [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'directory' ? 'bg-white/20 text-white border-white/20' : 'bg-teal-100/80 text-teal-800 border-teal-200/60'">{{ vm.campusDirectorySummary.teachers.total }}</span>
-                </button>
-                <button (click)="vm.openRegistryDirectory('support_staff')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'support_staff' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'support_staff' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-blue-600 to-indigo-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'shield-check'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Support &amp; Admin Staff</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0 tabular-nums" [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'support_staff' ? 'bg-white/20 text-white border-white/20' : 'bg-sky-50 text-sky-800 border-sky-200/60'">{{ vm.campusDirectorySummary.supportStaff.total }}</span>
-                </button>
-                <button (click)="vm.setTab('teachers'); vm.teacherSubTab = 'payroll'" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group"
-                  [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'payroll' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                      [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'payroll' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-2xs'">
-                      <lucide-icon [name]="'banknote'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Staff Payroll &amp; Bank Advice</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0"
-                    [class]="vm.currentTab === 'teachers' && vm.teacherSubTab === 'payroll' ? 'bg-white/20 text-white border-white/30' : 'bg-emerald-50 text-emerald-700 border-emerald-200'">
-                    Auto Batch
-                  </span>
-                </button>
-                <button (click)="vm.setTab('finance'); vm.financeSubTab = 'teacher_arrears'" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group"
-                  [class]="vm.currentTab === 'finance' && vm.financeSubTab === 'teacher_arrears' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                      [class]="vm.currentTab === 'finance' && vm.financeSubTab === 'teacher_arrears' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-teal-500 via-emerald-600 to-indigo-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'file-text'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Salary Report</span>
-                  </div>
+                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0 tabular-nums" [class]="vm.currentTab === 'teachers' ? 'bg-white/20 text-white border-white/20' : 'bg-teal-100/80 text-teal-800 border-teal-200/60'">{{ vm.allCampusPersonnelRecords.length }}</span>
                 </button>
               </div>
+              }
 
               <!-- FACILITIES & LOGISTICS -->
+              @if (vm.isModuleEnabled('transport') || vm.isModuleEnabled('hostel') || vm.isModuleEnabled('library') || vm.isModuleEnabled('portals')) {
               <div class="space-y-1">
                 <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">FACILITIES &amp; LOGISTICS</span>
-                <button (click)="vm.setTab('transport')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'transport' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'transport' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-teal-600 to-cyan-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'bus'" class="w-4 h-4"></lucide-icon>
+                @if (vm.isModuleEnabled('transport')) {
+                  <button (click)="vm.setTab('transport')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'transport' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'transport' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-teal-600 to-cyan-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'bus'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('transport', 'School Bus & Transport') }}</span>
                     </div>
-                    <span class="text-xs truncate">School Bus &amp; Transport</span>
-                  </div>
-                </button>
-                <button (click)="vm.setTab('hostel')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'hostel' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'hostel' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-orange-600 to-amber-700 text-white shadow-2xs'">
-                      <lucide-icon [name]="'building-2'" class="w-4 h-4"></lucide-icon>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('hostel')) {
+                  <button (click)="vm.setTab('hostel')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'hostel' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'hostel' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-orange-600 to-amber-700 text-white shadow-2xs'">
+                        <lucide-icon [name]="'building-2'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('hostel', 'Hostel & Boarding') }}</span>
                     </div>
-                    <span class="text-xs truncate">Hostel &amp; Boarding</span>
-                  </div>
-                </button>
-                <button (click)="vm.setTab('library')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group"
-                  [class]="vm.currentTab === 'library' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                      [class]="vm.currentTab === 'library' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-500 via-purple-600 to-indigo-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'library'" class="w-4 h-4"></lucide-icon>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('library')) {
+                  <button (click)="vm.setTab('library')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group"
+                    [class]="vm.currentTab === 'library' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                        [class]="vm.currentTab === 'library' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-500 via-purple-600 to-indigo-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'library'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('library', 'Library & Book Register') }}</span>
                     </div>
-                    <span class="text-xs truncate">Library &amp; Book Register</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0"
-                    [class]="vm.currentTab === 'library' ? 'bg-white/20 text-white border-white/30' : 'bg-purple-50 text-purple-700 border-purple-200'">
-                    Circulation
-                  </span>
-                </button>
-                <button (click)="vm.setTab('portals')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'portals' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'portals' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-purple-600 to-indigo-700 text-white shadow-2xs'">
-                      <lucide-icon [name]="'shield-check'" class="w-4 h-4"></lucide-icon>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0"
+                      [class]="vm.currentTab === 'library' ? 'bg-white/20 text-white border-white/30' : 'bg-purple-50 text-purple-700 border-purple-200'">
+                      Circulation
+                    </span>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('portals')) {
+                  <button (click)="vm.setTab('portals')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'portals' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'portals' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-purple-600 to-indigo-700 text-white shadow-2xs'">
+                        <lucide-icon [name]="'shield-check'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('portals', 'Role Portals & RBAC') }}</span>
                     </div>
-                    <span class="text-xs truncate">Role Portals &amp; RBAC</span>
-                  </div>
-                </button>
+                  </button>
+                }
               </div>
+              }
 
               <!-- FEED & EVENTS COMMUNICATION -->
+              @if (vm.isModuleEnabled('feed') || vm.isModuleEnabled('events')) {
               <div class="space-y-1">
                 <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">FEED &amp; EVENTS</span>
-                <button (click)="vm.setTab('feed')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'feed' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'feed' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-500 via-indigo-600 to-blue-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'message-square'" class="w-4 h-4"></lucide-icon>
+                @if (vm.isModuleEnabled('feed')) {
+                  <button (click)="vm.setTab('feed')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'feed' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'feed' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-500 via-indigo-600 to-blue-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'message-square'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('feed', 'Campus Top Feed & Notice') }}</span>
                     </div>
-                    <span class="text-xs truncate">Campus Top Feed &amp; Notice</span>
-                  </div>
-                </button>
-                <button (click)="vm.setTab('events')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'events' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'events' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-orange-600 to-rose-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'trophy'" class="w-4 h-4"></lucide-icon>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('events')) {
+                  <button (click)="vm.setTab('events')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'events' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'events' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-orange-600 to-rose-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'trophy'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('events', 'School Events Hub') }}</span>
                     </div>
-                    <span class="text-xs truncate">School Events Hub</span>
-                  </div>
-                </button>
-                <button (click)="vm.openNoticeModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-rose-500 via-rose-600 to-pink-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'bell'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Broadcast Alert</span>
-                  </div>
-                </button>
+                  </button>
+                }
               </div>
+              }
 
               <!-- ADMIN & AUDIT -->
               <div class="space-y-1">
                 <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">ADMIN &amp; AUDIT</span>
-                <button (click)="vm.setTab('audit')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'audit' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'audit' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'shield-check'" class="w-4 h-4"></lucide-icon>
+                @if (vm.isModuleEnabled('audit')) {
+                  <button (click)="vm.setTab('audit')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'audit' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'audit' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'shield-check'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('audit', 'Campus Audit Hub') }}</span>
                     </div>
-                    <span class="text-xs truncate">Campus Audit Hub</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0" [class]="vm.currentTab === 'audit' ? 'bg-white/20 text-white border-white/20' : 'bg-emerald-100/80 text-emerald-800 border-emerald-200/60'">98.4%</span>
-                </button>
-                <button (click)="vm.openRunAuditScanModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-teal-500 to-emerald-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'sparkles'" class="w-4 h-4"></lucide-icon>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0" [class]="vm.currentTab === 'audit' ? 'bg-white/20 text-white border-white/20' : 'bg-emerald-100/80 text-emerald-800 border-emerald-200/60'">98.4%</span>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('visitors')) {
+                  <button (click)="vm.setTab('visitors')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'visitors' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'visitors' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-600 to-indigo-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'shield-check'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('visitors', 'Security & Visitors') }}</span>
                     </div>
-                    <span class="text-xs truncate">Scan Integrity</span>
-                  </div>
-                </button>
-                <button (click)="vm.openCreateSLCModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'file-text'" class="w-4 h-4"></lucide-icon>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0" [class]="vm.currentTab === 'visitors' ? 'bg-white/20 text-white border-white/20' : 'bg-sky-50 text-sky-700 border-sky-200/70'">{{ vm.visitorGatePasses.length }}</span>
+                  </button>
+                }
+                @if (vm.isModuleEnabled('assets')) {
+                  <button (click)="vm.setTab('assets')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'assets' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'assets' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 to-orange-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'layers'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('assets', 'Assets & Inventory') }}</span>
                     </div>
-                    <span class="text-xs truncate">Issue SLC / TC</span>
-                  </div>
-                </button>
-                <button (click)="vm.openAddReconciliationModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-500 to-orange-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'credit-card'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Fee Reconciliation</span>
-                  </div>
-                </button>
-                <button (click)="vm.setTab('visitors')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'visitors' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'visitors' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-600 to-indigo-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'shield-check'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Security &amp; Visitors</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0" [class]="vm.currentTab === 'visitors' ? 'bg-white/20 text-white border-white/20' : 'bg-sky-50 text-sky-700 border-sky-200/70'">{{ vm.visitorGatePasses.length }}</span>
-                </button>
-                <button (click)="vm.setTab('assets')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'assets' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'assets' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 to-orange-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'layers'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Assets &amp; Inventory</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0" [class]="vm.currentTab === 'assets' ? 'bg-white/20 text-white border-white/20' : 'bg-amber-50 text-amber-800 border-amber-200/70'">{{ vm.schoolAssets.length }}</span>
-                </button>
-                @if (vm.canManagePrintStudio) {
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0" [class]="vm.currentTab === 'assets' ? 'bg-white/20 text-white border-white/20' : 'bg-amber-50 text-amber-800 border-amber-200/70'">{{ vm.schoolAssets.length }}</span>
+                  </button>
+                }
+                @if (vm.canManagePrintStudio && vm.isModuleEnabled('print_studio')) {
                   <button (click)="vm.setTab('print_studio')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'print_studio' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
                     <div class="flex items-center gap-2.5 min-w-0">
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'print_studio' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-slate-800 via-slate-900 to-indigo-700 text-white shadow-2xs'">
                         <lucide-icon [name]="'printer'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Print &amp; Hardware Studio</span>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('print_studio', 'Print & Hardware Studio') }}</span>
                     </div>
                     <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0" [class]="vm.currentTab === 'print_studio' ? 'bg-white/20 text-white border-white/20' : 'bg-slate-100 text-slate-700 border-slate-200/80'">A4/80mm</span>
                   </button>
                 }
-                @if (vm.isOwnerPortal || vm.isOwnerSession) {
+                @if ((vm.isOwnerPortal || vm.isOwnerSession) && vm.isModuleEnabled('qr_scanner')) {
                   <button (click)="vm.setTab('qr_scanner')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === 'qr_scanner' ? 'bg-gradient-to-r from-[#1D8EFF] via-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30 border border-blue-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
                     <div class="flex items-center gap-2.5 min-w-0">
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === 'qr_scanner' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-[#1D8EFF] via-blue-600 to-slate-900 text-white shadow-2xs'">
                         <lucide-icon [name]="'qr-code'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">QR Scanner</span>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('qr_scanner', 'QR Scanner') }}</span>
                     </div>
                     <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0" [class]="vm.currentTab === 'qr_scanner' ? 'bg-white/20 text-white border-white/20' : 'bg-blue-50 text-blue-700 border-blue-200/80'">Anti-Fake</span>
                   </button>
@@ -701,6 +557,23 @@
                   </div>
                 </button>
               </div>
+
+              @if (vm.customSchoolModules.length > 0) {
+                <div class="space-y-1">
+                  <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">CATALOG ADD-ONS</span>
+                  @for (cmod of vm.customSchoolModules; track cmod.id) {
+                    <button (click)="vm.setTab(cmod.tabId)" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.currentTab === cmod.tabId ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.currentTab === cmod.tabId ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 to-indigo-600 text-white shadow-2xs'">
+                          <lucide-icon [name]="'layers'" class="w-4 h-4"></lucide-icon>
+                        </div>
+                        <span class="text-xs truncate">{{ cmod.name }}</span>
+                      </div>
+                      <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0" [class]="vm.currentTab === cmod.tabId ? 'bg-white/20 text-white border-white/20' : 'bg-emerald-50 text-emerald-700 border-emerald-200'">Catalog</span>
+                    </button>
+                  }
+                </div>
+              }
 
               <!-- ACCOUNT -->
               <div class="space-y-1">
@@ -1772,125 +1645,147 @@
 
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
               <!-- Action 1: New Admission -->
-              <button type="button" (click)="vm.openAddAdmissionModal()" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                  <lucide-icon [name]="'user-plus'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-                </div>
-                <div class="space-y-0.5">
-                  <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">New Admission</span>
-                  <span class="text-[10px] font-semibold text-slate-500 block">Enroll Student</span>
-                </div>
-              </button>
+              @if (vm.isModuleEnabled('admissions')) {
+                <button type="button" (click)="vm.openAddAdmissionModal()" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                    <lucide-icon [name]="'user-plus'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <div class="space-y-0.5">
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">New Admission</span>
+                    <span class="text-[10px] font-semibold text-slate-500 block">{{ vm.getModuleDisplayLabel('admissions', 'Enroll Student') }}</span>
+                  </div>
+                </button>
+              }
 
               <!-- Action 2: Quick Fee Collect -->
-              <button type="button" (click)="vm.openQuickFeeModal()" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-blue-600 via-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                  <lucide-icon [name]="'zap'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-                </div>
-                <div class="space-y-0.5">
-                  <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Quick Fee Collect</span>
-                  <span class="text-[10px] font-semibold text-slate-500 block">Instant Challan</span>
-                </div>
-              </button>
+              @if (vm.isModuleEnabled('finance')) {
+                <button type="button" (click)="vm.openQuickFeeModal()" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-blue-600 via-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                    <lucide-icon [name]="'zap'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <div class="space-y-0.5">
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Quick Fee Collect</span>
+                    <span class="text-[10px] font-semibold text-slate-500 block">Instant Challan</span>
+                  </div>
+                </button>
+              }
 
               <!-- Action 3: Attendance & Biometrics -->
-              <button type="button" (click)="vm.setTab('attendance')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-purple-600 via-purple-600 to-violet-600 text-white shadow-md shadow-purple-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                  <lucide-icon [name]="'calendar'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-                </div>
-                <div class="space-y-0.5">
-                  <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Attendance &amp; Biometrics</span>
-                  <span class="text-[10px] font-semibold text-slate-500 block">RFID &amp; Gate Log</span>
-                </div>
-              </button>
+              @if (vm.isModuleEnabled('attendance')) {
+                <button type="button" (click)="vm.setTab('attendance')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-purple-600 via-purple-600 to-violet-600 text-white shadow-md shadow-purple-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                    <lucide-icon [name]="'calendar'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <div class="space-y-0.5">
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">{{ vm.getModuleDisplayLabel('attendance', 'Attendance & Biometrics') }}</span>
+                    <span class="text-[10px] font-semibold text-slate-500 block">{{ vm.biometricFeatureLabel || 'RFID & Gate Log' }}</span>
+                  </div>
+                </button>
+              }
 
               <!-- Action 4: Fee Structure -->
-              <button type="button" (click)="vm.openFeeStructureModal()" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-md shadow-amber-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                  <lucide-icon [name]="'file-text'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-                </div>
-                <div class="space-y-0.5">
-                  <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Fee Structure</span>
-                  <span class="text-[10px] font-semibold text-slate-500 block">Slabs &amp; Discounts</span>
-                </div>
-              </button>
+              @if (vm.isModuleEnabled('finance')) {
+                <button type="button" (click)="vm.openFeeStructureModal()" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-md shadow-amber-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                    <lucide-icon [name]="'file-text'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <div class="space-y-0.5">
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">{{ vm.getModuleDisplayLabel('finance', 'Fee Structure') }}</span>
+                    <span class="text-[10px] font-semibold text-slate-500 block">Slabs &amp; Discounts</span>
+                  </div>
+                </button>
+              }
 
               <!-- Action 5: Add Expense -->
-              <button type="button" (click)="vm.openAddExpenseModal()" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-orange-500 via-orange-600 to-amber-500 text-white shadow-md shadow-orange-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                  <lucide-icon [name]="'receipt'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-                </div>
-                <div class="space-y-0.5">
-                  <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Add Expense</span>
-                  <span class="text-[10px] font-semibold text-slate-500 block">Bills &amp; Vouchers</span>
-                </div>
-              </button>
+              @if (vm.isModuleEnabled('expenses')) {
+                <button type="button" (click)="vm.openAddExpenseModal()" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-orange-500 via-orange-600 to-amber-500 text-white shadow-md shadow-orange-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                    <lucide-icon [name]="'receipt'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <div class="space-y-0.5">
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Add Expense</span>
+                    <span class="text-[10px] font-semibold text-slate-500 block">Bills &amp; Vouchers</span>
+                  </div>
+                </button>
+              }
 
               <!-- Action 6: All Reports -->
-              <button type="button" (click)="vm.setTab('reports')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-pink-500 via-pink-600 to-rose-500 text-white shadow-md shadow-pink-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                  <lucide-icon [name]="'book-open'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-                </div>
-                <div class="space-y-0.5">
-                  <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">All Reports</span>
-                  <span class="text-[10px] font-semibold text-slate-500 block">PDF &amp; Analytics</span>
-                </div>
-              </button>
+              @if (vm.isModuleEnabled('reports')) {
+                <button type="button" (click)="vm.setTab('reports')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-pink-500 via-pink-600 to-rose-500 text-white shadow-md shadow-pink-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                    <lucide-icon [name]="'book-open'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <div class="space-y-0.5">
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">{{ vm.getModuleDisplayLabel('reports', 'All Reports') }}</span>
+                    <span class="text-[10px] font-semibold text-slate-500 block">PDF &amp; Analytics</span>
+                  </div>
+                </button>
+              }
 
               <!-- Action 7: All Certificates -->
-              <button type="button" (click)="vm.setTab('result_cards')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-[#0f2e63] via-blue-700 to-indigo-700 text-white shadow-md shadow-blue-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                  <lucide-icon [name]="'award'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-                </div>
-                <div class="space-y-0.5">
-                  <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">All Certificates</span>
-                  <span class="text-[10px] font-semibold text-slate-500 block">DMCs &amp; Badges</span>
-                </div>
-              </button>
+              @if (vm.isModuleEnabled('result_cards')) {
+                <button type="button" (click)="vm.setTab('result_cards')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-[#0f2e63] via-blue-700 to-indigo-700 text-white shadow-md shadow-blue-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                    <lucide-icon [name]="'award'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <div class="space-y-0.5">
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">{{ vm.getModuleDisplayLabel('result_cards', 'All Certificates') }}</span>
+                    <span class="text-[10px] font-semibold text-slate-500 block">DMCs &amp; Badges</span>
+                  </div>
+                </button>
+              }
 
               <!-- Action 8: Campus Top Feed & Notice -->
-              <button type="button" (click)="vm.setTab('feed')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-purple-500 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                  <lucide-icon [name]="'message-square'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-                </div>
-                <div class="space-y-0.5">
-                  <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Campus Top Feed &amp; Notice</span>
-                  <span class="text-[10px] font-semibold text-slate-500 block">Circulars &amp; Updates</span>
-                </div>
-              </button>
+              @if (vm.isModuleEnabled('feed')) {
+                <button type="button" (click)="vm.setTab('feed')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-purple-500 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                    <lucide-icon [name]="'message-square'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <div class="space-y-0.5">
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">{{ vm.getModuleDisplayLabel('feed', 'Campus Top Feed & Notice') }}</span>
+                    <span class="text-[10px] font-semibold text-slate-500 block">Circulars &amp; Updates</span>
+                  </div>
+                </button>
+              }
 
               <!-- Action 9: School Events Hub -->
-              <button type="button" (click)="vm.setTab('events')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-600 to-rose-600 text-white shadow-md shadow-amber-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                  <lucide-icon [name]="'trophy'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-                </div>
-                <div class="space-y-0.5">
-                  <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">School Events Hub</span>
-                  <span class="text-[10px] font-semibold text-slate-500 block">Gala &amp; Calendar</span>
-                </div>
-              </button>
+              @if (vm.isModuleEnabled('events')) {
+                <button type="button" (click)="vm.setTab('events')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-orange-600 to-rose-600 text-white shadow-md shadow-amber-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                    <lucide-icon [name]="'trophy'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <div class="space-y-0.5">
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">{{ vm.getModuleDisplayLabel('events', 'School Events Hub') }}</span>
+                    <span class="text-[10px] font-semibold text-slate-500 block">Gala &amp; Calendar</span>
+                  </div>
+                </button>
+              }
 
               <!-- Action 10: Broadcast Alert -->
-              <button type="button" (click)="vm.openNoticeModal()" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-pink-600 text-white shadow-md shadow-rose-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                  <lucide-icon [name]="'bell'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-                </div>
-                <div class="space-y-0.5">
-                  <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Broadcast Alert</span>
-                  <span class="text-[10px] font-semibold text-slate-500 block">SMS &amp; WhatsApp</span>
-                </div>
-              </button>
+              @if (vm.isModuleEnabled('feed')) {
+                <button type="button" (click)="vm.openNoticeModal()" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-pink-600 text-white shadow-md shadow-rose-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                    <lucide-icon [name]="'bell'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <div class="space-y-0.5">
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Broadcast Alert</span>
+                    <span class="text-[10px] font-semibold text-slate-500 block">SMS &amp; WhatsApp</span>
+                  </div>
+                </button>
+              }
 
               <!-- Action 11: Invoices & Billing Hub -->
-              <button type="button" (click)="vm.setTab('invoices')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-sky-600 text-white shadow-md shadow-blue-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                  <lucide-icon [name]="'file-text'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-                </div>
-                <div class="space-y-0.5">
-                  <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Invoices &amp; Billing Hub</span>
-                  <span class="text-[10px] font-semibold text-slate-500 block">Ledger &amp; Slips</span>
-                </div>
-              </button>
+              @if (vm.isModuleEnabled('invoices')) {
+                <button type="button" (click)="vm.setTab('invoices')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-sky-600 text-white shadow-md shadow-blue-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                    <lucide-icon [name]="'file-text'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <div class="space-y-0.5">
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">{{ vm.getModuleDisplayLabel('invoices', 'Invoices & Billing Hub') }}</span>
+                    <span class="text-[10px] font-semibold text-slate-500 block">Ledger &amp; Slips</span>
+                  </div>
+                </button>
+              }
 
               <!-- Action 12: Export Data -->
               <button type="button" (click)="vm.exportAllSchoolData()" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
@@ -1904,35 +1799,39 @@
               </button>
 
               <!-- Action 13: Payment Gateway & Online Fees -->
-              <button type="button" (click)="vm.setTab('payment_gateway')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-md shadow-emerald-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                  <lucide-icon [name]="'wallet-cards'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-                </div>
-                <div class="space-y-0.5">
-                  <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Payment Gateway</span>
-                  <span class="text-[10px] font-bold text-emerald-700 tabular-nums block">{{ vm.enabledSchoolPaymentGateways.length }} Active · PK Pay</span>
-                </div>
-              </button>
+              @if (vm.isModuleEnabled('payment_gateway')) {
+                <button type="button" (click)="vm.setTab('payment_gateway')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-md shadow-emerald-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                    <lucide-icon [name]="'wallet-cards'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <div class="space-y-0.5">
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">{{ vm.getModuleDisplayLabel('payment_gateway', 'Payment Gateway') }}</span>
+                    <span class="text-[10px] font-bold text-emerald-700 tabular-nums block">{{ vm.enabledSchoolPaymentGateways.length }} Active · PK Pay</span>
+                  </div>
+                </button>
+              }
 
               <!-- Action 14: Live Classes & Meetings -->
-              <button type="button" (click)="vm.setTab('live_classes')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-sky-500 text-white shadow-md shadow-indigo-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                  <lucide-icon [name]="'radio'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-                </div>
-                <div class="space-y-0.5">
-                  <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Live Classes &amp; Meetings</span>
-                  <span class="text-[10px] font-bold text-indigo-700 tabular-nums block">{{ vm.liveRoomsRunningCount }} Running</span>
-                </div>
-              </button>
+              @if (vm.isModuleEnabled('live_classes')) {
+                <button type="button" (click)="vm.setTab('live_classes')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-sky-500 text-white shadow-md shadow-indigo-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                    <lucide-icon [name]="'radio'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <div class="space-y-0.5">
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">{{ vm.getModuleDisplayLabel('live_classes', 'Live Classes & Meetings') }}</span>
+                    <span class="text-[10px] font-bold text-indigo-700 tabular-nums block">{{ vm.liveRoomsRunningCount }} Running</span>
+                  </div>
+                </button>
+              }
 
-              <!-- Action 15: QR Scanner (or School Settings fallback to keep 5x3 grid balanced) -->
-              @if (vm.isOwnerPortal || vm.isOwnerSession) {
+              <!-- Action 15: QR Scanner (or School Settings fallback) -->
+              @if ((vm.isOwnerPortal || vm.isOwnerSession) && vm.isModuleEnabled('qr_scanner')) {
                 <button type="button" (click)="vm.setTab('qr_scanner')" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
                   <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-[#1D8EFF] via-blue-600 to-slate-900 text-white shadow-md shadow-blue-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
                     <lucide-icon [name]="'qr-code'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                   </div>
                   <div class="space-y-0.5">
-                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">QR Scanner</span>
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">{{ vm.getModuleDisplayLabel('qr_scanner', 'QR Scanner') }}</span>
                     <span class="text-[10px] font-bold text-blue-700 block">Anti-Fake Verify</span>
                   </div>
                 </button>
@@ -1944,6 +1843,18 @@
                   <div class="space-y-0.5">
                     <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">School Settings</span>
                     <span class="text-[10px] font-semibold text-slate-500 block">Branding &amp; Policy</span>
+                  </div>
+                </button>
+              }
+
+              @for (cmod of vm.customSchoolModules; track cmod.id) {
+                <button type="button" (click)="vm.setTab(cmod.tabId)" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 via-teal-600 to-indigo-600 text-white shadow-md shadow-emerald-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                    <lucide-icon [name]="'layers'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <div class="space-y-0.5">
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">{{ cmod.name }}</span>
+                    <span class="text-[10px] font-bold text-emerald-700 block">Catalog Module</span>
                   </div>
                 </button>
               }
@@ -1972,18 +1883,18 @@
                 <lucide-icon [name]="'scan'" class="w-3.5 h-3.5 text-indigo-600"></lucide-icon>
                 <span>Quick Scanner</span>
               </button>
-              @if (vm.isOwnerPortal || vm.isOwnerSession) {
+              @if ((vm.isOwnerPortal || vm.isOwnerSession) && vm.isModuleEnabled('qr_scanner')) {
                 <button type="button" (click)="vm.setTab('qr_scanner')"
                   class="px-3 py-2 rounded-xl bg-[#1D8EFF] hover:bg-blue-600 text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors">
                   <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>QR Scanner</span>
+                  <span>{{ vm.getModuleDisplayLabel('qr_scanner', 'QR Scanner') }}</span>
                 </button>
               }
-              @if (vm.canManagePrintStudio) {
+              @if (vm.canManagePrintStudio && vm.isModuleEnabled('print_studio')) {
                 <button type="button" (click)="vm.setTab('print_studio')"
                   class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors">
                   <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>Open Print Studio</span>
+                  <span>{{ vm.getModuleDisplayLabel('print_studio', 'Open Print Studio') }}</span>
                 </button>
               }
             </div>
@@ -5353,6 +5264,7 @@
           <app-school-attendance-hub
             [portalContext]="'owner'"
             [schoolName]="vm.schoolName"
+            [biometricTitle]="vm.biometricFeatureLabel"
             [students]="vm.scopedActiveStudents"
             [teachers]="vm.scopedTeachers"
             [staff]="vm.scopedStaff"
@@ -7160,6 +7072,47 @@
             }
 
           </div>
+        </div>
+      }
+      @if (vm.activeCustomCatalogModule) {
+        <div class="apple-card scs-surface-3d rounded-2xl sm:rounded-[28px] p-6 border border-slate-200/80 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/70 pb-4">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-500 via-teal-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-md">
+                <lucide-icon [name]="'layers'" class="w-6 h-6"></lucide-icon>
+              </div>
+              <div class="min-w-0">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Catalog Module Active
+                </span>
+                <h2 class="text-lg sm:text-xl font-black text-slate-900 mt-1 truncate">{{ vm.activeCustomCatalogModule.name }}</h2>
+              </div>
+            </div>
+            <button type="button" (click)="vm.setTab('overview')"
+              class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition-colors">
+              <lucide-icon [name]="'arrow-left'" class="w-3.5 h-3.5"></lucide-icon>
+              <span>Back to Overview</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="rounded-2xl p-4 bg-white border border-slate-200/80">
+              <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Module ID</span>
+              <p class="font-mono text-sm font-bold text-slate-900 mt-1">{{ vm.activeCustomCatalogModule.id }}</p>
+            </div>
+            <div class="rounded-2xl p-4 bg-white border border-slate-200/80">
+              <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Subscription Plan Pricing</span>
+              <p class="text-sm font-black text-emerald-700 mt-1 tabular-nums">
+                PKR {{ vm.formatCurrency(vm.activeCustomCatalogModule.price_monthly || 0) }} / mo
+              </p>
+            </div>
+            <div class="rounded-2xl p-4 bg-white border border-slate-200/80">
+              <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Provisioned Campus</span>
+              <p class="text-sm font-bold text-slate-900 mt-1 truncate">{{ vm.schoolName }}</p>
+            </div>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed">
+            {{ vm.activeCustomCatalogModule.description || 'This custom School module is provisioned and synchronized directly with SuperAdmin Module Catalog, Plans & Pricing, SaaS Control, and the Storefront.' }}
+          </p>
         </div>
       }
       @defer (on idle) {

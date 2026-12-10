@@ -189,6 +189,7 @@ export class DashboardPlansPricingComponent implements OnInit {
   }
 
   @Input() activeView = '';
+  @Input() schoolModulesCount = 28;
 
   @Input() businessPlanLoading = false;
   @Input() businessPlanMessage = '';

@@ -165,8 +165,8 @@
                   <button
                     type="button"
                     (click)="$event.stopPropagation(); openModal(p)"
-                    [attr.aria-label]="isSchoolProduct(p) ? 'Preview plans and all 28 modules' : 'Inspect included modules'"
-                    [title]="isSchoolProduct(p) ? 'Preview Plans & All 28 Modules' : 'Inspect Modules'"
+                    [attr.aria-label]="isSchoolProduct(p) ? ('Preview plans and all ' + schoolTotalModulesCount + ' modules') : 'Inspect included modules'"
+                    [title]="isSchoolProduct(p) ? ('Preview Plans & All ' + schoolTotalModulesCount + ' Modules') : 'Inspect Modules'"
                     class="w-9 h-9 sm:w-10 sm:h-10 rounded-full sm:rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center hover:bg-indigo-50 hover:text-indigo-600 transition-colors cursor-pointer">
                     <mat-icon class="!w-5 !h-5 !text-[20px] leading-none">visibility</mat-icon>
                   </button>
@@ -258,7 +258,7 @@
                 <span aria-hidden="true">·</span>
                 <span>4 Plans</span>
                 <span aria-hidden="true">·</span>
-                <span>28 Modules</span>
+                <span>{{ schoolTotalModulesCount }} Modules</span>
               }
             </p>
             <h2 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-snug truncate">
@@ -421,7 +421,7 @@
             <div class="px-4 py-3.5 sm:px-5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
               <div>
                 <h3 class="text-sm sm:text-base font-bold text-slate-900">
-                  Full Module Comparison (All 28 School ERP Modules)
+                  Full Module Comparison (All {{ schoolTotalModulesCount }} School ERP Modules)
                 </h3>
                 <p class="text-xs text-slate-500">
                   Exact module breakdown across Starter, Pro Campus, Enterprise, and Custom plans.
@@ -437,9 +437,9 @@
                 <thead>
                   <tr class="border-b border-slate-200 bg-slate-50/60 text-xs font-bold text-slate-700">
                     <th class="py-3 px-4 sm:px-5 w-[44%]">School ERP Module</th>
-                    <th class="py-3 px-3 text-center w-[14%]">Starter<br><span class="text-[11px] font-medium text-slate-500 tabular-nums">Rs 4,500/mo</span></th>
-                    <th class="py-3 px-3 text-center w-[14%] bg-indigo-50/50 text-indigo-800">Pro Campus<br><span class="text-[11px] font-medium text-indigo-600 tabular-nums">Rs 9,500/mo</span></th>
-                    <th class="py-3 px-3 text-center w-[14%]">Enterprise<br><span class="text-[11px] font-medium text-slate-500 tabular-nums">Rs 16,500/mo</span></th>
+                    <th class="py-3 px-3 text-center w-[14%]">{{ getSchoolPlanTier('starter')?.name || 'Starter' }}<br><span class="text-[11px] font-medium text-slate-500 tabular-nums">{{ getSchoolPlanPriceFormatted(getSchoolPlanTier('starter')) }}/{{ schoolPreviewBilling === 'yearly' ? 'yr' : 'mo' }}</span></th>
+                    <th class="py-3 px-3 text-center w-[14%] bg-indigo-50/50 text-indigo-800">{{ getSchoolPlanTier('pro')?.name || 'Pro Campus' }}<br><span class="text-[11px] font-medium text-indigo-600 tabular-nums">{{ getSchoolPlanPriceFormatted(getSchoolPlanTier('pro')) }}/{{ schoolPreviewBilling === 'yearly' ? 'yr' : 'mo' }}</span></th>
+                    <th class="py-3 px-3 text-center w-[14%]">{{ getSchoolPlanTier('enterprise')?.name || 'Enterprise' }}<br><span class="text-[11px] font-medium text-slate-500 tabular-nums">{{ getSchoolPlanPriceFormatted(getSchoolPlanTier('enterprise')) }}/{{ schoolPreviewBilling === 'yearly' ? 'yr' : 'mo' }}</span></th>
                     <th class="py-3 px-3 text-center w-[14%]">Custom<br><span class="text-[11px] font-medium text-slate-500">Pick &amp; Mix</span></th>
                   </tr>
                 </thead>
@@ -637,7 +637,7 @@
                     [class.bg-white]="(checkoutPlanId || 'starter') !== 'starter'"
                     [class.text-slate-700]="(checkoutPlanId || 'starter') !== 'starter'"
                     [class.border-slate-200]="(checkoutPlanId || 'starter') !== 'starter'">
-                    Starter · Rs 4,500
+                    Starter · {{ getCheckoutPlanButtonPrice('starter') }}
                   </button>
                   <button type="button" (click)="setCheckoutSchoolPlan('pro')"
                     class="py-2 px-2.5 rounded-xl border text-center cursor-pointer transition-all"
@@ -647,7 +647,7 @@
                     [class.bg-white]="checkoutPlanId !== 'pro'"
                     [class.text-slate-700]="checkoutPlanId !== 'pro'"
                     [class.border-slate-200]="checkoutPlanId !== 'pro'">
-                    Pro · Rs 9,500
+                    Pro · {{ getCheckoutPlanButtonPrice('pro') }}
                   </button>
                   <button type="button" (click)="setCheckoutSchoolPlan('enterprise')"
                     class="py-2 px-2.5 rounded-xl border text-center cursor-pointer transition-all"
@@ -657,7 +657,7 @@
                     [class.bg-white]="checkoutPlanId !== 'enterprise'"
                     [class.text-slate-700]="checkoutPlanId !== 'enterprise'"
                     [class.border-slate-200]="checkoutPlanId !== 'enterprise'">
-                    Enterprise · Rs 16,500
+                    Enterprise · {{ getCheckoutPlanButtonPrice('enterprise') }}
                   </button>
                 </div>
               }

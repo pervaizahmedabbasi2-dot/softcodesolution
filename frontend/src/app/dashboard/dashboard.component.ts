@@ -43,6 +43,13 @@ import { DashboardSalonHubComponent } from '../businesses/beauty_salon/salon-hub
 import { DashboardLegalHubComponent } from '../businesses/law_firm/legal-hub/legal-hub.component';
 import { DashboardBusinessSuitesComponent } from '../businesses/business-suites/business-suites.component';
 import { SchoolDashboardComponent } from '../businesses/school_business/school-dashboard/school-dashboard.component';
+import {
+  SCHOOL_CANONICAL_CATALOG_MODULES,
+  RuntimeCatalogModuleState,
+  isSchoolCatalogModule,
+  resolveSchoolTabEnabled,
+  resolveSchoolTabLabel,
+} from '../businesses/school_business/utils/school-module-sync.util';
 import { PaginationBarComponent } from '../components/pagination-bar/pagination-bar.component';
 import { TableRecordDetailsDirective } from '../shared/record-details/table-record-details.directive';
 import {
@@ -1234,6 +1241,33 @@ export class DashboardComponent implements OnInit, OnDestroy {
   readonly rbacRoleDefinitions: Record<string, any> = RBAC_ROLE_DEFINITIONS;
   readonly rbacRoleKeys: RbacRoleKey[] = ['owner', 'manager', 'staff', 'accountant', 'auditor', 'client'];
   activePreviewSubModule = 'overview';
+  schoolCatalogRevision = 0;
+
+  private notifySchoolModulesChanged(): void {
+    this.schoolCatalogRevision++;
+    if (Array.isArray(this.moduleCatalog) && this.moduleCatalog.length > 0) {
+      this.moduleRegistry.updateModules(
+        this.moduleCatalog.map((module: any) => ({
+          code: module.id,
+          label: module.name,
+          route: module.route,
+          icon: module.icon,
+          category: module.category,
+          pinned: false,
+          hidden: !(module.enabled !== false && String(module.status || 'active') === 'active'),
+        })),
+      );
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        window.dispatchEvent(
+          new CustomEvent('scs-school-modules-updated', {
+            detail: { revision: this.schoolCatalogRevision },
+          }),
+        );
+      } catch {}
+    }
+  }
 
   getRoleDef(key: string): any {
     return (this.rbacRoleDefinitions as any)[key] || this.rbacRoleDefinitions['owner'];
@@ -1748,6 +1782,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         next ? 'Module granted' : 'Module revoked',
         (module as any).name || moduleId,
       );
+      this.notifySchoolModulesChanged();
       this.showActionPopup(
         next ? 'Access Granted ✓' : 'Access Removed ✓',
         'Saved live to tenant_modules.',
@@ -2232,8 +2267,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   get activeSchoolSidebarItems(): Array<{ id: string; label: string; icon: string; count?: string; badge?: string }> {
     const role = this.activeSchoolRole;
+    const catalogMap = this.buildSchoolCatalogLookup();
     if (role === 'principal') {
-      return [
+      const principalItems = [
         { id: 'principal-overview', label: 'Overview', icon: 'LayoutDashboard', badge: 'Director' },
         { id: 'principal-biometric_attendance', label: 'Biometric Gate Station', icon: 'FingerprintPattern', badge: 'Gate' },
         { id: 'principal-qr_scanner', label: 'QR Scanner', icon: 'QrCode', badge: 'Verify' },
@@ -2262,6 +2298,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
         { id: 'principal-safeguarding', label: 'Safeguarding & Health', icon: 'ShieldCheck', badge: 'Urgent' },
         { id: 'principal-facilities_transport', label: 'Facilities & Transport', icon: 'Bus', badge: 'Fleet' }
       ];
+      return principalItems
+        .filter((m) => resolveSchoolTabEnabled(m.id, catalogMap))
+        .map((m) => ({ ...m, label: resolveSchoolTabLabel(m.id, m.label, catalogMap) }));
     } else if (role === 'teacher') {
       return [
         { id: 'teacher-portal', label: 'Overview', icon: 'LayoutDashboard', badge: 'LIVE' },
@@ -2318,7 +2357,67 @@ export class DashboardComponent implements OnInit, OnDestroy {
         { id: 'accountant-qr_scanner', label: 'QR Scanner', icon: 'QrCode', badge: 'Verify' }
       ];
     }
-    return this.schoolSidebarModules;
+
+    const syncedOwnerTabs = this.schoolSidebarModules
+      .filter((m) => resolveSchoolTabEnabled(m.id, catalogMap))
+      .map((m) => ({
+        ...m,
+        label: resolveSchoolTabLabel(m.id, m.label, catalogMap),
+      }));
+
+    // Append any newly added active custom school modules from Catalog
+    catalogMap.forEach((mod, id) => {
+      if (
+        String(mod.category || '').toLowerCase() === 'school' &&
+        mod.enabled !== false &&
+        String(mod.status || 'active') === 'active' &&
+        !isSchoolCatalogModule(id) &&
+        !syncedOwnerTabs.some((t) => t.id === `custom_mod:${id}` || t.id === id)
+      ) {
+        syncedOwnerTabs.push({
+          id: `custom_mod:${id}`,
+          label: String(mod.name || id),
+          icon: 'Sparkles',
+          badge: 'Custom',
+        });
+      }
+    });
+
+    return syncedOwnerTabs;
+  }
+
+  private buildSchoolCatalogLookup(): Map<string, RuntimeCatalogModuleState> {
+    const map = new Map<string, RuntimeCatalogModuleState>();
+    const hasConfiguredTenant =
+      Boolean(this.previewClient) &&
+      Array.isArray(this.tenantModules) &&
+      this.tenantModules.length > 0 &&
+      ((this.tenantSubscription?.status && this.tenantSubscription.status !== 'none') ||
+        this.tenantModules.some((m: any) => Boolean(m?.enabled)));
+
+    const sourceList: any[] = hasConfiguredTenant
+      ? this.tenantModules
+      : Array.isArray(this.moduleCatalog) && this.moduleCatalog.length > 0
+        ? this.moduleCatalog
+        : [];
+
+    for (const m of sourceList) {
+      const id = String(m?.id || m?.module_id || '').trim();
+      if (!id) continue;
+      map.set(id, {
+        id,
+        name: String(m?.name || id),
+        category: String(m?.category || 'school'),
+        enabled: hasConfiguredTenant
+          ? Boolean(m?.enabled)
+          : m?.enabled !== false && String(m?.status || 'active') === 'active',
+        status: String(m?.status || 'active'),
+        route: String(m?.route || ''),
+        icon: String(m?.icon || ''),
+        sort_order: Number(m?.sort_order || 0),
+      });
+    }
+    return map;
   }
 
   // Superadmin School Module Subscription Management
@@ -2473,6 +2572,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   launchSchoolPreviewDirect(roleKey: RbacRoleKey = 'owner'): void {
+    if (this.userRole === 'SUPER_ADMIN' && this.moduleCatalog.length === 0) {
+      void this.loadModuleCatalogForSuperadmin();
+    }
     const schoolBusiness = this.allBusinessesCatalog.find((b: any) => b.id === 'school_college') || {
       id: 'school_college',
       name: 'Al-Huda International Academy',
@@ -2734,7 +2836,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   countModulesByCategory(cat: string): number {
     const key = String(cat || '').trim();
-    return this.moduleCatalog.filter((m: any) => String(m?.category || '').trim() === key).length;
+    return this.moduleCatalog.filter(
+      (m: any) =>
+        String(m?.category || '').trim() === key &&
+        String(m?.status || 'active') === 'active' &&
+        m?.enabled !== false,
+    ).length;
   }
 
   formatModuleCategory(cat: string): string {
@@ -3031,9 +3138,39 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return String(this.planBuilderDraft?.plan_id || this.planBuilderDraft?.id || '') === 'custom';
   }
 
+  private resolveSelectedBusinessCatalogCategory(): string {
+    const bt = String(this.businessPlanSelectedType || '').trim().toLowerCase();
+    const rawCat = String(this.businessPlanSelectedInfo?.module_category || '').trim().toLowerCase();
+    const alias: Record<string, string> = {
+      school_college: 'school',
+      coaching_academy: 'school',
+      vocational_training: 'school',
+      retail_store: 'retail',
+      supermarket_grocery: 'retail',
+      wholesale_distribution: 'retail',
+      ecommerce_fulfillment: 'ecommerce',
+      hospital_management: 'clinic',
+      clinic_healthcare: 'clinic',
+      dental_clinic: 'clinic',
+      pharmacy_medical: 'clinic',
+      restaurant_cafe: 'restaurant',
+      pizza_fastfood: 'restaurant',
+      bakery_confectionery: 'restaurant',
+      hotel_hospitality: 'hospitality',
+      travel_tourism: 'hospitality',
+      gym_fitness: 'fitness',
+      beauty_salon: 'salon',
+      real_estate_agency: 'real_estate',
+      law_firm: 'legal',
+      ngo_nonprofit: 'ngo',
+      logistics_courier: 'logistics',
+    };
+    return alias[bt] || alias[rawCat] || (rawCat === 'education' ? 'school' : rawCat);
+  }
+
   businessPlanModuleScope(module: any): string {
-    const category = String(module?.category || '');
-    const businessCategory = String(this.businessPlanSelectedInfo?.module_category || '');
+    const category = String(module?.category || '').toLowerCase();
+    const businessCategory = this.resolveSelectedBusinessCatalogCategory();
     if (category === 'core') return 'Core';
     if (businessCategory && category === businessCategory) return 'Business';
     return 'Shared / Add-on';
@@ -3043,7 +3180,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     const query = String(this.planBuilderSearch || '')
       .trim()
       .toLowerCase();
-    const businessCategory = String(this.businessPlanSelectedInfo?.module_category || '');
+    const businessCategory = this.resolveSelectedBusinessCatalogCategory();
 
     return (this.moduleCatalog || [])
       .filter((module: any) => {
@@ -3052,16 +3189,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
         return text.includes(query);
       })
       .sort((a: any, b: any) => {
-        const aCategory = String(a?.category || '');
-        const bCategory = String(b?.category || '');
+        const aCategory = String(a?.category || '').toLowerCase();
+        const bCategory = String(b?.category || '').toLowerCase();
         const rank = (category: string) => {
-          if (category === 'core') return 0;
-          if (businessCategory && category === businessCategory) return 1;
+          if (businessCategory && category === businessCategory) return 0;
+          if (category === 'core') return 1;
           return 2;
         };
         const rankDifference = rank(aCategory) - rank(bCategory);
         if (rankDifference !== 0) return rankDifference;
-        return String(a?.name || '').localeCompare(String(b?.name || ''));
+        return Number(a?.sort_order || 0) - Number(b?.sort_order || 0) || String(a?.name || '').localeCompare(String(b?.name || ''));
       })
       .slice(0, 350);
   }
@@ -3113,6 +3250,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
       }
 
       this.applyBusinessPlanMatrixResponse(result);
+      if (this.businessPlanSelectedType === 'school_college' && Array.isArray(result.plans)) {
+        this.catalogPlans = this.scsNormalizeCatalogPlans(result.plans);
+      }
+      if (this.selectedClient) {
+        void this.loadSaasClientBusinessPlans(this.selectedClient);
+        void this.scsSuperLoadModules();
+      }
+      this.notifySchoolModulesChanged();
       this.businessPlanMessage =
         'Business plan saved. Included modules: ' + payload.module_ids.length;
       this.businessPlanOk = true;
@@ -3262,6 +3407,17 @@ export class DashboardComponent implements OnInit, OnDestroy {
         await this.loadModuleCatalogForSuperadmin();
       }
 
+      this.notifySchoolModulesChanged();
+      if (this.businessPlanTypes.length > 0 || this.activeView === 'plans-pricing') {
+        void this.loadBusinessPlanMatrix(this.businessPlanSelectedType || 'school_college');
+      }
+      if (this.selectedClient || this.scsSuperProfileClient) {
+        if (this.selectedClient) {
+          void this.loadSaasClientBusinessPlans(this.selectedClient);
+        }
+        void this.scsSuperLoadModules();
+      }
+
       this.moduleCatalogEditorMessage = result.message || 'Module saved.';
       this.moduleCatalogEditorOk = true;
       this.showActionPopup(
@@ -3293,10 +3449,17 @@ export class DashboardComponent implements OnInit, OnDestroy {
       const data: any = await res.json().catch(() => ({}));
       if (data?.ok && data.catalog?.modules) {
         this.moduleCatalog = data.catalog.modules;
+        this.catalogPlans = this.scsNormalizeCatalogPlans(
+          Array.isArray(data.catalog?.plans) ? data.catalog.plans : this.catalogPlans,
+        );
       } else {
         this.moduleCatalog = this.moduleCatalog.map(m => ({ ...m, enabled: true, status: 'active' }));
       }
       this.tenantModules = this.tenantModules.map((m: any) => ({ ...m, enabled: true }));
+      this.notifySchoolModulesChanged();
+      if (this.businessPlanTypes.length > 0) {
+        void this.loadBusinessPlanMatrix(this.businessPlanSelectedType || 'school_college');
+      }
       this.showActionPopup(
         'All Modules Released ✓',
         'All enterprise modules are active, unlocked, and globally available.',
@@ -4659,6 +4822,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
     );
     this.closeClientPopupSecure();
 
+    if (bType.includes('school') || matchedBusiness.id === 'school_college') {
+      if (this.moduleCatalog.length === 0) {
+        void this.loadModuleCatalogForSuperadmin();
+      }
+      this.scsSuperProfileClient = client;
+      void this.scsSuperLoadModules();
+    }
+
     try {
       this.cdr.detectChanges();
     } catch {}
@@ -5020,18 +5191,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
     const result: any = await response.json().catch(() => null);
     if (!response.ok || !result?.ok) {
       this.moduleCatalog = [
-        { id: 'school_management', name: 'Campus Core & 6 Role Portals', route: 'school-hub', icon: 'graduation-cap', category: 'school', enabled: true, price_monthly: 1500, price_yearly: 14400, source: 'system' },
-        { id: 'students', name: 'Students Directory & Roll Lifecycle', route: 'school-hub:students', icon: 'users', category: 'school', enabled: true, price_monthly: 600, price_yearly: 5760, source: 'system' },
-        { id: 'school_admissions', name: 'Online & Walk-In Admissions', route: 'school-hub:admissions', icon: 'user-plus', category: 'school', enabled: true, price_monthly: 500, price_yearly: 4800, source: 'system' },
-        { id: 'teachers', name: 'Teachers, Workload & Allocation', route: 'school-hub:teachers', icon: 'user-check', category: 'school', enabled: true, price_monthly: 600, price_yearly: 5760, source: 'system' },
-        { id: 'classes_sections', name: 'Classes, Wings & Sections (Nursery-10)', route: 'school-hub:classes', icon: 'layers', category: 'school', enabled: true, price_monthly: 500, price_yearly: 4800, source: 'system' },
-        { id: 'attendance', name: 'Daily Attendance & Late Policy', route: 'school-hub:attendance', icon: 'check-square', category: 'school', enabled: true, price_monthly: 600, price_yearly: 5760, source: 'system' },
-        { id: 'fees', name: 'Fee Structures, Concessions & Vouchers', route: 'school-hub:fees', icon: 'credit-card', category: 'school', enabled: true, price_monthly: 700, price_yearly: 6720, source: 'system' },
-        { id: 'school_biometric_face_ai', name: 'AI Face (0-Delay & 30m Lock) + Finger Gate', route: 'school-hub:biometric-attendance', icon: 'scan', category: 'school', enabled: true, price_monthly: 1800, price_yearly: 17280, source: 'system' },
-        { id: 'school_qr_scanner', name: 'QR Gate & Hall Pass Scanner', route: 'school-hub:qr-scanner', icon: 'qr-code', category: 'school', enabled: true, price_monthly: 700, price_yearly: 6720, source: 'system' },
-        { id: 'school_live_classes', name: 'Live WebRTC Classroom Studio', route: 'school-hub:live-classes', icon: 'video', category: 'school', enabled: true, price_monthly: 1400, price_yearly: 13440, source: 'system' },
-        { id: 'school_payment_gateway', name: '1Bill / JazzCash / Raast / Easypaisa', route: 'school-hub:payment-gateway', icon: 'wallet', category: 'school', enabled: true, price_monthly: 1200, price_yearly: 11520, source: 'system' },
-        { id: 'school_print_studio', name: 'Print Studio (80mm Thermal + A4 Challans & IDs)', route: 'school-hub:print-studio', icon: 'printer', category: 'school', enabled: true, price_monthly: 900, price_yearly: 8640, source: 'system' },
+        ...SCHOOL_CANONICAL_CATALOG_MODULES.map((m) => ({
+          ...m,
+          status: 'active',
+          enabled: true,
+          source: 'system',
+        })),
         { id: 'hr', name: 'Human Resources & Staff Registry', route: 'hr', icon: 'users', category: 'core', enabled: true, price_monthly: 800, price_yearly: 7680, source: 'system' },
         { id: 'finance', name: 'General Finance & Cashbook', route: 'finance', icon: 'dollar-sign', category: 'core', enabled: true, price_monthly: 900, price_yearly: 8640, source: 'system' },
       ];
@@ -5347,6 +5512,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         result.message || 'Business plan aur included modules assign ho gaye.';
 
       this.saasClientPlanOk = true;
+      this.notifySchoolModulesChanged();
 
       this.showActionPopup(
         'Business Plan Assigned ✓',
@@ -7171,6 +7337,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   getSuperAdminQuickStripItems(): Array<{
     view: string;
+    matchViews?: string[];
     label: string;
     icon: any;
     count?: number | string;
@@ -7179,6 +7346,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }> {
     const items: Array<{
       view: string;
+      matchViews?: string[];
       label: string;
       icon: any;
       count?: number | string;
@@ -7192,6 +7360,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       },
       {
         view: 'all-tenants',
+        matchViews: ['all-tenants', 'saas-control'],
         label: 'Clients & Subscriptions',
         icon: this.icons.Users,
         count: this.clientTotals?.pending > 0 ? this.clientTotals.pending : (this.clientTotals?.all || undefined),
@@ -7206,6 +7375,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       },
       {
         view: 'plans-pricing',
+        matchViews: ['plans-pricing', 'module-catalog'],
         label: 'Plans, Store & Modules',
         icon: this.icons.Layers,
         activeClass: 'bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 border-violet-500/30 shadow-violet-600/25',
@@ -7215,6 +7385,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
         label: 'Payments',
         icon: this.icons.CreditCard,
         activeClass: 'bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 border-emerald-500/30 shadow-emerald-600/25',
+      },
+      {
+        view: 'license-list',
+        label: 'License Vault',
+        icon: this.icons.Key,
+        activeClass: 'bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-600 border-amber-500/30 shadow-amber-500/25',
       },
       {
         view: 'analytics',
@@ -7247,6 +7423,24 @@ export class DashboardComponent implements OnInit, OnDestroy {
         activeClass: 'bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 border-indigo-500/30 shadow-indigo-600/25',
       },
       {
+        view: 'feature-flags',
+        label: 'Feature Flags',
+        icon: this.icons.Zap,
+        activeClass: 'bg-gradient-to-r from-rose-500 via-rose-600 to-pink-600 border-rose-500/30 shadow-rose-500/25',
+      },
+      {
+        view: 'compliance',
+        label: 'Compliance',
+        icon: this.icons.FileCheck2,
+        activeClass: 'bg-gradient-to-r from-teal-500 via-emerald-600 to-teal-600 border-teal-500/30 shadow-teal-500/25',
+      },
+      {
+        view: 'data-protection',
+        label: 'Data Protection',
+        icon: this.icons.Lock,
+        activeClass: 'bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 border-blue-500/30 shadow-blue-500/25',
+      },
+      {
         view: 'backup-manager',
         label: 'Backup & DR',
         icon: this.icons.Database,
@@ -7259,11 +7453,52 @@ export class DashboardComponent implements OnInit, OnDestroy {
         activeClass: 'bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-600 border-teal-500/30 shadow-teal-600/25',
       },
       {
+        view: 'api-gate-list',
+        label: 'API Gateway',
+        icon: this.icons.KeyRound,
+        activeClass: 'bg-gradient-to-r from-cyan-600 via-blue-600 to-cyan-500 border-cyan-500/30 shadow-cyan-600/25',
+      },
+      {
+        view: 'updater-list',
+        matchViews: ['updater-list', 'updater'],
+        label: 'OTA Releases',
+        icon: this.icons.ArrowUpCircle,
+        activeClass: 'bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-600 border-emerald-500/30 shadow-emerald-500/25',
+      },
+      {
+        view: 'teams-list',
+        matchViews: ['teams-list', 'teams'],
+        label: 'Teams Directory',
+        icon: this.icons.UserCheck,
+        activeClass: 'bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 border-sky-500/30 shadow-sky-500/25',
+      },
+      {
+        view: 'admins-list',
+        matchViews: ['admins-list', 'admins'],
+        label: 'SuperAdmins',
+        icon: this.icons.UserCog,
+        activeClass: 'bg-gradient-to-r from-violet-600 via-indigo-600 to-purple-700 border-violet-500/30 shadow-violet-600/25',
+      },
+      {
+        view: 'services-list',
+        matchViews: ['services-list', 'services'],
+        label: 'Services Catalog',
+        icon: this.icons.Server,
+        activeClass: 'bg-gradient-to-r from-teal-500 via-emerald-600 to-green-600 border-teal-500/30 shadow-teal-500/25',
+      },
+      {
         view: 'support-desk',
         label: 'Support Desk',
         icon: this.icons.MessageSquare,
         count: this.supportUnreadCount > 0 ? this.supportUnreadCount : undefined,
         activeClass: 'bg-gradient-to-r from-indigo-600 via-blue-600 to-emerald-600 border-indigo-500/30 shadow-indigo-600/25',
+      },
+      {
+        view: 'blogs-list',
+        matchViews: ['blogs-list', 'blogs'],
+        label: 'Knowledge Base',
+        icon: this.icons.BookOpen,
+        activeClass: 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 border-amber-500/30 shadow-amber-500/25',
       },
       {
         view: 'settings-list',
