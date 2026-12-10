@@ -27,11 +27,11 @@
             </svg>
         </div>
 
-        <div class="flex items-center gap-4 mb-8">
-          <div [class]="item.colorClass" class="w-14 h-14 rounded-2xl flex items-center justify-center font-bold text-xl shadow-sm text-white">
+        <div class="flex items-center gap-4 mb-8 relative z-10">
+          <div [class]="item.colorClass" class="w-14 h-14 rounded-2xl flex items-center justify-center font-bold text-xl shadow-sm shrink-0">
             {{ item.initial }}
           </div>
-          <div>
+          <div class="min-w-0">
             <h4 class="font-bold text-slate-900 text-lg tracking-tight">{{ item.name }}</h4>
             <p class="text-[11px] text-indigo-600 font-bold uppercase tracking-wider mt-1">{{ item.role }}</p>
           </div>

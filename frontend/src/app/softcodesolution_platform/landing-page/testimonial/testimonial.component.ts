@@ -42,7 +42,7 @@ export class TestimonialComponent implements OnInit {
       initial: 'G',
       feedback: "Managing memberships and attendance has never been easier. The hardware integration for biometric access through Wails is flawless. Our members love the fast check-in experience!",
       stars: 5,
-      colorClass: 'bg-blue-100 text-blue-700'
+      colorClass: 'bg-emerald-600 text-white'
     }
   ];
 
