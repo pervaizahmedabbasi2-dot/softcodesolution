@@ -78,7 +78,7 @@ test('Step 4.2: domain Angular signal stores exist with Reactive Form factories 
     'frontend/src/app/businesses/school_business/school-dashboard/school-dashboard.component.ts'
   )
     .split('\n')
-    .slice(0, 220)
+    .slice(0, 260)
     .join('\n');
 
   // Dead eager imports removed from root SchoolDashboardComponent
