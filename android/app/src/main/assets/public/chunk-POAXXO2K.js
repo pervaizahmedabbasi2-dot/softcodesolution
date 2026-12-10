@@ -1,0 +1,1 @@
+import{a}from"./chunk-SIOLJ5IB.js";import"./chunk-OJXF3FTG.js";import"./chunk-SANM24YZ.js";import"./chunk-5OF7CRLF.js";import"./chunk-2T5DT3XR.js";import"./chunk-T7NLHKGH.js";import"./chunk-55GY6K5S.js";export{a as LegalComponent};

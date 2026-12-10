@@ -22,7 +22,7 @@ describe('LegalComponent', () => {
   it('should render the Refund Policy view when activeTab is refund', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Refund Policy');
-    expect(compiled.textContent).toContain('No Refund Policy — SaaS');
+    expect(compiled.textContent).toContain('No Refund Policy — Business Software');
     expect(compiled.textContent).toContain('Part B — Custom Software Development');
     expect(compiled.textContent).toContain('Booking Fee (30–40%)');
   });

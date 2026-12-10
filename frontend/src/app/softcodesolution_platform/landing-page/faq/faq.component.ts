@@ -41,7 +41,7 @@ export class FaqComponent {
       },
       {
         question: "What hardware peripherals are natively supported?",
-        answer: "We support standard retail hardware out of the box through our proprietary driver abstraction layer. This includes ESC/POS thermal receipt printers (via direct serial/USB/network connections), 1D/2D USB barcode scanners, cash drawers, and specialized biometric/RFID readers for schools and gyms."
+        answer: "We support standard business hardware out of the box through our proprietary driver abstraction layer. This includes ESC/POS thermal receipt printers (via direct serial/USB/network connections), 1D/2D USB barcode scanners, cash drawers, and biometric/RFID readers for offices, campuses, clinics, and fitness clubs."
       },
       {
         question: "Do we need to install separate drivers or heavy software for printing?",
@@ -73,7 +73,7 @@ export class FaqComponent {
       },
       {
         question: "What custom specialized modules do you offer for different industries?",
-        answer: "We provide tailor-made modules for multiple industries including: Student Fee & Grading Systems for Schools/Colleges, Expiry Alerts & Batch Tracking for Pharmacy Medical, and Member Attendance & Subscription tracking for Gym & Fitness centers—all within the same cohesive dashboard ecosystem."
+        answer: "We provide tailor-made modules for 30+ industries—including Retail & Wholesale POS, Healthcare & Pharmacy, Education ERP, Hospitality, Real Estate, Logistics, and Service Businesses—all within the same cohesive multi-tenant dashboard ecosystem."
       }
     ]
   };

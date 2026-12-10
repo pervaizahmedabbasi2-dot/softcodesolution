@@ -11,7 +11,7 @@
         Powered by <span class="text-indigo-600">Modern Enterprise</span> Technology
       </h2>
       <p class="text-slate-500 text-lg md:text-xl leading-relaxed font-medium">
-        SoftCodeSolution is built on battle-tested, open-source foundations. By pairing a reactive frontend and utility styling engine with a modular API runtime, native recovery services, and an offline-first SQL engine, our platform delivers reliable speed, end-to-end encryption, and cross-platform PWA compatibility without vendor lock-in.
+        SoftCodeSolution is built on battle-tested, open-source foundations. By pairing a reactive frontend and utility styling engine with a modular API runtime, native recovery services, and an offline-first SQL engine, our platform delivers reliable speed, end-to-end encryption, and cross-platform PWA, Android, Apple iOS (Capacitor), and Wails desktop compatibility without vendor lock-in.
       </p>
     </div>
 
@@ -66,8 +66,8 @@
           </svg>
         </div>
         <h4 class="font-bold text-slate-900 text-xl mb-4 tracking-tight">Express 5</h4>
-        <p class="text-slate-500 text-sm leading-relaxed mb-6">Modular API gateway routing 33+ business verticals with rate limiting, RBAC boundaries, and AES-256-GCM vault middleware.</p>
-        <div class="mt-auto inline-flex px-3 py-1 bg-slate-50 text-slate-600 text-xs font-semibold rounded-full border border-slate-200">API Gateway</div>
+        <p class="text-slate-500 text-sm leading-relaxed mb-6">Modular REST routing layer handling 33+ business verticals, session middleware, WebRTC signaling, and real-time web delivery.</p>
+        <div class="mt-auto inline-flex px-3 py-1 bg-slate-50 text-slate-600 text-xs font-semibold rounded-full border border-slate-200">Web &amp; App Routing</div>
       </div>
 
       <!-- 5. Go (Golang) -->
@@ -78,22 +78,81 @@
           </svg>
         </div>
         <h4 class="font-bold text-slate-900 text-xl mb-4 tracking-tight">Go (Golang) 1.27</h4>
-        <p class="text-slate-500 text-sm leading-relaxed mb-6">Compiled systems language powering Wails desktop apps, 5-layer disaster recovery, and automated failover telemetry.</p>
-        <div class="mt-auto inline-flex px-3 py-1 bg-slate-50 text-slate-600 text-xs font-semibold rounded-full border border-slate-200">Systems &amp; Desktop</div>
+        <p class="text-slate-500 text-sm leading-relaxed mb-6">High-concurrency API gateway with rate limiting, RBAC boundaries, AES-256-GCM vault middleware, Wails desktop, and 5-layer disaster recovery.</p>
+        <div class="mt-auto inline-flex px-3 py-1 bg-slate-50 text-slate-600 text-xs font-semibold rounded-full border border-slate-200">API Gateway &amp; Systems</div>
       </div>
 
-      <!-- 6. SQLite WAL -->
+      <!-- 6. SQLite WAL & PostgreSQL -->
       <div class="group bg-white p-10 rounded-[2rem] border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:-translate-y-2 hover:shadow-[0_20px_40px_rgb(79,70,229,0.08)] transition-all duration-500 flex flex-col items-center text-center">
         <div class="w-20 h-20 bg-slate-50 rounded-2xl flex items-center justify-center mb-8 mx-auto group-hover:scale-110 group-hover:bg-indigo-50 transition-all duration-500 p-4 border border-slate-100">
-          <svg class="w-11 h-11" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <ellipse cx="12" cy="5" rx="9" ry="3"/>
-            <path d="M3 5V19C3 20.66 7.03 22 12 22C16.97 22 21 20.66 21 19V5"/>
-            <path d="M3 12C3 13.66 7.03 15 12 15C16.97 15 21 13.66 21 12"/>
+          <svg class="w-11 h-11" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <ellipse cx="8.5" cy="5.5" rx="5.5" ry="2.2" stroke="#4F46E5"/>
+            <path d="M3 5.5V16.5C3 17.7 5.46 18.7 8.5 18.7C9.3 18.7 10.05 18.63 10.75 18.5" stroke="#4F46E5"/>
+            <path d="M3 11C3 12.2 5.46 13.2 8.5 13.2C9.3 13.2 10.05 13.13 10.75 13" stroke="#4F46E5"/>
+            <ellipse cx="15.5" cy="9.5" rx="5.5" ry="2.2" stroke="#0284C7"/>
+            <path d="M10 9.5V19.5C10 20.7 12.46 21.7 15.5 21.7C18.54 21.7 21 20.7 21 19.5V9.5" stroke="#0284C7"/>
+            <path d="M10 14.5C10 15.7 12.46 16.7 15.5 16.7C18.54 16.7 21 15.7 21 14.5" stroke="#0284C7"/>
           </svg>
         </div>
-        <h4 class="font-bold text-slate-900 text-xl mb-4 tracking-tight">SQLite WAL</h4>
-        <p class="text-slate-500 text-sm leading-relaxed mb-6">Zero-latency Write-Ahead Logging embedded SQL engine enabling offline-first persistence with automated cloud sync.</p>
-        <div class="mt-auto inline-flex px-3 py-1 bg-slate-50 text-slate-600 text-xs font-semibold rounded-full border border-slate-200">Offline-First Engine</div>
+        <h4 class="font-bold text-slate-900 text-xl mb-4 tracking-tight">SQLite WAL &amp; PostgreSQL</h4>
+        <p class="text-slate-500 text-sm leading-relaxed mb-6">Zero-latency embedded SQLite WAL for offline-first edge persistence paired with enterprise PostgreSQL for multi-tenant cloud scale and automated sync.</p>
+        <div class="mt-auto inline-flex px-3 py-1 bg-slate-50 text-slate-600 text-xs font-semibold rounded-full border border-slate-200">Hybrid SQL Engine</div>
+      </div>
+    </div>
+
+    <!-- Cross-Platform Native & Web Deployment Targets -->
+    <div class="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs flex items-start gap-4">
+        <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+          </svg>
+        </div>
+        <div>
+          <h4 class="font-bold text-slate-900 text-sm">Web &amp; Offline PWA</h4>
+          <p class="text-xs text-slate-500 mt-1 leading-relaxed">Installable Progressive Web App with service-worker caching across browsers.</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs flex items-start gap-4">
+        <div class="w-11 h-11 rounded-xl bg-lime-50 text-lime-700 flex items-center justify-center shrink-0 border border-lime-200/70">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+            <line x1="12" y1="18" x2="12.01" y2="18"/>
+          </svg>
+        </div>
+        <div>
+          <h4 class="font-bold text-slate-900 text-sm">Android · Capacitor 7</h4>
+          <p class="text-xs text-slate-500 mt-1 leading-relaxed">Native Android app container with camera, haptics, network &amp; offline storage.</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs flex items-start gap-4">
+        <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-800 flex items-center justify-center shrink-0 border border-slate-200">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="2" width="12" height="20" rx="3"/>
+            <path d="M10 5h4"/>
+          </svg>
+        </div>
+        <div>
+          <h4 class="font-bold text-slate-900 text-sm">Apple iOS · Capacitor 7</h4>
+          <p class="text-xs text-slate-500 mt-1 leading-relaxed">iPhone &amp; iPad native Capacitor workspace built to Apple App Store standards.</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-6 border border-slate-100 shadow-xs flex items-start gap-4">
+        <div class="w-11 h-11 rounded-xl bg-cyan-50 text-cyan-700 flex items-center justify-center shrink-0 border border-cyan-100">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+            <line x1="8" y1="21" x2="16" y2="21"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+          </svg>
+        </div>
+        <div>
+          <h4 class="font-bold text-slate-900 text-sm">Desktop · Wails + Go</h4>
+          <p class="text-xs text-slate-500 mt-1 leading-relaxed">Lightweight native desktop runtime for Windows, macOS, and offline POS counters.</p>
+        </div>
       </div>
     </div>
   </div>

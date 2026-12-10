@@ -526,7 +526,6 @@ export class StoreComponent implements OnInit {
             }
           }
           for (const m of liveMods) {
-            if (featuredNames.length >= 12) break;
             const id = String(m?.id || '');
             if (id && m?.name && !seen.has(id)) {
               seen.add(id);
@@ -760,17 +759,33 @@ export class StoreComponent implements OnInit {
       price: 'RS 4,500',
       features: [
         'Campus Core & 6 Role Portals',
-        'Students Directory & Admissions',
-        'AI Face & Fingerprint Attendance',
+        'Students Directory & Roll Lifecycle',
+        'Online & Walk-In Admissions',
+        'Teachers, Workload & Allocation',
+        'Classes, Wings & Sections (Nursery-10)',
+        'Daily Attendance & Late Policy',
+        'Fee Structures, Concessions & Vouchers',
+        'Fee Invoices, Receipts & Campus Expenses',
+        'Campus Finance & Academic Reports',
+        'AI Face (0-Delay & 30m Lock) + Finger Gate',
         'QR Gate & Hall Pass Scanner',
         'Live WebRTC Classroom Studio',
-        'Fees, Challans & 1Bill/JazzCash',
-        '80mm Thermal & A4 Print Studio',
-        'Exams, Moderation & Certificates',
-        'Timetable, Lesson Plans & Homework',
-        'Faculty Payroll & Role Matrix',
-        'Transport Fleet, Hostel & Library',
-        'Visitors, Assets & Audit Trail'
+        'Timetable & Teacher Substitutions',
+        'Lesson Plans & Syllabus Mapping',
+        'Homework, Assignments & Study Vault',
+        'Exams, Marks Entry & Moderation',
+        'Certificates Hub (DMC, SLC, Character)',
+        'Parent, Student & Teacher Hub + Chat',
+        'Library Catalog & Book Circulation',
+        '1Bill, JazzCash, Easypaisa & Raast Gateways',
+        'Print Studio (80mm Thermal + A4 Challans & IDs)',
+        'Faculty & Staff Payroll HRMS',
+        'Transport Fleet, Routes & Stops',
+        'Hostel Rooms, Boarding & Mess',
+        'Visitor Gate Passes & Campus Assets',
+        'School Notices, Feed & Events Calendar',
+        'Alumni Directory & Past Records',
+        'Audit Trail, Inspections & Safeguarding'
       ]
     },
     {
@@ -1349,6 +1364,10 @@ export class StoreComponent implements OnInit {
 
   isSchoolProduct(p: StoreProduct | null): boolean {
     return Boolean(p && this.getBusinessTypeSlug(p) === 'school_college');
+  }
+
+  getProductModuleCount(p: StoreProduct): number {
+    return this.isSchoolProduct(p) ? this.schoolTotalModulesCount : p.features.length;
   }
 
   setSchoolBillingCycle(cycle: 'monthly' | 'yearly') {
