@@ -1843,6 +1843,18 @@ input[type="password"]::-webkit-contacts-auto-fill-button {
   background-color: #ffffff !important;
 }
 
+@media (min-width: 1280px) {
+  .scs-sa-docked-content > div[class*="max-w-[1600px]"],
+  .scs-sa-docked-content > * > div[class*="max-w-[1600px]"] {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    padding-top: 0 !important;
+  }
+  .scs-sa-docked-content > div.scs-sa-unified-hub-bar {
+    margin-bottom: 1.25rem !important;
+  }
+}
+
 /* ==========================================================================
    Scanner Laser Sweep Animation (Top-to-Bottom Continuous Optical Sweep)
    ========================================================================== */

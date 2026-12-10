@@ -2502,6 +2502,21 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return this.userRole === 'SUPER_ADMIN' && !this.previewMode && !this.isSchoolPreviewActive;
   }
 
+  superAdminSectorFilter = 'ALL';
+
+  get superAdminAvailableSectors(): string[] {
+    const set = new Set<string>();
+    for (const b of this.allBusinessesCatalog || []) {
+      if (b?.sector) set.add(b.sector);
+    }
+    return ['ALL', ...Array.from(set)];
+  }
+
+  get superAdminDrLayersReady(): number {
+    const tb = this.tripleBackupSummary;
+    return tb?.layersVerified ?? (tb?.offsiteVerified ? 5 : 3);
+  }
+
   isSuperAdminSidebarDocked: boolean = (() => {
     if (typeof window === 'undefined' || typeof localStorage === 'undefined') return false;
     try {

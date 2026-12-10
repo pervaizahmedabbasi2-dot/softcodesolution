@@ -109,7 +109,9 @@ export class DashboardOverviewComponent {
   selectedVerticalKey: string | null = null;
   tenantQueueFilter: 'ALL' | 'PENDING' | 'APPROVED' = 'ALL';
   activityFilter: 'ALL' | 'ALERTS' = 'ALL';
-  selectedSectorFilter = 'ALL';
+  @Input() showHeroCard = true;
+  @Input() selectedSectorFilter = 'ALL';
+  @Output() selectedSectorFilterChange = new EventEmitter<string>();
   suiteSectorFilter = 'ALL';
   suiteSearchQuery = '';
   dedicatedOnlySuites = false;
@@ -496,6 +498,11 @@ export class DashboardOverviewComponent {
 
   openClientDetail(client: any): void {
     this.clientOpen.emit(client);
+  }
+
+  onSectorFilterChange(sector: string): void {
+    this.selectedSectorFilter = sector || 'ALL';
+    this.selectedSectorFilterChange.emit(this.selectedSectorFilter);
   }
 
 

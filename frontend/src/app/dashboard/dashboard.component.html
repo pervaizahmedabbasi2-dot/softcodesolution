@@ -1444,6 +1444,109 @@
     </div>
     
     <div id="scs-main-scroll-canvas" class="flex-1 overflow-y-auto scs-canvas-3d h-full flex flex-col">
+      <!-- Persistent Executive 3D iOS / hi-OS SuperAdmin Hero Card (Keeps Quick Strip & Docked Sidebar cleanly anchored underneath across all options) -->
+      @if (isSuperAdminDockedLayout) {
+        <div class="max-w-[1600px] w-full mx-auto px-3 sm:px-6 lg:px-8 pt-6 shrink-0">
+          <div class="rounded-2xl sm:rounded-[28px] p-4 sm:p-5 lg:p-6 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden flex flex-col xl:flex-row xl:items-center justify-between gap-4 sm:gap-5 transition-all duration-300 group max-w-full min-w-0">
+            <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
+            <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none group-hover:scale-110 transition-transform duration-700"></div>
+            <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
+
+            <!-- Notification Bell: Positioned in Top-Right Corner -->
+            <div class="absolute top-3.5 right-3.5 sm:top-5 sm:right-6 z-30">
+              <button type="button" (click)="navigateTo('support-desk')"
+                      title="Open Support Desk & Pending Platform Alerts"
+                      class="relative flex items-center justify-center p-2.5 rounded-2xl bg-white/90 hover:bg-white text-slate-800 backdrop-blur-md border border-white/80 shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_1px_rgba(255,255,255,0.9)] cursor-pointer active:scale-95 transition-all group">
+                <lucide-icon [name]="icons.Bell" class="w-4 h-4 text-slate-700 group-hover:text-indigo-600 transition-colors"></lucide-icon>
+                <span *ngIf="clientTotals.pending > 0" class="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white font-black text-[9px] shadow-sm animate-pulse">
+                  {{ clientTotals.pending }}
+                </span>
+              </button>
+            </div>
+
+            <!-- Left Branding & Identity -->
+            <div class="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0 flex-1 w-full relative z-10 max-w-full">
+              <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl sm:rounded-[20px] bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 text-white flex items-center justify-center font-black shadow-[0_12px_28px_-6px_rgba(79,70,229,0.45),inset_0_2px_4px_rgba(255,255,255,0.4)] border border-white/30 shrink-0 transform group-hover:rotate-1 transition-transform duration-300">
+                <lucide-icon [name]="icons.ShieldCheck" class="w-5 h-5 sm:w-7 sm:h-7 drop-shadow-sm"></lucide-icon>
+              </div>
+              <div class="min-w-0 flex-1 space-y-1 max-w-full">
+                <div class="pr-12 sm:pr-14 xl:pr-0 space-y-1">
+                  <div class="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
+                    <h1 class="text-base sm:text-lg md:text-xl font-black text-slate-900 leading-snug tracking-tight break-words min-w-0 max-w-full">
+                      {{ getGreeting() }}, {{ userName }}
+                    </h1>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 text-emerald-700 border border-emerald-300/60 shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] backdrop-blur-md shrink-0">
+                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                      {{ loc.t('enterprise_platform_live') }}
+                    </span>
+                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200/80 shrink-0">
+                      {{ loc.t('super_admin_hub') }} · {{ allBusinessesCatalog.length }} Suites
+                    </span>
+                  </div>
+                  <p class="text-[11px] sm:text-xs text-slate-600 font-medium leading-snug break-words max-w-full">
+                    {{ loc.t('super_admin_desc') }} · Scope: <strong class="text-slate-900">{{ superAdminDrLayersReady }}/5 DR Layers</strong>
+                  </p>
+                </div>
+                <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-2 w-full">
+                  <select [(ngModel)]="superAdminSectorFilter"
+                    aria-label="Filter Platform by Industry Sector"
+                    class="w-full sm:w-auto max-w-full min-w-0 px-2.5 py-2 sm:py-1.5 rounded-xl bg-white/95 border border-slate-200/90 text-[11px] font-bold text-slate-800 cursor-pointer shadow-2xs focus:outline-indigo-600">
+                    <option *ngFor="let sec of superAdminAvailableSectors" [value]="sec">
+                      {{ sec === 'ALL' ? ('All Sectors (' + allBusinessesCatalog.length + ' Suites)') : sec }}
+                    </option>
+                  </select>
+                  <button type="button" (click)="navigateTo('all-tenants')"
+                    class="w-full sm:w-auto justify-center px-2.5 py-2 sm:py-1.5 rounded-xl bg-white/95 hover:bg-white border border-slate-200/90 text-slate-800 font-bold text-[11px] cursor-pointer shadow-2xs inline-flex items-center gap-1.5 transition-all active:scale-95 whitespace-nowrap">
+                    <lucide-icon [name]="icons.Users" class="w-3.5 h-3.5 text-indigo-600 shrink-0"></lucide-icon>
+                    <span class="truncate">All Tenants ({{ clientTotals.all }})</span>
+                  </button>
+                  <button type="button" (click)="navigateTo('saas-control')"
+                    class="w-full sm:w-auto justify-center px-2.5 py-2 sm:py-1.5 rounded-xl bg-white/95 hover:bg-white border border-slate-200/90 text-indigo-700 font-bold text-[11px] cursor-pointer shadow-2xs inline-flex items-center gap-1.5 transition-all active:scale-95 whitespace-nowrap">
+                    <lucide-icon [name]="icons.Layers" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
+                    <span class="truncate">SaaS Plans</span>
+                  </button>
+                  <button type="button" (click)="navigateTo('backup-manager')"
+                    class="w-full sm:w-auto justify-center px-2.5 py-2 sm:py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-white font-bold text-[11px] cursor-pointer shadow-2xs inline-flex items-center gap-1.5 transition-all active:scale-95 whitespace-nowrap">
+                    <lucide-icon [name]="icons.Database" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></lucide-icon>
+                    <span class="truncate">Backup &amp; DR</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Telemetry Highlights -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 xl:flex xl:flex-wrap 2xl:flex-nowrap items-stretch xl:items-center gap-2 sm:gap-2.5 w-full xl:w-auto xl:shrink-0 xl:pr-14 relative z-20">
+              <div class="flex items-center justify-center xl:justify-start gap-2 px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-2xl bg-white/90 backdrop-blur-md border border-white/80 shadow-[0_4px_12px_rgba(0,0,0,0.03),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-bold text-slate-700 whitespace-nowrap min-w-0">
+                <lucide-icon [name]="icons.Users" class="w-3.5 h-3.5 text-indigo-600 shrink-0"></lucide-icon>
+                <span class="truncate"><strong class="text-slate-900 font-black tabular-nums">{{ clientTotals.all }}</strong> Tenants</span>
+              </div>
+              <div class="flex items-center justify-center xl:justify-start gap-2 px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-2xl bg-white/90 backdrop-blur-md border border-white/80 shadow-[0_4px_12px_rgba(0,0,0,0.03),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-bold text-slate-700 whitespace-nowrap min-w-0">
+                <lucide-icon [name]="icons.Briefcase" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></lucide-icon>
+                <span class="truncate"><strong class="text-slate-900 font-black tabular-nums">{{ allBusinessesCatalog.length }}</strong> Suites</span>
+              </div>
+              <div class="flex items-center justify-center xl:justify-start gap-2 px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-2xl bg-emerald-500/10 backdrop-blur-md border border-emerald-200/80 shadow-[0_4px_12px_rgba(16,185,129,0.06),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-bold text-emerald-800 whitespace-nowrap min-w-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                <span class="truncate"><strong class="font-black tabular-nums">{{ clientTotals.approved }}</strong> Active</span>
+              </div>
+              <button type="button" (click)="navigateTo('global-edge')"
+                      class="flex items-center justify-center xl:justify-start gap-2 px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-2xl transition-all cursor-pointer shadow-[0_4px_12px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-black active:scale-95 whitespace-nowrap border border-slate-200/90 min-w-0"
+                      [class]="clientTotals.pending > 0 ? 'bg-amber-50/95 hover:bg-amber-100 text-amber-800 border-amber-200' : 'bg-white/80 hover:bg-white text-indigo-700'"
+                      title="Global Edge & Hybrid Dual-DB Sync Telemetry">
+                <span class="w-2 h-2 rounded-full shrink-0" [class]="clientTotals.pending > 0 ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'"></span>
+                <span class="truncate tabular-nums">
+                  <ng-container *ngIf="clientTotals.pending > 0; else syncedHeroPillLabel">
+                    Queue: {{ clientTotals.pending }} Pending
+                  </ng-container>
+                  <ng-template #syncedHeroPillLabel>
+                    Dual-DB Synced · {{ autoRefreshCountdown }}s
+                  </ng-template>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
       <!-- SCS_DASHBOARD_OVERVIEW_HOST_V1 -->
       @if (activeView === 'home') {
         @defer (on immediate) {
@@ -1451,6 +1554,9 @@
             [activeView]="activeView"
             [userRole]="userRole"
             [userName]="userName"
+            [showHeroCard]="!isSuperAdminDockedLayout"
+            [selectedSectorFilter]="superAdminSectorFilter"
+            (selectedSectorFilterChange)="superAdminSectorFilter = $event"
             [isSidebarOpen]="isSidebarOpen"
             [isSidebarDocked]="isSuperAdminSidebarDocked"
             [sidebarNavTemplate]="superadminSidebarNav"
@@ -1490,9 +1596,9 @@
       }
 
       <!-- Secondary Views Docked Sidebar + Right Content Wrapper (Matches School Dashboard Dock Toggle on Secondary Tabs) -->
-      <div [class]="isSuperAdminDockedLayout && activeView !== 'home' && isSuperAdminSidebarDocked ? 'max-w-[1600px] w-full mx-auto xl:flex xl:items-start xl:gap-5 xl:px-6' : 'contents'">
+      <div [class]="isSuperAdminDockedLayout && activeView !== 'home' && isSuperAdminSidebarDocked ? 'max-w-[1600px] w-full mx-auto px-3 sm:px-6 lg:px-8 pt-5 xl:flex xl:items-start xl:gap-5' : 'contents'">
         @if (isSuperAdminDockedLayout && activeView !== 'home' && isSuperAdminSidebarDocked) {
-          <aside class="hidden xl:flex flex-col justify-between w-64 xl:w-72 shrink-0 scs-sidebar-hero-bg text-slate-800 rounded-[24px] shadow-sm border border-slate-200/70 sticky top-4 mt-6 overflow-hidden max-h-[calc(100vh-2rem)] select-none">
+          <aside class="hidden xl:flex flex-col justify-between w-64 xl:w-72 shrink-0 scs-sidebar-hero-bg text-slate-800 rounded-[24px] shadow-sm border border-slate-200/70 sticky top-4 overflow-hidden max-h-[calc(100vh-2rem)] select-none">
             <div class="p-4 border-b border-slate-200/70 flex items-center justify-between bg-white shrink-0">
               <div class="flex items-center gap-2.5 min-w-0">
                 <a href="/" class="flex-shrink-0 w-9 h-9 bg-white rounded-full flex items-center justify-center shadow-sm overflow-hidden border border-slate-100 group block">
@@ -1521,10 +1627,10 @@
           </aside>
         }
 
-        <div [class]="isSuperAdminDockedLayout && activeView !== 'home' && isSuperAdminSidebarDocked ? 'flex-1 min-w-0' : 'contents'">
+        <div [class]="isSuperAdminDockedLayout && activeView !== 'home' && isSuperAdminSidebarDocked ? 'flex-1 min-w-0 scs-sa-docked-content' : 'contents'">
           <!-- School-Style Adaptive Horizontal Quick-Module Strip for secondary views (Hidden on xl+ when Sidebar is docked) -->
           @if (isSuperAdminDockedLayout && activeView !== 'home') {
-            <div [class.xl:hidden]="isSuperAdminSidebarDocked" class="px-3 sm:px-6 lg:px-8 pt-6 max-w-[1600px] w-full mx-auto shrink-0">
+            <div [class.xl:hidden]="isSuperAdminSidebarDocked" class="px-3 sm:px-6 lg:px-8 pt-5 max-w-[1600px] w-full mx-auto shrink-0">
               <nav class="apple-card scs-surface-3d rounded-2xl p-1.5 flex items-center justify-between gap-2 overflow-x-auto custom-scrollbar scroll-mt-24 select-none">
                 <div class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5">
                   @if (!isSuperAdminSidebarDocked) {
@@ -1559,7 +1665,7 @@
 
       <!-- SCS_UNIFIED_HUB_1: CLIENTS & SUBSCRIPTIONS (all-tenants + saas-control) -->
       @if ((activeView === 'all-tenants' || activeView === 'saas-control') && userRole === 'SUPER_ADMIN') {
-        <div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-5">
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-5 scs-sa-unified-hub-bar">
           <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/95 backdrop-blur-md p-2 shadow-xs">
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" (click)="navigateTo('all-tenants')"
@@ -1618,7 +1724,7 @@
 
       <!-- SCS_UNIFIED_HUB_2: PLANS, STORE & MODULES (plans-pricing + module-catalog) -->
       @if ((activeView === 'plans-pricing' || activeView === 'module-catalog') && userRole === 'SUPER_ADMIN') {
-        <div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-5">
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-5 scs-sa-unified-hub-bar">
           <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/95 backdrop-blur-md p-2 shadow-xs">
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" (click)="navigateTo('plans-pricing')"
