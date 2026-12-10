@@ -1,4 +1,31 @@
 <div class="min-h-screen scs-canvas-3d text-[#1E293B] font-sans selection:bg-indigo-100 selection:text-indigo-900 pb-28 overflow-x-clip">
+  @if (isOwnerAuditReadOnly) {
+    <div class="sticky top-0 z-[120] border-b border-amber-300/80 bg-gradient-to-r from-amber-50 via-white to-amber-50/95 backdrop-blur-md shadow-xs">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-8 h-8 rounded-xl bg-amber-100 border border-amber-300 text-amber-800 flex items-center justify-center shrink-0">
+            <mat-icon class="!w-4 !h-4 !text-[16px]">visibility</mat-icon>
+          </span>
+          <div class="min-w-0">
+            <div class="text-xs font-black text-slate-900 tracking-tight flex flex-wrap items-center gap-1.5">
+              <span>School Owner Audit Preview (View-Only)</span>
+              <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">
+                {{ currentPortalRole }} Portal
+              </span>
+            </div>
+            <p class="text-[11px] font-medium text-slate-600 truncate">
+              You can inspect records, views, and printouts safely. Submissions, edits, approvals, and fee actions are disabled here.
+            </p>
+          </div>
+        </div>
+        <button type="button" (click)="exitToOwner()"
+          class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs cursor-pointer inline-flex items-center gap-1.5 shrink-0 transition-colors">
+          <mat-icon class="!w-4 !h-4 !text-[16px]">arrow_back</mat-icon>
+          <span>Return to School Owner ERP</span>
+        </button>
+      </div>
+    </div>
+  }
   @if (currentPortalRole === 'owner') {
     @defer (on immediate) {
       <app-school-owner-portal [vm]="this" />
@@ -11,7 +38,7 @@
   }
   @if (currentPortalRole === 'principal') {
     @defer (on immediate) {
-      <app-school-principal-portal [vm]="this" />
+      <app-school-principal-portal [vm]="this" [appOwnerAuditReadOnly]="isOwnerAuditReadOnly" />
     } @loading (after 100ms; minimum 150ms) {
       <div class="p-12 flex flex-col items-center justify-center gap-3 text-xs font-bold text-slate-500">
         <span class="w-6 h-6 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
@@ -21,7 +48,7 @@
   }
   @if (currentPortalRole === 'teacher') {
     @defer (on immediate) {
-      <app-school-teacher-portal [vm]="this" />
+      <app-school-teacher-portal [vm]="this" [appOwnerAuditReadOnly]="isOwnerAuditReadOnly" />
     } @loading (after 100ms; minimum 150ms) {
       <div class="p-12 flex flex-col items-center justify-center gap-3 text-xs font-bold text-slate-500">
         <span class="w-6 h-6 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
@@ -31,7 +58,7 @@
   }
   @if (currentPortalRole === 'student') {
     @defer (on immediate) {
-      <app-school-student-portal [vm]="this" />
+      <app-school-student-portal [vm]="this" [appOwnerAuditReadOnly]="isOwnerAuditReadOnly" />
     } @loading (after 100ms; minimum 150ms) {
       <div class="p-12 flex flex-col items-center justify-center gap-3 text-xs font-bold text-slate-500">
         <span class="w-6 h-6 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
@@ -41,7 +68,7 @@
   }
   @if (currentPortalRole === 'parent') {
     @defer (on immediate) {
-      <app-school-parent-portal [vm]="this" />
+      <app-school-parent-portal [vm]="this" [appOwnerAuditReadOnly]="isOwnerAuditReadOnly" />
     } @loading (after 100ms; minimum 150ms) {
       <div class="p-12 flex flex-col items-center justify-center gap-3 text-xs font-bold text-slate-500">
         <span class="w-6 h-6 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
@@ -51,7 +78,7 @@
   }
   @if (currentPortalRole === 'accountant') {
     @defer (on immediate) {
-      <app-school-accountant-portal [vm]="this" />
+      <app-school-accountant-portal [vm]="this" [appOwnerAuditReadOnly]="isOwnerAuditReadOnly" />
     } @loading (after 100ms; minimum 150ms) {
       <div class="p-12 flex flex-col items-center justify-center gap-3 text-xs font-bold text-slate-500">
         <span class="w-6 h-6 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
@@ -60,9 +87,9 @@
     }
   }
   @defer (on idle) {
-    <app-school-modals-primary [vm]="this" />
+    <app-school-modals-primary [vm]="this" [appOwnerAuditReadOnly]="isOwnerAuditReadOnly" />
   }
   @defer (on idle) {
-    <app-school-modals-secondary [vm]="this" />
+    <app-school-modals-secondary [vm]="this" [appOwnerAuditReadOnly]="isOwnerAuditReadOnly" />
   }
 </div>

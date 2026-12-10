@@ -290,7 +290,7 @@
           <!-- Parent Navigation Sub-Tabs (Hidden on xl+ when Sidebar is docked) -->
           <div [class.xl:hidden]="vm.isSidebarDocked">
             <div id="parent-active-view" class="apple-card scs-surface-3d rounded-2xl p-1.5 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap overflow-x-auto custom-scrollbar scroll-mt-24">
-              <div class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5">
+              <div data-audit-nav="1" class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5">
                 @if (!vm.isSidebarDocked) {
                   <button type="button" (click)="vm.toggleSidebarDock()" title="Dock Left Navigation Sidebar"
                     class="hidden xl:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer whitespace-nowrap shrink-0 transition-colors">
@@ -461,7 +461,7 @@
                   </button>
 
                   <!-- Action 7: Fee Vouchers & Pay Online -->
-                  <button (click)="vm.setParentTab('fee')" 
+                  <button data-audit-nav="1" (click)="vm.setParentTab('fee')" 
                     class="h-full rounded-2xl p-4 sm:p-5 bg-white border border-slate-200/90 text-center transition-all duration-300 ease-out cursor-pointer hover:-translate-y-1.5 hover:scale-[1.02] active:translate-y-0 active:scale-[0.97] flex flex-col items-center justify-start pt-5 pb-4 space-y-2.5 min-h-[120px] group scs-tile-3d">
                     <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-teal-500 via-teal-600 to-cyan-600 text-white shadow-md shadow-teal-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-teal-500/40 transition-all duration-300 border border-white/30">
                       <lucide-icon [name]="'credit-card'" class="w-6 h-6 sm:w-7 sm:h-7 stroke-[2.2] drop-shadow-xs"></lucide-icon>
@@ -1726,6 +1726,7 @@
 
           @if (vm.liveRoomService.activeRoom()) {
             <app-school-live-stage
+              [readOnlyAudit]="vm.isOwnerAuditReadOnly"
               [context]="vm.getLiveRequestContext('parent')"
               (switchToVisible)="vm.onSwitchToVisibleCoHost($event)"
               (attendanceCommitted)="vm.onLiveAttendanceCommitted($event)"

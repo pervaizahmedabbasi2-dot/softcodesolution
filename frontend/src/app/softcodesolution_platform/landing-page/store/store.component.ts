@@ -256,7 +256,7 @@ export class StoreComponent implements OnInit {
       highlights: [
         'Mix any Starter, Pro or Enterprise modules',
         'Monthly or Annual (Save 20%) flexible billing',
-        'Instant provisioning from SaaS Control Center',
+        'Fast setup & instant module activation',
         'Upgrade or add individual modules anytime'
       ],
       moduleIds: []

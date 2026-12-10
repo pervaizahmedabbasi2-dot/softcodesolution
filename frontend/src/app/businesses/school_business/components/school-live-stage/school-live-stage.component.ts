@@ -1338,6 +1338,7 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
   readonly mirrorService = new SchoolLiveRoomService();
 
   readonly context = input<LiveRequestContext | null>(null);
+  readonly readOnlyAudit = input<boolean>(false);
   readonly switchToVisible = output<LiveRoomRecord>();
   readonly attendanceCommitted = output<{ roomId: string; committedCount: number }>();
   readonly recordingArchived = output<void>();
@@ -1452,13 +1453,13 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
   });
 
   readonly canDrawWhiteboard = computed<boolean>(() => {
-    return this.isModerator() && !this.liveService.isStealthObserver();
+    return this.isModerator() && !this.liveService.isStealthObserver() && !this.readOnlyAudit();
   });
 
   readonly roleCapabilitySummary = computed<string>(() => {
     const role = String(this.context()?.role || 'viewer').toLowerCase();
-    if (this.liveService.isStealthObserver()) {
-      return 'Watching quietly: students cannot see you and your mic/chat stay off.';
+    if (this.readOnlyAudit() || this.liveService.isStealthObserver()) {
+      return 'Watching quietly in Audit Read-Only Preview: students cannot see you and your mic, camera, chat & board controls stay off.';
     }
     if (role === 'teacher') {
       return 'Teacher: Turn on mic/camera, write or type notes on the Whiteboard, and save attendance.';
@@ -1679,6 +1680,7 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
   }
 
   async toggleStudentMirror(active: LiveRoomRecord): Promise<void> {
+    if (this.readOnlyAudit()) return;
     if (this.studentMirrorOpen()) {
       this.closeStudentMirror();
       return;
@@ -1713,6 +1715,7 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
   }
 
   sendMirrorTestChat(): void {
+    if (this.readOnlyAudit()) return;
     this.mirrorService.sendChatMessage('Assalam-o-Alaikum Teacher, Whiteboard aur Voice clear aa rahi hai!');
   }
 
@@ -1729,6 +1732,7 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
   }
 
   submitChat(): void {
+    if (this.readOnlyAudit()) return;
     const text = this.chatDraft().trim();
     if (!text) return;
     this.liveService.sendChatMessage(text);
@@ -1736,6 +1740,7 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
   }
 
   requestVisibleCoHost(): void {
+    if (this.readOnlyAudit()) return;
     const active = this.room();
     if (active) {
       this.switchToVisible.emit(active);
@@ -1748,18 +1753,21 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
   }
 
   launchUnderstandingPoll(): void {
+    if (this.readOnlyAudit()) return;
     this.liveService.launchPoll('Topic Samajh Aa Gaya?', ['Yes, Clear Hai', 'Thora Repeat Karein', 'Sawal Puchna Hai']);
     this.showPollLauncher.set(false);
     this.activeDrawer.set('none');
   }
 
   launchMcqPoll(): void {
+    if (this.readOnlyAudit()) return;
     this.liveService.launchPoll('Quick MCQ Check — Sahi Option Chunein', ['Option A', 'Option B', 'Option C', 'Option D']);
     this.showPollLauncher.set(false);
     this.activeDrawer.set('none');
   }
 
   launchCustomYesNoPoll(): void {
+    if (this.readOnlyAudit()) return;
     const q = this.customPollQuestion().trim();
     if (!q) return;
     this.liveService.launchPoll(q, ['Yes', 'No']);
@@ -1790,6 +1798,7 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
   }
 
   async toggleRoomLock(active: LiveRoomRecord): Promise<void> {
+    if (this.readOnlyAudit()) return;
     const ctx = this.context();
     if (!ctx) return;
     const action = active.isLocked ? 'unlock' : 'lock';
@@ -1800,6 +1809,7 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
   }
 
   async toggleRoomChat(active: LiveRoomRecord): Promise<void> {
+    if (this.readOnlyAudit()) return;
     const ctx = this.context();
     if (!ctx) return;
     const res = await this.liveService.sendRoomControl(ctx, active.id, 'toggle_chat');
@@ -1821,6 +1831,7 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
   }
 
   toggleClassRecording(active: LiveRoomRecord): void {
+    if (this.readOnlyAudit()) return;
     if (this.isRecording()) {
       if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
         try { this.mediaRecorder.stop(); } catch {}
@@ -2072,6 +2083,7 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
   }
 
   async uploadOfflineMetaToCloud(item: OfflineLiveRecordingMeta): Promise<void> {
+    if (this.readOnlyAudit()) return;
     const ctx = this.context();
     if (!ctx || !item) return;
     const blob = await this.offlineService.getBlob(item.id);
@@ -2133,6 +2145,7 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
   }
 
   async onMuteAllStudents(): Promise<void> {
+    if (this.readOnlyAudit()) return;
     const ctx = this.context();
     const active = this.room();
     if (!ctx || !active) return;
@@ -2141,6 +2154,7 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
   }
 
   async onCommitAttendance(): Promise<void> {
+    if (this.readOnlyAudit()) return;
     const ctx = this.context();
     const active = this.room();
     if (!ctx || !active) return;
@@ -2152,6 +2166,7 @@ export class SchoolLiveStageComponent implements AfterViewInit, OnDestroy {
   }
 
   async onEndRoomForAll(): Promise<void> {
+    if (this.readOnlyAudit()) return;
     const ctx = this.context();
     const active = this.room();
     if (!ctx || !active) return;

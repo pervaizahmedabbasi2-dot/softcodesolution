@@ -1,5 +1,6 @@
 import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, inject, ChangeDetectorRef, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { MatIconModule } from '@angular/material/icon';
 import { dashboardIcons } from '../../../dashboard/dashboard-icons';
 const {
   LayoutDashboard,
@@ -187,12 +188,16 @@ import { SchoolParentPortalComponent } from '../components/school-parent-portal/
 import { SchoolAccountantPortalComponent } from '../components/school-accountant-portal/school-accountant-portal.component';
 import { SchoolModalsPrimaryComponent } from '../components/school-modals-primary/school-modals-primary.component';
 import { SchoolModalsSecondaryComponent } from '../components/school-modals-secondary/school-modals-secondary.component';
+import { OwnerAuditReadOnlyDirective } from '../directives/owner-audit-readonly.directive';
+import { setOwnerAuditReadOnlyRuntime } from '../utils/owner-audit-readonly.util';
 
 @Component({
   selector: 'app-school-dashboard',
   standalone: true,
   imports: [
     CommonModule,
+    MatIconModule,
+    OwnerAuditReadOnlyDirective,
     SchoolOwnerPortalComponent,
     SchoolPrincipalPortalComponent,
     SchoolTeacherPortalComponent,
@@ -206,6 +211,10 @@ import { SchoolModalsSecondaryComponent } from '../components/school-modals-seco
   styleUrl: './school-dashboard-shared.css'
 })
 export class SchoolDashboardComponent implements OnInit, OnDestroy {
+  readonly studentsStore = inject(SchoolStudentsStore);
+  readonly feesStore = inject(SchoolFeesStore);
+  readonly attendanceStore = inject(SchoolAttendanceStore);
+  readonly academicsStore = inject(SchoolAcademicsStore);
   private cdr = inject(ChangeDetectorRef);
   private backend = inject(BackendService);
   private sanitizer = inject(DomSanitizer);
@@ -214,10 +223,6 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   readonly fastDownload = inject(UltraFastDownloadService);
   readonly regionProfile = inject(RegionProfileService);
   readonly loc = inject(LocalizationService);
-  readonly studentsStore = inject(SchoolStudentsStore);
-  readonly feesStore = inject(SchoolFeesStore);
-  readonly attendanceStore = inject(SchoolAttendanceStore);
-  readonly academicsStore = inject(SchoolAcademicsStore);
   readonly rolloverForm = this.studentsStore.createRolloverForm();
   readonly feeReminderScheduleForm = this.feesStore.createReminderScheduleForm();
   private avatarCache = new Map<string, SafeUrl>();
@@ -1406,11 +1411,13 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   toggleTimetableSlotHeld(slot: TimetableRecord) {
+    if (this.guardOwnerAuditReadOnly('Marking class periods held')) return;
     const period = this.toUnifiedTeacherPeriod(slot, this.teacherScheduleDayFilter || this.defaultSchoolWeekdayName);
     this.markTeacherPeriodCompleted(period);
   }
 
   assignHomeworkFromTimetableSlot(slot: TimetableRecord) {
+    if (this.guardOwnerAuditReadOnly('Assigning homework from timetable')) return;
     const period = this.toUnifiedTeacherPeriod(slot, this.teacherScheduleDayFilter || this.defaultSchoolWeekdayName);
     this.assignHomeworkFromPeriod(period);
   }
@@ -1539,9 +1546,26 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     const next: SchoolPortalRole = val || 'owner';
     this._currentPortalRole = next;
     this.tableSchemaService.setPortalRole(next);
+    this.syncAuditReadOnlyRuntime();
   }
   get isOwnerPortal(): boolean {
     return this._currentPortalRole === 'owner';
+  }
+  get isOwnerAuditReadOnly(): boolean {
+    return this.isOwnerSession && !this.isSuperAdminPreview && this._currentPortalRole !== 'owner';
+  }
+  private syncAuditReadOnlyRuntime(): void {
+    const active = this.isOwnerAuditReadOnly;
+    setOwnerAuditReadOnlyRuntime(active);
+    this.backend.setOwnerAuditReadOnly(active);
+  }
+  guardOwnerAuditReadOnly(actionLabel: string = 'Modifications'): boolean {
+    if (!this.isOwnerAuditReadOnly) return false;
+    this.showToast(
+      `Audit Read-Only Mode: ${actionLabel} cannot be submitted or modified from another role's portal. Return to School Owner ERP to make changes.`,
+      'warning'
+    );
+    return true;
   }
   get canManagePrintStudio(): boolean {
     return this.isOwnerPortal && this.isOwnerSession;
@@ -1549,11 +1573,18 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
 
   private assertRoleAllowed(
     allowed: Array<'owner' | 'principal' | 'teacher' | 'accountant' | 'student' | 'parent'>,
-    actionLabel: string
+    actionLabel: string,
+    allowInAuditReadOnly: boolean = false
   ): boolean {
-    if (allowed.includes(this.currentPortalRole)) return true;
-    this.showToast(`Access Restricted: ${actionLabel} is not permitted in ${this.currentPortalRole.toUpperCase()} Portal.`, 'warning');
-    return false;
+    if (!allowed.includes(this.currentPortalRole)) {
+      this.showToast(`Access Restricted: ${actionLabel} is not permitted in ${this.currentPortalRole.toUpperCase()} Portal.`, 'warning');
+      return false;
+    }
+    if (!allowInAuditReadOnly && this.isOwnerAuditReadOnly) {
+      this.guardOwnerAuditReadOnly(actionLabel);
+      return false;
+    }
+    return true;
   }
 
   qrScannerAccessPolicy: QrScannerAccessPolicy = {
@@ -1622,6 +1653,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   onQrScannerAccessChanged(policy: QrScannerAccessPolicy): void {
+    if (this.guardOwnerAuditReadOnly('Modifying QR scanner access policy')) return;
     this.qrScannerAccessPolicy = policy;
     this.syncPortalQrScannerAccess();
     this.cdr.detectChanges();
@@ -4113,6 +4145,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   markAllNotificationsAsRead(): void {
+    if (this.guardOwnerAuditReadOnly('Marking notifications read')) return;
     this.notificationsList.forEach(n => n.isUnread = false);
     this.showToast('All notifications marked as read', 'success');
   }
@@ -4166,6 +4199,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   submitFeedPost(): void {
+    if (this.guardOwnerAuditReadOnly('Publishing feed notices')) return;
     if (!this.feedForm.title || !this.feedForm.content) {
       this.showToast('Please enter title and content for the official notice', 'warning');
       return;
@@ -4367,6 +4401,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   toggleLikePost(post: any): void {
+    if (this.guardOwnerAuditReadOnly('Liking feed posts')) return;
     if (!post) return;
     if (post.likesCount === undefined) post.likesCount = Math.floor(Math.random() * 12) + 3;
     if (post.isLiked) {
@@ -4381,6 +4416,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   openEditFeedModal(post: any): void {
+    if (this.guardOwnerAuditReadOnly('Editing feed posts')) return;
     if (!this.canEditFeedPost(post)) {
       this.showToast(`🔒 You can only edit your own posts. Post by ${post.authorName} is read-only.`, 'warning');
       return;
@@ -4415,6 +4451,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   saveEditedFeedPost(): void {
+    if (this.guardOwnerAuditReadOnly('Saving edited feed posts')) return;
     if (!this.editingFeedPost) return;
     if (!this.canEditFeedPost(this.editingFeedPost)) {
       this.showToast('🔒 You do not have permission to edit this post.', 'warning');
@@ -4451,6 +4488,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   deleteFeedPost(post: any): void {
+    if (this.guardOwnerAuditReadOnly('Deleting feed posts')) return;
     if (!this.canDeleteFeedPost(post)) {
       this.showToast(`🔒 You can only delete your own posts. Post by ${post.authorName} is read-only.`, 'warning');
       return;
@@ -4495,6 +4533,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   recordNoticeRead(post: any, role: string, customReaderName?: string): void {
+    if (this.guardOwnerAuditReadOnly('Acknowledging campus notices')) return;
     const isStudent = (role || '').toLowerCase() === 'student';
     const readerName = customReaderName || (isStudent ? 'Zayan Ahmed Khan' : 'Tariq Ahmed Khan (Guardian)');
     const readerRole: 'Student' | 'Parent' | 'Teacher' | 'Admin' = isStudent ? 'Student' : 'Parent';
@@ -4733,10 +4772,12 @@ All students, faculty & parents are requested to adhere to instructions.
   }
 
   toggleEventSubTask(task: any): void {
+    if (this.guardOwnerAuditReadOnly('Updating event tasks')) return;
     task.isCompleted = !task.isCompleted;
   }
 
   rsvpEvent(evt: any, role: 'student' | 'parent'): void {
+    if (this.guardOwnerAuditReadOnly('Submitting event RSVPs')) return;
     if (role === 'student') {
       evt.studentRsvpd = !evt.studentRsvpd;
       if (evt.studentRsvpd) {
@@ -8721,6 +8762,7 @@ INSTRUCTIONS:
   }
 
   submitPrincipalFeeCollect() {
+    if (this.guardOwnerAuditReadOnly('Submitting fee collections')) return;
     if (!this.principalFeeCollectForm.amount || this.principalFeeCollectForm.amount <= 0) {
       this.showToast('Please enter a valid payment amount.', 'warning');
       return;
@@ -10325,7 +10367,7 @@ INSTRUCTIONS:
   }
 
   openFeeStructureModal() {
-    if (!this.assertRoleAllowed(['owner', 'principal', 'accountant'], 'Viewing Fee Structure Catalog')) return;
+    if (!this.assertRoleAllowed(['owner', 'principal', 'accountant'], 'Viewing Fee Structure Catalog', true)) return;
     this.resetFeePlanForm();
     this.isFeeStructureModalOpen = true;
     this.cdr.detectChanges();
@@ -10839,6 +10881,7 @@ INSTRUCTIONS:
 
     this.tableSchemaService.setTenantId(this.activeTenantId);
     this.tableSchemaService.setPortalRole(this.currentPortalRole);
+    this.syncAuditReadOnlyRuntime();
     this.registerStatementProviders();
     this.loadStateFromStorage();
     this.loadOfflineQueue();
@@ -10941,6 +10984,8 @@ INSTRUCTIONS:
       window.removeEventListener('scs-school-action', this.boundSchoolActionHandler);
     }
     this.unregisterStatementProviders();
+    setOwnerAuditReadOnlyRuntime(null);
+    this.backend.setOwnerAuditReadOnly(null);
   }
 
   private loadOfflineQueue(): void {
@@ -10978,6 +11023,7 @@ INSTRUCTIONS:
   }
 
   async flushOfflineSyncQueue(): Promise<void> {
+    if (this.isOwnerAuditReadOnly) return;
     if (this.isFlushingOfflineQueue || this.offlineAttendanceQueue.length === 0) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
@@ -12788,6 +12834,7 @@ INSTRUCTIONS:
   }
 
   private persistStateNow(): void {
+    if (this.isOwnerAuditReadOnly) return;
     try {
       this.setScopedItem('scs_school_students_v2', JSON.stringify(this.activeStudents));
       this.setScopedItem('scs_school_teachers_v2', JSON.stringify(this.teachers));
@@ -15024,6 +15071,7 @@ INSTRUCTIONS:
   }
 
   updateStudentGrade(student: TeacherGradeRecord, newMarks: any) {
+    if (this.guardOwnerAuditReadOnly('Modifying student grades')) return;
     const marks = Number(newMarks);
     if (!isNaN(marks) && marks >= 0 && marks <= 100) {
       student.obtainedMarks = marks;
@@ -15067,6 +15115,7 @@ INSTRUCTIONS:
 
   // --- OWNER RBAC PERMISSION TOGGLES ---
   togglePermission(permId: string, role: 'teacher' | 'student' | 'parent' | 'accountant') {
+    if (this.guardOwnerAuditReadOnly('Modifying role permissions')) return;
     const item = this.rolePermissions.find(p => p.id === permId);
     if (item) {
       item[role] = !item[role];
@@ -15078,6 +15127,7 @@ INSTRUCTIONS:
 
   // --- PORTAL USER CRUD (OWNER HUB) ---
   openAddPortalUserModal() {
+    if (this.guardOwnerAuditReadOnly('Creating portal user accounts')) return;
     this.activePortalUserForEdit = null;
     const defaultBranchId = this.effectiveBranchScope !== 'ALL' ? this.effectiveBranchScope : (this.schoolBranchRecords[0]?.id || 'BR-LHR-01');
     const defaultWings = this.getWingsForBranch(defaultBranchId);
@@ -15157,6 +15207,7 @@ INSTRUCTIONS:
   }
 
   openEditPortalUserModal(user: PortalUserRecord) {
+    if (this.guardOwnerAuditReadOnly('Editing portal user accounts')) return;
     this.activePortalUserForEdit = user;
     this.portalUserForm = {
       ...user,
@@ -15178,6 +15229,7 @@ INSTRUCTIONS:
   }
 
   savePortalUser() {
+    if (this.guardOwnerAuditReadOnly('Saving portal user accounts')) return;
     if (!this.portalUserForm.name || !this.portalUserForm.email) {
       this.showToast('Please enter Full Name and Email Address.', 'warning');
       return;
@@ -15264,6 +15316,7 @@ INSTRUCTIONS:
   }
 
   togglePortalUserStatus(user: PortalUserRecord) {
+    if (this.guardOwnerAuditReadOnly('Changing portal account status')) return;
     user.status = user.status === 'Active' ? 'Suspended' : 'Active';
     this.saveStateToStorage();
     this.showToast(`${user.name} is now ${user.status}`, 'info');
@@ -15271,6 +15324,7 @@ INSTRUCTIONS:
 
   // --- TEACHER ACTIONS & TWO-WAY ACADEMIC WORKFLOWS ---
   markTeacherAttendance(student: StudentRecord, status: 'Present' | 'Late' | 'Absent') {
+    if (this.guardOwnerAuditReadOnly('Marking student attendance')) return;
     student.status = status;
     this.pushUnifiedAttendanceVerification({
       memberCategory: 'student',
@@ -15290,6 +15344,7 @@ INSTRUCTIONS:
   }
 
   markAllTeacherStudents(status: 'Present') {
+    if (this.guardOwnerAuditReadOnly('Marking bulk class attendance')) return;
     this.activeStudents.forEach(s => {
       s.status = status;
       this.pushUnifiedAttendanceVerification({
@@ -15311,6 +15366,7 @@ INSTRUCTIONS:
   }
 
   saveTeacherGradeRemark(subject: StudentSubjectResult, newMarks: number) {
+    if (this.guardOwnerAuditReadOnly('Saving subject marks')) return;
     subject.marksObtained = newMarks;
     if (newMarks >= 90) subject.grade = 'A+';
     else if (newMarks >= 80) subject.grade = 'A';
@@ -15321,11 +15377,13 @@ INSTRUCTIONS:
   }
 
   updateTeacherGradeRemarks(student: TeacherGradeRecord, remarks: string) {
+    if (this.guardOwnerAuditReadOnly('Updating teacher grade remarks')) return;
     student.remarks = String(remarks || '');
     this.saveStateToStorage();
   }
 
   async saveGradebookToBackend() {
+    if (this.guardOwnerAuditReadOnly('Saving gradebook marks')) return;
     const records = this.getFilteredGradebook();
     if (records.length === 0) {
       this.showToast('No gradebook rows to save.', 'warning');
@@ -15387,6 +15445,7 @@ INSTRUCTIONS:
   }
 
   syncGradebookFromActiveRoster() {
+    if (this.guardOwnerAuditReadOnly('Syncing gradebook roster')) return;
     const existingIds = new Set(this.teacherGradebook.map((g) => g.studentId));
     let added = 0;
     for (const st of this.activeStudents || []) {
@@ -15969,6 +16028,7 @@ INSTRUCTIONS:
   }
 
   toggleHomeworkStatus(hw: TeacherHomeworkRecord) {
+    if (this.guardOwnerAuditReadOnly('Toggling homework status')) return;
     hw.status = hw.status === 'Closed' ? 'Active' : 'Closed';
     void this.backend.updateSchoolHomework(hw.id, { status: hw.status });
     this.saveStateToStorage();
@@ -16002,7 +16062,7 @@ INSTRUCTIONS:
   }
 
   openHomeworkSubmissionsModal(hw: TeacherHomeworkRecord) {
-    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Reviewing homework submissions')) return;
+    if (!this.assertRoleAllowed(['owner', 'principal', 'teacher'], 'Reviewing homework submissions', true)) return;
     this.selectedHomeworkForReview = hw;
     this.submissionReviewFilter = 'all';
     const subs = this.getSubmissionsForHomework(hw.id);
@@ -16080,6 +16140,7 @@ INSTRUCTIONS:
   }
 
   openStudentHomeworkSubmitModal(hw: TeacherHomeworkRecord) {
+    if (this.guardOwnerAuditReadOnly('Submitting student homework')) return;
     this.selectedHomeworkForSubmit = hw;
     const existing = this.getStudentSubmissionForHomework(hw.id);
     this.studentHomeworkForm = {
@@ -16100,6 +16161,7 @@ INSTRUCTIONS:
   }
 
   submitStudentHomework() {
+    if (this.guardOwnerAuditReadOnly('Submitting student homework')) return;
     if (!this.selectedHomeworkForSubmit) return;
     const hw = this.selectedHomeworkForSubmit;
     if (
@@ -16173,6 +16235,7 @@ INSTRUCTIONS:
   }
 
   saveStudyMaterial() {
+    if (this.guardOwnerAuditReadOnly('Saving study material')) return;
     if (!this.studyMaterialForm.title.trim() || !this.studyMaterialForm.subject.trim()) {
       this.showToast('Please enter Notes / Worksheet Title and Subject.', 'warning');
       return;
@@ -16220,6 +16283,7 @@ INSTRUCTIONS:
   }
 
   deleteStudyMaterial(mat: TeacherStudyMaterialRecord) {
+    if (this.guardOwnerAuditReadOnly('Deleting study material')) return;
     this.teacherStudyMaterials = this.teacherStudyMaterials.filter((m) => m.id !== mat.id);
     void this.backend.deleteStudyMaterial(mat.id);
     this.saveStateToStorage();
@@ -16282,6 +16346,7 @@ INSTRUCTIONS:
 
   // --- TEACHER WEEKLY SCHEDULE (UNIFIED WITH MASTER TIMETABLE) ---
   markTeacherPeriodCompleted(period: TeacherPeriodScheduleRecord) {
+    if (this.guardOwnerAuditReadOnly('Marking period completion')) return;
     const todayIso = new Date().toISOString().slice(0, 10);
     const targetTt = (this.timetables || []).find((tt) => tt.id === period.id) || period.timetableRef;
     if (targetTt) {
@@ -16493,6 +16558,7 @@ INSTRUCTIONS:
   }
 
   submitTeacherOwnLeave() {
+    if (this.guardOwnerAuditReadOnly('Submitting faculty leave')) return;
     if (!this.teacherLeaveForm.reason.trim()) {
       this.showToast('Please enter reason for faculty leave.', 'warning');
       return;
@@ -16527,6 +16593,7 @@ INSTRUCTIONS:
   }
 
   markSubstituteCovered(sub: SubstituteArrangementRecord) {
+    if (this.guardOwnerAuditReadOnly('Marking substitute duties covered')) return;
     sub.status = 'Completed';
     this.saveStateToStorage();
     this.showToast(`Substitute period ${sub.period} (${sub.grade}) marked Covered!`, 'success');
@@ -16534,6 +16601,7 @@ INSTRUCTIONS:
 
   // --- PARENT & TEACHER TWO-WAY MESSAGING ---
   openParentLeaveModal() {
+    if (this.guardOwnerAuditReadOnly('Applying for student leave')) return;
     this.parentLeaveForm = {
       childId: this.activeParentChildId,
       fromDate: 'Oct 20, 2026',
@@ -16551,6 +16619,7 @@ INSTRUCTIONS:
   }
 
   submitParentLeaveRequest() {
+    if (this.guardOwnerAuditReadOnly('Submitting parent leave requests')) return;
     if (!this.parentLeaveForm.reason) {
       this.showToast('Please describe reason for leave.', 'warning');
       return;
@@ -16585,6 +16654,7 @@ INSTRUCTIONS:
   }
 
   openParentMessageModal() {
+    if (this.guardOwnerAuditReadOnly('Composing guardian/teacher messages')) return;
     if (this.currentPortalRole === 'teacher') {
       const firstParent = (this.activeStudents || [])[0];
       this.parentMessageForm = {
@@ -16611,6 +16681,7 @@ INSTRUCTIONS:
   }
 
   sendParentMessage() {
+    if (this.guardOwnerAuditReadOnly('Sending guardian/teacher messages')) return;
     if (!this.parentMessageForm.subject.trim() || !this.parentMessageForm.message.trim()) {
       this.showToast('Please fill subject and message.', 'warning');
       return;
@@ -16638,6 +16709,7 @@ INSTRUCTIONS:
   }
 
   replyToParentMessage(msg: ParentMessageRecord) {
+    if (this.guardOwnerAuditReadOnly('Replying to messages')) return;
     const replyText = String(this.parentMessageReplyDrafts[msg.id] || '').trim();
     if (!replyText) {
       this.showToast('Please type a reply before sending.', 'warning');
@@ -16762,6 +16834,7 @@ INSTRUCTIONS:
     statusSnapshot?: string;
     snapshot?: Record<string, any>;
   }): Promise<{ qrToken?: string; printId?: string }> {
+    if (this.isOwnerAuditReadOnly) return {};
     try {
       const { snapshot, ...rest } = params;
       const res = await this.backend.registerSchoolPrintVerification(
@@ -17943,6 +18016,7 @@ INSTRUCTIONS:
   }
 
   openSendAlertModal(target: any) {
+    if (this.guardOwnerAuditReadOnly('Opening alert dispatch')) return;
     if ('studentName' in target) {
       // It's a defaulter record
       this.alertTarget = {
@@ -17976,6 +18050,7 @@ INSTRUCTIONS:
   }
 
   dispatchAlertNotification() {
+    if (this.guardOwnerAuditReadOnly('Dispatching fee/status alerts')) return;
     if (!this.alertTarget || !this.customAlertMessage) {
       this.showToast('Please provide recipient details and message text.', 'warning');
       return;
@@ -18007,6 +18082,7 @@ INSTRUCTIONS:
   }
 
   recordDefaulterFeePayment(defaulter: StudentFeeDefaulterRecord) {
+    if (this.guardOwnerAuditReadOnly('Recording defaulter fee recovery')) return;
     const paymentAmount = defaulter.monthlyFee;
     defaulter.totalRemainingBakaya = Math.max(0, defaulter.totalRemainingBakaya - paymentAmount);
     if (defaulter.unpaidMonthsCount > 0) defaulter.unpaidMonthsCount--;
@@ -18725,6 +18801,7 @@ INSTRUCTIONS:
   }
 
   openPortalOnlineCheckout(context: 'student' | 'parent' | 'owner', preselectedGatewayId?: string): void {
+    if (this.guardOwnerAuditReadOnly('Opening online fee checkout')) return;
     this.portalCheckoutContext = context;
     const portalKey = context;
     const allowed = this.getEnabledGatewaysForPortal(portalKey);
@@ -18829,6 +18906,7 @@ INSTRUCTIONS:
   }
 
   async onCheckoutScreenshotSelected(event: Event, target: 'portal' | 'ownerPayment' | 'txnEdit'): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Uploading payment slip screenshots')) return;
     const input = event.target as HTMLInputElement | null;
     const file = input?.files?.[0];
     if (!file) return;
@@ -18934,6 +19012,7 @@ INSTRUCTIONS:
   }
 
   async verifyFromSlipPreviewModal(nextStatus: 'VERIFIED' | 'REJECTED'): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Verifying payment slips')) return;
     const tx = this.previewSlipTransaction;
     if (!tx) return;
     await this.verifyGatewayTransaction(tx, nextStatus);
@@ -18941,6 +19020,7 @@ INSTRUCTIONS:
   }
 
   async submitPortalOnlineCheckout(): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Submitting online fee payment')) return;
     const gw = this.selectedPortalCheckoutGateway;
     if (!gw) {
       this.showToast('Please select an enabled Pakistan payment gateway.', 'warning');
@@ -19023,6 +19103,7 @@ INSTRUCTIONS:
   }
 
   async verifyGatewayTransaction(tx: SchoolPaymentTransaction, nextStatus: 'VERIFIED' | 'REJECTED'): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Verifying gateway transactions')) return;
     if (this.currentPortalRole === 'student' || this.currentPortalRole === 'parent' || this.currentPortalRole === 'teacher') {
       this.showToast('Access Restricted: Only Owner, Accountant, or Principal can verify digital fee slips.', 'warning');
       return;
@@ -22951,6 +23032,7 @@ INSTRUCTIONS:
   }
 
   openAddLibraryModal() {
+    if (this.guardOwnerAuditReadOnly('Cataloging library books')) return;
     if (this.activeLibraryStaffRole === 'Assistant Librarian') {
       this.showToast('Permission Restricted: Assistant Librarians cannot catalog new titles.', 'warning');
       return;
@@ -22979,6 +23061,7 @@ INSTRUCTIONS:
   }
 
   saveLibrary() {
+    if (this.guardOwnerAuditReadOnly('Saving library catalog entries')) return;
     if (!this.libraryForm.title || !this.libraryForm.author) {
       this.showToast('Please enter Book Title and Author Name.', 'warning');
       return;
@@ -23173,6 +23256,7 @@ INSTRUCTIONS:
   }
 
   openCheckoutModal(bk?: LibraryBookRecord): void {
+    if (this.guardOwnerAuditReadOnly('Checking out library books')) return;
     const defaultBook = bk || this.scopedLibraryBooks[0] || this.libraryBooks[0];
     const defaultStudent = this.scopedActiveStudents[0] || this.activeStudents[0];
     this.checkoutForm = {
@@ -23205,6 +23289,7 @@ INSTRUCTIONS:
   }
 
   confirmCheckoutBook(): void {
+    if (this.guardOwnerAuditReadOnly('Confirming book checkouts')) return;
     if (!this.checkoutForm.bookId) {
       this.showToast('Please select a book title from the catalog.', 'warning');
       return;
@@ -23273,6 +23358,7 @@ INSTRUCTIONS:
   }
 
   returnCirculationBook(rec: LibraryCirculationRecord): void {
+    if (this.guardOwnerAuditReadOnly('Returning library books')) return;
     if (rec.status === 'Returned') {
       this.showToast('This book has already been marked returned.', 'info');
       return;
@@ -23292,6 +23378,7 @@ INSTRUCTIONS:
   }
 
   renewCirculationBook(rec: LibraryCirculationRecord): void {
+    if (this.guardOwnerAuditReadOnly('Renewing library book loans')) return;
     const currentDue = new Date(rec.dueDate);
     const newDue = isNaN(currentDue.getTime()) ? new Date(Date.now() + 7 * 86400000) : new Date(currentDue.getTime() + 7 * 86400000);
     rec.dueDate = newDue.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -23997,6 +24084,7 @@ INSTRUCTIONS:
   }
 
   reserveBookForStudent(bk: LibraryBookRecord): void {
+    if (this.guardOwnerAuditReadOnly('Reserving library books')) return;
     this.showToast(`Desk Reservation Placed: "${bk.title}" (Rack ${bk.rackNo}). Hold valid for 24 hours.`, 'success');
   }
 
@@ -24174,6 +24262,7 @@ INSTRUCTIONS:
   }
 
   sendSubstituteWhatsApp(sub: SubstituteArrangementRecord): void {
+    if (this.guardOwnerAuditReadOnly('Dispatching WhatsApp substitute notifications')) return;
     const msg = `Dear ${sub.substituteTeacher},\n\n` +
       `OFFICIAL FACULTY COVER DUTY ASSIGNMENT\n` +
       `--------------------------------------\n` +
@@ -24357,6 +24446,7 @@ INSTRUCTIONS:
   }
 
   async onAttendancePolicySaved(policy: OwnerAttendancePolicy): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Saving attendance policy')) return;
     this.ownerAttendancePolicy = this.mergeOwnerAttendancePolicy(policy);
     this.ownerBiometricPolicy = {
       ...this.ownerBiometricPolicy,
@@ -24401,6 +24491,7 @@ INSTRUCTIONS:
   }
 
   async onFaceProfileEnrolled(profile: FaceProfileRecord): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Enrolling face biometric profiles')) return;
     if (profile.memberCategory === 'student' && !this.isStudentBiometricConsented(profile.memberId)) {
       this.showToast('GDPR/FERPA Consent Required: Document parent/guardian biometric consent in Settings -> Global Region Compliance before enrolling student face data.', 'warning');
       return;
@@ -24429,6 +24520,7 @@ INSTRUCTIONS:
   }
 
   async onFaceProfileRemoved(profileId: string): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Removing face biometric profiles')) return;
     const removed = this.schoolFaceProfiles.find((fp) => fp.id === profileId);
     this.schoolFaceProfiles = this.schoolFaceProfiles.filter((fp) => fp.id !== profileId);
     if (removed) {
@@ -24453,6 +24545,7 @@ INSTRUCTIONS:
   }
 
   async onFingerprintProfileEnrolled(profile: FingerprintProfileRecord): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Enrolling fingerprint profiles')) return;
     if (profile.memberCategory === 'student' && !this.isStudentBiometricConsented(profile.memberId)) {
       this.showToast('GDPR/FERPA Consent Required: Document parent/guardian biometric consent in Settings -> Global Region Compliance before enrolling student fingerprints.', 'warning');
       return;
@@ -24481,6 +24574,7 @@ INSTRUCTIONS:
   }
 
   async onFingerprintProfileRemoved(profileId: string): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Removing fingerprint profiles')) return;
     const removed = this.schoolFingerprintProfiles.find((fp) => fp.id === profileId);
     this.schoolFingerprintProfiles = this.schoolFingerprintProfiles.filter((fp) => fp.id !== profileId);
     if (removed) {
@@ -24521,6 +24615,7 @@ INSTRUCTIONS:
     verifiedBy: string;
     snapshotData?: string;
   }): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Recording portal attendance')) return;
     const punch: 'IN' | 'OUT' = ev.punchType === 'OUT' ? 'OUT' : 'IN';
     const modeLower = String(ev.verificationMode || '').toLowerCase();
     const isBarcodeScan = modeLower.startsWith('barcode') || modeLower.startsWith('rfid');
@@ -24694,6 +24789,7 @@ INSTRUCTIONS:
     liteEnabled: boolean;
     customValues?: Record<string, string>;
   }): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Creating staff records')) return;
     const res = await this.backend.saveSchoolStaff(payload);
     const created: StaffMemberRecord = this.stampActiveBranchWing(res?.ok && res.staff
       ? res.staff
@@ -24729,6 +24825,7 @@ INSTRUCTIONS:
   }
 
   async onHubStaffDeleted(staffId: string): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Deleting staff records')) return;
     this.schoolStaff = this.schoolStaff.filter((s) => s.id !== staffId);
     this.schoolFaceProfiles = this.schoolFaceProfiles.filter((fp) => !(fp.memberCategory === 'staff' && fp.memberId === staffId));
     this.schoolFingerprintProfiles = this.schoolFingerprintProfiles.filter((fp) => !(fp.memberCategory === 'staff' && fp.memberId === staffId));
@@ -24752,6 +24849,7 @@ INSTRUCTIONS:
     liteEnabled: boolean;
     customValues?: Record<string, string>;
   }): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Creating principal profiles')) return;
     const res = await this.backend.saveSchoolPrincipal(payload);
     const created: PrincipalMemberRecord = this.stampActiveBranchWing(res?.ok && res.principal
       ? res.principal
@@ -24788,6 +24886,7 @@ INSTRUCTIONS:
   }
 
   async onHubPrincipalDeleted(principalId: string): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Deleting principal profiles')) return;
     this.schoolPrincipals = this.schoolPrincipals.filter((p) => p.id !== principalId);
     this.schoolFaceProfiles = this.schoolFaceProfiles.filter((fp) => !(fp.memberCategory === 'principal' && fp.memberId === principalId));
     this.schoolFingerprintProfiles = this.schoolFingerprintProfiles.filter((fp) => !(fp.memberCategory === 'principal' && fp.memberId === principalId));
@@ -24799,6 +24898,7 @@ INSTRUCTIONS:
   }
 
   onHubAbsentAlertRequested(ev: { category: AttendanceMemberCategory; memberId?: string }): void {
+    if (this.guardOwnerAuditReadOnly('Sending absent attendance alerts')) return;
     if (ev.category === 'student') {
       this.broadcastTodayAbsentAlerts();
     } else if (ev.category === 'teacher') {
@@ -26787,6 +26887,7 @@ INSTRUCTIONS:
   }
 
   openPasskeyProfileModal(): void {
+    if (this.guardOwnerAuditReadOnly('Managing passkey authentication')) return;
     this.isPasskeyProfileModalOpen = true;
     this.cdr.detectChanges();
   }
@@ -26797,6 +26898,7 @@ INSTRUCTIONS:
   }
 
   openProfileEditModal(role: 'teacher' | 'student' | 'parent') {
+    if (this.guardOwnerAuditReadOnly('Editing user profile details')) return;
     this.activeProfileRole = role;
     if (role === 'teacher') {
       const t = this.activeTeacherPersona;
@@ -26848,6 +26950,7 @@ INSTRUCTIONS:
   }
 
   saveProfileEdit() {
+    if (this.guardOwnerAuditReadOnly('Saving user profile details')) return;
     if (!this.profileEditForm.name) {
       this.showToast('Please enter full name', 'warning');
       return;
@@ -28172,6 +28275,7 @@ INSTRUCTIONS:
   }
 
   async saveAcademicDocPolicy(): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Updating academic document policy')) return;
     if (this.academicDocPolicySaving) return;
     if (!this.canDelegateAcademicDocsForCurrentRole && !this.canCustomizeAcademicDocsForCurrentRole) {
       this.showToast('Access Restricted: Owner permission required.', 'warning');
@@ -28208,6 +28312,7 @@ INSTRUCTIONS:
   }
 
   async toggleIssuanceFamilyRelease(item: AcademicDocIssuanceRecord): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Changing certificate release status')) return;
     if (!this.canDelegateAcademicDocsForCurrentRole || !item?.id) return;
     const nextVal = !item.releasedToFamily;
     const res = await this.backend.toggleSchoolAcademicDocRelease(item.id, nextVal);
@@ -28231,6 +28336,7 @@ INSTRUCTIONS:
     serialNo: string,
     silent = true
   ): Promise<boolean> {
+    if (this.isOwnerAuditReadOnly) return false;
     if (!res?.student) return false;
     if (this.currentPortalRole === 'student' || this.currentPortalRole === 'parent') return false;
     const allowed = docType === 'marksheet'
@@ -28894,6 +29000,7 @@ INSTRUCTIONS:
   }
 
   requestStudentCertificateFromParent(): void {
+    if (this.guardOwnerAuditReadOnly('Requesting official certificates')) return;
     const child = this.selectedParentChild || this.activeStudents[0];
     this.parentMessageForm = {
       childId: child?.id || this.activeParentChildId || 'ST-1001',
@@ -29750,6 +29857,7 @@ INSTRUCTIONS:
   }
 
   saveSLCPreviewDetails(): void {
+    if (this.guardOwnerAuditReadOnly('Editing SLC certificate details')) return;
     if (!this.selectedSLCForView) return;
     this.selectedSLCForView.status =
       this.selectedSLCForView.accountsClearance &&
@@ -30124,6 +30232,7 @@ INSTRUCTIONS:
 
 
   assignSubstitutePeriod() {
+    if (this.guardOwnerAuditReadOnly('Assigning substitute teachers')) return;
     if (!this.newSubstituteForm.absentTeacher || !this.newSubstituteForm.substituteTeacher) {
       this.showToast('Please select both Absent Teacher and Substitute Faculty', 'warning');
       return;
@@ -30168,6 +30277,7 @@ INSTRUCTIONS:
   }
 
   recordInspectionRound() {
+    if (this.guardOwnerAuditReadOnly('Logging daily inspection rounds')) return;
     if (!this.newInspectionForm.location) {
       this.showToast('Please specify the Inspection Location / Wing', 'warning');
       return;
@@ -30203,6 +30313,7 @@ INSTRUCTIONS:
   }
 
   approveStudentLeave(leaveId: string) {
+    if (this.guardOwnerAuditReadOnly('Approving student leaves')) return;
     const leave = this.parentLeaveRequests.find((l: any) => l.id === leaveId);
     if (leave) {
       leave.status = 'Approved';
@@ -30213,6 +30324,7 @@ INSTRUCTIONS:
   }
 
   signAndApproveExamResults() {
+    if (this.guardOwnerAuditReadOnly('Signing off term exam results')) return;
     this.showToast('Principal Digital Sign-off Completed! Term Exam results verified & published to Student & Parent Portals.', 'success');
     this.playSuccessChime();
     this.triggerAdmissionAlert({
@@ -30228,6 +30340,7 @@ INSTRUCTIONS:
   }
 
   broadcastPrincipalDirective() {
+    if (this.guardOwnerAuditReadOnly('Broadcasting official principal directives')) return;
     if (!this.newDirectiveForm.title || !this.newDirectiveForm.content) {
       this.showToast('Please enter Directive Title and Notice Body', 'warning');
       return;
@@ -30307,6 +30420,7 @@ INSTRUCTIONS:
   }
 
   updateSyllabusProgress(sylId: string, delta: number) {
+    if (this.guardOwnerAuditReadOnly('Updating syllabus completion')) return;
     const item = this.syllabusTracker.find(s => s.id === sylId);
     if (item) {
       if (!item.completedChapters) item.completedChapters = 0;
@@ -30436,6 +30550,7 @@ INSTRUCTIONS:
   };
 
   addFacultyAppraisal() {
+    if (this.guardOwnerAuditReadOnly('Adding faculty appraisals')) return;
     if (!this.appraisalForm.teacherName || !this.appraisalForm.remarks) {
       this.showToast('Please enter teacher name and evaluation remarks.', 'warning');
       return;
@@ -30471,6 +30586,7 @@ INSTRUCTIONS:
   }
 
   approveExamPaper(recordId: string) {
+    if (this.guardOwnerAuditReadOnly('Approving exam papers')) return;
     const item = this.examModerationList.find(e => e.id === recordId);
     if (item) {
       item.paperStatus = 'Approved';
@@ -30519,6 +30635,7 @@ INSTRUCTIONS:
   }
 
   toggleExamModerationLock(item: any) {
+    if (this.guardOwnerAuditReadOnly('Toggling exam moderation locks')) return;
     if (item.resultStatus === 'Moderated & Locked') {
       item.resultStatus = 'Unlocked for Revision';
       item.paperStatus = 'Pending Review';
@@ -30685,6 +30802,7 @@ INSTRUCTIONS:
   };
 
   assignFacultyTask() {
+    if (this.guardOwnerAuditReadOnly('Assigning faculty tasks')) return;
     if (!this.newTaskForm.taskTitle || !this.newTaskForm.description) {
       this.showToast('Please enter task title and detailed instructions.', 'warning');
       return;
@@ -30721,6 +30839,7 @@ INSTRUCTIONS:
   }
 
   completeFacultyTask(taskId: string) {
+    if (this.guardOwnerAuditReadOnly('Completing faculty tasks')) return;
     const t = this.facultyTaskList.find(x => x.id === taskId);
     if (t) {
       t.status = 'Completed & Verified';
@@ -30730,6 +30849,7 @@ INSTRUCTIONS:
   }
 
   approveTeacherLeave(leaveId: string) {
+    if (this.guardOwnerAuditReadOnly('Approving faculty leaves')) return;
     const l = this.teacherLeaveRequests.find(x => x.id === leaveId);
     if (l) {
       l.status = 'Approved';
@@ -30739,6 +30859,7 @@ INSTRUCTIONS:
   }
 
   dispatchTeacherNotice() {
+    if (this.guardOwnerAuditReadOnly('Dispatching faculty HR notices')) return;
     if (!this.newTeacherNoticeForm.subject || !this.newTeacherNoticeForm.content) {
       this.showToast('Please enter subject and message for the HR notice.', 'warning');
       return;
@@ -30763,6 +30884,7 @@ INSTRUCTIONS:
   }
 
   approveStudentCertificate(certId: string) {
+    if (this.guardOwnerAuditReadOnly('Approving student certificates')) return;
     const cert = this.studentCertificateRequests.find(c => c.id === certId);
     if (cert) {
       cert.status = 'Approved & Signed';
@@ -30772,6 +30894,7 @@ INSTRUCTIONS:
   }
 
   addWeakStudentIntervention() {
+    if (this.guardOwnerAuditReadOnly('Adding student remedial interventions')) return;
     if (!this.newInterventionForm.studentName || !this.newInterventionForm.weaknessArea) {
       this.showToast('Please enter student name and weakness area.', 'warning');
       return;
@@ -31320,6 +31443,7 @@ INSTRUCTIONS:
   }
 
   async addAccountantPettyVoucher(): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Adding petty cash vouchers')) return;
     const desc = (this.accountantPettyForm.description || '').trim();
     const amt = Number(this.accountantPettyForm.amount || 0);
     if (!desc || amt <= 0) {
@@ -31906,6 +32030,7 @@ INSTRUCTIONS:
   }
 
   async generateAccountantChallan(openPrint: boolean = false): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Generating fee challans')) return;
     if (!this.accountantChallanForm.studentName) {
       this.showToast('Please select or enter a student first.', 'warning');
       return;
@@ -31998,6 +32123,7 @@ INSTRUCTIONS:
   }
 
   collectFromAccountantDefaulter(d: any): void {
+    if (this.guardOwnerAuditReadOnly('Collecting defaulter fees at counter')) return;
     this.onAccountantCollectStudentSelect(d?.studentId || d?.rollNo || '');
     if (!this.accountantCollectForm.studentName && d?.studentName) {
       this.accountantCollectForm.studentId = d.studentId || '';
@@ -32014,6 +32140,7 @@ INSTRUCTIONS:
   }
 
   async runAccountantBulkChallans(): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Generating bulk fee challans')) return;
     const res = await this.backend.bulkGenerateSchoolFees({
       grade: this.accountantBulkForm.grade,
       grades: this.accountantBulkForm.grade && this.accountantBulkForm.grade !== 'All Classes' ? [this.accountantBulkForm.grade] : undefined,
@@ -32054,6 +32181,7 @@ INSTRUCTIONS:
   }
 
   async submitAccountantFeeReceipt(): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Collecting fee receipts')) return;
     const amount = Number(this.accountantCollectForm.amount || 0);
     if (!this.accountantCollectForm.studentName || amount <= 0) {
       this.showToast('Please select a student and enter a valid payment amount.', 'warning');
@@ -32221,6 +32349,7 @@ INSTRUCTIONS:
   }
 
   async submitAccountantDailyClosing(): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Submitting daily cash closing')) return;
     const cash = Number(this.accountantDailyClosingForm.counterCashReceived || 0);
     const meezan = Number(this.accountantDailyClosingForm.bankDepositedMeezan || 0);
     const hbl = Number(this.accountantDailyClosingForm.bankDepositedHBL || 0);
@@ -32309,6 +32438,7 @@ INSTRUCTIONS:
   }
 
   principalReviewDailyClosing(rec: FeeReconciliationRecord, decision: 'Principal Approved' | 'Principal Flagged'): void {
+    if (this.guardOwnerAuditReadOnly('Reviewing daily cash closings')) return;
     if (!rec) return;
     const principalName = this.activePrincipalProfile?.name || 'Branch Principal';
     const remarks = (this.principalReviewRemarks[rec.id] || '').trim() || (
@@ -32407,6 +32537,10 @@ INSTRUCTIONS:
   // FEATURE 7: FIRESTORE CLOUD PERSISTENCE
   // ==========================================
   async syncToCloud(isManual: boolean = false) {
+    if (this.isOwnerAuditReadOnly) {
+      if (isManual) this.guardOwnerAuditReadOnly('Cloud sync writes');
+      return;
+    }
     this.isCloudSyncing = true;
     this.cdr.detectChanges();
     try {
@@ -33598,6 +33732,7 @@ INSTRUCTIONS:
   }
 
   openHardwareTerminalModal(initialMode?: 'auto' | 'fee' | 'attendance' | 'library'): void {
+    if (this.guardOwnerAuditReadOnly('Using hardware scanner terminal')) return;
     if (initialMode) {
       this.hardwareScannerMode = initialMode;
     }
@@ -33707,6 +33842,7 @@ INSTRUCTIONS:
   }
 
   async processHardwareBarcodeScan(rawCode: string, source: 'usb_hid' | 'manual' | 'camera' = 'manual'): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Processing hardware barcode scans')) return;
     const code = String(rawCode || '').trim();
     if (!code) {
       this.showToast('Scan or enter a Challan #, Student ID, Roll #, or ISBN barcode.', 'warning');
@@ -34078,6 +34214,7 @@ INSTRUCTIONS:
   }
 
   async connectWebSerialThermalPrinter(): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Connecting thermal printer hardware')) return;
     if (!this.isWebSerialSupported) {
       this.showToast('Web Serial ESC/POS direct print requires Chrome/Edge desktop. Standard OS Thermal Print Dialog remains ready.', 'info');
       return;
@@ -34101,6 +34238,7 @@ INSTRUCTIONS:
   }
 
   async disconnectWebSerialThermalPrinter(): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Disconnecting thermal printer hardware')) return;
     if (this.serialThermalPort && typeof this.serialThermalPort.close === 'function') {
       try { await this.serialThermalPort.close(); } catch {}
     }
@@ -36341,6 +36479,7 @@ INSTRUCTIONS:
   }
 
   async launchLiveMeeting(startImmediately: boolean = true, overrideRole?: string): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Launching live meetings')) return;
     const ctx = this.getLiveRequestContext(overrideRole);
     const title = String(this.liveMeetingForm.title || '').trim();
     if (!title) {
@@ -36367,11 +36506,13 @@ INSTRUCTIONS:
   }
 
   async launchPrincipalWingBriefing(): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Launching principal briefings')) return;
     this.applyOwnerMeetingPreset('faculty');
     await this.launchLiveMeeting(true, 'principal');
   }
 
   async launchTeacherExtraClass(): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Launching extra live classes')) return;
     const grade = this.currentTeacherProfile?.assignedGrade || 'Class 10';
     const subject = this.currentTeacherProfile?.subject || 'Science';
     this.liveMeetingForm = {
@@ -36386,6 +36527,7 @@ INSTRUCTIONS:
   }
 
   async launchTeacherParentPtm(): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Launching parent-teacher PTM rooms')) return;
     const grade = this.currentTeacherProfile?.assignedGrade || 'Class 10';
     this.liveMeetingForm = {
       ...this.liveMeetingForm,
@@ -36398,6 +36540,7 @@ INSTRUCTIONS:
   }
 
   async startLiveRoomById(roomId: string, overrideRole?: string): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Starting live classrooms')) return;
     const ctx = this.getLiveRequestContext(overrideRole);
     const res = await this.liveRoomService.startRoom(ctx, roomId);
     if (!res.ok) {
@@ -36410,6 +36553,9 @@ INSTRUCTIONS:
   }
 
   async joinLiveRoomById(roomId: string, observeMode: 'visible' | 'silent' = 'visible', overrideRole?: string): Promise<void> {
+    if (this.isOwnerAuditReadOnly) {
+      observeMode = 'silent';
+    }
     const ctx = this.getLiveRequestContext(overrideRole);
     if (ctx.role === 'student') {
       if (this.studentFeeLiveStatus.blocked) {
@@ -36504,11 +36650,13 @@ INSTRUCTIONS:
   }
 
   openSubstitutePicker(roomId: string): void {
+    if (this.guardOwnerAuditReadOnly('Assigning live substitute teachers')) return;
     this.liveSubModalRoomId = roomId;
     this.liveSubTeacherId = this.availableSubstituteTeachers[0]?.id || '';
   }
 
   async confirmSubstituteTeacher(roomId: string): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Confirming live substitute teachers')) return;
     const tech = this.availableSubstituteTeachers.find((t) => t.id === this.liveSubTeacherId);
     if (!tech) {
       this.showToast('Select a substitute teacher first.', 'warning');
@@ -36526,6 +36674,7 @@ INSTRUCTIONS:
   }
 
   async executeLiveRoomControl(roomId: string, action: 'lock' | 'unlock' | 'mute_all' | 'toggle_chat' | 'end_room'): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Controlling live classroom sessions')) return;
     const ctx = this.getLiveRequestContext();
     const res = await this.liveRoomService.sendRoomControl(ctx, roomId, action);
     if (!res.ok) {
@@ -36714,6 +36863,7 @@ INSTRUCTIONS:
   }
 
   async submitLiveRecording(): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Archiving live lecture recordings')) return;
     const title = String(this.liveRecordingForm.title || '').trim();
     if (!title) {
       this.showToast('Please enter a lecture recording title.', 'warning');
@@ -36741,6 +36891,7 @@ INSTRUCTIONS:
   }
 
   async uploadLectureVideoFile(event: Event): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Uploading lecture videos')) return;
     const input = event.target as HTMLInputElement;
     const file = input?.files?.[0];
     if (!file) return;
@@ -36832,6 +36983,7 @@ INSTRUCTIONS:
   }
 
   requestDeleteLiveRecording(recId: string): void {
+    if (this.guardOwnerAuditReadOnly('Deleting live recordings')) return;
     this.liveRecordingPendingDeleteId = recId;
     this.cdr.detectChanges();
   }
@@ -36842,6 +36994,7 @@ INSTRUCTIONS:
   }
 
   async confirmDeleteLiveRecording(rec: LiveRecordingRecord): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Deleting live recordings')) return;
     if (!rec?.id) return;
     const ctx = this.getLiveRequestContext();
     const res = await this.liveRoomService.deleteRecording(ctx, rec.id);
@@ -36856,6 +37009,7 @@ INSTRUCTIONS:
   }
 
   async cleanupExpiredLiveRecordings(mode: 'expired' | 'purge_archived' = 'expired'): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Cleaning up recording vault')) return;
     const ctx = this.getLiveRequestContext();
     const res = await this.liveRoomService.cleanupRecordings(ctx, mode);
     if (!res.ok) {
@@ -36873,6 +37027,7 @@ INSTRUCTIONS:
   }
 
   async setLiveRecordingStatus(recordingId: string, status: 'approved' | 'pending' | 'archived'): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Updating recording approval status')) return;
     const ctx = this.getLiveRequestContext();
     const res = await this.liveRoomService.updateRecordingStatus(ctx, recordingId, status);
     if (!res.ok) {
@@ -36888,6 +37043,7 @@ INSTRUCTIONS:
   }
 
   toggleStudentFaceCheck(roomId: string): void {
+    if (this.guardOwnerAuditReadOnly('Updating live attendance verification')) return;
     this.studentFaceCheckAcknowledged[roomId] = !this.studentFaceCheckAcknowledged[roomId];
     this.cdr.detectChanges();
   }
@@ -36981,6 +37137,7 @@ INSTRUCTIONS:
   }
 
   async launchClassFromTimetableRow(row: any): Promise<void> {
+    if (this.guardOwnerAuditReadOnly('Launching live classes from timetable')) return;
     if (!row) return;
     if (String(row.deliveryMode || '').toLowerCase() === 'physical') {
       this.showToast(`${row.subject || 'Class'} is set to Physical Only (On-Campus). Change Session Mode to Auto/Hybrid/Online in Timetable to launch a live stage.`, 'warning');

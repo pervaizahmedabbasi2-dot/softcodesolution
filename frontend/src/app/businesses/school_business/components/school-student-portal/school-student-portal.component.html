@@ -322,7 +322,7 @@
           <!-- Student Navigation Sub-Tabs (Hidden on xl+ when Sidebar is docked) -->
           <div [class.xl:hidden]="vm.isSidebarDocked">
             <div id="student-active-view" class="apple-card scs-surface-3d rounded-2xl p-1.5 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap overflow-x-auto custom-scrollbar scroll-mt-24">
-              <div class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5">
+              <div data-audit-nav="1" class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5">
                 @if (!vm.isSidebarDocked) {
                   <button type="button" (click)="vm.toggleSidebarDock()" title="Dock Left Navigation Sidebar"
                     class="hidden xl:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer whitespace-nowrap shrink-0 transition-colors">
@@ -814,6 +814,7 @@
         <div class="space-y-5">
           @if (vm.canStudentUseAttendanceVerification) {
             <app-school-attendance-hub
+              [readOnlyAudit]="vm.isOwnerAuditReadOnly"
               [portalContext]="'student'"
               [schoolName]="vm.schoolName"
               [students]="vm.scopedActiveStudents"
@@ -1917,6 +1918,7 @@
 
           @if (vm.liveRoomService.activeRoom()) {
             <app-school-live-stage
+              [readOnlyAudit]="vm.isOwnerAuditReadOnly"
               [context]="vm.getLiveRequestContext('student')"
               (switchToVisible)="vm.onSwitchToVisibleCoHost($event)"
               (attendanceCommitted)="vm.onLiveAttendanceCommitted($event)"

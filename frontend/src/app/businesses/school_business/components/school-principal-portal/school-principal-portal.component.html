@@ -484,7 +484,7 @@
               </button>
 
               <!-- Scroll Container -->
-              <div id="principal-quick-pill-bar" class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5 select-none flex-1 scroll-smooth">
+              <div id="principal-quick-pill-bar" data-audit-nav="1" class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5 select-none flex-1 scroll-smooth">
                 <button type="button" (click)="vm.setPrincipalTab('overview')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
                   [class]="vm.principalTab === 'overview' ? 'bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 text-white shadow-md font-black border border-indigo-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
                   <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
@@ -4168,6 +4168,7 @@
       <!-- PRINCIPAL TAB: UNIFIED CAMERA FACE VERIFICATION ATTENDANCE STATION -->
       @if (vm.principalTab === 'biometric_attendance' && vm.canPrincipalUseAttendanceVerification) {
         <app-school-attendance-hub
+          [readOnlyAudit]="vm.isOwnerAuditReadOnly"
           [portalContext]="'principal'"
           [schoolName]="vm.schoolName"
           [students]="vm.scopedActiveStudents"
@@ -4218,6 +4219,7 @@
       <!-- PRINCIPAL TAB: QR SCANNER (OWNER DELEGATED) -->
       @if (vm.principalTab === 'qr_scanner' && vm.canPrincipalUseQrScanner) {
         <app-school-qr-scanner
+          [readOnlyAudit]="vm.isOwnerAuditReadOnly"
           [schoolName]="vm.schoolName"
           [portalRole]="'principal'"
           [actorName]="vm.activeQrActorName"
@@ -4330,6 +4332,7 @@
 
           @if (vm.liveRoomService.activeRoom()) {
             <app-school-live-stage
+              [readOnlyAudit]="vm.isOwnerAuditReadOnly"
               [context]="vm.getLiveRequestContext('principal')"
               (switchToVisible)="vm.onSwitchToVisibleCoHost($event)"
               (attendanceCommitted)="vm.onLiveAttendanceCommitted($event)"

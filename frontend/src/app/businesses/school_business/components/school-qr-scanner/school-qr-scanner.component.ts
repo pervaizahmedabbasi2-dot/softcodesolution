@@ -154,6 +154,7 @@ export class SchoolQrScannerComponent implements OnInit, OnDestroy {
   readonly branchId = input<string>('ALL');
   readonly wingId = input<string>('ALL');
   readonly accessPolicy = input<QrScannerAccessPolicy | null>(null);
+  readonly readOnlyAudit = input<boolean>(false);
 
   readonly jumpToRecord = output<QrScannerJumpRequest>();
   readonly accessPolicyChanged = output<QrScannerAccessPolicy>();
@@ -346,6 +347,10 @@ export class SchoolQrScannerComponent implements OnInit, OnDestroy {
   }
 
   setScannerMode(mode: 'scan' | 'file'): void {
+    if (this.readOnlyAudit()) {
+      this.toast.emit({ message: 'Audit Read-Only Preview: Live QR scanning is disabled while inspecting another role portal.', type: 'warning' });
+      return;
+    }
     if (mode === 'file' && !this.currentRolePermissions().canFileScan && !this.isOwner()) {
       this.toast.emit({ message: 'File Scanning is disabled for your role by the School Owner.', type: 'warning' });
       return;
@@ -359,6 +364,10 @@ export class SchoolQrScannerComponent implements OnInit, OnDestroy {
   }
 
   openGalleryPicker(): void {
+    if (this.readOnlyAudit()) {
+      this.toast.emit({ message: 'Audit Read-Only Preview: Image upload verification is disabled here.', type: 'warning' });
+      return;
+    }
     if (!this.currentRolePermissions().canFileScan && !this.isOwner()) {
       this.toast.emit({ message: 'Image / File Scanning is restricted by School Owner.', type: 'warning' });
       return;
@@ -367,6 +376,10 @@ export class SchoolQrScannerComponent implements OnInit, OnDestroy {
   }
 
   async startCamera(): Promise<void> {
+    if (this.readOnlyAudit()) {
+      this.cameraError.set('Audit Read-Only Preview: Camera scanning is disabled while viewing another role portal.');
+      return;
+    }
     if (this.cameraActive() || this.cameraStarting()) return;
     if (!this.currentRolePermissions().canScanCamera && !this.isOwner()) {
       this.cameraError.set('Camera scanning is disabled for your role by the School Owner.');
@@ -596,6 +609,10 @@ export class SchoolQrScannerComponent implements OnInit, OnDestroy {
   }
 
   async submitManualLookup(): Promise<void> {
+    if (this.readOnlyAudit()) {
+      this.toast.emit({ message: 'Audit Read-Only Preview: Verification scans are disabled while viewing another role portal.', type: 'warning' });
+      return;
+    }
     const raw = this.manualLookupForm.controls.code.value.trim();
     if (!raw) {
       this.toast.emit({ message: 'Enter or scan a QR token, Challan #, Roll #, or EMP code first.', type: 'warning' });
@@ -605,6 +622,10 @@ export class SchoolQrScannerComponent implements OnInit, OnDestroy {
   }
 
   async verifyCodeNow(rawCode: string, scanSource: 'camera' | 'file' | 'usb_gun' | 'manual'): Promise<void> {
+    if (this.readOnlyAudit()) {
+      this.toast.emit({ message: 'Audit Read-Only Preview: QR verification mutations are disabled here.', type: 'warning' });
+      return;
+    }
     if (this.isVerifying()) return;
     this.isVerifying.set(true);
     try {
@@ -667,8 +688,8 @@ export class SchoolQrScannerComponent implements OnInit, OnDestroy {
   }
 
   async toggleRevokeLedgerItem(item: PrintVerificationLedgerItem): Promise<void> {
-    if (!this.currentRolePermissions().canRevokePrints && !this.isOwner()) {
-      this.toast.emit({ message: 'Only the School Owner (or delegated verifier) can revoke printouts.', type: 'warning' });
+    if (this.readOnlyAudit() || (!this.currentRolePermissions().canRevokePrints && !this.isOwner())) {
+      this.toast.emit({ message: 'Only the School Owner ERP (or delegated verifier) can revoke printouts.', type: 'warning' });
       return;
     }
     const nextStatus = item.status === 'REVOKED' ? 'ACTIVE' : 'REVOKED';
@@ -694,7 +715,7 @@ export class SchoolQrScannerComponent implements OnInit, OnDestroy {
   }
 
   async toggleRoleAccess(roleKey: 'principal' | 'teacher' | 'accountant' | 'staff', field: keyof QrRolePermissionConfig): Promise<void> {
-    if (!this.isOwner()) return;
+    if (this.readOnlyAudit() || !this.isOwner()) return;
     const pol = structuredClone(this.localPolicy());
     const current = Boolean(pol.roles[roleKey][field]);
     pol.roles[roleKey][field] = !current;
@@ -702,14 +723,14 @@ export class SchoolQrScannerComponent implements OnInit, OnDestroy {
   }
 
   async toggleGlobalSecurityFlag(field: 'antiFakeStrictMode' | 'duplicateScanAlertEnabled'): Promise<void> {
-    if (!this.isOwner()) return;
+    if (this.readOnlyAudit() || !this.isOwner()) return;
     const pol = structuredClone(this.localPolicy());
     pol[field] = !pol[field];
     await this.persistAccessPolicy(pol);
   }
 
   async saveAllowedOperatorNames(): Promise<void> {
-    if (!this.isOwner()) return;
+    if (this.readOnlyAudit() || !this.isOwner()) return;
     const pol = structuredClone(this.localPolicy());
     const raw = this.allowedNamesForm.controls.namesText.value || '';
     pol.allowedUserNames = raw.split(',').map((s) => s.trim()).filter(Boolean);

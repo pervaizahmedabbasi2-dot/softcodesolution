@@ -24,6 +24,7 @@ import {
   LiveRoomWhiteboardResponse,
   LiveWhiteboardStroke
 } from '../models/school-live-class.models';
+import { isOwnerAuditReadOnlyActive } from '../utils/owner-audit-readonly.util';
 
 export type LiveConnectionState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'ended' | 'error';
 export type LiveQualityKey = '360p' | '480p' | '720p' | '1080p' | '1440p' | '2160p';
@@ -367,11 +368,32 @@ export class SchoolLiveRoomService {
     } catch {}
   }
 
+  private async liveFetch(input: string, init: RequestInit = {}): Promise<Response> {
+    const method = String(init.method || 'GET').trim().toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD' && isOwnerAuditReadOnlyActive()) {
+      const isSilentJoin =
+        input.includes('/join-token') &&
+        typeof init.body === 'string' &&
+        init.body.includes('"observeMode":"silent"');
+      if (!isSilentJoin) {
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            blockedByAuditReadOnly: true,
+            message: 'Audit Read-Only Preview: Live classroom changes are disabled while viewing another role portal.'
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+    }
+    return fetch(input, init);
+  }
+
   private async fetchWithTimeout(input: string, init: RequestInit, timeoutMs = 4500): Promise<Response> {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      return await fetch(input, { ...init, signal: ctrl.signal });
+      return await this.liveFetch(input, { ...init, signal: ctrl.signal });
     } finally {
       clearTimeout(t);
     }
@@ -398,7 +420,7 @@ export class SchoolLiveRoomService {
   }
 
   async updatePolicy(ctx: LiveRequestContext, patch: Partial<LivePolicyRecord>): Promise<{ ok: boolean; policy?: LivePolicyRecord; message?: string }> {
-    const res = await fetch('/api/school/live-classes/policy', {
+    const res = await this.liveFetch('/api/school/live-classes/policy', {
       method: 'PUT',
       headers: this.buildHeaders(ctx),
       body: JSON.stringify(patch)
@@ -419,7 +441,7 @@ export class SchoolLiveRoomService {
       updatedBy?: string;
     }
   ): Promise<{ ok: boolean; revokedAll?: boolean; policy?: LivePolicyRecord; message?: string }> {
-    const res = await fetch('/api/school/live-classes/access-control', {
+    const res = await this.liveFetch('/api/school/live-classes/access-control', {
       method: 'PUT',
       headers: this.buildHeaders(ctx),
       body: JSON.stringify(payload)
@@ -489,7 +511,7 @@ export class SchoolLiveRoomService {
   }
 
   async createRoom(ctx: LiveRequestContext, payload: Record<string, unknown>): Promise<{ ok: boolean; room?: LiveRoomRecord; error?: string; message?: string }> {
-    const res = await fetch('/api/school/live-classes/rooms', {
+    const res = await this.liveFetch('/api/school/live-classes/rooms', {
       method: 'POST',
       headers: this.buildHeaders(ctx),
       body: JSON.stringify(payload)
@@ -498,7 +520,7 @@ export class SchoolLiveRoomService {
   }
 
   async syncTimetable(ctx: LiveRequestContext, timetables: unknown[], scheduledDate?: string): Promise<{ ok: boolean; createdCount?: number; rooms?: LiveRoomRecord[]; message?: string }> {
-    const res = await fetch('/api/school/live-classes/rooms/sync-timetable', {
+    const res = await this.liveFetch('/api/school/live-classes/rooms/sync-timetable', {
       method: 'POST',
       headers: this.buildHeaders(ctx),
       body: JSON.stringify({ timetables, scheduledDate })
@@ -507,7 +529,7 @@ export class SchoolLiveRoomService {
   }
 
   async startRoom(ctx: LiveRequestContext, roomId: string): Promise<{ ok: boolean; room?: LiveRoomRecord; error?: string; message?: string }> {
-    const res = await fetch(`/api/school/live-classes/rooms/${encodeURIComponent(roomId)}/start`, {
+    const res = await this.liveFetch(`/api/school/live-classes/rooms/${encodeURIComponent(roomId)}/start`, {
       method: 'POST',
       headers: this.buildHeaders(ctx),
       body: JSON.stringify({ userId: ctx.userId, actorName: ctx.userName })
@@ -520,7 +542,7 @@ export class SchoolLiveRoomService {
     roomId: string,
     observeMode: 'visible' | 'silent' = 'visible'
   ): Promise<LiveJoinTokenResponse & { error?: string; message?: string }> {
-    const res = await fetch(`/api/school/live-classes/rooms/${encodeURIComponent(roomId)}/join-token`, {
+    const res = await this.liveFetch(`/api/school/live-classes/rooms/${encodeURIComponent(roomId)}/join-token`, {
       method: 'POST',
       headers: this.buildHeaders(ctx),
       body: JSON.stringify({
@@ -534,7 +556,7 @@ export class SchoolLiveRoomService {
   }
 
   async assignSubstitute(ctx: LiveRequestContext, roomId: string, substituteTeacherId: string, substituteTeacherName: string): Promise<{ ok: boolean; room?: LiveRoomRecord; message?: string }> {
-    const res = await fetch(`/api/school/live-classes/rooms/${encodeURIComponent(roomId)}/substitute`, {
+    const res = await this.liveFetch(`/api/school/live-classes/rooms/${encodeURIComponent(roomId)}/substitute`, {
       method: 'POST',
       headers: this.buildHeaders(ctx),
       body: JSON.stringify({ substituteTeacherId, substituteTeacherName })
@@ -543,7 +565,7 @@ export class SchoolLiveRoomService {
   }
 
   async sendRoomControl(ctx: LiveRequestContext, roomId: string, action: 'lock' | 'unlock' | 'mute_all' | 'toggle_chat' | 'end_room'): Promise<{ ok: boolean; room?: LiveRoomRecord; message?: string }> {
-    const res = await fetch(`/api/school/live-classes/rooms/${encodeURIComponent(roomId)}/controls`, {
+    const res = await this.liveFetch(`/api/school/live-classes/rooms/${encodeURIComponent(roomId)}/controls`, {
       method: 'POST',
       headers: this.buildHeaders(ctx),
       body: JSON.stringify({ action })
@@ -552,7 +574,7 @@ export class SchoolLiveRoomService {
   }
 
   async commitAttendance(ctx: LiveRequestContext, roomId: string): Promise<{ ok: boolean; committedCount?: number; date?: string; message?: string }> {
-    const res = await fetch(`/api/school/live-classes/rooms/${encodeURIComponent(roomId)}/attendance-commit`, {
+    const res = await this.liveFetch(`/api/school/live-classes/rooms/${encodeURIComponent(roomId)}/attendance-commit`, {
       method: 'POST',
       headers: this.buildHeaders(ctx),
       body: JSON.stringify({})
@@ -615,7 +637,7 @@ export class SchoolLiveRoomService {
   }
 
   async updateRecordingStatus(ctx: LiveRequestContext, recordingId: string, approvalStatus: 'approved' | 'pending' | 'archived'): Promise<{ ok: boolean; id?: string; approvalStatus?: string }> {
-    const res = await fetch(`/api/school/live-classes/recordings/${encodeURIComponent(recordingId)}`, {
+    const res = await this.liveFetch(`/api/school/live-classes/recordings/${encodeURIComponent(recordingId)}`, {
       method: 'PATCH',
       headers: this.buildHeaders(ctx),
       body: JSON.stringify({ approvalStatus })
@@ -624,7 +646,7 @@ export class SchoolLiveRoomService {
   }
 
   async deleteRecording(ctx: LiveRequestContext, recordingId: string): Promise<{ ok: boolean; deletedId?: string; freedBytes?: number; storageSummary?: LiveRecordingStorageSummary; message?: string }> {
-    const res = await fetch(`/api/school/live-classes/recordings/${encodeURIComponent(recordingId)}`, {
+    const res = await this.liveFetch(`/api/school/live-classes/recordings/${encodeURIComponent(recordingId)}`, {
       method: 'DELETE',
       headers: this.buildHeaders(ctx, false)
     });
@@ -636,7 +658,7 @@ export class SchoolLiveRoomService {
   }
 
   async cleanupRecordings(ctx: LiveRequestContext, mode: 'expired' | 'purge_archived' = 'expired'): Promise<{ ok: boolean; purgedCount?: number; freedBytes?: number; storageSummary?: LiveRecordingStorageSummary; message?: string }> {
-    const res = await fetch('/api/school/live-classes/recordings/cleanup', {
+    const res = await this.liveFetch('/api/school/live-classes/recordings/cleanup', {
       method: 'POST',
       headers: this.buildHeaders(ctx),
       body: JSON.stringify({ mode })
@@ -685,7 +707,7 @@ export class SchoolLiveRoomService {
       const ctrl = new AbortController();
       const timeout = setTimeout(() => ctrl.abort(), 120_000);
       try {
-        const res = await fetch(`/api/school/live-classes/recordings/upload?${qs.toString()}`, {
+        const res = await this.liveFetch(`/api/school/live-classes/recordings/upload?${qs.toString()}`, {
           method: 'POST',
           headers,
           body: blob,

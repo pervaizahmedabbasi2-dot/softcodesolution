@@ -2067,102 +2067,104 @@
             </div>
           </div>
 
-          <!-- 6. QUICK LAUNCH ROLE PORTALS -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-            <!-- Principal & Executive Portal -->
-            <div class="rounded-2xl p-5 border border-slate-200/90 bg-white hover:-translate-y-0.5 transition-all duration-200 ease-out space-y-3 flex flex-col justify-between group scs-tile-3d">
-              <div>
-                <div class="flex items-center justify-between mb-3">
-                  <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white flex items-center justify-center font-black shadow-md shadow-amber-500/25 group-hover:scale-105 transition-transform border border-white/30">
-                    <lucide-icon [name]="'award'" class="w-5 h-5 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+          <!-- 6. QUICK LAUNCH ROLE PORTALS (SuperAdmin Preview Only) -->
+          @if (vm.isSuperAdminPreview) {
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+              <!-- Principal & Executive Portal -->
+              <div class="rounded-2xl p-5 border border-slate-200/90 bg-white hover:-translate-y-0.5 transition-all duration-200 ease-out space-y-3 flex flex-col justify-between group scs-tile-3d">
+                <div>
+                  <div class="flex items-center justify-between mb-3">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white flex items-center justify-center font-black shadow-md shadow-amber-500/25 group-hover:scale-105 transition-transform border border-white/30">
+                      <lucide-icon [name]="'award'" class="w-5 h-5 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                    </div>
+                    <span class="text-[11px] font-bold text-amber-700">Executive Head</span>
                   </div>
-                  <span class="text-[11px] font-bold text-amber-700">Executive Head</span>
+                  <h4 class="font-black text-slate-900 text-base tracking-tight">Principal Portal</h4>
+                  <p class="text-xs text-slate-500 font-medium mt-1 leading-relaxed">Campus supervision, teacher substitutions, syllabus tracker & daily discipline.</p>
                 </div>
-                <h4 class="font-black text-slate-900 text-base tracking-tight">Principal Portal</h4>
-                <p class="text-xs text-slate-500 font-medium mt-1 leading-relaxed">Campus supervision, teacher substitutions, syllabus tracker & daily discipline.</p>
+                <button (click)="vm.switchPortal('principal')" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-extrabold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm shadow-amber-500/20 active:scale-95">
+                  <span>Open Principal Portal</span>
+                  <lucide-icon [name]="'chevron-right'" class="w-3.5 h-3.5"></lucide-icon>
+                </button>
               </div>
-              <button (click)="vm.switchPortal('principal')" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-white font-extrabold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm shadow-amber-500/20 active:scale-95">
-                <span>Open Principal Portal</span>
-                <lucide-icon [name]="'chevron-right'" class="w-3.5 h-3.5"></lucide-icon>
-              </button>
-            </div>
 
-            <!-- Accountant & Fee Clerk Portal -->
-            <div class="rounded-2xl p-5 border border-slate-200/90 bg-white hover:-translate-y-0.5 transition-all duration-200 ease-out space-y-3 flex flex-col justify-between group scs-tile-3d">
-              <div>
-                <div class="flex items-center justify-between mb-3">
-                  <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-teal-600 via-emerald-600 to-cyan-600 text-white flex items-center justify-center font-black shadow-md shadow-teal-500/25 group-hover:scale-105 transition-transform border border-white/30">
-                    <lucide-icon [name]="'wallet'" class="w-5 h-5 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              <!-- Accountant & Fee Clerk Portal -->
+              <div class="rounded-2xl p-5 border border-slate-200/90 bg-white hover:-translate-y-0.5 transition-all duration-200 ease-out space-y-3 flex flex-col justify-between group scs-tile-3d">
+                <div>
+                  <div class="flex items-center justify-between mb-3">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-teal-600 via-emerald-600 to-cyan-600 text-white flex items-center justify-center font-black shadow-md shadow-teal-500/25 group-hover:scale-105 transition-transform border border-white/30">
+                      <lucide-icon [name]="'wallet'" class="w-5 h-5 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                    </div>
+                    @if (vm.pendingOwnerClosingsCount > 0) {
+                      <span class="text-[11px] font-bold text-rose-700 tabular-nums">{{ vm.pendingOwnerClosingsCount }} Closing Due</span>
+                    } @else {
+                      <span class="text-[11px] font-bold text-teal-700">Fee Counter</span>
+                    }
                   </div>
-                  @if (vm.pendingOwnerClosingsCount > 0) {
-                    <span class="text-[11px] font-bold text-rose-700 tabular-nums">{{ vm.pendingOwnerClosingsCount }} Closing Due</span>
-                  } @else {
-                    <span class="text-[11px] font-bold text-teal-700">Fee Counter</span>
-                  }
+                  <h4 class="font-black text-slate-900 text-base tracking-tight">Accountant Portal</h4>
+                  <p class="text-xs text-slate-500 font-medium mt-1 leading-relaxed">Generate fee challans, receive cash/bank receipts & submit Daily Closing to Owner.</p>
                 </div>
-                <h4 class="font-black text-slate-900 text-base tracking-tight">Accountant Portal</h4>
-                <p class="text-xs text-slate-500 font-medium mt-1 leading-relaxed">Generate fee challans, receive cash/bank receipts & submit Daily Closing to Owner.</p>
+                <button (click)="vm.switchPortal('accountant')" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-extrabold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm shadow-teal-500/20 active:scale-95">
+                  <span>Open Accountant Portal</span>
+                  <lucide-icon [name]="'chevron-right'" class="w-3.5 h-3.5"></lucide-icon>
+                </button>
               </div>
-              <button (click)="vm.switchPortal('accountant')" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-extrabold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm shadow-teal-500/20 active:scale-95">
-                <span>Open Accountant Portal</span>
-                <lucide-icon [name]="'chevron-right'" class="w-3.5 h-3.5"></lucide-icon>
-              </button>
-            </div>
 
-            <!-- Teacher & Faculty Portal -->
-            <div class="rounded-2xl p-5 border border-slate-200/90 bg-white hover:-translate-y-0.5 transition-all duration-200 ease-out space-y-3 flex flex-col justify-between group scs-tile-3d">
-              <div>
-                <div class="flex items-center justify-between mb-3">
-                  <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center font-black shadow-md shadow-emerald-500/25 group-hover:scale-105 transition-transform border border-white/30">
-                    <lucide-icon [name]="'users'" class="w-5 h-5 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              <!-- Teacher & Faculty Portal -->
+              <div class="rounded-2xl p-5 border border-slate-200/90 bg-white hover:-translate-y-0.5 transition-all duration-200 ease-out space-y-3 flex flex-col justify-between group scs-tile-3d">
+                <div>
+                  <div class="flex items-center justify-between mb-3">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center font-black shadow-md shadow-emerald-500/25 group-hover:scale-105 transition-transform border border-white/30">
+                      <lucide-icon [name]="'users'" class="w-5 h-5 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                    </div>
+                    <span class="text-[11px] font-bold text-emerald-700 tabular-nums">{{ vm.liveFacultyCount }} Faculty</span>
                   </div>
-                  <span class="text-[11px] font-bold text-emerald-700 tabular-nums">{{ vm.liveFacultyCount }} Faculty</span>
+                  <h4 class="font-black text-slate-900 text-base tracking-tight">Teacher Portal</h4>
+                  <p class="text-xs text-slate-500 font-medium mt-1 leading-relaxed">Class attendance marker, exams gradebook, homework uploader & weekly routine.</p>
                 </div>
-                <h4 class="font-black text-slate-900 text-base tracking-tight">Teacher Portal</h4>
-                <p class="text-xs text-slate-500 font-medium mt-1 leading-relaxed">Class attendance marker, exams gradebook, homework uploader & weekly routine.</p>
+                <button (click)="vm.switchPortal('teacher')" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm shadow-emerald-500/20 active:scale-95">
+                  <span>Open Teacher Portal</span>
+                  <lucide-icon [name]="'chevron-right'" class="w-3.5 h-3.5"></lucide-icon>
+                </button>
               </div>
-              <button (click)="vm.switchPortal('teacher')" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm shadow-emerald-500/20 active:scale-95">
-                <span>Open Teacher Portal</span>
-                <lucide-icon [name]="'chevron-right'" class="w-3.5 h-3.5"></lucide-icon>
-              </button>
-            </div>
 
-            <!-- Student Academic Portal -->
-            <div class="rounded-2xl p-5 border border-slate-200/90 bg-white hover:-translate-y-0.5 transition-all duration-200 ease-out space-y-3 flex flex-col justify-between group scs-tile-3d">
-              <div>
-                <div class="flex items-center justify-between mb-3">
-                  <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-sky-500 via-blue-600 to-indigo-600 text-white flex items-center justify-center font-black shadow-md shadow-sky-500/25 group-hover:scale-105 transition-transform border border-white/30">
-                    <lucide-icon [name]="'backpack'" class="w-5 h-5 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              <!-- Student Academic Portal -->
+              <div class="rounded-2xl p-5 border border-slate-200/90 bg-white hover:-translate-y-0.5 transition-all duration-200 ease-out space-y-3 flex flex-col justify-between group scs-tile-3d">
+                <div>
+                  <div class="flex items-center justify-between mb-3">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-sky-500 via-blue-600 to-indigo-600 text-white flex items-center justify-center font-black shadow-md shadow-sky-500/25 group-hover:scale-105 transition-transform border border-white/30">
+                      <lucide-icon [name]="'backpack'" class="w-5 h-5 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                    </div>
+                    <span class="text-[11px] font-bold text-sky-700 tabular-nums">{{ vm.liveEnrolledCount }} Enrolled</span>
                   </div>
-                  <span class="text-[11px] font-bold text-sky-700 tabular-nums">{{ vm.liveEnrolledCount }} Enrolled</span>
+                  <h4 class="font-black text-slate-900 text-base tracking-tight">Student Portal</h4>
+                  <p class="text-xs text-slate-500 font-medium mt-1 leading-relaxed">Digital Student ID, terminal report cards, fee challan generator & live schedule.</p>
                 </div>
-                <h4 class="font-black text-slate-900 text-base tracking-tight">Student Portal</h4>
-                <p class="text-xs text-slate-500 font-medium mt-1 leading-relaxed">Digital Student ID, terminal report cards, fee challan generator & live schedule.</p>
+                <button (click)="vm.switchPortal('student')" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white font-extrabold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm shadow-sky-500/20 active:scale-95">
+                  <span>Open Student Portal</span>
+                  <lucide-icon [name]="'chevron-right'" class="w-3.5 h-3.5"></lucide-icon>
+                </button>
               </div>
-              <button (click)="vm.switchPortal('student')" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white font-extrabold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm shadow-sky-500/20 active:scale-95">
-                <span>Open Student Portal</span>
-                <lucide-icon [name]="'chevron-right'" class="w-3.5 h-3.5"></lucide-icon>
-              </button>
-            </div>
 
-            <!-- Parent & Guardian Portal -->
-            <div class="rounded-2xl p-5 border border-slate-200/90 bg-white hover:-translate-y-0.5 transition-all duration-200 ease-out space-y-3 flex flex-col justify-between group scs-tile-3d">
-              <div>
-                <div class="flex items-center justify-between mb-3">
-                  <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-purple-600 via-purple-600 to-indigo-600 text-white flex items-center justify-center font-black shadow-md shadow-purple-500/25 group-hover:scale-105 transition-transform border border-white/30">
-                    <lucide-icon [name]="'heart'" class="w-5 h-5 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+              <!-- Parent & Guardian Portal -->
+              <div class="rounded-2xl p-5 border border-slate-200/90 bg-white hover:-translate-y-0.5 transition-all duration-200 ease-out space-y-3 flex flex-col justify-between group scs-tile-3d">
+                <div>
+                  <div class="flex items-center justify-between mb-3">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-purple-600 via-purple-600 to-indigo-600 text-white flex items-center justify-center font-black shadow-md shadow-purple-500/25 group-hover:scale-105 transition-transform border border-white/30">
+                      <lucide-icon [name]="'heart'" class="w-5 h-5 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                    </div>
+                    <span class="text-[11px] font-bold text-purple-700 tabular-nums">{{ vm.liveGuardianCount }} Guardians</span>
                   </div>
-                  <span class="text-[11px] font-bold text-purple-700 tabular-nums">{{ vm.liveGuardianCount }} Guardians</span>
+                  <h4 class="font-black text-slate-900 text-base tracking-tight">Parent Portal</h4>
+                  <p class="text-xs text-slate-500 font-medium mt-1 leading-relaxed">Child RFID gate telemetry, online leave submissions, fee ledger & direct teacher chat.</p>
                 </div>
-                <h4 class="font-black text-slate-900 text-base tracking-tight">Parent Portal</h4>
-                <p class="text-xs text-slate-500 font-medium mt-1 leading-relaxed">Child RFID gate telemetry, online leave submissions, fee ledger & direct teacher chat.</p>
+                <button (click)="vm.switchPortal('parent')" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm shadow-purple-500/20 active:scale-95">
+                  <span>Open Parent Portal</span>
+                  <lucide-icon [name]="'chevron-right'" class="w-3.5 h-3.5"></lucide-icon>
+                </button>
               </div>
-              <button (click)="vm.switchPortal('parent')" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm shadow-purple-500/20 active:scale-95">
-                <span>Open Parent Portal</span>
-                <lucide-icon [name]="'chevron-right'" class="w-3.5 h-3.5"></lucide-icon>
-              </button>
             </div>
-          </div>
+          }
 
         </div>
       }

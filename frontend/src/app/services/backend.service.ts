@@ -1,6 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { NotificationService } from './notification.service';
 import { verifyServerSession } from '../auth_security/session-client';
+import {
+  isOwnerAuditReadOnlyActive,
+  setOwnerAuditReadOnlyRuntime
+} from '../businesses/school_business/utils/owner-audit-readonly.util';
 
 export interface EnterpriseClient {
   id: string;
@@ -696,6 +700,29 @@ export class BackendService {
   }
 
   // --- SCHOOL & EDUCATION ---
+  setOwnerAuditReadOnly(active: boolean | null): void {
+    setOwnerAuditReadOnlyRuntime(active);
+  }
+
+  isOwnerPortalAuditReadOnly(): boolean {
+    return isOwnerAuditReadOnlyActive();
+  }
+
+  private async schoolFetch(input: string, init: RequestInit = {}): Promise<Response> {
+    const method = String(init.method || 'GET').trim().toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD' && this.isOwnerPortalAuditReadOnly()) {
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          blockedByAuditReadOnly: true,
+          message: 'Audit Read-Only Preview: Write operations are disabled while viewing another role portal.'
+        }),
+        { status: 403, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return fetch(input, init);
+  }
+
   private getSchoolHeaders(includeJson = true): Record<string, string> {
     let tenantId = 'tenant-root-platform';
     let userRole = '';
@@ -768,14 +795,14 @@ export class BackendService {
   async getSchoolBranches(status?: string) {
     try {
       const q = status ? `?status=${encodeURIComponent(status)}` : '';
-      const res = await fetch(`/api/school/branches${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch(`/api/school/branches${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, branches: [] }));
     } catch { return { ok: false, branches: [] }; }
   }
 
   async createSchoolBranch(payload: any) {
     try {
-      const res = await fetch('/api/school/branches', {
+      const res = await this.schoolFetch('/api/school/branches', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -787,7 +814,7 @@ export class BackendService {
 
   async updateSchoolBranch(id: string, payload: any) {
     try {
-      const res = await fetch(`/api/school/branches/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/branches/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -799,7 +826,7 @@ export class BackendService {
 
   async deleteSchoolBranch(id: string) {
     try {
-      const res = await fetch(`/api/school/branches/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/branches/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -811,14 +838,14 @@ export class BackendService {
   async getSchoolWings(branchId?: string) {
     try {
       const q = this.buildSchoolScopeQuery(branchId);
-      const res = await fetch(`/api/school/wings${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch(`/api/school/wings${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, wings: [] }));
     } catch { return { ok: false, wings: [] }; }
   }
 
   async createSchoolWing(payload: any) {
     try {
-      const res = await fetch('/api/school/wings', {
+      const res = await this.schoolFetch('/api/school/wings', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -830,7 +857,7 @@ export class BackendService {
 
   async updateSchoolWing(id: string, payload: any) {
     try {
-      const res = await fetch(`/api/school/wings/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/wings/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -842,7 +869,7 @@ export class BackendService {
 
   async deleteSchoolWing(id: string) {
     try {
-      const res = await fetch(`/api/school/wings/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/wings/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -854,14 +881,14 @@ export class BackendService {
   async getSchoolStudents(branchId?: string, wingId?: string) {
     try {
       const q = this.buildSchoolScopeQuery(branchId, wingId);
-      const res = await fetch(`/api/school/students${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch(`/api/school/students${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, students: [] }));
     } catch { return { ok: false, students: [] }; }
   }
 
   async admitStudent(payload: any) {
     try {
-      const res = await fetch('/api/school/students', {
+      const res = await this.schoolFetch('/api/school/students', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -873,7 +900,7 @@ export class BackendService {
 
   async deleteSchoolStudent(id: string) {
     try {
-      const res = await fetch(`/api/school/students/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/students/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -885,14 +912,14 @@ export class BackendService {
   async getSchoolAdmissions(branchId?: string, wingId?: string) {
     try {
       const q = this.buildSchoolScopeQuery(branchId, wingId);
-      const res = await fetch(`/api/school/admissions${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch(`/api/school/admissions${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, admissions: [] }));
     } catch { return { ok: false, admissions: [] }; }
   }
 
   async saveSchoolAdmission(payload: any) {
     try {
-      const res = await fetch('/api/school/admissions', {
+      const res = await this.schoolFetch('/api/school/admissions', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -904,7 +931,7 @@ export class BackendService {
 
   async updateSchoolAdmission(id: string, payload: any) {
     try {
-      const res = await fetch(`/api/school/admissions/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/admissions/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -916,7 +943,7 @@ export class BackendService {
 
   async approveSchoolAdmission(id: string, remarks?: string) {
     try {
-      const res = await fetch(`/api/school/admissions/${encodeURIComponent(id)}/approve`, {
+      const res = await this.schoolFetch(`/api/school/admissions/${encodeURIComponent(id)}/approve`, {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify({ remarks }),
@@ -929,14 +956,14 @@ export class BackendService {
   async getSchoolFees(branchId?: string, wingId?: string) {
     try {
       const q = this.buildSchoolScopeQuery(branchId, wingId);
-      const res = await fetch(`/api/school/fees${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch(`/api/school/fees${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, fees: [] }));
     } catch { return { ok: false, fees: [] }; }
   }
 
   async collectSchoolFee(feeId: string, meta?: any) {
     try {
-      const res = await fetch('/api/school/fees/collect', {
+      const res = await this.schoolFetch('/api/school/fees/collect', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify({ id: feeId, ...(meta || {}) }),
@@ -948,7 +975,7 @@ export class BackendService {
 
   async deleteSchoolFee(id: string) {
     try {
-      const res = await fetch(`/api/school/fees/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/fees/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -959,7 +986,7 @@ export class BackendService {
 
   async updateSchoolStudent(id: string, payload: any) {
     try {
-      const res = await fetch(`/api/school/students/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/students/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -971,7 +998,7 @@ export class BackendService {
 
   async promoteSchoolStudents(payload: any) {
     try {
-      const res = await fetch('/api/school/students/promote', {
+      const res = await this.schoolFetch('/api/school/students/promote', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -983,7 +1010,7 @@ export class BackendService {
 
   async issueSchoolLeavingCertificate(payload: any) {
     try {
-      const res = await fetch('/api/school/students/slc', {
+      const res = await this.schoolFetch('/api/school/students/slc', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -995,7 +1022,7 @@ export class BackendService {
 
   async createSchoolFee(payload: any) {
     try {
-      const res = await fetch('/api/school/fees', {
+      const res = await this.schoolFetch('/api/school/fees', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1007,7 +1034,7 @@ export class BackendService {
 
   async bulkGenerateSchoolFees(payload: any) {
     try {
-      const res = await fetch('/api/school/fees/bulk-generate', {
+      const res = await this.schoolFetch('/api/school/fees/bulk-generate', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1020,14 +1047,14 @@ export class BackendService {
   async getSchoolTeachers(branchId?: string, wingId?: string) {
     try {
       const q = this.buildSchoolScopeQuery(branchId, wingId);
-      const res = await fetch(`/api/school/teachers${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch(`/api/school/teachers${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, teachers: [] }));
     } catch { return { ok: false, teachers: [] }; }
   }
 
   async saveSchoolTeacher(payload: any) {
     try {
-      const res = await fetch('/api/school/teachers', {
+      const res = await this.schoolFetch('/api/school/teachers', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1039,7 +1066,7 @@ export class BackendService {
 
   async updateSchoolTeacher(id: string, payload: any) {
     try {
-      const res = await fetch(`/api/school/teachers/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/teachers/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1051,7 +1078,7 @@ export class BackendService {
 
   async deleteSchoolTeacher(id: string) {
     try {
-      const res = await fetch(`/api/school/teachers/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/teachers/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -1062,7 +1089,7 @@ export class BackendService {
 
   async disburseTeacherSalary(payload: any) {
     try {
-      const res = await fetch('/api/school/teachers/salary/disburse', {
+      const res = await this.schoolFetch('/api/school/teachers/salary/disburse', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1075,7 +1102,7 @@ export class BackendService {
   async getSchoolAttendance(category?: string, branchId?: string, wingId?: string) {
     try {
       const q = this.buildSchoolScopeQuery(branchId, wingId, { category });
-      const res = await fetch(`/api/school/attendance${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch(`/api/school/attendance${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, attendance: [] }));
     } catch { return { ok: false, attendance: [] }; }
   }
@@ -1091,7 +1118,7 @@ export class BackendService {
 
   async saveSchoolAttendance(payload: any) {
     try {
-      const res = await fetch('/api/school/attendance', {
+      const res = await this.schoolFetch('/api/school/attendance', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1104,7 +1131,7 @@ export class BackendService {
 
   async markAllSchoolAttendance(payload?: any) {
     try {
-      const res = await fetch('/api/school/attendance/mark-all', {
+      const res = await this.schoolFetch('/api/school/attendance/mark-all', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload || {}),
@@ -1116,7 +1143,7 @@ export class BackendService {
 
   async sendAbsenceAlert(payload: any) {
     try {
-      const res = await fetch('/api/school/attendance/alert-parents', {
+      const res = await this.schoolFetch('/api/school/attendance/alert-parents', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1129,14 +1156,14 @@ export class BackendService {
   async getSchoolStaff(branchId?: string, wingId?: string) {
     try {
       const q = this.buildSchoolScopeQuery(branchId, wingId);
-      const res = await fetch(`/api/school/staff${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch(`/api/school/staff${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, staff: [] }));
     } catch { return { ok: false, staff: [] }; }
   }
 
   async saveSchoolStaff(payload: any) {
     try {
-      const res = await fetch('/api/school/staff', {
+      const res = await this.schoolFetch('/api/school/staff', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1148,7 +1175,7 @@ export class BackendService {
 
   async updateSchoolStaff(id: string, payload: any) {
     try {
-      const res = await fetch(`/api/school/staff/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/staff/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1160,7 +1187,7 @@ export class BackendService {
 
   async deleteSchoolStaff(id: string) {
     try {
-      const res = await fetch(`/api/school/staff/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/staff/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -1172,14 +1199,14 @@ export class BackendService {
   async getSchoolPrincipals(branchId?: string, wingId?: string) {
     try {
       const q = this.buildSchoolScopeQuery(branchId, wingId);
-      const res = await fetch(`/api/school/principals${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch(`/api/school/principals${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, principals: [] }));
     } catch { return { ok: false, principals: [] }; }
   }
 
   async saveSchoolPrincipal(payload: any) {
     try {
-      const res = await fetch('/api/school/principals', {
+      const res = await this.schoolFetch('/api/school/principals', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1191,7 +1218,7 @@ export class BackendService {
 
   async updateSchoolPrincipal(id: string, payload: any) {
     try {
-      const res = await fetch(`/api/school/principals/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/principals/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1203,7 +1230,7 @@ export class BackendService {
 
   async deleteSchoolPrincipal(id: string) {
     try {
-      const res = await fetch(`/api/school/principals/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/principals/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -1214,14 +1241,14 @@ export class BackendService {
 
   async getSchoolAttendancePolicy() {
     try {
-      const res = await fetch('/api/school/attendance/policy', { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch('/api/school/attendance/policy', { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, policy: null }));
     } catch { return { ok: false, policy: null }; }
   }
 
   async saveSchoolAttendancePolicy(payload: any) {
     try {
-      const res = await fetch('/api/school/attendance/policy', {
+      const res = await this.schoolFetch('/api/school/attendance/policy', {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1234,7 +1261,7 @@ export class BackendService {
 
   async getSchoolAcademicDocPolicy() {
     try {
-      const res = await fetch('/api/school/academic-docs/policy', {
+      const res = await this.schoolFetch('/api/school/academic-docs/policy', {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -1244,7 +1271,7 @@ export class BackendService {
 
   async saveSchoolAcademicDocPolicy(payload: any) {
     try {
-      const res = await fetch('/api/school/academic-docs/policy', {
+      const res = await this.schoolFetch('/api/school/academic-docs/policy', {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1261,7 +1288,7 @@ export class BackendService {
       if (params?.docType) qs.set('docType', params.docType);
       if (params?.studentId) qs.set('studentId', params.studentId);
       const q = qs.toString() ? `?${qs.toString()}` : '';
-      const res = await fetch(`/api/school/academic-docs/issuances${q}`, {
+      const res = await this.schoolFetch(`/api/school/academic-docs/issuances${q}`, {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -1271,7 +1298,7 @@ export class BackendService {
 
   async issueSchoolAcademicDoc(payload: any) {
     try {
-      const res = await fetch('/api/school/academic-docs/issue', {
+      const res = await this.schoolFetch('/api/school/academic-docs/issue', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1284,7 +1311,7 @@ export class BackendService {
 
   async toggleSchoolAcademicDocRelease(id: string, releasedToFamily: boolean) {
     try {
-      const res = await fetch(`/api/school/academic-docs/issuances/${encodeURIComponent(id)}/release`, {
+      const res = await this.schoolFetch(`/api/school/academic-docs/issuances/${encodeURIComponent(id)}/release`, {
         method: 'PATCH',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify({ releasedToFamily }),
@@ -1298,14 +1325,14 @@ export class BackendService {
   async getSchoolFaceProfiles(category?: string) {
     try {
       const q = category ? `?category=${encodeURIComponent(category)}` : '';
-      const res = await fetch(`/api/school/attendance/face-profiles${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch(`/api/school/attendance/face-profiles${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, profiles: [] }));
     } catch { return { ok: false, profiles: [] }; }
   }
 
   async saveSchoolFaceProfile(payload: any) {
     try {
-      const res = await fetch('/api/school/attendance/face-profiles', {
+      const res = await this.schoolFetch('/api/school/attendance/face-profiles', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1318,7 +1345,7 @@ export class BackendService {
 
   async deleteSchoolFaceProfile(id: string) {
     try {
-      const res = await fetch(`/api/school/attendance/face-profiles/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/attendance/face-profiles/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include',
@@ -1331,7 +1358,7 @@ export class BackendService {
   async getSchoolFingerprintProfiles(category?: string) {
     try {
       const q = category ? `?category=${encodeURIComponent(category)}` : '';
-      const res = await fetch(`/api/school/attendance/fingerprint-profiles${q}`, {
+      const res = await this.schoolFetch(`/api/school/attendance/fingerprint-profiles${q}`, {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -1341,7 +1368,7 @@ export class BackendService {
 
   async saveSchoolFingerprintProfile(payload: any) {
     try {
-      const res = await fetch('/api/school/attendance/fingerprint-profiles', {
+      const res = await this.schoolFetch('/api/school/attendance/fingerprint-profiles', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1354,7 +1381,7 @@ export class BackendService {
 
   async deleteSchoolFingerprintProfile(id: string) {
     try {
-      const res = await fetch(`/api/school/attendance/fingerprint-profiles/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/attendance/fingerprint-profiles/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include',
@@ -1366,7 +1393,7 @@ export class BackendService {
 
   async getSchoolHardwareDevices() {
     try {
-      const res = await fetch('/api/school/attendance/hardware-devices', {
+      const res = await this.schoolFetch('/api/school/attendance/hardware-devices', {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -1376,7 +1403,7 @@ export class BackendService {
 
   async saveSchoolHardwareDevice(payload: any) {
     try {
-      const res = await fetch('/api/school/attendance/hardware-devices', {
+      const res = await this.schoolFetch('/api/school/attendance/hardware-devices', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1389,7 +1416,7 @@ export class BackendService {
 
   async updateSchoolHardwareDevice(id: string, payload: any) {
     try {
-      const res = await fetch(`/api/school/attendance/hardware-devices/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/attendance/hardware-devices/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1402,7 +1429,7 @@ export class BackendService {
 
   async deleteSchoolHardwareDevice(id: string) {
     try {
-      const res = await fetch(`/api/school/attendance/hardware-devices/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/attendance/hardware-devices/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include',
@@ -1414,7 +1441,7 @@ export class BackendService {
 
   async submitSchoolHardwarePunch(payload: any) {
     try {
-      const res = await fetch('/api/school/attendance/hardware-punch', {
+      const res = await this.schoolFetch('/api/school/attendance/hardware-punch', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1427,14 +1454,14 @@ export class BackendService {
 
   async getSchoolHomework() {
     try {
-      const res = await fetch('/api/school/homework', { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch('/api/school/homework', { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, homework: [] }));
     } catch { return { ok: false, homework: [] }; }
   }
 
   async saveSchoolHomework(payload: any) {
     try {
-      const res = await fetch('/api/school/homework', {
+      const res = await this.schoolFetch('/api/school/homework', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1446,7 +1473,7 @@ export class BackendService {
 
   async updateSchoolHomework(id: string, payload: any) {
     try {
-      const res = await fetch(`/api/school/homework/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/homework/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1458,7 +1485,7 @@ export class BackendService {
 
   async deleteSchoolHomework(id: string) {
     try {
-      const res = await fetch(`/api/school/homework/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/homework/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -1473,7 +1500,7 @@ export class BackendService {
       if (homeworkId) params.set('homeworkId', homeworkId);
       if (studentId) params.set('studentId', studentId);
       const q = params.toString() ? `?${params.toString()}` : '';
-      const res = await fetch(`/api/school/homework-submissions${q}`, {
+      const res = await this.schoolFetch(`/api/school/homework-submissions${q}`, {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -1483,7 +1510,7 @@ export class BackendService {
 
   async submitStudentHomework(homeworkId: string, payload: any) {
     try {
-      const res = await fetch(`/api/school/homework/${encodeURIComponent(homeworkId)}/submit`, {
+      const res = await this.schoolFetch(`/api/school/homework/${encodeURIComponent(homeworkId)}/submit`, {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1495,7 +1522,7 @@ export class BackendService {
 
   async reviewHomeworkSubmission(subId: string, payload: any) {
     try {
-      const res = await fetch(`/api/school/homework/submissions/${encodeURIComponent(subId)}/review`, {
+      const res = await this.schoolFetch(`/api/school/homework/submissions/${encodeURIComponent(subId)}/review`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1507,14 +1534,14 @@ export class BackendService {
 
   async getStudyMaterials() {
     try {
-      const res = await fetch('/api/school/study-materials', { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch('/api/school/study-materials', { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, materials: [] }));
     } catch { return { ok: false, materials: [] }; }
   }
 
   async saveStudyMaterial(payload: any) {
     try {
-      const res = await fetch('/api/school/study-materials', {
+      const res = await this.schoolFetch('/api/school/study-materials', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1526,7 +1553,7 @@ export class BackendService {
 
   async trackStudyMaterialDownload(id: string) {
     try {
-      const res = await fetch(`/api/school/study-materials/${encodeURIComponent(id)}/download`, {
+      const res = await this.schoolFetch(`/api/school/study-materials/${encodeURIComponent(id)}/download`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         credentials: 'include'
@@ -1537,7 +1564,7 @@ export class BackendService {
 
   async deleteStudyMaterial(id: string) {
     try {
-      const res = await fetch(`/api/school/study-materials/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/study-materials/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -1548,14 +1575,14 @@ export class BackendService {
 
   async getSchoolMessages() {
     try {
-      const res = await fetch('/api/school/messages', { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch('/api/school/messages', { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, messages: [] }));
     } catch { return { ok: false, messages: [] }; }
   }
 
   async saveSchoolMessage(payload: any) {
     try {
-      const res = await fetch('/api/school/messages', {
+      const res = await this.schoolFetch('/api/school/messages', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1567,7 +1594,7 @@ export class BackendService {
 
   async replySchoolMessage(id: string, reply: string, replyBy?: string) {
     try {
-      const res = await fetch(`/api/school/messages/${encodeURIComponent(id)}/reply`, {
+      const res = await this.schoolFetch(`/api/school/messages/${encodeURIComponent(id)}/reply`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify({ reply, replyBy }),
@@ -1579,14 +1606,14 @@ export class BackendService {
 
   async getSchoolLeaves() {
     try {
-      const res = await fetch('/api/school/leaves', { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch('/api/school/leaves', { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, leaves: [] }));
     } catch { return { ok: false, leaves: [] }; }
   }
 
   async saveSchoolLeave(payload: any) {
     try {
-      const res = await fetch('/api/school/leaves', {
+      const res = await this.schoolFetch('/api/school/leaves', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1598,7 +1625,7 @@ export class BackendService {
 
   async updateSchoolLeave(id: string, status: string) {
     try {
-      const res = await fetch(`/api/school/leaves/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/leaves/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify({ status }),
@@ -1610,14 +1637,14 @@ export class BackendService {
 
   async getSchoolConcessions() {
     try {
-      const res = await fetch('/api/school/concessions', { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch('/api/school/concessions', { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, concessions: [] }));
     } catch { return { ok: false, concessions: [] }; }
   }
 
   async approveSchoolConcession(id: string, status: string, approvedBy?: string) {
     try {
-      const res = await fetch(`/api/school/concessions/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/concessions/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify({ status, approvedBy }),
@@ -1629,14 +1656,14 @@ export class BackendService {
 
   async getSchoolComplaints() {
     try {
-      const res = await fetch('/api/school/complaints', { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch('/api/school/complaints', { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, complaints: [] }));
     } catch { return { ok: false, complaints: [] }; }
   }
 
   async saveSchoolComplaint(payload: any) {
     try {
-      const res = await fetch('/api/school/complaints', {
+      const res = await this.schoolFetch('/api/school/complaints', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1648,7 +1675,7 @@ export class BackendService {
 
   async resolveSchoolComplaint(id: string, status: string, investigationNotes?: string) {
     try {
-      const res = await fetch(`/api/school/complaints/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/complaints/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify({ status, investigationNotes }),
@@ -1660,14 +1687,14 @@ export class BackendService {
 
   async getSchoolLessonPlans() {
     try {
-      const res = await fetch('/api/school/lesson-plans', { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch('/api/school/lesson-plans', { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, lessonPlans: [] }));
     } catch { return { ok: false, lessonPlans: [] }; }
   }
 
   async saveSchoolLessonPlan(payload: any) {
     try {
-      const res = await fetch('/api/school/lesson-plans', {
+      const res = await this.schoolFetch('/api/school/lesson-plans', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1679,7 +1706,7 @@ export class BackendService {
 
   async approveSchoolLessonPlan(id: string, status: string, moderatorNotes?: string) {
     try {
-      const res = await fetch(`/api/school/lesson-plans/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/lesson-plans/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify({ status, moderatorNotes }),
@@ -1691,7 +1718,7 @@ export class BackendService {
 
   async deleteSchoolLessonPlan(id: string) {
     try {
-      const res = await fetch(`/api/school/lesson-plans/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/lesson-plans/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -1702,14 +1729,14 @@ export class BackendService {
 
   async getSchoolSubstitutions() {
     try {
-      const res = await fetch('/api/school/substitutions', { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch('/api/school/substitutions', { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, substitutions: [] }));
     } catch { return { ok: false, substitutions: [] }; }
   }
 
   async saveSchoolSubstitution(payload: any) {
     try {
-      const res = await fetch('/api/school/substitutions', {
+      const res = await this.schoolFetch('/api/school/substitutions', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1721,14 +1748,14 @@ export class BackendService {
 
   async getSchoolAuditLogs() {
     try {
-      const res = await fetch('/api/school/audit-logs', { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch('/api/school/audit-logs', { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, logs: [] }));
     } catch { return { ok: false, logs: [] }; }
   }
 
   async saveSchoolAuditLog(payload: any) {
     try {
-      const res = await fetch('/api/school/audit-logs', {
+      const res = await this.schoolFetch('/api/school/audit-logs', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1740,14 +1767,14 @@ export class BackendService {
 
   async getSchoolWorkspace() {
     try {
-      const res = await fetch('/api/school/workspace', { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch('/api/school/workspace', { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, workspace: null }));
     } catch { return { ok: false, workspace: null }; }
   }
 
   async saveSchoolWorkspace(payload: any) {
     try {
-      const res = await fetch('/api/school/workspace', {
+      const res = await this.schoolFetch('/api/school/workspace', {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1791,7 +1818,7 @@ export class BackendService {
     params?: Record<string, string | number | undefined>
   ) {
     try {
-      const res = await fetch(`/api/school/${resource}${this.buildSchoolQuery(params)}`, {
+      const res = await this.schoolFetch(`/api/school/${resource}${this.buildSchoolQuery(params)}`, {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -1823,7 +1850,7 @@ export class BackendService {
   ) {
     try {
       const url = id ? `/api/school/${resource}/${encodeURIComponent(id)}` : `/api/school/${resource}`;
-      const res = await fetch(url, {
+      const res = await this.schoolFetch(url, {
         method: id ? 'PUT' : 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1855,7 +1882,7 @@ export class BackendService {
     id: string
   ) {
     try {
-      const res = await fetch(`/api/school/${resource}/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/${resource}/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -1866,7 +1893,7 @@ export class BackendService {
 
   async getSchoolWorkspaceNormalizedSummary() {
     try {
-      const res = await fetch('/api/school/workspace/normalized-summary', {
+      const res = await this.schoolFetch('/api/school/workspace/normalized-summary', {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -1876,7 +1903,7 @@ export class BackendService {
 
   async migrateSchoolWorkspaceNormalized() {
     try {
-      const res = await fetch('/api/school/workspace/migrate-normalized', {
+      const res = await this.schoolFetch('/api/school/workspace/migrate-normalized', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify({}),
@@ -1902,7 +1929,7 @@ export class BackendService {
     notes?: string;
   }) {
     try {
-      const res = await fetch('/api/school/students/promote-batch', {
+      const res = await this.schoolFetch('/api/school/students/promote-batch', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1915,7 +1942,7 @@ export class BackendService {
 
   async getSchoolPromotionHistory(batchId?: string) {
     try {
-      const res = await fetch(`/api/school/students/promotions${this.buildSchoolQuery({ batchId })}`, {
+      const res = await this.schoolFetch(`/api/school/students/promotions${this.buildSchoolQuery({ batchId })}`, {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -1925,7 +1952,7 @@ export class BackendService {
 
   async getSchoolFeeDefaulters(params?: { grade?: string; minDue?: number; limit?: number }) {
     try {
-      const res = await fetch(`/api/school/fees/defaulters${this.buildSchoolQuery(params)}`, {
+      const res = await this.schoolFetch(`/api/school/fees/defaulters${this.buildSchoolQuery(params)}`, {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -1935,7 +1962,7 @@ export class BackendService {
 
   async getSchoolFeeReminderSchedule() {
     try {
-      const res = await fetch('/api/school/fees/reminders/schedule', {
+      const res = await this.schoolFetch('/api/school/fees/reminders/schedule', {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -1952,7 +1979,7 @@ export class BackendService {
     messageTemplate?: string;
   }) {
     try {
-      const res = await fetch('/api/school/fees/reminders/schedule', {
+      const res = await this.schoolFetch('/api/school/fees/reminders/schedule', {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1974,7 +2001,7 @@ export class BackendService {
     limit?: number;
   }) {
     try {
-      const res = await fetch('/api/school/fees/reminders/dispatch', {
+      const res = await this.schoolFetch('/api/school/fees/reminders/dispatch', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -1987,7 +2014,7 @@ export class BackendService {
 
   async getSchoolFeeReminderLogs(limit = 100) {
     try {
-      const res = await fetch(`/api/school/fees/reminders/logs${this.buildSchoolQuery({ limit })}`, {
+      const res = await this.schoolFetch(`/api/school/fees/reminders/logs${this.buildSchoolQuery({ limit })}`, {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -1997,7 +2024,7 @@ export class BackendService {
 
   async getSchoolPrintBranding() {
     try {
-      const res = await fetch('/api/school/print-branding', {
+      const res = await this.schoolFetch('/api/school/print-branding', {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -2007,7 +2034,7 @@ export class BackendService {
 
   async saveSchoolPrintBranding(printBranding: any) {
     try {
-      const res = await fetch('/api/school/print-branding', {
+      const res = await this.schoolFetch('/api/school/print-branding', {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify({ printBranding }),
@@ -2019,7 +2046,7 @@ export class BackendService {
 
   async resetSchoolPrintBranding() {
     try {
-      const res = await fetch('/api/school/print-branding', {
+      const res = await this.schoolFetch('/api/school/print-branding', {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -2030,7 +2057,7 @@ export class BackendService {
 
   async saveSchoolExamResult(payload: any) {
     try {
-      const res = await fetch('/api/school/results', {
+      const res = await this.schoolFetch('/api/school/results', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -2043,14 +2070,14 @@ export class BackendService {
   async getSchoolReconciliations(branchId?: string, wingId?: string) {
     try {
       const q = this.buildSchoolScopeQuery(branchId, wingId);
-      const res = await fetch(`/api/school/reconciliation${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch(`/api/school/reconciliation${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, reconciliations: [] }));
     } catch { return { ok: false, reconciliations: [] }; }
   }
 
   async saveSchoolReconciliation(payload: any) {
     try {
-      const res = await fetch('/api/school/reconciliation', {
+      const res = await this.schoolFetch('/api/school/reconciliation', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -2062,7 +2089,7 @@ export class BackendService {
 
   async verifySchoolReconciliation(id: string, payload: { ownerApprovalStatus: string; ownerRemarks?: string; approvedBy?: string }) {
     try {
-      const res = await fetch(`/api/school/reconciliation/${encodeURIComponent(id)}/verify`, {
+      const res = await this.schoolFetch(`/api/school/reconciliation/${encodeURIComponent(id)}/verify`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -2075,14 +2102,14 @@ export class BackendService {
   async getSchoolPettyVouchers(branchId?: string, wingId?: string) {
     try {
       const q = this.buildSchoolScopeQuery(branchId, wingId);
-      const res = await fetch(`/api/school/petty-vouchers${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
+      const res = await this.schoolFetch(`/api/school/petty-vouchers${q}`, { headers: this.getSchoolHeaders(false), credentials: 'include' });
       return await res.json().catch(() => ({ ok: false, vouchers: [] }));
     } catch { return { ok: false, vouchers: [] }; }
   }
 
   async createSchoolPettyVoucher(payload: any) {
     try {
-      const res = await fetch('/api/school/petty-vouchers', {
+      const res = await this.schoolFetch('/api/school/petty-vouchers', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -2094,7 +2121,7 @@ export class BackendService {
 
   async deleteSchoolPettyVoucher(id: string) {
     try {
-      const res = await fetch(`/api/school/petty-vouchers/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/petty-vouchers/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -2106,7 +2133,7 @@ export class BackendService {
   async getSchoolFinanceMonitoring(days: number = 14, branchId?: string, wingId?: string) {
     try {
       const q = this.buildSchoolScopeQuery(branchId, wingId, { days });
-      const res = await fetch(`/api/school/finance/monitoring${q}`, {
+      const res = await this.schoolFetch(`/api/school/finance/monitoring${q}`, {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -2118,7 +2145,7 @@ export class BackendService {
   async getSchoolPaymentGateways(includeDisabled: boolean = false, branchId?: string, wingId?: string) {
     try {
       const q = this.buildSchoolScopeQuery(branchId, wingId, includeDisabled ? { includeDisabled: '1' } : {});
-      const res = await fetch(`/api/school/payment-gateways${q}`, {
+      const res = await this.schoolFetch(`/api/school/payment-gateways${q}`, {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -2128,7 +2155,7 @@ export class BackendService {
 
   async createSchoolPaymentGateway(payload: any) {
     try {
-      const res = await fetch('/api/school/payment-gateways', {
+      const res = await this.schoolFetch('/api/school/payment-gateways', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -2140,7 +2167,7 @@ export class BackendService {
 
   async updateSchoolPaymentGateway(id: string, payload: any) {
     try {
-      const res = await fetch(`/api/school/payment-gateways/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/payment-gateways/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -2152,7 +2179,7 @@ export class BackendService {
 
   async toggleSchoolPaymentGateway(id: string, isEnabled?: boolean) {
     try {
-      const res = await fetch(`/api/school/payment-gateways/${encodeURIComponent(id)}/toggle`, {
+      const res = await this.schoolFetch(`/api/school/payment-gateways/${encodeURIComponent(id)}/toggle`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(isEnabled === undefined ? {} : { isEnabled }),
@@ -2164,7 +2191,7 @@ export class BackendService {
 
   async deleteSchoolPaymentGateway(id: string) {
     try {
-      const res = await fetch(`/api/school/payment-gateways/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/payment-gateways/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -2175,7 +2202,7 @@ export class BackendService {
 
   async saveSchoolGatewaySettings(payload: any) {
     try {
-      const res = await fetch('/api/school/payment-gateways-settings', {
+      const res = await this.schoolFetch('/api/school/payment-gateways-settings', {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -2193,7 +2220,7 @@ export class BackendService {
       if (params?.studentId) extra['studentId'] = params.studentId;
       if (params?.q) extra['q'] = params.q;
       const q = this.buildSchoolScopeQuery(branchId, wingId, extra);
-      const res = await fetch(`/api/school/payment-transactions${q}`, {
+      const res = await this.schoolFetch(`/api/school/payment-transactions${q}`, {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -2203,7 +2230,7 @@ export class BackendService {
 
   async createSchoolPaymentTransaction(payload: any) {
     try {
-      const res = await fetch('/api/school/payment-transactions', {
+      const res = await this.schoolFetch('/api/school/payment-transactions', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -2215,7 +2242,7 @@ export class BackendService {
 
   async initiateSchoolFeeCheckout(payload: any) {
     try {
-      const res = await fetch('/api/school/payment-transactions/checkout', {
+      const res = await this.schoolFetch('/api/school/payment-transactions/checkout', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -2229,7 +2256,7 @@ export class BackendService {
   async getSchoolPaymentTransactionStatus(id: string, capture = false) {
     try {
       const q = capture ? '?capture=true' : '';
-      const res = await fetch(`/api/school/payment-transactions/${encodeURIComponent(id)}/status${q}`, {
+      const res = await this.schoolFetch(`/api/school/payment-transactions/${encodeURIComponent(id)}/status${q}`, {
         method: 'GET',
         headers: this.getSchoolHeaders(),
         credentials: 'include'
@@ -2240,7 +2267,7 @@ export class BackendService {
 
   async verifySchoolPaymentTransaction(id: string, payload: { status: string; verifiedBy?: string; rejectionReason?: string }) {
     try {
-      const res = await fetch(`/api/school/payment-transactions/${encodeURIComponent(id)}/verify`, {
+      const res = await this.schoolFetch(`/api/school/payment-transactions/${encodeURIComponent(id)}/verify`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -2252,7 +2279,7 @@ export class BackendService {
 
   async updateSchoolPaymentTransaction(id: string, payload: any) {
     try {
-      const res = await fetch(`/api/school/payment-transactions/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/payment-transactions/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -2264,7 +2291,7 @@ export class BackendService {
 
   async deleteSchoolPaymentTransaction(id: string) {
     try {
-      const res = await fetch(`/api/school/payment-transactions/${encodeURIComponent(id)}`, {
+      const res = await this.schoolFetch(`/api/school/payment-transactions/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -2276,7 +2303,7 @@ export class BackendService {
   // --- INTERNATIONAL COMPLIANCE (GDPR / FERPA), BIOMETRIC CONSENT & DSAR EXPORT ---
   async getSchoolComplianceProfile() {
     try {
-      const res = await fetch('/api/school/compliance-profile', {
+      const res = await this.schoolFetch('/api/school/compliance-profile', {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -2286,7 +2313,7 @@ export class BackendService {
 
   async saveSchoolComplianceProfile(payload: any) {
     try {
-      const res = await fetch('/api/school/compliance-profile', {
+      const res = await this.schoolFetch('/api/school/compliance-profile', {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -2298,7 +2325,7 @@ export class BackendService {
 
   async updateSchoolStudentConsent(payload: { studentId: string; biometricGranted: boolean; directoryOptOut?: boolean; guardianSignedBy?: string }) {
     try {
-      const res = await fetch('/api/school/compliance-consent', {
+      const res = await this.schoolFetch('/api/school/compliance-consent', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -2310,7 +2337,7 @@ export class BackendService {
 
   async getSchoolDsarExport(studentId: string) {
     try {
-      const res = await fetch(`/api/school/dsar-export/${encodeURIComponent(studentId)}`, {
+      const res = await this.schoolFetch(`/api/school/dsar-export/${encodeURIComponent(studentId)}`, {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -2321,7 +2348,7 @@ export class BackendService {
   async lookupSchoolBarcode(code: string, branchId?: string, wingId?: string) {
     try {
       const q = this.buildSchoolScopeQuery(branchId, wingId, { code: String(code || '').trim() });
-      const res = await fetch(`/api/school/barcode-lookup${q}`, {
+      const res = await this.schoolFetch(`/api/school/barcode-lookup${q}`, {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -2333,7 +2360,7 @@ export class BackendService {
   async getSchoolQrScannerAccess(actorName?: string) {
     try {
       const q = actorName ? `?actorName=${encodeURIComponent(actorName)}` : '';
-      const res = await fetch(`/api/school/qr-scanner/access${q}`, {
+      const res = await this.schoolFetch(`/api/school/qr-scanner/access${q}`, {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -2345,7 +2372,7 @@ export class BackendService {
 
   async saveSchoolQrScannerAccess(policy: any, updatedBy?: string) {
     try {
-      const res = await fetch('/api/school/qr-scanner/access', {
+      const res = await this.schoolFetch('/api/school/qr-scanner/access', {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify({ policy, updatedBy }),
@@ -2379,7 +2406,7 @@ export class BackendService {
     wingId?: string
   ) {
     try {
-      const res = await fetch('/api/school/print-verifications', {
+      const res = await this.schoolFetch('/api/school/print-verifications', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify({
@@ -2401,7 +2428,7 @@ export class BackendService {
       if (params?.status) extra['status'] = params.status;
       if (params?.q) extra['q'] = params.q;
       const q = this.buildSchoolScopeQuery(branchId, wingId, extra);
-      const res = await fetch(`/api/school/print-verifications${q}`, {
+      const res = await this.schoolFetch(`/api/school/print-verifications${q}`, {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -2413,7 +2440,7 @@ export class BackendService {
 
   async revokeSchoolPrintVerification(idOrPrintId: string, status: 'REVOKED' | 'ACTIVE', reason?: string, actorName?: string) {
     try {
-      const res = await fetch(`/api/school/print-verifications/${encodeURIComponent(idOrPrintId)}/revoke`, {
+      const res = await this.schoolFetch(`/api/school/print-verifications/${encodeURIComponent(idOrPrintId)}/revoke`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify({ status, reason, actorName }),
@@ -2437,7 +2464,7 @@ export class BackendService {
   ) {
     try {
       const q = this.buildSchoolScopeQuery(branchId, wingId);
-      const res = await fetch(`/api/school/qr-verify${q}`, {
+      const res = await this.schoolFetch(`/api/school/qr-verify${q}`, {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -2452,7 +2479,7 @@ export class BackendService {
   // --- DYNAMIC TABLE SCHEMAS, CUSTOM FORM FIELDS & CROSS-PORTAL DATA CRUD ---
   async getSchoolTableSchemas() {
     try {
-      const res = await fetch('/api/school/table-schemas', {
+      const res = await this.schoolFetch('/api/school/table-schemas', {
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
       });
@@ -2462,7 +2489,7 @@ export class BackendService {
 
   async saveSchoolTableSchema(tableId: string, schema: any) {
     try {
-      const res = await fetch(`/api/school/table-schemas/${encodeURIComponent(tableId)}`, {
+      const res = await this.schoolFetch(`/api/school/table-schemas/${encodeURIComponent(tableId)}`, {
         method: 'PUT',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(schema),
@@ -2474,7 +2501,7 @@ export class BackendService {
 
   async deleteSchoolTableSchema(tableId: string) {
     try {
-      const res = await fetch(`/api/school/table-schemas/${encodeURIComponent(tableId)}`, {
+      const res = await this.schoolFetch(`/api/school/table-schemas/${encodeURIComponent(tableId)}`, {
         method: 'DELETE',
         headers: this.getSchoolHeaders(false),
         credentials: 'include'
@@ -2499,7 +2526,7 @@ export class BackendService {
 
   async submitSchoolTableRows(tableId: string, payload: any) {
     try {
-      const res = await fetch(`/api/school/table-schemas/${encodeURIComponent(tableId)}/rows`, {
+      const res = await this.schoolFetch(`/api/school/table-schemas/${encodeURIComponent(tableId)}/rows`, {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify(payload),
@@ -3214,7 +3241,7 @@ export class BackendService {
 
   async sendTestNotification(payload: any) {
     try {
-      const res = await fetch('/api/notifications/send-test', {
+      const res = await this.schoolFetch('/api/notifications/send-test', {
         method: 'POST',
         headers: this.buildBillingHeaders(true),
         body: JSON.stringify(payload),
@@ -3226,7 +3253,7 @@ export class BackendService {
 
   async sendTenantCustomerNotification(payload: any) {
     try {
-      const res = await fetch('/api/tenant/notify-customer', {
+      const res = await this.schoolFetch('/api/tenant/notify-customer', {
         method: 'POST',
         headers: this.buildBillingHeaders(true),
         body: JSON.stringify(payload),
@@ -3673,7 +3700,7 @@ export class BackendService {
   async getSchoolSyncStatus(includeHealthy = false) {
     try {
       const q = includeHealthy ? '?includeHealthy=true' : '';
-      const res = await fetch(`/api/school/sync-status${q}`, {
+      const res = await this.schoolFetch(`/api/school/sync-status${q}`, {
         headers: this.getSchoolHeaders(false),
         credentials: 'include',
         cache: 'no-store'
@@ -3686,7 +3713,7 @@ export class BackendService {
 
   async triggerSchoolSyncNow(direction: 'both' | 'push' | 'pull' = 'both', forceRetry = false) {
     try {
-      const res = await fetch('/api/school/sync-now', {
+      const res = await this.schoolFetch('/api/school/sync-now', {
         method: 'POST',
         headers: this.getSchoolHeaders(),
         body: JSON.stringify({ direction, forceRetry }),

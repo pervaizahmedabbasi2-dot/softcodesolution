@@ -23,11 +23,11 @@
         </div>
 
         <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 w-full xl:w-auto xl:shrink-0 xl:justify-end relative z-20">
-          <button (click)="vm.setAccountantTab('collect')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-teal-600/20 active:scale-95 whitespace-nowrap">
+          <button data-audit-nav="1" (click)="vm.setAccountantTab('collect')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-teal-600/20 active:scale-95 whitespace-nowrap">
             <lucide-icon [name]="'wallet'" class="w-4 h-4 shrink-0"></lucide-icon>
             <span>Receive Fee Payment</span>
           </button>
-          <button (click)="vm.setAccountantTab('daily_closing')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md active:scale-95 whitespace-nowrap">
+          <button data-audit-nav="1" (click)="vm.setAccountantTab('daily_closing')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md active:scale-95 whitespace-nowrap">
             <lucide-icon [name]="'shield-check'" class="w-4 h-4 text-white shrink-0"></lucide-icon>
             <span>Submit Daily Closing to Owner</span>
           </button>
@@ -156,7 +156,7 @@
           <!-- Sub-Tabs Navigation Bar (Hidden on xl+ when Sidebar is docked) -->
           <div [class.xl:hidden]="vm.isSidebarDocked">
             <div class="apple-card scs-surface-3d rounded-2xl p-1.5 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap overflow-x-auto custom-scrollbar scroll-mt-24">
-              <div class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5">
+              <div data-audit-nav="1" class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar p-0.5">
                 @if (!vm.isSidebarDocked) {
                   <button type="button" (click)="vm.toggleSidebarDock()" title="Dock Left Navigation Sidebar"
                     class="hidden xl:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer whitespace-nowrap shrink-0 transition-colors">
@@ -280,21 +280,21 @@
 
               <!-- Quick Counter Cards -->
               <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
-                <button (click)="vm.setAccountantTab('challans')" class="h-full rounded-2xl p-5 scs-tile-3d border border-slate-200/90 text-left space-y-2 cursor-pointer transition-all flex flex-col justify-start">
+                <button data-audit-nav="1" (click)="vm.setAccountantTab('challans')" class="h-full rounded-2xl p-5 scs-tile-3d border border-slate-200/90 text-left space-y-2 cursor-pointer transition-all flex flex-col justify-start">
                   <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
                     <lucide-icon [name]="'receipt'" class="w-5 h-5"></lucide-icon>
                   </div>
                   <h4 class="font-black text-slate-900 text-sm">1. Generate &amp; Print Fee Challan</h4>
                   <p class="text-xs text-slate-500">Issue single or class-wide bank challans with instant 3-copy voucher printing.</p>
                 </button>
-                <button (click)="vm.setAccountantTab('collect')" class="h-full rounded-2xl p-5 scs-tile-3d border border-slate-200/90 text-left space-y-2 cursor-pointer transition-all flex flex-col justify-start">
+                <button data-audit-nav="1" (click)="vm.setAccountantTab('collect')" class="h-full rounded-2xl p-5 scs-tile-3d border border-slate-200/90 text-left space-y-2 cursor-pointer transition-all flex flex-col justify-start">
                   <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
                     <lucide-icon [name]="'wallet'" class="w-5 h-5"></lucide-icon>
                   </div>
                   <h4 class="font-black text-slate-900 text-sm">2. Receive Cash / Bank Slip</h4>
                   <p class="text-xs text-slate-500">Record cash, Meezan Bank, HBL, JazzCash, EasyPaisa or Raast IBFT receipts.</p>
                 </button>
-                <button (click)="vm.setAccountantTab('daily_closing')" class="h-full rounded-2xl p-5 scs-tile-3d border border-slate-200/90 text-left space-y-2 cursor-pointer transition-all flex flex-col justify-start">
+                <button data-audit-nav="1" (click)="vm.setAccountantTab('daily_closing')" class="h-full rounded-2xl p-5 scs-tile-3d border border-slate-200/90 text-left space-y-2 cursor-pointer transition-all flex flex-col justify-start">
                   <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
                     <lucide-icon [name]="'shield-check'" class="w-5 h-5"></lucide-icon>
                   </div>
@@ -1250,6 +1250,7 @@
           <!-- ACCOUNTANT TAB 6: QR SCANNER (OWNER DELEGATED) -->
           @if (vm.accountantTab === 'qr_scanner' && vm.canAccountantUseQrScanner) {
             <app-school-qr-scanner
+              [readOnlyAudit]="vm.isOwnerAuditReadOnly"
               [schoolName]="vm.schoolName"
               [portalRole]="'accountant'"
               [actorName]="vm.activeQrActorName"
@@ -1267,6 +1268,7 @@
 
               @if (vm.liveRoomService.activeRoom()) {
                 <app-school-live-stage
+                  [readOnlyAudit]="vm.isOwnerAuditReadOnly"
                   [context]="vm.getLiveRequestContext('accountant')"
                   (switchToVisible)="vm.onSwitchToVisibleCoHost($event)"
                   (attendanceCommitted)="vm.onLiveAttendanceCommitted($event)"

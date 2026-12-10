@@ -106,6 +106,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   activeBranchScope = input<string>('ALL');
   activeWingScope = input<string>('ALL');
   activeBranchLabel = input<string>('All Branches (Group HQ)');
+  readOnlyAudit = input<boolean>(false);
 
   // Outputs
   policySaved = output<OwnerAttendancePolicy>();
@@ -763,6 +764,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   });
 
   readonly canVerifyCameraCurrentPortal = computed(() => {
+    if (this.readOnlyAudit()) return false;
     if (this.isOwner()) return true;
     const perms = this.rolePerms();
     if (!perms.enabled) return false;
@@ -773,12 +775,14 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   });
 
   readonly canEnrollCurrentPortal = computed(() => {
+    if (this.readOnlyAudit()) return false;
     if (this.isOwner()) return true;
     const perms = this.rolePerms();
     return Boolean(perms.enabled && perms.canEnrollFaces && this.enrollAllowedCategories().length > 0);
   });
 
   readonly canUseManualFallback = computed(() => {
+    if (this.readOnlyAudit()) return false;
     const p = this.policy();
     if (this.isOwner()) {
       return !p.requireCameraForAllAttendance || p.roleAccess.principal.manualFallbackAllowed;
@@ -796,6 +800,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   readonly isPortalLocked = computed(() => {
     if (this.isOwner()) return false;
     const perms = this.rolePerms();
+    if (this.readOnlyAudit()) return !perms.enabled;
     if (!perms.enabled) return true;
     return (
       !this.canVerifyCameraCurrentPortal() &&
@@ -1603,8 +1608,8 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   }
 
   activateGateKioskBarcodeFullscreen(): void {
-    if (!this.canVerifyCameraCurrentPortal()) {
-      this.emitToast('Attendance kiosk access is restricted for this portal.', 'warning');
+    if (this.readOnlyAudit() || !this.canVerifyCameraCurrentPortal()) {
+      this.emitToast('Attendance kiosk verification is disabled in Owner Audit Read-Only Preview.', 'warning');
       return;
     }
     this.stopCamera(false);
@@ -2695,8 +2700,8 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
 
   // Manual Frame Verification Button (if auto-scan paused or instant trigger)
   async verifyLiveCameraFrame(): Promise<void> {
-    if (this.isPortalLocked() || !this.canVerifyCameraCurrentPortal()) {
-      this.emitToast('Live camera verification is restricted by School Owner permissions.', 'warning');
+    if (this.readOnlyAudit() || this.isPortalLocked() || !this.canVerifyCameraCurrentPortal()) {
+      this.emitToast('Live camera verification is disabled in Owner Audit Read-Only Preview.', 'warning');
       return;
     }
     if (this.isProcessingScan()) return;
@@ -4069,8 +4074,8 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   }
 
   removeEnrolledFace(profileId: string): void {
-    if (!this.canEnrollCurrentPortal()) {
-      this.emitToast('Face enrollment removal is restricted by School Owner permissions.', 'warning');
+    if (this.readOnlyAudit() || !this.canEnrollCurrentPortal()) {
+      this.emitToast('Face enrollment removal is restricted in Audit Read-Only Preview.', 'warning');
       return;
     }
     this.faceRemoved.emit(profileId);
@@ -4240,8 +4245,8 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   }
 
   removeEnrolledFingerprint(profileId: string): void {
-    if (!this.canEnrollCurrentPortal()) {
-      this.emitToast('Fingerprint removal is restricted by School Owner permissions.', 'warning');
+    if (this.readOnlyAudit() || !this.canEnrollCurrentPortal()) {
+      this.emitToast('Fingerprint removal is restricted in Audit Read-Only Preview.', 'warning');
       return;
     }
     this.fingerprintRemoved.emit(profileId);
@@ -4261,8 +4266,8 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   }
 
   async registerHardwareDevice(): Promise<void> {
-    if (!this.isOwner()) {
-      this.emitToast('Only School Owner can register gate biometric hardware.', 'warning');
+    if (this.readOnlyAudit() || !this.isOwner()) {
+      this.emitToast('Only School Owner ERP can register gate biometric hardware.', 'warning');
       return;
     }
     const name = this.newHwDeviceName().trim();
@@ -4300,7 +4305,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   }
 
   async toggleHardwareDeviceStatus(dev: SchoolHardwareDeviceRecord): Promise<void> {
-    if (!this.isOwner()) return;
+    if (this.readOnlyAudit() || !this.isOwner()) return;
     const nextStatus = dev.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
     const res = await this.backend.updateSchoolHardwareDevice(dev.id, { status: nextStatus });
     if (res?.ok && res.device) {
@@ -4310,7 +4315,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   }
 
   async deleteHardwareDevice(id: string): Promise<void> {
-    if (!this.isOwner()) return;
+    if (this.readOnlyAudit() || !this.isOwner()) return;
     const res = await this.backend.deleteSchoolHardwareDevice(id);
     if (res?.ok) {
       this.hardwareDevices.update((list) => list.filter((d) => d.id !== id));
@@ -4333,6 +4338,10 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   }
 
   handleRosterStatusAction(member: AttendanceMemberView, status: 'Present' | 'Late' | 'Absent' | 'On Leave'): void {
+    if (this.readOnlyAudit()) {
+      this.emitToast('Audit Read-Only Preview: Attendance changes are disabled while inspecting another role portal.', 'warning');
+      return;
+    }
     if (!this.isOwner() && !this.allowedCategories().includes(member.category)) {
       this.emitToast(`School Owner has restricted attendance actions for ${this.singleCategoryLabel(member.category)} records.`, 'warning');
       return;
@@ -4383,6 +4392,10 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   }
 
   submitNewStaff(): void {
+    if (this.readOnlyAudit()) {
+      this.emitToast('Audit Read-Only Preview: Staff creation is disabled while inspecting another role portal.', 'warning');
+      return;
+    }
     const rawName = this.newStaffName().trim();
     const rawRole = this.newStaffRole().trim();
     const nameHidden = this.isFormFieldHidden('attendance_roster_staff', 'st_name');
@@ -4414,6 +4427,10 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   }
 
   submitNewPrincipal(): void {
+    if (this.readOnlyAudit()) {
+      this.emitToast('Audit Read-Only Preview: Principal creation is disabled while inspecting another role portal.', 'warning');
+      return;
+    }
     const rawName = this.newPrincipalName().trim();
     const rawRole = this.newPrincipalRole().trim();
     const nameHidden = this.isFormFieldHidden('attendance_roster_principals', 'pr_name');
