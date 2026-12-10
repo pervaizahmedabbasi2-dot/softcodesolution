@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -12,8 +13,14 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+)
+
+var (
+	phase3TestMuxDBs    sync.Map // *http.ServeMux -> string (dbPath)
+	phase3TestTokenCache sync.Map // string (dbPath+"|"+userID) -> string (sessionToken)
 )
 
 func setupPhase3TestServer(t *testing.T) *http.ServeMux {
@@ -26,21 +33,81 @@ func setupPhase3TestServer(t *testing.T) *http.ServeMux {
 	registerPhase3HardwareHTTPRoutes(mux)
 	registerPhase3PKGatewaysHTTPRoutes(mux)
 	registerPhase3SchoolHTTPRoutes(mux)
+	phase3TestMuxDBs.Store(mux, dbPath)
+	t.Cleanup(func() {
+		phase3TestMuxDBs.Delete(mux)
+	})
 	return mux
+}
+
+func mintPhase3TestSessionToken(t *testing.T, dbPath string, userID string, req *http.Request) string {
+	t.Helper()
+	uid := strings.TrimSpace(userID)
+	if uid == "" {
+		uid = "usr-phase3-super"
+	}
+	cacheKey := dbPath + "|" + uid
+	if tok, ok := phase3TestTokenCache.Load(cacheKey); ok {
+		return tok.(string)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	db, err := openRegisterDB(ctx)
+	if err != nil {
+		t.Fatalf("openRegisterDB for phase3 test auth: %v", err)
+	}
+	defer db.Close()
+	if err := ensureAuthSchemaAndSeed(ctx, db); err != nil {
+		t.Fatalf("ensureAuthSchemaAndSeed for phase3 test auth: %v", err)
+	}
+	email := strings.ToLower(uid) + "@phase3-test.local"
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO auth_users (id, tenant_id, email, password_hash, role, status, failed_login_count)
+		VALUES ($1, 'system', $2, 'test-hash', 'super_admin', 'active', 0)
+		ON CONFLICT (id) DO NOTHING
+	`, uid, email)
+	if err != nil {
+		t.Fatalf("seed phase3 test auth user: %v", err)
+	}
+	user := authUser{
+		ID:       uid,
+		TenantID: sql.NullString{String: "system", Valid: true},
+		Email:    email,
+		Role:     "super_admin",
+		Status:   "active",
+	}
+	tok, _, err := createAuthSession(ctx, db, user, true, req)
+	if err != nil {
+		t.Fatalf("createAuthSession for phase3 test auth: %v", err)
+	}
+	phase3TestTokenCache.Store(cacheKey, tok)
+	return tok
 }
 
 func doPhase3JSON(t *testing.T, mux *http.ServeMux, method, target string, body interface{}, headers map[string]string) (*httptest.ResponseRecorder, map[string]interface{}) {
 	t.Helper()
 	var buf bytes.Buffer
 	if body != nil {
-		if err := json.NewEncoder(&buf).Encode(body); err != nil {
-			t.Fatalf("encode request body: %v", err)
+		if raw, ok := body.(json.RawMessage); ok {
+			buf.Write(raw)
+		} else {
+			rawBytes, err := json.Marshal(body)
+			if err != nil {
+				t.Fatalf("encode request body: %v", err)
+			}
+			buf.Write(rawBytes)
 		}
 	}
 	req := httptest.NewRequest(method, target, &buf)
 	req.Header.Set("Content-Type", "application/json")
 	for k, v := range headers {
 		req.Header.Set(k, v)
+	}
+	if req.Header.Get("Authorization") == "" {
+		if dbPathVal, ok := phase3TestMuxDBs.Load(mux); ok {
+			tok := mintPhase3TestSessionToken(t, dbPathVal.(string), req.Header.Get("X-User-Id"), req)
+			req.Header.Set("Authorization", "Bearer "+tok)
+		}
 	}
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)

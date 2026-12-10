@@ -419,18 +419,33 @@ func gitProjectRoot() (string, error) {
 			"--show-toplevel",
 		).CombinedOutput()
 
-	if err != nil {
-		return "", fmt.Errorf(
-			"%s",
-			strings.TrimSpace(
-				string(out),
-			),
-		)
+	if err == nil {
+		return strings.TrimSpace(
+			string(out),
+		), nil
 	}
 
-	return strings.TrimSpace(
-		string(out),
-	), nil
+	cwd, cwdErr := os.Getwd()
+	if cwdErr == nil {
+		dir := cwd
+		for {
+			if _, statErr := os.Stat(filepath.Join(dir, "go.mod")); statErr == nil {
+				return dir, nil
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+	}
+
+	return "", fmt.Errorf(
+		"%s",
+		strings.TrimSpace(
+			string(out),
+		),
+	)
 }
 
 func gitWorkingTreeClean(

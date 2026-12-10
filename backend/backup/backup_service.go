@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	_ "github.com/mattn/go-sqlite3"
 	"golang.org/x/crypto/blake2b"
 	"golang.org/x/crypto/sha3"
 )
@@ -581,28 +582,24 @@ func (s *Service) Restore(
 			)
 		}
 
-		if commandExists("sqlite3") {
-			integrity := exec.Command("sqlite3", s.SQLitePath, "PRAGMA integrity_check;")
-			out, err := integrity.CombinedOutput()
-			if err != nil || strings.TrimSpace(string(out)) != "ok" {
-				if fileExists(preRestoreSQLite) {
-					_ = copyFile(preRestoreSQLite, s.SQLitePath)
-				}
-				if fileExists(preRestorePostgres) && commandExists("psql") {
-					_ = exec.Command("psql", s.PostgresDSN, "--single-transaction", "--file="+preRestorePostgres).Run()
-				}
-
-				_ = s.recordRecoveryEvent(
-					context.Background(),
-					opts.BackupID,
-					"restore_failed",
-					"failed",
-					"integrity",
-					"Post-restore SQLite integrity check failed",
-				)
-
-				return nil, fmt.Errorf("post-restore sqlite integrity check failed: %s", strings.TrimSpace(string(out)))
+		if err := verifySQLiteFileIntegrity(s.SQLitePath); err != nil {
+			if fileExists(preRestoreSQLite) {
+				_ = copyFile(preRestoreSQLite, s.SQLitePath)
 			}
+			if fileExists(preRestorePostgres) && commandExists("psql") {
+				_ = exec.Command("psql", s.PostgresDSN, "--single-transaction", "--file="+preRestorePostgres).Run()
+			}
+
+			_ = s.recordRecoveryEvent(
+				context.Background(),
+				opts.BackupID,
+				"restore_failed",
+				"failed",
+				"integrity",
+				"Post-restore SQLite integrity check failed",
+			)
+
+			return nil, fmt.Errorf("post-restore sqlite integrity check failed: %w", err)
 		}
 	}
 
@@ -914,4 +911,32 @@ func commandExists(name string) bool {
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+func verifySQLiteFileIntegrity(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	header := make([]byte, 16)
+	n, readErr := io.ReadFull(f, header)
+	_ = f.Close()
+	if readErr != nil || n < 16 || string(header) != "SQLite format 3\x00" {
+		return errors.New("invalid SQLite file header")
+	}
+
+	db, err := sql.Open("sqlite3", path)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+
+	var result string
+	if err := db.QueryRow("PRAGMA integrity_check;").Scan(&result); err != nil {
+		return err
+	}
+	if strings.TrimSpace(strings.ToLower(result)) != "ok" {
+		return fmt.Errorf("integrity_check returned %q", result)
+	}
+	return nil
 }

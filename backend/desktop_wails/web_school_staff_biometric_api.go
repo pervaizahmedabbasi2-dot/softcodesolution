@@ -403,7 +403,7 @@ func handleSchoolTeachersGo(w http.ResponseWriter, r *http.Request) {
 			strValOrGo(b["classes"], "All Assigned"), strValGo(b["inchargeClass"]),
 			strValOrGo(b["gender"], "Male"), strValGo(b["dob"]), strValOrGo(b["bloodGroup"], "B+"),
 			vaultEncryptField(db, tid, strValGo(b["cnic"])), vaultEncryptField(db, tid, strValGo(b["passportNo"])),
-			strValOrGo(b["nationality"], "Pakistani"), vaultEncryptField(db, tid, strValOrGo(b["phone"])),
+			strValOrGo(b["nationality"], "Pakistani"), vaultEncryptField(db, tid, strValGo(b["phone"])),
 			vaultEncryptField(db, tid, strValGo(b["emergencyContact"])), vaultEncryptField(db, tid, strValGo(b["email"])),
 			vaultEncryptField(db, tid, strValGo(b["address"])), vaultEncryptField(db, tid, salStr),
 			basicSal, strValOrGo(b["salaryStatus"], "Pending"), strValOrGo(b["lastSalaryMonth"], "Current"),

@@ -25,8 +25,8 @@ func TestSchoolCoreBranchesWingsStudentsAdmissionsParity(t *testing.T) {
 	}
 
 	recBrPost, brPostBody := doPhase3JSON(t, mux, http.MethodPost, "/api/school/branches", map[string]interface{}{
-		"id":   "BR-ISB-02",
-		"code": "ISB-02",
+		"id":   "BR-ISB-TEST-04",
+		"code": "ISB-04",
 		"name": "Islamabad F-8 Campus",
 		"city": "Islamabad",
 	}, ownerHdrs)
@@ -34,7 +34,7 @@ func TestSchoolCoreBranchesWingsStudentsAdmissionsParity(t *testing.T) {
 		t.Fatalf("expected 201 creating branch, got %d body=%v", recBrPost.Code, brPostBody)
 	}
 
-	recBrPut, brPutBody := doPhase3JSON(t, mux, http.MethodPut, "/api/school/branches/BR-ISB-02", map[string]interface{}{
+	recBrPut, brPutBody := doPhase3JSON(t, mux, http.MethodPut, "/api/school/branches/BR-ISB-TEST-04", map[string]interface{}{
 		"principalName": "Dr. Tariq Mahmood",
 	}, ownerHdrs)
 	if recBrPut.Code != http.StatusOK || brPutBody["ok"] != true {
@@ -43,8 +43,8 @@ func TestSchoolCoreBranchesWingsStudentsAdmissionsParity(t *testing.T) {
 
 	// 2. Wings CRUD against created branch
 	recWgPost, wgPostBody := doPhase3JSON(t, mux, http.MethodPost, "/api/school/wings", map[string]interface{}{
-		"id":         "WNG-ISB-JR",
-		"branchId":   "BR-ISB-02",
+		"id":         "WNG-ISB-JR-TEST",
+		"branchId":   "BR-ISB-TEST-04",
 		"code":       "ISB-JR",
 		"name":       "Junior Section",
 		"type":       "Junior",
@@ -53,11 +53,11 @@ func TestSchoolCoreBranchesWingsStudentsAdmissionsParity(t *testing.T) {
 	if recWgPost.Code != http.StatusCreated || wgPostBody["ok"] != true {
 		t.Fatalf("expected 201 creating wing, got %d body=%v", recWgPost.Code, wgPostBody)
 	}
-	recWgDel, _ := doPhase3JSON(t, mux, http.MethodDelete, "/api/school/wings/WNG-ISB-JR", nil, ownerHdrs)
+	recWgDel, _ := doPhase3JSON(t, mux, http.MethodDelete, "/api/school/wings/WNG-ISB-JR-TEST", nil, ownerHdrs)
 	if recWgDel.Code != http.StatusOK {
 		t.Fatalf("expected 200 deleting wing, got %d", recWgDel.Code)
 	}
-	recBrDel, _ := doPhase3JSON(t, mux, http.MethodDelete, "/api/school/branches/BR-ISB-02", nil, ownerHdrs)
+	recBrDel, _ := doPhase3JSON(t, mux, http.MethodDelete, "/api/school/branches/BR-ISB-TEST-04", nil, ownerHdrs)
 	if recBrDel.Code != http.StatusOK {
 		t.Fatalf("expected 200 deleting secondary branch, got %d", recBrDel.Code)
 	}

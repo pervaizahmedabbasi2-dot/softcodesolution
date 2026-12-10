@@ -728,7 +728,7 @@ func handlePlatformNotificationSendTestGo(w http.ResponseWriter, r *http.Request
 	}
 	res := dispatchNotificationMessageGo(
 		ctx, db,
-		body.Channel, body.Target, user.TenantID, "",
+		body.Channel, body.Target, strings.TrimSpace(user.TenantID.String), "",
 		body.Recipient, body.RecipientName, body.Subject, body.Message,
 		"MANUAL_TEST_DISPATCH", body.TemplateName, body.TemplateLanguage, "", "", 0,
 	)
@@ -790,12 +790,13 @@ func handleTenantNotifyCustomerGo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	userTenantID := strings.TrimSpace(user.TenantID.String)
 	isSuper := strings.EqualFold(strings.TrimSpace(user.Role), "super_admin")
-	if strings.TrimSpace(body.TenantID) != "" && !isSuper && strings.TrimSpace(body.TenantID) != user.TenantID {
+	if strings.TrimSpace(body.TenantID) != "" && !isSuper && strings.TrimSpace(body.TenantID) != userTenantID {
 		writeAPIError(w, http.StatusForbidden, "TENANT_FORBIDDEN", "Cross-tenant notification dispatch is not permitted.")
 		return
 	}
-	effectiveTid := user.TenantID
+	effectiveTid := userTenantID
 	if isSuper && strings.TrimSpace(body.TenantID) != "" {
 		effectiveTid = strings.TrimSpace(body.TenantID)
 	}
@@ -894,8 +895,9 @@ func handleDispatchWhatsappRemindersGo(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusBadRequest, "INVALID_JSON", "Invalid JSON payload")
 		return
 	}
+	userTenantID := strings.TrimSpace(user.TenantID.String)
 	isSuper := strings.EqualFold(strings.TrimSpace(user.Role), "super_admin")
-	if strings.TrimSpace(body.TenantID) != "" && !isSuper && strings.TrimSpace(body.TenantID) != user.TenantID {
+	if strings.TrimSpace(body.TenantID) != "" && !isSuper && strings.TrimSpace(body.TenantID) != userTenantID {
 		writeAPIError(w, http.StatusForbidden, "TENANT_FORBIDDEN", "Cross-tenant reminder dispatch is forbidden.")
 		return
 	}
@@ -934,7 +936,7 @@ func handleDispatchWhatsappRemindersGo(w http.ResponseWriter, r *http.Request) {
 		msg := fmt.Sprintf("Fee Payment Reminder - %s: Dear %s, outstanding fee for %s is PKR %.0f.", schoolName, parentName, studentName, item.Amount)
 		res := dispatchNotificationMessageGo(
 			ctx, db,
-			"WHATSAPP", "PARENT_GUARDIAN", user.TenantID, batchID,
+			"WHATSAPP", "PARENT_GUARDIAN", userTenantID, batchID,
 			rawPhone, fmt.Sprintf("%s (%s)", parentName, studentName),
 			"WhatsApp Fee Reminder: "+studentName, msg,
 			"FEE_PAYMENT_REMINDER", body.TemplateName, "en_US", "", item.ID, item.Amount,

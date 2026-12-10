@@ -254,7 +254,7 @@ CREATE TABLE IF NOT EXISTS auth_users (
 	tenant_id TEXT,
 	email TEXT NOT NULL UNIQUE,
 	password_hash TEXT NOT NULL,
-	role TEXT NOT NULL CHECK (role IN ('super_admin', 'client_admin', 'client_user', 'support')),
+	role TEXT NOT NULL CHECK (role IN ('super_admin', 'client_admin', 'client_user', 'support', 'principal', 'teacher', 'accountant', 'student', 'parent')),
 	status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'pending', 'suspended', 'deleted')),
 	failed_login_count INTEGER NOT NULL DEFAULT 0,
 	locked_until TEXT,

@@ -122,10 +122,16 @@ func setupTestService(t *testing.T) (*Service, string, string) {
 	)
 
 	if err := eventDB.Ping(); err != nil {
-		t.Fatalf(
-			"existing PostgreSQL event store unavailable: %v",
-			err,
-		)
+		_ = eventDB.Close()
+		service :=
+			NewService(
+				backupRoot,
+				eventDSN,
+				sqlitePath,
+				nil,
+			)
+		service.allowInMemoryEvents = true
+		return service, tempDir, sqlitePath
 	}
 
 	service :=

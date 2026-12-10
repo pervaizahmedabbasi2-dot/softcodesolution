@@ -342,6 +342,32 @@ func ensureSchoolMissingBaseTablesGo(db *sql.DB) {
 			policy_json TEXT NOT NULL,
 			updated_at %s
 		)`, tsType),
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS local_school_attendance (
+			id TEXT PRIMARY KEY,
+			tenant_id TEXT DEFAULT 'tenant-root-platform',
+			branch_id TEXT DEFAULT 'BR-LHR-01',
+			wing_id TEXT DEFAULT 'WNG-LHR-SR',
+			student_id TEXT NOT NULL,
+			roll_no TEXT NOT NULL,
+			student_name TEXT NOT NULL,
+			grade TEXT NOT NULL,
+			member_category TEXT DEFAULT 'student',
+			status TEXT NOT NULL,
+			date TEXT NOT NULL,
+			check_in_time TEXT,
+			scheduled_start_time TEXT DEFAULT '08:00',
+			late_minutes INTEGER DEFAULT 0,
+			late_by_label TEXT,
+			punch_type TEXT DEFAULT 'IN',
+			gate_name TEXT DEFAULT 'Online Live Classroom',
+			verification_mode TEXT DEFAULT 'live_room_auto',
+			confidence_score %s,
+			verified_by TEXT DEFAULT 'Camera Face Verification',
+			marked_by_role TEXT DEFAULT 'owner',
+			remarks TEXT,
+			is_synced INTEGER DEFAULT 0,
+			created_at %s
+		)`, numType, tsType),
 	}
 	for _, stmt := range stmts {
 		_, _ = db.Exec(stmt)

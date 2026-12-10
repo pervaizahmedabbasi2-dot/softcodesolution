@@ -245,9 +245,10 @@ test('SoftCodeCryptoVault: auto-upgrades legacy 64MB enc:v1 VIP vault to 256MB e
 
     const upgradedRow = db.prepare('SELECT wrapped_dek_vip, crypto_suite, argon2_params FROM tenant_crypto_keys WHERE tenant_id = ?').get(tenantId);
     const upgradedParams = JSON.parse(upgradedRow.argon2_params);
+    const expectedMemoryCost = Number(process.env.ARGON2_VIP_MEMORY_KB || process.env.ARGON2_MEMORY_KB) || 262144;
     assert.equal(upgradedRow.crypto_suite, 'PQ_L5_HYBRID');
     assert.ok(upgradedRow.wrapped_dek_vip.startsWith('enc:v2:'));
-    assert.equal(upgradedParams.memoryCost, 262144);
+    assert.equal(upgradedParams.memoryCost, expectedMemoryCost);
     assert.equal(upgradedParams.kdfSuite, 'ARGON2ID+SCRYPT_HYBRID');
 
     // Lock again and confirm upgraded 256MB enc:v2 Argon2id+scrypt VIP vault unlocks cleanly

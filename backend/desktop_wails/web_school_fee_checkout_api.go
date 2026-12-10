@@ -213,10 +213,10 @@ func handleSchoolFeeCheckoutInitiationGo(w http.ResponseWriter, r *http.Request)
 	if !enforceAuthenticatedRequestScopeGo(w, r) {
 		return
 	}
-	tid := resolveSchoolTenantID(r)
-	scope, scopeErr := resolveSchoolBranchWingScope(r)
-	if scopeErr != nil {
-		writePhase3Error(w, scopeErr.Status, scopeErr.Code, scopeErr.Message)
+	tid := resolveSchoolTenantID(r, "")
+	scope := resolveSchoolScope(r, "", "")
+	if scope.ErrorStatus != 0 {
+		writePhase3Error(w, scope.ErrorStatus, scope.ErrorCode, scope.ErrorMessage)
 		return
 	}
 	reqRole := strings.ToLower(strings.TrimSpace(resolveSchoolUserRole(r)))
@@ -251,6 +251,11 @@ func handleSchoolFeeCheckoutInitiationGo(w http.ResponseWriter, r *http.Request)
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
 		writePhase3Error(w, http.StatusBadRequest, "INVALID_JSON", "Invalid JSON payload.")
+		return
+	}
+	scope = resolveSchoolScope(r, body.BranchID, body.WingID)
+	if scope.ErrorStatus != 0 {
+		writePhase3Error(w, scope.ErrorStatus, scope.ErrorCode, scope.ErrorMessage)
 		return
 	}
 	baseAmount := body.BaseAmount
@@ -348,8 +353,8 @@ func handleSchoolFeeCheckoutInitiationGo(w http.ResponseWriter, r *http.Request)
 	}
 	txnRef := fmt.Sprintf("%s-%d-%s", provUpper, time.Now().UnixMilli(), strings.ToUpper(randomHexToken(2)))
 
-	rowSecret := strings.TrimSpace(decryptTenantVaultField(tid, secretEnc))
-	rowSalt := strings.TrimSpace(decryptTenantVaultField(tid, saltEnc))
+	rowSecret := strings.TrimSpace(vaultDecryptField(db, tid, secretEnc))
+	rowSalt := strings.TrimSpace(vaultDecryptField(db, tid, saltEnc))
 
 	checkoutMode := "redirect_url"
 	checkoutURL := ""
@@ -561,7 +566,7 @@ func handleSchoolFeeCheckoutInitiationGo(w http.ResponseWriter, r *http.Request)
 			provider_session_id, checkout_url, checkout_mode, is_synced, created_at, updated_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_VERIFICATION', 'webhook_verified', ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
 	`), id, tid, branchID, wingID, txnRef, challanNo, gwID, displayName, prov,
-		strings.TrimSpace(body.StudentID), encryptTenantVaultField(tid, studentName), strings.TrimSpace(body.RollNo),
+		strings.TrimSpace(body.StudentID), vaultEncryptField(db, tid, studentName), strings.TrimSpace(body.RollNo),
 		firstNonEmpty(strings.TrimSpace(body.Grade), "Campus"), monthLabel, baseAmount, gwFee, totalAmount, currency,
 		providerSessionID, "Online checkout initiated via "+displayName+". Awaiting verified webhook settlement.",
 		submittedBy, reqRole, providerSessionID, checkoutURL, checkoutMode, now, now)
@@ -570,7 +575,7 @@ func handleSchoolFeeCheckoutInitiationGo(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, map[string]interface{}{
+	writePhase3JSON(w, http.StatusCreated, map[string]interface{}{
 		"ok":                true,
 		"checkoutMode":      checkoutMode,
 		"checkoutUrl":       checkoutURL,
@@ -600,7 +605,7 @@ func handleSchoolFeeCheckoutInitiationGo(w http.ResponseWriter, r *http.Request)
 }
 
 func handleSchoolFeeTransactionStatusGo(w http.ResponseWriter, r *http.Request, id string) {
-	tid := resolveSchoolTenantID(r)
+	tid := resolveSchoolTenantID(r, "")
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
 	db, err := openRegisterDB(ctx)
@@ -635,7 +640,7 @@ func handleSchoolFeeTransactionStatusGo(w http.ResponseWriter, r *http.Request, 
 	}
 
 	upperStatus := strings.ToUpper(strings.TrimSpace(status))
-	writeJSON(w, http.StatusOK, map[string]interface{}{
+	writePhase3JSON(w, http.StatusOK, map[string]interface{}{
 		"ok":                true,
 		"verified":          upperStatus == "VERIFIED" || upperStatus == "SETTLED",
 		"status":            upperStatus,
@@ -743,8 +748,8 @@ func handleSchoolFeeGatewayWebhookGo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	signingSecret := firstNonEmpty(
-		strings.TrimSpace(decryptTenantVaultField(foundTID, saltEnc)),
-		strings.TrimSpace(decryptTenantVaultField(foundTID, secretEnc)),
+		strings.TrimSpace(vaultDecryptField(db, foundTID, saltEnc)),
+		strings.TrimSpace(vaultDecryptField(db, foundTID, secretEnc)),
 		resolveSchoolProviderSecretEnvGo(resolvedProvider),
 	)
 	if signingSecret == "" {
@@ -800,7 +805,7 @@ func handleSchoolFeeGatewayWebhookGo(w http.ResponseWriter, r *http.Request) {
 	webhookKey := fmt.Sprintf("%s:%s", resolvedProvider, firstNonEmpty(eventID, foundID+":"+nextStatus))
 	var seenKey string
 	if db.QueryRowContext(ctx, rebindSchoolFeeSQLGo(`SELECT event_id FROM local_school_webhook_events WHERE event_id = ? LIMIT 1`), webhookKey).Scan(&seenKey) == nil && (foundStatus == nextStatus || foundLinkedFee != "") {
-		writeJSON(w, http.StatusOK, map[string]interface{}{
+		writePhase3JSON(w, http.StatusOK, map[string]interface{}{
 			"ok":          true,
 			"idempotent":  true,
 			"status":      foundStatus,
@@ -843,7 +848,7 @@ func handleSchoolFeeGatewayWebhookGo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]interface{}{
+	writePhase3JSON(w, http.StatusOK, map[string]interface{}{
 		"ok":          true,
 		"idempotent":  false,
 		"status":      nextStatus,

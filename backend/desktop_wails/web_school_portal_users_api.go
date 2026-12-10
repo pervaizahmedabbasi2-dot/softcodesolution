@@ -454,7 +454,12 @@ func handleSchoolPortalUsersCollectionGo(w http.ResponseWriter, r *http.Request)
 		}
 		reqRole := strings.ToLower(strings.TrimSpace(firstNonEmpty(body.SchoolRole, body.Role)))
 		if !validSchoolPortalRolesGo[reqRole] {
-			writeAPIError(w, http.StatusForbidden, "INVALID_OR_PRIVILEGED_PORTAL_ROLE", "Only principal, teacher, accountant, student, or parent portal roles can be provisioned.")
+			writeAPIJSON(w, http.StatusForbidden, map[string]interface{}{
+				"ok":      false,
+				"error":   "INVALID_OR_PRIVILEGED_PORTAL_ROLE",
+				"code":    "INVALID_OR_PRIVILEGED_PORTAL_ROLE",
+				"message": "Only principal, teacher, accountant, student, or parent portal roles can be provisioned.",
+			})
 			return
 		}
 		if !schoolOwnerRoles[callerRole] && reqRole == "principal" {
