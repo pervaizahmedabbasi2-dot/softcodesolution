@@ -25,7 +25,7 @@ jobs:
 
       - name: Install backend dependencies
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+          if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps --no-audit --no-fund; fi
 
       - name: Syntax & static checks
         run: npm run lint
@@ -52,9 +52,7 @@ jobs:
 
       - name: Install root & frontend dependencies
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
-          cd frontend
-          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+          if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps --no-audit --no-fund; fi
 
       - name: Run Angular Vitest suite
         run: npm run test:frontend
@@ -69,6 +67,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install Wails GTK3 & WebKitGTK system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev build-essential pkg-config
+
       - name: Setup Go Toolchain
         uses: actions/setup-go@v5
         with:
@@ -77,11 +80,11 @@ jobs:
 
       - name: Build Go Gateway, Domain Modules, Backup, Guardian & Recovery Packages
         run: |
-          go build ./backend/desktop_wails ./backend/backup/... ./backend/guardian/... ./backend/code_source_recovery/... ./backend/softcodesolution_platform/... ./backend/school_business/... ./backend/retail_pos/... ./backend/pharmacy_store/... ./backend/logistics_courier/...
+          go build -tags webkit2_41 ./backend/desktop_wails ./backend/backup/... ./backend/guardian/... ./backend/code_source_recovery/... ./backend/softcodesolution_platform/... ./backend/school_business/... ./backend/retail_pos/... ./backend/pharmacy_store/... ./backend/logistics_courier/...
 
       - name: Run Go Unit, Phase 3 Parity & Recovery Tests
         run: |
-          go test ./backend/desktop_wails ./backend/backup/... ./backend/guardian/... ./backend/code_source_recovery/...
+          go test -tags webkit2_41 ./backend/desktop_wails ./backend/backup/... ./backend/guardian/... ./backend/code_source_recovery/...
 
   concurrency-load-gate:
     name: Concurrency & SQLite WAL Load Gate
@@ -98,7 +101,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+          if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps --no-audit --no-fund; fi
 
       - name: Execute multi-tenant concurrency load test
         run: npm run test:load
