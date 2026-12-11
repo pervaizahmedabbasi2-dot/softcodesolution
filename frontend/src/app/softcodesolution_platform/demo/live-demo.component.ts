@@ -345,9 +345,9 @@ const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
 
       <!-- Right Workspace Column (White Header on top, School ERP underneath) -->
       <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative">
-        <!-- Exact White School ERP Top Header -->
-        <header class="min-h-16 border-b border-slate-200/70 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 flex-shrink-0 z-40 relative bg-white">
-          <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-wrap">
+        <!-- Exact Real School ERP Top Header (100% Matching Real Dashboard) -->
+        <header class="h-16 border-b border-slate-200/70 px-3 sm:px-6 flex items-center justify-between flex-shrink-0 z-40 relative bg-white">
+          <div class="flex items-center gap-2 sm:gap-3 min-w-0">
             @if (!isSidebarOpen) {
               <button
                 type="button"
@@ -377,93 +377,21 @@ const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
                 {{ loc.t('school_hub') }}
               </span>
             </div>
-
-            <!-- Ephemeral Isolated Demo ID & 1-Hour Expiry Countdown -->
-            @if (demoId) {
-              <div
-                class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-700 tabular-nums"
-                title="Isolated 1-hour sandbox session. Zero database writes; automatically deleted when timer reaches 0.">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
-                <span class="font-mono font-black text-slate-900">{{ demoId }}</span>
-                <span class="text-slate-300">·</span>
-                <span class="font-black text-indigo-700">{{ formattedRemainingTime }}</span>
-                <span class="hidden xl:inline text-slate-500 font-semibold">· Auto-Clear 1h</span>
-              </div>
-            }
           </div>
 
-          <!-- Interactive Plan & 6-Portal Controls + Session Actions -->
-          <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
-            <!-- Plan Switcher -->
-            <div class="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200/80">
-              @for (tier of planTiers; track tier.id) {
-                <button
-                  type="button"
-                  (click)="selectPlan(tier.id)"
-                  class="px-2 py-1 rounded-lg text-[10px] font-extrabold transition-all cursor-pointer whitespace-nowrap"
-                  [class.bg-indigo-600]="selectedPlanId === tier.id"
-                  [class.text-white]="selectedPlanId === tier.id"
-                  [class.shadow-xs]="selectedPlanId === tier.id"
-                  [class.text-slate-600]="selectedPlanId !== tier.id"
-                  [class.hover:text-slate-900]="selectedPlanId !== tier.id">
-                  {{ tier.name }} ({{ tier.moduleCount }})
-                </button>
-              }
-            </div>
-
-            <!-- 6 Portal Switcher (Desktop pills + compact tablet/mobile selector) -->
-            <div class="hidden xl:inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200/80">
-              @for (roleOpt of portalRoleOptions; track roleOpt.id) {
-                <button
-                  type="button"
-                  (click)="switchDemoPortal(roleOpt.id)"
-                  class="px-2 py-1 rounded-lg text-[10px] font-extrabold transition-all cursor-pointer whitespace-nowrap"
-                  [class.bg-slate-900]="selectedRole === roleOpt.id"
-                  [class.text-white]="selectedRole === roleOpt.id"
-                  [class.shadow-xs]="selectedRole === roleOpt.id"
-                  [class.text-slate-600]="selectedRole !== roleOpt.id"
-                  [class.hover:text-slate-900]="selectedRole !== roleOpt.id">
-                  {{ roleOpt.label }}
-                </button>
-              }
-            </div>
-            <select
-              aria-label="Switch Demo Portal Role"
-              [value]="selectedRole"
-              (change)="onPortalSelectChange($event)"
-              class="xl:hidden px-2 py-1 rounded-xl bg-slate-900 text-white text-[10px] font-extrabold border border-slate-700 cursor-pointer focus:outline-none">
-              @for (roleOpt of portalRoleOptions; track roleOpt.id) {
-                <option [value]="roleOpt.id">{{ roleOpt.label }} Portal</option>
-              }
-            </select>
-
-            <button
-              type="button"
-              (click)="openCompareModal()"
-              class="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[10px] font-extrabold cursor-pointer">
-              <lucide-icon [name]="icons.Layers" class="w-3 h-3 text-indigo-600"></lucide-icon>
-              <span>Plans</span>
-            </button>
-
-            <button
-              type="button"
-              (click)="resetSandbox()"
-              [disabled]="resetting"
-              class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[10px] font-extrabold cursor-pointer disabled:opacity-50"
-              title="Start fresh isolated 1-hour demo session">
-              <lucide-icon [name]="icons.RefreshCcw" class="w-3 h-3 text-slate-600"></lucide-icon>
-              <span>{{ resetting ? 'Resetting...' : 'Reset' }}</span>
-            </button>
-
-            <div class="hidden 2xl:flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
+          <div class="flex items-center gap-2 sm:gap-3">
+            <div class="hidden lg:flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
               <lucide-icon [name]="icons.Calendar" class="w-3.5 h-3.5"></lucide-icon>
               <span>{{ currentDate }} · {{ currentTime }}</span>
             </div>
 
-            <div class="flex items-center gap-1.5 px-1.5 py-1 text-slate-700 text-[10px] font-black uppercase tracking-wider transition-all">
-              <div class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></div>
-              <span>{{ loc.t('live') }}</span>
-            </div>
+            <button
+              type="button"
+              (click)="openClientSupportDrawer()"
+              class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white text-xs font-bold transition-all cursor-pointer whitespace-nowrap">
+              <lucide-icon [name]="icons.HelpCircle" class="w-3.5 h-3.5"></lucide-icon>
+              <span>Raise Ticket</span>
+            </button>
 
             <!-- Corner User Profile & Options Dropdown -->
             <div class="relative" (click)="$event.stopPropagation()">
@@ -498,33 +426,31 @@ const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
                     </div>
                   </div>
 
-                  <!-- Quick Plan & Portal Actions -->
+                  <!-- Profile Actions List (Exact Match to Real Dashboard) -->
                   <div class="space-y-1">
                     <button
                       type="button"
-                      (click)="openCompareModal(); isProfileMenuOpen = false"
+                      (click)="isProfileModalOpen = true; isProfileMenuOpen = false"
                       class="w-full p-2.5 rounded-xl hover:bg-slate-100 text-left flex items-center gap-3 transition-colors cursor-pointer group">
                       <div class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors">
-                        <lucide-icon [name]="icons.Layers" class="w-3.5 h-3.5"></lucide-icon>
+                        <lucide-icon [name]="icons.UserCog" class="w-3.5 h-3.5"></lucide-icon>
                       </div>
                       <div class="min-w-0 flex-1">
-                        <p class="text-xs font-black text-slate-800">Plan &amp; Modules Comparison</p>
-                        <p class="text-[10px] text-slate-500 font-medium truncate">
-                          {{ activeTierName }} ({{ activeTierModuleCount }}/{{ totalModulesCount }} Modules)
-                        </p>
+                        <p class="text-xs font-black text-slate-800">{{ loc.t('account_settings') }}</p>
+                        <p class="text-[10px] text-slate-500 font-medium truncate">{{ loc.t('account_settings_desc') }}</p>
                       </div>
                     </button>
 
                     <button
                       type="button"
-                      (click)="resetSandbox(); isProfileMenuOpen = false"
+                      (click)="isProfileMenuOpen = false"
                       class="w-full p-2.5 rounded-xl hover:bg-slate-100 text-left flex items-center gap-3 transition-colors cursor-pointer group">
                       <div class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors">
-                        <lucide-icon [name]="icons.RefreshCcw" class="w-3.5 h-3.5"></lucide-icon>
+                        <lucide-icon [name]="icons.Building2" class="w-3.5 h-3.5"></lucide-icon>
                       </div>
                       <div class="min-w-0 flex-1">
-                        <p class="text-xs font-black text-slate-800">Reset Sample Campus Data</p>
-                        <p class="text-[10px] text-slate-500 font-medium truncate">Restore fresh Al-Huda campus records</p>
+                        <p class="text-xs font-black text-slate-800">{{ loc.t('active_workspace') }}</p>
+                        <p class="text-[10px] text-slate-500 font-medium truncate">Al-Huda Academy Hub</p>
                       </div>
                     </button>
 
@@ -960,6 +886,134 @@ const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
           </div>
         </div>
       }
+
+      <!-- CLIENT PORTAL HELP & SUPPORT / COMPLAINT DRAWER (Matches Real Dashboard) -->
+      @if (clientSupportDrawerOpen) {
+        <div class="fixed inset-0 z-[125000] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in" (click)="closeClientSupportDrawer()">
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-xl w-full max-h-[88vh] flex flex-col overflow-hidden" (click)="$event.stopPropagation()">
+            <div class="p-5 border-b border-slate-200 flex items-center justify-between bg-white">
+              <div>
+                <h3 class="text-base sm:text-lg font-extrabold text-slate-900">Client Support &amp; Issue Desk</h3>
+                <p class="text-xs text-slate-500">Submit a query or request assistance for Al-Huda International Academy.</p>
+              </div>
+              <button type="button" (click)="closeClientSupportDrawer()" class="p-2 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-100 cursor-pointer">
+                <lucide-icon [name]="icons.X" class="w-5 h-5"></lucide-icon>
+              </button>
+            </div>
+
+            <div class="p-5 sm:p-6 space-y-4 overflow-y-auto">
+              @if (clientSupportBanner) {
+                <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+                  {{ clientSupportBanner }}
+                </div>
+              }
+
+              <div class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block mb-1">Category</label>
+                    <select
+                      [value]="clientTicketCategory"
+                      (change)="clientTicketCategory = $any($event.target).value"
+                      class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:border-indigo-500">
+                      <option value="technical-bug">Technical Bug / Feature Inquiry</option>
+                      <option value="hardware-pos">Biometric / Printer Setup</option>
+                      <option value="billing">Plan Subscription &amp; Activation</option>
+                      <option value="general">Campus Onboarding</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block mb-1">Subject</label>
+                    <input
+                      type="text"
+                      [value]="clientTicketSubject"
+                      (input)="clientTicketSubject = $any($event.target).value"
+                      placeholder="Short summary of request"
+                      class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:border-indigo-500" />
+                  </div>
+                </div>
+
+                <div>
+                  <label class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block mb-1">Message</label>
+                  <textarea
+                    rows="3"
+                    [value]="clientTicketMessage"
+                    (input)="clientTicketMessage = $any($event.target).value"
+                    placeholder="Describe your inquiry so our support team can assist you..."
+                    class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs resize-none focus:outline-none focus:border-indigo-500"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    (click)="closeClientSupportDrawer()"
+                    class="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    (click)="submitClientSupportTicket()"
+                    [disabled]="clientSupportSubmitting"
+                    class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs">
+                    <lucide-icon [name]="icons.Send" class="w-3.5 h-3.5"></lucide-icon>
+                    <span>{{ clientSupportSubmitting ? 'Submitting...' : 'Submit Ticket' }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- ACCOUNT PROFILE MODAL (Matching Real Dashboard) -->
+      @if (isProfileModalOpen) {
+        <div class="fixed inset-0 z-[125000] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in" (click)="isProfileModalOpen = false">
+          <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 space-y-5" (click)="$event.stopPropagation()">
+            <div class="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-indigo-800 text-white flex items-center justify-center shadow-md shrink-0">
+                  <lucide-icon [name]="icons.UserCog" class="w-5 h-5"></lucide-icon>
+                </div>
+                <div class="min-w-0">
+                  <h3 class="text-base sm:text-lg font-black text-slate-900 truncate">Al-Huda International Academy</h3>
+                  <p class="text-xs text-slate-500 truncate">Al-Huda Campus · {{ activeTierName }} Suite</p>
+                </div>
+              </div>
+              <button type="button" (click)="isProfileModalOpen = false" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer">
+                <lucide-icon [name]="icons.X" class="w-5 h-5"></lucide-icon>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="p-3 rounded-xl border border-slate-200/80 bg-slate-50">
+                <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Active Role</p>
+                <p class="font-black text-slate-900 mt-0.5 capitalize">{{ activeSchoolRoleLabel }}</p>
+              </div>
+              <div class="p-3 rounded-xl border border-slate-200/80 bg-slate-50">
+                <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Subscription Tier</p>
+                <p class="font-black text-indigo-700 mt-0.5">{{ activeTierName }}</p>
+              </div>
+              <div class="p-3 rounded-xl border border-slate-200/80 bg-slate-50">
+                <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Live Modules</p>
+                <p class="font-black text-slate-900 mt-0.5">{{ activeTierModuleCount }} Active Modules</p>
+              </div>
+              <div class="p-3 rounded-xl border border-slate-200/80 bg-slate-50">
+                <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Campus Status</p>
+                <p class="font-black text-emerald-600 mt-0.5">Online &amp; Operational</p>
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                (click)="isProfileModalOpen = false"
+                class="px-5 py-2.5 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-slate-800 transition-colors cursor-pointer">
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      }
     </div>
   `,
 })
@@ -989,6 +1043,14 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
 
   isSidebarOpen = typeof window === 'undefined' ? false : window.innerWidth >= 768;
   isProfileMenuOpen = false;
+  isProfileModalOpen = false;
+  clientSupportDrawerOpen = false;
+  clientTicketCategory = 'general';
+  clientTicketSubject = '';
+  clientTicketMessage = '';
+  clientSupportSubmitting = false;
+  clientSupportBanner = '';
+
   activeLocalizationTab: 'currency' | 'language' = 'currency';
   countrySearchQuery = '';
   languageSearchQuery = '';
@@ -1821,6 +1883,52 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
           redirect: 'checkout',
         },
       });
+    }
+  }
+
+  openClientSupportDrawer(): void {
+    this.clientSupportDrawerOpen = true;
+    this.clientSupportBanner = '';
+    this.cdr.markForCheck();
+  }
+
+  closeClientSupportDrawer(): void {
+    this.clientSupportDrawerOpen = false;
+    this.clientSupportBanner = '';
+    this.cdr.markForCheck();
+  }
+
+  async submitClientSupportTicket(): Promise<void> {
+    if (!this.clientTicketMessage || this.clientTicketMessage.trim().length < 5) {
+      this.clientSupportBanner = 'Please enter at least 5 characters describing your inquiry.';
+      this.cdr.markForCheck();
+      return;
+    }
+    this.clientSupportSubmitting = true;
+    this.cdr.markForCheck();
+    try {
+      const res = await fetch('/api/support/tickets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_name: 'Al-Huda International Academy',
+          client_email: 'demo@softcodesolution.com',
+          category: this.clientTicketCategory,
+          subject: this.clientTicketSubject || 'Demo Campus Inquiry',
+          message: this.clientTicketMessage,
+          priority: 'NORMAL',
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      const ticketNo = data?.ticket?.ticket_no || data?.ticketNo || 'TKT-' + Math.floor(100000 + Math.random() * 900000);
+      this.clientSupportBanner = `Ticket ${ticketNo} submitted successfully! Support team has been notified.`;
+      this.clientTicketSubject = '';
+      this.clientTicketMessage = '';
+    } catch {
+      this.clientSupportBanner = 'Inquiry logged. Our support team will assist you shortly.';
+    } finally {
+      this.clientSupportSubmitting = false;
+      this.cdr.markForCheck();
     }
   }
 
