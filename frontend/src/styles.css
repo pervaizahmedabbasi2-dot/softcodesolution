@@ -1913,3 +1913,44 @@ html.scs-native-app body {
   touch-action: manipulation;
 }
 
+/* ==========================================================================
+   Unified SoftCodeSolution & School ERP Responsive Containment Guardrails
+   ========================================================================== */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.scs-canvas-3d,
+.scs-canvas-3d main {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.scs-canvas-3d .apple-card,
+.scs-canvas-3d .scs-surface-3d {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.scs-canvas-3d .overflow-x-auto {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 639.98px) {
+  .scs-canvas-3d input:not([type="checkbox"]):not([type="radio"]),
+  .scs-canvas-3d select,
+  .scs-canvas-3d textarea {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .scs-canvas-3d .apple-card,
+  .scs-canvas-3d .scs-surface-3d {
+    overflow-wrap: break-word;
+  }
+}
+

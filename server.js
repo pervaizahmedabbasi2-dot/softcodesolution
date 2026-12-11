@@ -5,6 +5,7 @@ import cors from 'cors';
 import crypto from 'crypto';
 import dotenv from 'dotenv';
 import path from 'path';
+import zlib from 'zlib';
 import { exec } from 'child_process';
 import { fileURLToPath } from 'url';
 import { DatabaseSync } from 'node:sqlite';
@@ -565,34 +566,71 @@ const candidateDistDirs = [
   path.resolve('./public')
 ];
 
-for (const dir of candidateDistDirs) {
-  if (fs.existsSync(dir)) {
-    app.use(express.static(dir, {
-      maxAge: '1h',
-      index: false,
-      setHeaders: (res, filePath) => {
-        if (filePath.endsWith('sw.js') || filePath.endsWith('.html')) {
-          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-        }
-      }
-    }));
+const HASHED_ASSET_RE = /^(chunk|main|polyfills|styles)-[A-Z0-9]{8,}\.(js|css)$/i;
+const COMPRESSIBLE_MIME_MAP = new Map([
+  ['.js', 'text/javascript; charset=utf-8'],
+  ['.mjs', 'text/javascript; charset=utf-8'],
+  ['.css', 'text/css; charset=utf-8'],
+  ['.json', 'application/json; charset=utf-8'],
+  ['.svg', 'image/svg+xml'],
+]);
+const gzipAssetCache = new BoundedMap(80);
+
+function setStaticAssetCacheHeaders(res, filePath) {
+  const baseName = path.basename(filePath);
+  if (baseName === 'sw.js' || baseName.endsWith('.html')) {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  } else if (HASHED_ASSET_RE.test(baseName)) {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  } else {
+    res.setHeader('Cache-Control', 'public, max-age=3600');
   }
 }
 
 app.use((req, res, next) => {
-  if (req.path.startsWith('/api') || req.path.startsWith('/health')) {
+  if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api') || req.path.startsWith('/health')) {
     return next();
   }
+  let cleanPath = '';
+  try {
+    cleanPath = decodeURIComponent(req.path).replace(/^\/+/, '');
+  } catch {
+    return next();
+  }
+  if (!cleanPath) return next();
+
   for (const dir of candidateDistDirs) {
-    if (fs.existsSync(dir)) {
-      const cleanPath = decodeURIComponent(req.path).replace(/^\/+/, '');
-      if (cleanPath) {
-        const filePath = path.join(dir, cleanPath);
-        if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
-          return res.sendFile(filePath);
-        }
-      }
+    if (!fs.existsSync(dir)) continue;
+    const baseDir = path.resolve(dir);
+    const filePath = path.resolve(baseDir, cleanPath);
+    if (!filePath.startsWith(baseDir + path.sep)) continue;
+    let stat;
+    try {
+      stat = fs.statSync(filePath);
+    } catch {
+      continue;
     }
+    if (!stat.isFile()) continue;
+
+    setStaticAssetCacheHeaders(res, filePath);
+    const ext = path.extname(filePath).toLowerCase();
+    const contentType = COMPRESSIBLE_MIME_MAP.get(ext);
+    const acceptsGzip = /\bgzip\b/i.test(String(req.headers['accept-encoding'] || ''));
+    if (contentType && acceptsGzip && stat.size >= 1024 && stat.size <= 5 * 1024 * 1024) {
+      const cacheKey = `${filePath}:${stat.mtimeMs}:${stat.size}`;
+      let gz = gzipAssetCache.get(cacheKey);
+      if (!gz) {
+        gz = zlib.gzipSync(fs.readFileSync(filePath), { level: 6 });
+        gzipAssetCache.set(cacheKey, gz);
+      }
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', String(gz.length));
+      if (req.method === 'HEAD') return res.status(200).end();
+      return res.status(200).send(gz);
+    }
+    return res.sendFile(filePath);
   }
   next();
 });

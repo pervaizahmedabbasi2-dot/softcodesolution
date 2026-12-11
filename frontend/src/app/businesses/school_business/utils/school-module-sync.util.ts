@@ -122,7 +122,7 @@ export const SCHOOL_TAB_TO_CATALOG_IDS: Record<string, string[]> = {
   salary_report: ['school_staff_payroll'],
   // Principal sub-tabs mapped to their canonical catalog modules
   'principal-overview': ['school_management'],
-  'principal-master_registries': ['school_management'],
+  'principal-master_registries': ['students'],
   'principal-directives': ['school_management'],
   'principal-biometric_attendance': ['school_biometric_face_ai'],
   'principal-qr_scanner': ['school_qr_scanner'],
@@ -200,6 +200,7 @@ export const SCHOOL_TAB_TO_CATALOG_IDS: Record<string, string[]> = {
 
 // Direct 1-to-1 tab -> canonical catalog module ID (so any rename in Catalog updates the exact tab name)
 export const SCHOOL_DIRECT_TAB_CATALOG_ID: Record<string, string> = {
+  // Owner 1-to-1 tabs
   students: 'students',
   admissions: 'school_admissions',
   teachers: 'teachers',
@@ -207,26 +208,65 @@ export const SCHOOL_DIRECT_TAB_CATALOG_ID: Record<string, string> = {
   attendance: 'attendance',
   finance: 'fees',
   reports: 'school_reports',
+  biometric: 'school_biometric_face_ai',
   qr_scanner: 'school_qr_scanner',
   live_classes: 'school_live_classes',
   timetable: 'timetable',
   lesson_plans: 'school_lesson_plans',
+  homework: 'school_homework',
   exams: 'exams_results',
   result_cards: 'school_certificates',
   portals: 'parents_portal',
   library: 'library',
   payment_gateway: 'school_payment_gateway',
   print_studio: 'school_print_studio',
+  salary_management: 'school_staff_payroll',
+  payroll: 'school_staff_payroll',
   transport: 'school_transport',
   hostel: 'school_hostel',
   alumni: 'school_alumni',
   audit: 'school_audit_compliance',
+  // Principal 1-to-1 portal tabs
   'principal-biometric_attendance': 'school_biometric_face_ai',
   'principal-qr_scanner': 'school_qr_scanner',
   'principal-live_classes': 'school_live_classes',
   'principal-stage_wise': 'classes_sections',
+  'principal-academic_reports': 'school_reports',
+  'principal-admissions_review': 'school_admissions',
+  'principal-timetable': 'timetable',
+  'principal-supervision': 'school_lesson_plans',
+  'principal-exam_moderation': 'exams_results',
+  'principal-fee_oversight': 'fees',
   'principal-library': 'library',
-  'principal-facilities_transport': 'school_transport'
+  'principal-facilities_transport': 'school_transport',
+  // Teacher 1-to-1 portal tabs
+  'teacher-schedule': 'timetable',
+  'teacher-live_classes': 'school_live_classes',
+  'teacher-attendance': 'attendance',
+  'teacher-marks': 'exams_results',
+  'teacher-homework': 'school_homework',
+  'teacher-students': 'students',
+  'teacher-lessons': 'school_lesson_plans',
+  'teacher-library': 'library',
+  'teacher-qr_scanner': 'school_qr_scanner',
+  // Student 1-to-1 portal tabs
+  'student-live_classes': 'school_live_classes',
+  'student-academics': 'exams_results',
+  'student-attendance': 'attendance',
+  'student-fee': 'fees',
+  'student-timetable': 'timetable',
+  'student-routine': 'timetable',
+  'student-homework': 'school_homework',
+  'student-library': 'library',
+  // Parent 1-to-1 portal tabs
+  'parent-live_classes': 'school_live_classes',
+  'parent-attendance': 'attendance',
+  'parent-academics': 'exams_results',
+  'parent-fee': 'fees',
+  'parent-library': 'library',
+  // Accountant 1-to-1 portal tabs
+  'accountant-live_classes': 'school_live_classes',
+  'accountant-qr_scanner': 'school_qr_scanner'
 };
 
 export interface RuntimeCatalogModuleState {

@@ -202,11 +202,11 @@
                   Select any student to preview &amp; issue (Full student profile lives in the Students directory).
                 </p>
               </div>
-              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto shrink-0 min-w-0">
                 <select
                   [value]="selectedCertStu?.id || ''"
                   (change)="vm.allCertSelectedStudentId = $any($event.target).value"
-                  class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 min-w-[230px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                  class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 w-full sm:w-auto min-w-0 sm:min-w-[230px] max-w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
                   @for (stu of vm.filteredAllCertStudents; track stu.id) {
                     <option [value]="stu.id">#{{ stu.rollNo }} · {{ stu.name }} ({{ stu.grade }})</option>
                   } @empty {
@@ -447,11 +447,11 @@
                   Pick any student from the dropdown to issue &amp; preview this certificate.
                 </p>
               </div>
-              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto shrink-0 min-w-0">
                 <select
                   [value]="selectedSlcStu?.id || ''"
                   (change)="vm.allCertSelectedStudentId = $any($event.target).value"
-                  class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 min-w-[230px] cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                  class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 w-full sm:w-auto min-w-0 sm:min-w-[230px] max-w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
                   @for (stu of vm.filteredAllCertStudents; track stu.id) {
                     <option [value]="stu.id">#{{ stu.rollNo }} · {{ stu.name }} ({{ stu.grade }})</option>
                   } @empty {
@@ -1111,7 +1111,7 @@
 
           <!-- Controls Toolbar -->
           <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-            <div class="relative flex-1 min-w-[240px]">
+            <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
               <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
               <input type="text" [(ngModel)]="vm.transportSearchQuery" (ngModelChange)="vm.currentPage['transport'] = 1"
                 placeholder="Search route name, driver name, vehicle #, or ID..."
@@ -1498,7 +1498,7 @@
 
               <!-- Quick Lookup Controls Bar -->
               <div class="flex items-center justify-between flex-wrap gap-3 p-3.5 rounded-2xl bg-white border border-slate-200/80">
-                <div class="relative flex-1 min-w-[280px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[280px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.circulationSearchQuery"
                     placeholder="Quick lookup by Student Name, Roll #, Book Title, ISBN, or Token (e.g. Rayyan, 1091, Physics)..."
@@ -1710,7 +1710,7 @@
             <div class="apple-card rounded-2xl p-5 space-y-4 scs-surface-3d">
               <!-- Classification Search & Filters Bar -->
               <div class="flex items-center justify-between flex-wrap gap-3 p-3.5 rounded-2xl bg-white border border-slate-200/80">
-                <div class="relative flex-1 min-w-[240px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.librarySearchQuery" (ngModelChange)="vm.currentPage['library'] = 1"
                     placeholder="Search by title, author, ISBN, genre, subject or tags..."
@@ -1958,7 +1958,7 @@
             <div class="space-y-4">
               <!-- Controls Toolbar -->
               <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-                <div class="relative flex-1 min-w-[240px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.examsSearchQuery" (ngModelChange)="vm.currentPage['exams'] = 1"
                     placeholder="Search examination title, target class, or status..."
@@ -2397,7 +2397,7 @@
             <div class="space-y-4">
               <!-- Controls Toolbar -->
               <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-                <div class="relative flex-1 min-w-[240px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.subjectsSearchQuery" (ngModelChange)="vm.currentPage['exams'] = 1"
                     placeholder="Search subject code, subject title, teacher, or class..."
@@ -2726,7 +2726,7 @@
 
           <!-- Controls Toolbar -->
           <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-            <div class="relative flex-1 min-w-[240px]">
+            <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
               <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
               <input type="text" [(ngModel)]="vm.timetableSearchQuery" (ngModelChange)="vm.currentPage['timetable'] = 1"
                 placeholder="Search subject, teacher, class, day, or period..."
@@ -3479,7 +3479,7 @@
 
           <!-- Controls Toolbar -->
           <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-            <div class="relative flex-1 min-w-[240px]">
+            <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
               <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
               <input type="text" [(ngModel)]="vm.alumniSearchQuery"
                 placeholder="Search alumni name, roll #, university institute, or SLC #..."
@@ -3633,7 +3633,7 @@
             <div class="flex items-center justify-between flex-wrap gap-3">
               
               <!-- Search Bar -->
-              <div class="relative flex-1 min-w-[260px]">
+              <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[260px] max-w-full">
                 <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                 <input type="text" [(ngModel)]="vm.feedSearchQuery" (ngModelChange)="vm.feedCurrentPage = 1"
                   placeholder="Search subject title, ref #, author name or notice body..."

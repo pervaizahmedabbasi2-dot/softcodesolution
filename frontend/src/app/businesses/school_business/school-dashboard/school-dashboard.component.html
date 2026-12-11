@@ -29,7 +29,7 @@
   @if (currentPortalRole === 'owner') {
     @defer (on immediate) {
       <app-school-owner-portal [vm]="this" />
-    } @loading (after 100ms; minimum 150ms) {
+    } @loading (after 250ms; minimum 0ms) {
       <div class="p-12 flex flex-col items-center justify-center gap-3 text-xs font-bold text-slate-500">
         <span class="w-6 h-6 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
         Loading Owner Portal...
@@ -39,7 +39,7 @@
   @if (currentPortalRole === 'principal') {
     @defer (on immediate) {
       <app-school-principal-portal [vm]="this" [appOwnerAuditReadOnly]="isOwnerAuditReadOnly" />
-    } @loading (after 100ms; minimum 150ms) {
+    } @loading (after 250ms; minimum 0ms) {
       <div class="p-12 flex flex-col items-center justify-center gap-3 text-xs font-bold text-slate-500">
         <span class="w-6 h-6 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
         Loading Principal Portal...
@@ -49,7 +49,7 @@
   @if (currentPortalRole === 'teacher') {
     @defer (on immediate) {
       <app-school-teacher-portal [vm]="this" [appOwnerAuditReadOnly]="isOwnerAuditReadOnly" />
-    } @loading (after 100ms; minimum 150ms) {
+    } @loading (after 250ms; minimum 0ms) {
       <div class="p-12 flex flex-col items-center justify-center gap-3 text-xs font-bold text-slate-500">
         <span class="w-6 h-6 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
         Loading Teacher Portal...
@@ -59,7 +59,7 @@
   @if (currentPortalRole === 'student') {
     @defer (on immediate) {
       <app-school-student-portal [vm]="this" [appOwnerAuditReadOnly]="isOwnerAuditReadOnly" />
-    } @loading (after 100ms; minimum 150ms) {
+    } @loading (after 250ms; minimum 0ms) {
       <div class="p-12 flex flex-col items-center justify-center gap-3 text-xs font-bold text-slate-500">
         <span class="w-6 h-6 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
         Loading Student Portal...
@@ -69,7 +69,7 @@
   @if (currentPortalRole === 'parent') {
     @defer (on immediate) {
       <app-school-parent-portal [vm]="this" [appOwnerAuditReadOnly]="isOwnerAuditReadOnly" />
-    } @loading (after 100ms; minimum 150ms) {
+    } @loading (after 250ms; minimum 0ms) {
       <div class="p-12 flex flex-col items-center justify-center gap-3 text-xs font-bold text-slate-500">
         <span class="w-6 h-6 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
         Loading Parent Portal...
@@ -79,7 +79,7 @@
   @if (currentPortalRole === 'accountant') {
     @defer (on immediate) {
       <app-school-accountant-portal [vm]="this" [appOwnerAuditReadOnly]="isOwnerAuditReadOnly" />
-    } @loading (after 100ms; minimum 150ms) {
+    } @loading (after 250ms; minimum 0ms) {
       <div class="p-12 flex flex-col items-center justify-center gap-3 text-xs font-bold text-slate-500">
         <span class="w-6 h-6 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></span>
         Loading Accountant Portal...

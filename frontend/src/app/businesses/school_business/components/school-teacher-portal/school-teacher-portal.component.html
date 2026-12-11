@@ -1,4 +1,4 @@
-    <main class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 space-y-6">
+    <main class="w-full max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-5 sm:space-y-6 min-w-0 overflow-x-clip">
       
       <!-- Teacher 3D iOS / hi-OS Hero Card -->
       <div class="rounded-2xl sm:rounded-[28px] p-4 sm:p-5 lg:p-6 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden flex flex-col xl:flex-row xl:items-center justify-between gap-4 sm:gap-5 transition-all duration-300 group max-w-full min-w-0">
@@ -21,7 +21,7 @@
           </button>
 
           @if (vm.isNotificationsDropdownOpen) {
-            <div class="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-3xl shadow-2xl border border-slate-200/90 z-50 p-4 space-y-3 animate-in fade-in zoom-in duration-200">
+            <div class="absolute right-0 mt-2 w-[calc(100vw-2rem)] max-w-80 sm:max-w-96 sm:w-96 bg-white rounded-3xl shadow-2xl border border-slate-200/90 z-50 p-4 space-y-3 animate-in fade-in zoom-in duration-200">
               <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
                 <div class="flex items-center gap-2">
                   <lucide-icon [name]="'bell'" class="w-4 h-4 text-emerald-600"></lucide-icon>
@@ -76,7 +76,7 @@
         </div>
 
         <!-- Right Telemetry Highlights & Actions -->
-        <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-2.5 w-full xl:w-auto xl:shrink-0 xl:justify-end xl:pr-14 relative z-20">
+        <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-2.5 w-full xl:w-auto xl:max-w-[56%] min-w-0 xl:justify-end xl:pr-14 relative z-20">
           <div class="flex items-center justify-center sm:justify-start gap-2 px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-2xl bg-white/90 backdrop-blur-md border border-white/80 shadow-[0_4px_12px_rgba(0,0,0,0.03),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-bold text-slate-700 whitespace-nowrap min-w-0">
             <lucide-icon [name]="'clock'" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></lucide-icon>
             <span class="truncate"><strong class="text-slate-900 font-black">{{ vm.teacherAllTodayPeriodsCount }} Periods</strong> ({{ vm.teacherHeldPeriodsCount }} Held)</span>
@@ -174,7 +174,7 @@
                    [class]="vm.teacherTab === 'attendance' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-2xs'">
                 <lucide-icon [name]="'check-circle-2'" class="w-3.5 h-3.5"></lucide-icon>
               </div>
-              <span>Class Attendance</span>
+              <span>{{ vm.getModuleDisplayLabel('teacher-attendance', 'Attendance') }}</span>
             </button>
           }
           @if (vm.isModuleEnabled('exams')) {
@@ -184,7 +184,7 @@
                    [class]="vm.teacherTab === 'marks' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs'">
                 <lucide-icon [name]="'award'" class="w-3.5 h-3.5"></lucide-icon>
               </div>
-              <span>Marks &amp; Grades</span>
+              <span>{{ vm.getModuleDisplayLabel('teacher-marks', 'Exams & Grades') }}</span>
             </button>
           }
           @if (vm.isModuleEnabled('homework')) {
@@ -204,7 +204,7 @@
                    [class]="vm.teacherTab === 'students' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs'">
                 <lucide-icon [name]="'users'" class="w-3.5 h-3.5"></lucide-icon>
               </div>
-              <span>Student Roster</span>
+              <span>{{ vm.getModuleDisplayLabel('teacher-students', 'Students') }}</span>
             </button>
           }
           @if (vm.isModuleEnabled('lesson_plans')) {
@@ -418,7 +418,7 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.teacherTab === 'attendance' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-2xs'">
                         <lucide-icon [name]="'check-circle-2'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Class Attendance</span>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('teacher-attendance', 'Attendance') }}</span>
                     </div>
                     @if (vm.teacherTab === 'attendance') {
                       <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -433,7 +433,7 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.teacherTab === 'marks' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs'">
                         <lucide-icon [name]="'award'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Marks &amp; Grades</span>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('teacher-marks', 'Exams & Grades') }}</span>
                     </div>
                     @if (vm.teacherTab === 'marks') {
                       <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -463,7 +463,7 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.teacherTab === 'students' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs'">
                         <lucide-icon [name]="'users'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Student Roster</span>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('teacher-students', 'Students') }}</span>
                     </div>
                     @if (vm.teacherTab === 'students') {
                       <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -675,7 +675,7 @@
                   <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-teal-500 via-emerald-600 to-teal-600 text-white shadow-md shadow-teal-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">
                     <lucide-icon [name]="'check-circle-2'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                   </div>
-                  <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Class Attendance</span>
+                  <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">{{ vm.getModuleDisplayLabel('teacher-attendance', 'Attendance') }}</span>
                 </button>
               }
 
@@ -686,7 +686,7 @@
                   <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-md shadow-amber-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">
                     <lucide-icon [name]="'award'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                   </div>
-                  <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Marks &amp; Grades</span>
+                  <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">{{ vm.getModuleDisplayLabel('teacher-marks', 'Exams & Grades') }}</span>
                 </button>
               }
 
@@ -708,7 +708,7 @@
                   <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-indigo-700 text-white shadow-md shadow-indigo-500/30 flex items-center justify-center shrink-0 group-hover:scale-110 transition-all duration-300 border border-white/30">
                     <lucide-icon [name]="'users'" class="w-6 h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                   </div>
-                  <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">Student Roster</span>
+                  <span class="text-xs font-black text-slate-800 leading-tight tracking-tight text-center">{{ vm.getModuleDisplayLabel('teacher-students', 'Students') }}</span>
                 </button>
               }
 
@@ -909,7 +909,7 @@
             <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
               
               <!-- Search Bar -->
-              <div class="relative flex-1 min-w-[240px]">
+              <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                 <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></lucide-icon>
                 <input type="text" [(ngModel)]="vm.feedSearchQuery" (ngModelChange)="vm.feedCurrentPage = 1"
                        placeholder="Search posts, authors, ref #, title, or content..."

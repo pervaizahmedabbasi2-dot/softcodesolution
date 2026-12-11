@@ -1,4 +1,4 @@
-    <main class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 space-y-6">
+    <main class="w-full max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-5 sm:space-y-6 min-w-0 overflow-x-clip">
       
       <!-- Principal 3D Executive Hero Card -->
       <div class="rounded-2xl sm:rounded-[28px] p-4 sm:p-5 lg:p-6 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden flex flex-col xl:flex-row xl:items-center justify-between gap-4 sm:gap-5 transition-all duration-300 group max-w-full min-w-0">
@@ -6,19 +6,33 @@
         <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none group-hover:scale-110 transition-transform duration-700"></div>
         <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
 
-        <div class="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 flex-1 w-full z-10">
+        <!-- Notification Bell: Positioned in Top-Right Corner -->
+        <div class="absolute top-3.5 right-3.5 sm:top-5 sm:right-6 z-30">
+          <button type="button" data-audit-nav="1" (click)="vm.openCampusUpdatesDirectly()"
+                  title="Click to view latest campus notices, circulars & updates"
+                  class="relative flex items-center justify-center p-2.5 rounded-2xl bg-white/90 hover:bg-white text-slate-800 backdrop-blur-md border border-white/80 shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_1px_rgba(255,255,255,0.9)] cursor-pointer active:scale-95 transition-all group">
+            <lucide-icon [name]="'bell'" class="w-4 h-4 text-slate-700 group-hover:text-indigo-600 transition-colors"></lucide-icon>
+            @if (vm.unreadNotificationsCount > 0) {
+              <span class="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white font-black text-[9px] shadow-sm animate-pulse">
+                {{ vm.unreadNotificationsCount }}
+              </span>
+            }
+          </button>
+        </div>
+
+        <div class="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 xl:min-w-[280px] flex-1 w-full pr-12 sm:pr-14 xl:pr-0 relative z-10">
           <div class="relative shrink-0">
-            <img [src]="vm.safeAvatar(vm.principalPersona.image, vm.principalPersona.name)" alt="Principal Persona" referrerpolicy="no-referrer" class="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl object-cover border-2 border-indigo-200 shadow-md">
+            <img [src]="vm.safeAvatar(vm.principalPersona.image, vm.principalPersona.name)" alt="Principal Persona" referrerpolicy="no-referrer" class="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl sm:rounded-[22px] object-cover border-2 border-indigo-200 shadow-md ring-4 ring-white/90 transform group-hover:rotate-1 transition-transform duration-300">
             <span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center text-white text-[9px] font-black" title="On-Duty Principal">✓</span>
           </div>
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-600 text-white shadow-xs">
+              <span class="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-600 text-white shadow-xs shrink-0">
                 Executive Directorate
               </span>
-              <span class="text-xs text-slate-500 font-mono font-bold">ID: {{ vm.principalPersona.office || 'DIR-AHA-001' }}</span>
+              <span class="text-xs text-slate-500 font-mono font-bold truncate">ID: {{ vm.principalPersona.office || 'DIR-AHA-001' }}</span>
             </div>
-            <h1 class="text-lg sm:text-xl lg:text-2xl font-black text-slate-900 tracking-tight mt-1 break-words">
+            <h1 class="text-base sm:text-lg lg:text-xl font-black text-slate-900 tracking-tight mt-1 break-words">
               {{ vm.principalPersona.name }}
             </h1>
             <p class="text-[11px] sm:text-xs font-bold text-indigo-700 mt-0.5 break-words">
@@ -30,21 +44,21 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full xl:w-auto xl:shrink-0 xl:justify-end z-20">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full xl:w-auto xl:max-w-[56%] min-w-0 xl:justify-end xl:pr-14 relative z-20">
+          <button type="button" (click)="vm.openPasskeyProfileModal()" class="flex-1 sm:flex-initial min-w-[140px] sm:min-w-0 max-w-full px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-white/90 hover:bg-white text-slate-800 border border-slate-200 font-extrabold text-[11px] sm:text-xs cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all whitespace-nowrap">
+            <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-indigo-600 shrink-0">fingerprint</mat-icon>
+            <span class="truncate">Passkey Security</span>
+          </button>
+          <button type="button" (click)="vm.syncToCloud(true)" class="flex-1 sm:flex-initial min-w-[140px] sm:min-w-0 max-w-full px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-[11px] sm:text-xs cursor-pointer shadow-md flex items-center justify-center gap-1.5 active:scale-95 transition-all whitespace-nowrap">
+            <lucide-icon [name]="'cloud'" class="w-4 h-4 shrink-0"></lucide-icon>
+            <span class="truncate">Cloud Sync State</span>
+          </button>
           @if (vm.isOwnerSession) {
-            <button (click)="vm.exitToOwner()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 text-emerald-900 border border-emerald-200 font-black text-xs cursor-pointer shadow-md flex items-center justify-center gap-1.5 active:scale-95 transition-all whitespace-nowrap">
+            <button type="button" data-audit-nav="1" (click)="vm.exitToOwner()" class="w-full sm:w-auto max-w-full px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 text-emerald-900 border border-emerald-200 font-black text-[11px] sm:text-xs cursor-pointer shadow-md flex items-center justify-center gap-1.5 active:scale-95 transition-all whitespace-nowrap">
               <lucide-icon [name]="'arrow-left'" class="w-4 h-4 shrink-0"></lucide-icon>
-              <span>Return to School Owner ERP</span>
+              <span class="truncate">Return to School Owner ERP</span>
             </button>
           }
-          <button (click)="vm.openPasskeyProfileModal()" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-extrabold text-xs cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all whitespace-nowrap">
-            <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-indigo-600 shrink-0">fingerprint</mat-icon>
-            <span>Passkey Security</span>
-          </button>
-          <button (click)="vm.syncToCloud(true)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs cursor-pointer shadow-md flex items-center justify-center gap-1.5 active:scale-95 transition-all whitespace-nowrap">
-            <lucide-icon [name]="'cloud'" class="w-4 h-4 shrink-0"></lucide-icon>
-            <span>Cloud Sync State</span>
-          </button>
         </div>
       </div>
 
@@ -150,15 +164,17 @@
                     <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black shrink-0" [class]="vm.principalTab === 'stage_wise' ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-800'">Nur-10</span>
                   </button>
                 }
-                <button (click)="vm.setPrincipalTab('master_registries')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.principalTab === 'master_registries' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.principalTab === 'master_registries' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-2xs'">
-                      <lucide-icon [name]="'users'" class="w-4 h-4"></lucide-icon>
+                @if (vm.isModuleEnabled('principal-master_registries')) {
+                  <button (click)="vm.setPrincipalTab('master_registries')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.principalTab === 'master_registries' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105" [class]="vm.principalTab === 'master_registries' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-2xs'">
+                        <lucide-icon [name]="'users'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <span class="text-xs truncate">Master Tables</span>
                     </div>
-                    <span class="text-xs truncate">Master Tables</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0" [class]="vm.principalTab === 'master_registries' ? 'bg-white/20 text-white border-white/20' : 'bg-emerald-50 text-emerald-700 border-emerald-200/60'">4 Tables</span>
-                </button>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0" [class]="vm.principalTab === 'master_registries' ? 'bg-white/20 text-white border-white/20' : 'bg-emerald-50 text-emerald-700 border-emerald-200/60'">4 Tables</span>
+                  </button>
+                }
                 <button (click)="vm.setPrincipalTab('directives')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-left transition-all duration-200 cursor-pointer group" [class]="vm.principalTab === 'directives' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-700 hover:text-slate-900 font-bold'">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'directives' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 to-pink-600 text-white shadow-2xs'">
@@ -173,8 +189,9 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'academic_reports' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-blue-600 via-blue-600 to-indigo-600 text-white shadow-2xs'">
                         <lucide-icon [name]="'download'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Academic Export</span>
+                      <span class="text-xs truncate">{{ vm.getPrincipalModuleLabel('academic_reports', 'Reports') }}</span>
                     </div>
+                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black shrink-0" [class]="vm.principalTab === 'academic_reports' ? 'bg-white/20 text-white' : 'bg-blue-50 text-blue-700 border border-blue-200'">Export</span>
                   </button>
                 }
               </div>
@@ -188,7 +205,7 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'timetable' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-2xs'">
                         <mat-icon class="!w-4 !h-4 !text-[16px]">calendar_month</mat-icon>
                       </div>
-                      <span class="text-xs truncate">Timetable</span>
+                      <span class="text-xs truncate">{{ vm.getPrincipalModuleLabel('timetable', 'Timetable') }}</span>
                     </div>
                     <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black shrink-0" [class]="vm.principalTab === 'timetable' ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'">Assign</span>
                   </button>
@@ -199,8 +216,9 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'supervision' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-2xs'">
                         <lucide-icon [name]="'file-check-2'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Lesson Approvals</span>
+                      <span class="text-xs truncate">{{ vm.getPrincipalModuleLabel('supervision', 'Lesson Plans') }}</span>
                     </div>
+                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black shrink-0" [class]="vm.principalTab === 'supervision' ? 'bg-white/20 text-white' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'">Approve</span>
                   </button>
                 }
                 @if (vm.isModuleEnabled('principal-syllabus')) {
@@ -219,8 +237,9 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'exam_moderation' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs'">
                         <lucide-icon [name]="'trophy'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Exam Moderation</span>
+                      <span class="text-xs truncate">{{ vm.getPrincipalModuleLabel('exam_moderation', 'Exams & Grades') }}</span>
                     </div>
+                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black shrink-0" [class]="vm.principalTab === 'exam_moderation' ? 'bg-white/20 text-white' : 'bg-amber-50 text-amber-700 border border-amber-200'">Sign-Off</span>
                   </button>
                 }
                 @if (vm.isModuleEnabled('principal-inspections')) {
@@ -306,8 +325,9 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'admissions_review' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs'">
                         <lucide-icon [name]="'user-plus'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Admissions Review</span>
+                      <span class="text-xs truncate">{{ vm.getPrincipalModuleLabel('admissions_review', 'Admissions') }}</span>
                     </div>
+                    <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black shrink-0" [class]="vm.principalTab === 'admissions_review' ? 'bg-white/20 text-white' : 'bg-sky-50 text-sky-700 border border-sky-200'">Review</span>
                   </button>
                 }
                 @if (vm.isModuleEnabled('principal-student_certificates')) {
@@ -369,10 +389,12 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" [class]="vm.principalTab === 'fee_oversight' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-emerald-700 text-white shadow-2xs'">
                         <lucide-icon [name]="'wallet'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Fee Oversight</span>
+                      <span class="text-xs truncate">{{ vm.getPrincipalModuleLabel('fee_oversight', 'Fees & Ledger') }}</span>
                     </div>
                     @if (vm.pendingPrincipalClosingsCount > 0) {
                       <span class="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-amber-500 text-white shrink-0">{{ vm.pendingPrincipalClosingsCount }}</span>
+                    } @else {
+                      <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black shrink-0" [class]="vm.principalTab === 'fee_oversight' ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'">Oversight</span>
                     }
                   </button>
                 }
@@ -427,18 +449,18 @@
         <div class="flex-1 min-w-0 space-y-6">
 
           <!-- MASTER PROMPT EXECUTIVE DIRECTORY & PERSISTENT HERO STRIP -->
-          <div class="rounded-[28px] p-5 sm:p-6 scs-surface-3d relative overflow-hidden space-y-4 group">
+          <div class="rounded-2xl sm:rounded-[28px] p-4 sm:p-5 lg:p-6 scs-surface-3d relative overflow-hidden space-y-4 group max-w-full min-w-0">
 
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative z-10">
-              <div class="flex items-center gap-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 relative z-10 min-w-0">
+              <div class="flex items-start sm:items-center gap-3 min-w-0 flex-1">
                 <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-[20px] bg-gradient-to-br from-amber-500 via-indigo-600 to-purple-600 text-white flex items-center justify-center font-black text-lg shrink-0 shadow-[0_12px_28px_-6px_rgba(79,70,229,0.45),inset_0_2px_4px_rgba(255,255,255,0.4)] border border-white/30 transform group-hover:rotate-1 transition-transform duration-300">
                   <lucide-icon [name]="'award'" class="w-6 h-6 text-white stroke-[2.2] drop-shadow-xs"></lucide-icon>
                 </div>
-                <div>
-                  <h3 class="text-base sm:text-lg font-black text-slate-900 tracking-tight flex items-center gap-2 flex-wrap">
+                <div class="min-w-0 flex-1">
+                  <h3 class="text-base sm:text-lg font-black text-slate-900 tracking-tight flex items-center gap-2 flex-wrap break-words">
                     <span>Master Prompt Academic Leadership & Operations Matrix</span>
                   </h3>
-                  <p class="text-xs text-slate-600 font-medium mt-0.5">
+                  <p class="text-xs text-slate-600 font-medium mt-0.5 break-words">
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/10 text-amber-800 border border-amber-300/60 mr-1">
                       <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
                       Plan-Synced Workflows
@@ -449,7 +471,7 @@
               </div>
 
               <!-- Quick Dropdown to jump directly to ANY module with 1 tap -->
-              <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
+              <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto lg:shrink-0 min-w-0">
                 @if (!vm.isSidebarDocked) {
                   <button type="button" (click)="vm.toggleSidebarDock()" title="Dock Left Navigation Sidebar"
                     class="hidden xl:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer whitespace-nowrap shrink-0 transition-colors">
@@ -459,7 +481,7 @@
                 }
                 <span class="text-xs font-extrabold text-slate-700 shrink-0 hidden sm:inline">Jump to Module:</span>
                 <select [value]="vm.principalTab" (change)="vm.setPrincipalTab($any($event.target).value)"
-                        class="w-full sm:w-64 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer shadow-xs">
+                        class="w-full lg:w-64 min-w-0 max-w-full px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 font-bold text-xs focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer shadow-xs">
                   <optgroup label="COMMAND CENTER" class="text-slate-900 font-bold">
                     <option value="overview">Overview</option>
                     @if (vm.canPrincipalUseAttendanceVerification && vm.isModuleEnabled('principal-biometric_attendance')) {
@@ -474,15 +496,17 @@
                     @if (vm.isModuleEnabled('principal-stage_wise')) {
                       <option value="stage_wise">{{ vm.getPrincipalModuleLabel('stage_wise', 'Classes & Wings') }}</option>
                     }
-                    <option value="master_registries">Master Tables</option>
+                    @if (vm.isModuleEnabled('principal-master_registries')) {
+                      <option value="master_registries">Master Tables</option>
+                    }
                     <option value="directives">Directives</option>
                     @if (vm.isModuleEnabled('principal-academic_reports')) {
-                      <option value="academic_reports">Academic Export</option>
+                      <option value="academic_reports">{{ vm.getPrincipalModuleLabel('academic_reports', 'Reports') }} · Export</option>
                     }
                   </optgroup>
                   <optgroup label="STUDENTS &amp; ADMISSIONS" class="text-slate-900 font-bold">
                     @if (vm.isModuleEnabled('principal-admissions_review')) {
-                      <option value="admissions_review">Admissions Review</option>
+                      <option value="admissions_review">{{ vm.getPrincipalModuleLabel('admissions_review', 'Admissions') }} · Review</option>
                     }
                     @if (vm.isModuleEnabled('principal-student_certificates')) {
                       <option value="student_certificates">TC &amp; Character</option>
@@ -494,10 +518,10 @@
                   </optgroup>
                   <optgroup label="ACADEMICS &amp; CURRICULUM" class="text-slate-900 font-bold">
                     @if (vm.isModuleEnabled('principal-timetable')) {
-                      <option value="timetable">Timetable</option>
+                      <option value="timetable">{{ vm.getPrincipalModuleLabel('timetable', 'Timetable') }}</option>
                     }
                     @if (vm.isModuleEnabled('principal-supervision')) {
-                      <option value="supervision">Lesson Approvals</option>
+                      <option value="supervision">{{ vm.getPrincipalModuleLabel('supervision', 'Lesson Plans') }} · Approve</option>
                     }
                     @if (vm.isModuleEnabled('principal-syllabus')) {
                       <option value="syllabus">Syllabus Progress</option>
@@ -513,7 +537,7 @@
                   </optgroup>
                   <optgroup label="EXAMINATIONS &amp; MODERATION" class="text-slate-900 font-bold">
                     @if (vm.isModuleEnabled('principal-exam_moderation')) {
-                      <option value="exam_moderation">Exam Moderation</option>
+                      <option value="exam_moderation">{{ vm.getPrincipalModuleLabel('exam_moderation', 'Exams & Grades') }} · Sign-Off</option>
                     }
                   </optgroup>
                   <optgroup label="TEACHERS &amp; HR GOVERNANCE" class="text-slate-900 font-bold">
@@ -529,7 +553,7 @@
                   </optgroup>
                   <optgroup label="FEES &amp; FINANCIAL OVERSIGHT" class="text-slate-900 font-bold">
                     @if (vm.isModuleEnabled('principal-fee_oversight')) {
-                      <option value="fee_oversight">Fee Oversight</option>
+                      <option value="fee_oversight">{{ vm.getPrincipalModuleLabel('fee_oversight', 'Fees & Ledger') }} · Oversight</option>
                     }
                   </optgroup>
                   <optgroup label="DISCIPLINE &amp; SAFEGUARDING" class="text-slate-900 font-bold">
@@ -618,14 +642,16 @@
                     <span>{{ vm.getPrincipalModuleLabel('stage_wise', 'Classes & Wings') }}</span>
                   </button>
                 }
-                <button type="button" (click)="vm.setPrincipalTab('master_registries')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
-                  [class]="vm.principalTab === 'master_registries' ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
-                  <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                       [class]="vm.principalTab === 'master_registries' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-2xs'">
-                    <lucide-icon [name]="'users'" class="w-3.5 h-3.5"></lucide-icon>
-                  </div>
-                  <span>Master Tables</span>
-                </button>
+                @if (vm.isModuleEnabled('principal-master_registries')) {
+                  <button type="button" (click)="vm.setPrincipalTab('master_registries')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
+                    [class]="vm.principalTab === 'master_registries' ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
+                    <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                         [class]="vm.principalTab === 'master_registries' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-2xs'">
+                      <lucide-icon [name]="'users'" class="w-3.5 h-3.5"></lucide-icon>
+                    </div>
+                    <span>Master Tables</span>
+                  </button>
+                }
                 <button type="button" (click)="vm.setPrincipalTab('directives')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
                   [class]="vm.principalTab === 'directives' ? 'bg-gradient-to-r from-rose-600 to-pink-600 text-white shadow-md font-black border border-rose-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
                   <div class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
@@ -641,7 +667,7 @@
                          [class]="vm.principalTab === 'timetable' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-2xs'">
                       <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">calendar_month</mat-icon>
                     </div>
-                    <span>Timetable</span>
+                    <span>{{ vm.getPrincipalModuleLabel('timetable', 'Timetable') }}</span>
                   </button>
                 }
                 @if (vm.isModuleEnabled('principal-supervision')) {
@@ -651,7 +677,7 @@
                          [class]="vm.principalTab === 'supervision' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'file-check-2'" class="w-3.5 h-3.5"></lucide-icon>
                     </div>
-                    <span>Lesson Approvals</span>
+                    <span>{{ vm.getPrincipalModuleLabel('supervision', 'Lesson Plans') }}</span>
                   </button>
                 }
                 @if (vm.isModuleEnabled('principal-substitutions')) {
@@ -691,7 +717,7 @@
                          [class]="vm.principalTab === 'admissions_review' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'user-plus'" class="w-3.5 h-3.5"></lucide-icon>
                     </div>
-                    <span>Admissions Review</span>
+                    <span>{{ vm.getPrincipalModuleLabel('admissions_review', 'Admissions') }}</span>
                   </button>
                 }
                 @if (vm.isModuleEnabled('principal-exam_moderation')) {
@@ -701,7 +727,7 @@
                          [class]="vm.principalTab === 'exam_moderation' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'trophy'" class="w-3.5 h-3.5"></lucide-icon>
                     </div>
-                    <span>Exam Moderation</span>
+                    <span>{{ vm.getPrincipalModuleLabel('exam_moderation', 'Exams & Grades') }}</span>
                   </button>
                 }
                 @if (vm.isModuleEnabled('principal-student_certificates')) {
@@ -749,7 +775,7 @@
                          [class]="vm.principalTab === 'fee_oversight' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-emerald-700 text-white shadow-2xs'">
                       <lucide-icon [name]="'wallet'" class="w-3.5 h-3.5"></lucide-icon>
                     </div>
-                    <span>Fee Oversight</span>
+                    <span>{{ vm.getPrincipalModuleLabel('fee_oversight', 'Fees & Ledger') }}</span>
                   </button>
                 }
                 @if (vm.isModuleEnabled('principal-discipline')) {
@@ -829,7 +855,7 @@
                          [class]="vm.principalTab === 'academic_reports' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-blue-600 via-blue-600 to-indigo-600 text-white shadow-2xs'">
                       <lucide-icon [name]="'download'" class="w-3.5 h-3.5"></lucide-icon>
                     </div>
-                    <span>Academic Export</span>
+                    <span>{{ vm.getPrincipalModuleLabel('academic_reports', 'Reports') }}</span>
                   </button>
                 }
               </div>
@@ -1146,12 +1172,14 @@
                 </button>
               }
 
-              <button (click)="vm.setPrincipalTab('master_registries')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
-                <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <lucide-icon [name]="'users'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
-                </div>
-                <span class="text-xs font-black text-slate-800 leading-tight">Master Tables</span>
-              </button>
+              @if (vm.isModuleEnabled('principal-master_registries')) {
+                <button (click)="vm.setPrincipalTab('master_registries')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
+                  <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-indigo-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <lucide-icon [name]="'users'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
+                  </div>
+                  <span class="text-xs font-black text-slate-800 leading-tight">Master Tables</span>
+                </button>
+              }
 
               <button (click)="vm.setPrincipalTab('directives')" class="rounded-2xl p-4 scs-tile-3d text-center transition-all duration-300 cursor-pointer flex flex-col items-center justify-center space-y-2 group">
                 <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-rose-500 to-pink-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -1165,7 +1193,7 @@
                   <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                     <lucide-icon [name]="'download'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
                   </div>
-                  <span class="text-xs font-black text-slate-800 leading-tight">Academic Export</span>
+                  <span class="text-xs font-black text-slate-800 leading-tight">{{ vm.getPrincipalModuleLabel('academic_reports', 'Reports') }}</span>
                 </button>
               }
 
@@ -1174,7 +1202,7 @@
                   <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                     <mat-icon class="!w-6 !h-6 !text-[24px] leading-none">calendar_month</mat-icon>
                   </div>
-                  <span class="text-xs font-black text-slate-800 leading-tight">Timetable</span>
+                  <span class="text-xs font-black text-slate-800 leading-tight">{{ vm.getPrincipalModuleLabel('timetable', 'Timetable') }}</span>
                 </button>
               }
 
@@ -1183,7 +1211,7 @@
                   <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                     <lucide-icon [name]="'file-check-2'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
                   </div>
-                  <span class="text-xs font-black text-slate-800 leading-tight">Lesson Approvals</span>
+                  <span class="text-xs font-black text-slate-800 leading-tight">{{ vm.getPrincipalModuleLabel('supervision', 'Lesson Plans') }}</span>
                 </button>
               }
 
@@ -1201,7 +1229,7 @@
                   <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                     <lucide-icon [name]="'trophy'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
                   </div>
-                  <span class="text-xs font-black text-slate-800 leading-tight">Exam Moderation</span>
+                  <span class="text-xs font-black text-slate-800 leading-tight">{{ vm.getPrincipalModuleLabel('exam_moderation', 'Exams & Grades') }}</span>
                 </button>
               }
 
@@ -1264,7 +1292,7 @@
                   <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-sky-500 to-blue-600 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                     <lucide-icon [name]="'user-plus'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
                   </div>
-                  <span class="text-xs font-black text-slate-800 leading-tight">Admissions Review</span>
+                  <span class="text-xs font-black text-slate-800 leading-tight">{{ vm.getPrincipalModuleLabel('admissions_review', 'Admissions') }}</span>
                 </button>
               }
 
@@ -1316,7 +1344,7 @@
                   <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-700 text-white shadow-xs flex items-center justify-center group-hover:scale-110 transition-transform">
                     <lucide-icon [name]="'wallet'" class="w-6 h-6 stroke-[2.2]"></lucide-icon>
                   </div>
-                  <span class="text-xs font-black text-slate-800 leading-tight">Fee Oversight</span>
+                  <span class="text-xs font-black text-slate-800 leading-tight">{{ vm.getPrincipalModuleLabel('fee_oversight', 'Fees & Ledger') }}</span>
                 </button>
               }
 
@@ -1535,7 +1563,7 @@
               <!-- Search & Filter Controls Toolbar -->
               <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
                 <!-- Search Input -->
-                <div class="relative flex-1 min-w-[220px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[220px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.stageSearchQuery" (ngModelChange)="vm.principalStagePage = 1"
                     placeholder="Search by student name, roll #, father, phone, B-form..."
@@ -3515,7 +3543,7 @@
 
           <!-- SLC Registry Search & Controls -->
           <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/80">
-            <div class="relative flex-1 min-w-[240px]">
+            <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
               <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
               <input type="text" [(ngModel)]="vm.slcSearchQuery"
                 placeholder="Search certificate #, student name, roll #, or grade..."
@@ -4053,7 +4081,7 @@
                     </span>
                   </div>
 
-                  <div class="grid grid-cols-4 gap-2 text-[11px] p-3 rounded-xl bg-white border border-slate-200/80">
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] p-3 rounded-xl bg-white border border-slate-200/80 min-w-0">
                     <div>
                       <span class="text-[9px] font-bold text-slate-500 block">Cash</span>
                       <span class="font-mono font-black text-slate-900">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(rec.counterCashReceived) }}</span>

@@ -4890,6 +4890,20 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   exitClientPreview(): void {
+    let isRealSuperAdmin = this.userRole === 'SUPER_ADMIN';
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const u = JSON.parse(localStorage.getItem('user_data') || 'null');
+        const r = String(u?.role || '').trim().toLowerCase();
+        isRealSuperAdmin = r === 'super_admin' || r === 'superadmin';
+      } catch {
+        isRealSuperAdmin = false;
+      }
+    }
+    if (!isRealSuperAdmin) {
+      this.showDynamicIsland('Access restricted: Only Super Administrator can return to Super Admin.', false);
+      return;
+    }
     if (this.previewSnapshot) {
       this.userRole = this.previewSnapshot.userRole;
       this.categories = this.previewSnapshot.categories;

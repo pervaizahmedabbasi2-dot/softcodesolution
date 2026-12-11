@@ -1428,7 +1428,7 @@
           </div>
 
           <div class="flex items-center gap-2 flex-wrap">
-            <div class="relative flex-1 min-w-[210px] sm:w-64">
+            <div class="relative flex-1 w-full min-w-0 sm:min-w-[210px] sm:w-64 max-w-full">
               <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></lucide-icon>
               <input type="text" [value]="searchQuery()" (input)="searchQuery.set($any($event.target).value)"
                 placeholder="Search name, code, CNIC, father..."

@@ -1,4 +1,4 @@
-    <main class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 space-y-5">
+    <main class="w-full max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-5 min-w-0 overflow-x-clip">
 
       <!-- Executive 3D iOS / hi-OS School Hero Card Widget -->
       <div class="rounded-2xl sm:rounded-[28px] p-4 sm:p-5 lg:p-6 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden flex flex-col xl:flex-row xl:items-center justify-between gap-4 sm:gap-5 transition-all duration-300 group max-w-full min-w-0">
@@ -84,7 +84,7 @@
         </div>
 
         <!-- Right Telemetry Highlights -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 xl:flex xl:flex-wrap 2xl:flex-nowrap items-stretch xl:items-center gap-2 sm:gap-2.5 w-full xl:w-auto xl:shrink-0 xl:pr-14 relative z-20">
+        <div class="grid grid-cols-2 sm:grid-cols-4 xl:flex xl:flex-wrap 2xl:flex-nowrap items-stretch xl:items-center gap-2 sm:gap-2.5 w-full xl:w-auto xl:max-w-[54%] min-w-0 xl:justify-end xl:pr-14 relative z-20">
           <div class="flex items-center justify-center xl:justify-start gap-2 px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-2xl bg-white/90 backdrop-blur-md border border-white/80 shadow-[0_4px_12px_rgba(0,0,0,0.03),inset_0_1px_1px_rgba(255,255,255,0.9)] text-[11px] sm:text-xs font-bold text-slate-700 whitespace-nowrap min-w-0">
             <lucide-icon [name]="'users'" class="w-3.5 h-3.5 text-indigo-600 shrink-0"></lucide-icon>
             <span class="truncate"><strong class="text-slate-900 font-black">{{ vm.liveEnrolledCount }}</strong> Enrolled</span>
@@ -2268,7 +2268,7 @@
               <!-- Search & Filter Controls Toolbar -->
               <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
                 <!-- Search Input -->
-                <div class="relative flex-1 min-w-[220px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[220px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.stageSearchQuery" (ngModelChange)="vm.ownerStagePage = 1"
                     placeholder="Search by student name, roll #, father, phone, B-form..."
@@ -2477,7 +2477,7 @@
               <!-- Filter & Real-Time Search Bar -->
               <div class="flex items-center gap-2.5 flex-wrap">
                 <!-- Real-Time Search across Name and Roll No within currently selected class -->
-                <div class="relative flex-1 min-w-[240px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                   <input type="text"
                     [value]="vm.studentSearchQuery"
@@ -2879,7 +2879,7 @@
             <div class="space-y-4">
               <!-- Controls Toolbar -->
               <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-                <div class="relative flex-1 min-w-[240px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.medicalSearchQuery" (ngModelChange)="vm.currentPage['students'] = 1"
                     placeholder="Search student name, allergies, roll # or class..."
@@ -3014,7 +3014,7 @@
             <div class="space-y-4">
               <!-- Controls Toolbar -->
               <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-                <div class="relative flex-1 min-w-[240px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.disciplinarySearchQuery" (ngModelChange)="vm.currentPage['students'] = 1"
                     placeholder="Search student, violation description, or roll #..."
@@ -3172,7 +3172,7 @@
 
               <!-- Search & Filter Toolbar -->
               <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-                <div class="relative flex-1 min-w-[240px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.ownerParentSearchQuery" (ngModelChange)="vm.currentPage['students'] = 1"
                     placeholder="Search guardian name, CNIC, phone, address, or ward name/roll..."
@@ -3463,7 +3463,7 @@
 
             <!-- Controls Toolbar -->
             <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-              <div class="relative flex-1 min-w-[240px]">
+              <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                 <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                 <input type="text" [(ngModel)]="vm.portalsSearchQuery" (ngModelChange)="vm.currentPage['portals'] = 1"
                   placeholder="Search user name, email, role, or ID..."
@@ -3737,7 +3737,7 @@
           @if (vm.teacherSubTab === 'all_staff') {
             <div class="space-y-4">
               <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-                <div class="relative flex-1 min-w-[240px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.ownerPersonnelSearchQuery" (ngModelChange)="vm.currentPage['teachers'] = 1"
                     placeholder="Search any Principal, Accountant, Teacher, or Support Staff by name, ID, CNIC, or phone..."
@@ -3895,7 +3895,7 @@
           @if (vm.teacherSubTab === 'principals') {
             <div class="space-y-4">
               <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-                <div class="relative flex-1 min-w-[240px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.ownerPersonnelSearchQuery" (ngModelChange)="vm.currentPage['teachers'] = 1"
                     placeholder="Search Principal name, emp code, phone, or CNIC..."
@@ -4028,7 +4028,7 @@
               </div>
 
               <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-                <div class="relative flex-1 min-w-[240px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.ownerPersonnelSearchQuery" (ngModelChange)="vm.currentPage['teachers'] = 1"
                     placeholder="Search Accountant / Fee Clerk name, emp code, phone, or email..."
@@ -4142,7 +4142,7 @@
           @if (vm.teacherSubTab === 'support_staff') {
             <div class="space-y-4">
               <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-                <div class="relative flex-1 min-w-[240px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.ownerPersonnelSearchQuery" (ngModelChange)="vm.currentPage['teachers'] = 1"
                     placeholder="Search Support Staff name, emp code, department, or phone..."
@@ -4250,7 +4250,7 @@
             <div class="space-y-4">
               <!-- Search & Controls Toolbar -->
               <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-                <div class="relative flex-1 min-w-[240px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.teachersSearchQuery" (ngModelChange)="vm.currentPage['teachers'] = 1"
                     placeholder="Search teacher name, subject, or ID..."
@@ -4497,7 +4497,7 @@
             <div class="space-y-4">
               <!-- Controls Toolbar -->
               <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-                <div class="relative flex-1 min-w-[240px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.staffPayrollSearchQuery" (ngModelChange)="vm.currentPage['teachers'] = 1"
                     placeholder="Search staff name, role, or month..."
@@ -4630,7 +4630,7 @@
             <div class="space-y-4">
               <!-- Controls Toolbar -->
               <div class="flex items-center justify-between flex-wrap gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-                <div class="relative flex-1 min-w-[240px]">
+                <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                   <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></lucide-icon>
                   <input type="text" [(ngModel)]="vm.staffLeaveSearchQuery" (ngModelChange)="vm.currentPage['teachers'] = 1"
                     placeholder="Search staff name, leave type, or reason..."
@@ -4928,7 +4928,7 @@
 
             <!-- Search & Source/Page-Size Toolbar -->
             <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 border-b border-slate-100 pb-4">
-              <div class="relative flex-1 min-w-[240px]">
+              <div class="relative flex-1 w-full sm:w-auto min-w-0 sm:min-w-[240px] max-w-full">
                 <lucide-icon [name]="'search'" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></lucide-icon>
                 <input type="text" [(ngModel)]="vm.admissionsSearchQuery" (ngModelChange)="vm.currentPage['admissions'] = 1"
                   placeholder="Search applicant, father name, phone, class, CNIC, B-form..."

@@ -17,6 +17,11 @@ import { LucideAngularModule } from 'lucide-angular';
 import jsQR from 'jsqr';
 import { BackendService } from '../../../../services/backend.service';
 import {
+  SCS_STOP_ALL_CAMERAS_EVENT,
+  registerScannerStream,
+  releaseMediaStream
+} from '../../utils/school-media-guard.util';
+import {
   ATTENDANCE_COLUMN_DEFINITIONS,
   AttendanceColumnDefinition,
   AttendanceColumnGroup,
@@ -218,7 +223,17 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   })();
 
   cameraActive = signal<boolean>(false);
-  keepCameraOn = signal<boolean>(true);
+  // Opt-in by default so opening Attendance does not auto-prompt or lock the webcam LED.
+  // Dedicated gate kiosks (?kiosk=1) and explicit user taps enable keepCameraOn automatically.
+  keepCameraOn = signal<boolean>(false);
+  private isDestroyed = false;
+  private cameraReqSeq = 0;
+  private gateQrReqSeq = 0;
+  private fingerCamReqSeq = 0;
+  private pendingCameraStartTimerId: ReturnType<typeof setTimeout> | null = null;
+  private pendingAttachTimerId: ReturnType<typeof setTimeout> | null = null;
+  private pendingGateQrTimerId: ReturnType<typeof setTimeout> | null = null;
+  private pendingFingerAttachTimerId: ReturnType<typeof setTimeout> | null = null;
   phoneContinuousSnap = signal<boolean>(false);
   cameraFacingMode = signal<'user' | 'environment'>((() => {
     try {
@@ -515,28 +530,70 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     this.isBrowserOnline.set(false);
   };
 
+  private readonly boundStopAllCamerasHandler = () => {
+    this.releaseAllHardwareCameras(true);
+  };
+
+  private readonly boundPageHideHandler = () => {
+    this.releaseAllHardwareCameras(true);
+  };
+
   private readonly boundVisibilityHandler = () => {
+    if (typeof document === 'undefined' || this.isDestroyed) return;
+    if (document.visibilityState !== 'visible') {
+      // Immediately release laptop/mobile webcam LED whenever the tab is hidden or minimized
+      this.releaseAllHardwareCameras(false);
+      return;
+    }
     if (
-      typeof document !== 'undefined' &&
-      document.visibilityState === 'visible' &&
       !this.isPortalLocked() &&
       this.canVerifyCameraCurrentPortal() &&
       this.keepCameraOn() &&
       this.activeSubTab() === 'terminal' &&
+      this.scannerChannel() === 'face' &&
       !this.cameraActive()
     ) {
-      void this.startCamera('verify', true);
+      this.scheduleCameraStart('verify', true, 80);
     }
   };
 
+  private clearPendingCameraStart(): void {
+    if (this.pendingCameraStartTimerId !== null) {
+      clearTimeout(this.pendingCameraStartTimerId);
+      this.pendingCameraStartTimerId = null;
+    }
+  }
+
+  private scheduleCameraStart(slot: 'verify' | 'enroll', silent: boolean = false, delayMs: number = 60): void {
+    this.clearPendingCameraStart();
+    if (this.isDestroyed) return;
+    this.pendingCameraStartTimerId = setTimeout(() => {
+      this.pendingCameraStartTimerId = null;
+      if (this.isDestroyed) return;
+      void this.startCamera(slot, silent);
+    }, delayMs);
+  }
+
+  private releaseAllHardwareCameras(explicitUserStop: boolean): void {
+    this.clearPendingCameraStart();
+    this.stopGateQrCamera();
+    this.stopFingerCamera();
+    this.stopCamera(explicitUserStop);
+  }
+
   ngAfterViewInit(): void {
+    this.isDestroyed = false;
     if (typeof window !== 'undefined') {
       window.addEventListener('online', this.boundOnlineHandler);
       window.addEventListener('offline', this.boundOfflineHandler);
+      window.addEventListener('pagehide', this.boundPageHideHandler);
+      window.addEventListener('beforeunload', this.boundPageHideHandler);
+      window.addEventListener(SCS_STOP_ALL_CAMERAS_EVENT, this.boundStopAllCamerasHandler);
       try {
         const params = new URLSearchParams(window.location.search);
         if (params.get('kiosk') === '1') {
           this.kioskFullscreen.set(true);
+          this.keepCameraOn.set(true);
         }
         if (params.get('channel') === 'fingerprint' && this.canUseFingerprint()) {
           this.scannerChannel.set('fingerprint');
@@ -564,18 +621,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       this.scannerChannel() === 'face' &&
       this.keepCameraOn()
     ) {
-      setTimeout(() => {
-        if (
-          !this.cameraActive() &&
-          !this.isPortalLocked() &&
-          this.canVerifyCameraCurrentPortal() &&
-          this.activeSubTab() === 'terminal' &&
-          this.scannerChannel() === 'face' &&
-          this.keepCameraOn()
-        ) {
-          void this.startCamera('verify', true);
-        }
-      }, 60);
+      this.scheduleCameraStart('verify', true, 60);
     }
     if (this.scannerChannel() === 'barcode') {
       setTimeout(() => this.focusGateBarcodeInput(), 80);
@@ -675,9 +721,13 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.isDestroyed = true;
     if (typeof window !== 'undefined') {
       window.removeEventListener('online', this.boundOnlineHandler);
       window.removeEventListener('offline', this.boundOfflineHandler);
+      window.removeEventListener('pagehide', this.boundPageHideHandler);
+      window.removeEventListener('beforeunload', this.boundPageHideHandler);
+      window.removeEventListener(SCS_STOP_ALL_CAMERAS_EVENT, this.boundStopAllCamerasHandler);
     }
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.boundVisibilityHandler);
@@ -694,9 +744,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       clearTimeout(this.hidResetTimerId);
       this.hidResetTimerId = null;
     }
-    this.stopGateQrCamera();
-    this.stopFingerCamera();
-    this.stopCamera(false);
+    this.releaseAllHardwareCameras(true);
   }
 
   // Strict Owner-Governed Portal & Category Access Computeds
@@ -1496,16 +1544,14 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       }
     }
 
-    this.stopGateQrCamera();
-    this.stopFingerCamera();
-    this.stopCamera(false);
+    this.releaseAllHardwareCameras(false);
     this.activeSubTab.set(tab);
     if (tab === 'students') this.activeCategory.set('student');
     if (tab === 'teachers') this.activeCategory.set('teacher');
     if (tab === 'staff') this.activeCategory.set('staff');
     if (tab === 'principals') this.activeCategory.set('principal');
     if (tab === 'terminal' && this.keepCameraOn() && this.scannerChannel() === 'face' && this.canVerifyCameraCurrentPortal()) {
-      setTimeout(() => void this.startCamera('verify', true), 60);
+      this.scheduleCameraStart('verify', true, 60);
     }
     if (tab === 'enrollment') {
       const enrollAllowed = this.enrollAllowedCategories();
@@ -1520,7 +1566,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
         this.enrollTargetMemberId.set(list[0].id);
       }
       if (this.keepCameraOn() && this.enrollChannel() === 'face' && this.canEnrollCurrentPortal()) {
-        setTimeout(() => void this.startCamera('enroll', true), 60);
+        this.scheduleCameraStart('enroll', true, 60);
       }
     }
   }
@@ -1547,8 +1593,9 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     } else if (this.activeSubTab() === 'terminal' && this.keepCameraOn() && this.canVerifyCameraCurrentPortal()) {
       this.stopFingerCamera();
       this.stopGateQrCamera();
-      setTimeout(() => void this.startCamera('verify', true), 60);
+      this.scheduleCameraStart('verify', true, 60);
     } else {
+      this.stopFingerCamera();
       this.stopGateQrCamera();
     }
   }
@@ -1565,7 +1612,8 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       this.stopCamera(false);
       void this.refreshFingerprintCapabilities();
     } else if (this.activeSubTab() === 'enrollment' && this.keepCameraOn() && this.canEnrollCurrentPortal()) {
-      setTimeout(() => void this.startCamera('enroll', true), 60);
+      this.stopFingerCamera();
+      this.scheduleCameraStart('enroll', true, 60);
     }
   }
 
@@ -1789,6 +1837,8 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
+    this.stopGateQrCamera();
+    const reqSeq = ++this.gateQrReqSeq;
     this.ensureGateBarcodeDetector();
     this.gateCameraStarting.set(true);
     this.gateCameraError.set('');
@@ -1802,42 +1852,49 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       } catch {
         stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
+      if (this.isDestroyed || reqSeq !== this.gateQrReqSeq || this.activeSubTab() !== 'terminal' || this.scannerChannel() !== 'barcode') {
+        releaseMediaStream(stream);
+        return;
+      }
+      registerScannerStream(stream);
       this.gateQrStream = stream;
       this.gateCameraActive.set(true);
-      setTimeout(() => {
+      this.pendingGateQrTimerId = setTimeout(() => {
+        this.pendingGateQrTimerId = null;
+        if (this.isDestroyed || this.gateQrStream !== stream) return;
         const video = this.gateQrVideoEl?.nativeElement;
-        if (video && this.gateQrStream) {
+        if (video) {
           video.muted = true;
           video.playsInline = true;
           video.autoplay = true;
-          video.srcObject = this.gateQrStream;
+          video.srcObject = stream;
           void video.play().catch(() => {});
           this.scheduleGateQrLoop();
         }
       }, 40);
     } catch (err: any) {
+      if (this.isDestroyed || reqSeq !== this.gateQrReqSeq) return;
       this.gateCameraError.set(String(err?.message || 'Camera permission denied. USB/manual ID scan still works below.'));
       this.gateCameraActive.set(false);
     } finally {
-      this.gateCameraStarting.set(false);
+      if (reqSeq === this.gateQrReqSeq) {
+        this.gateCameraStarting.set(false);
+      }
     }
   }
 
   stopGateQrCamera(): void {
+    this.gateQrReqSeq++;
+    if (this.pendingGateQrTimerId !== null) {
+      clearTimeout(this.pendingGateQrTimerId);
+      this.pendingGateQrTimerId = null;
+    }
     if (this.gateQrRafId !== null && typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(this.gateQrRafId);
       this.gateQrRafId = null;
     }
-    if (this.gateQrStream) {
-      for (const t of this.gateQrStream.getTracks()) {
-        try { t.stop(); } catch {}
-      }
-      this.gateQrStream = null;
-    }
-    const video = this.gateQrVideoEl?.nativeElement;
-    if (video) {
-      video.srcObject = null;
-    }
+    releaseMediaStream(this.gateQrStream, this.gateQrVideoEl?.nativeElement);
+    this.gateQrStream = null;
     this.gateCameraActive.set(false);
     this.gateCameraStarting.set(false);
   }
@@ -2179,7 +2236,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     this.lastVerificationResult.set(null);
     this.capturedVerifyPreview.set('');
     this.activeSubTab.set('terminal');
-    setTimeout(() => void this.startCamera('verify'), 60);
+    this.scheduleCameraStart('verify', false, 60);
   }
 
   openFingerprintForMember(member: AttendanceMemberView): void {
@@ -2216,7 +2273,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     this.enrollExtraction.set(null);
     this.enrollLiteEnabled.set(member.liteEnabled);
     this.activeSubTab.set('enrollment');
-    setTimeout(() => void this.startCamera('enroll'), 60);
+    this.scheduleCameraStart('enroll', false, 60);
   }
 
   openFingerEnrollmentForMember(member: AttendanceMemberView): void {
@@ -2313,8 +2370,24 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       return false;
     }
 
+    if (this.isDestroyed) return false;
+    this.stopGateQrCamera();
+    this.stopFingerCamera();
     this.stopCamera(false);
+    const reqSeq = ++this.cameraReqSeq;
     this.activeCameraSlot = slot;
+
+    const isRequestStillValid = (): boolean => {
+      if (this.isDestroyed || reqSeq !== this.cameraReqSeq) return false;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return false;
+      if (slot === 'verify' && (this.activeSubTab() !== 'terminal' || this.scannerChannel() !== 'face')) {
+        return false;
+      }
+      if (slot === 'enroll' && (this.activeSubTab() !== 'enrollment' || this.enrollChannel() !== 'face')) {
+        return false;
+      }
+      return true;
+    };
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -2325,8 +2398,13 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
         },
         audio: false
       });
+      if (!isRequestStillValid()) {
+        releaseMediaStream(stream);
+        return false;
+      }
       return this.activateMediaStream(slot, stream);
     } catch (firstErr: any) {
+      if (!isRequestStillValid()) return false;
       const firstErrName = String(firstErr?.name || '');
       const isDirectDenial =
         firstErrName === 'NotAllowedError' ||
@@ -2337,11 +2415,16 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       if (!isDirectDenial) {
         try {
           const fallbackStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          if (!isRequestStillValid()) {
+            releaseMediaStream(fallbackStream);
+            return false;
+          }
           return this.activateMediaStream(slot, fallbackStream);
         } catch (fallbackErr: any) {
           finalErr = fallbackErr;
         }
       }
+      if (!isRequestStillValid()) return false;
 
       this.cameraActive.set(false);
       const errName = String(finalErr?.name || '');
@@ -2380,6 +2463,11 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   }
 
   private activateMediaStream(slot: 'verify' | 'enroll', stream: MediaStream): boolean {
+    if (this.isDestroyed) {
+      releaseMediaStream(stream);
+      return false;
+    }
+    registerScannerStream(stream);
     this.mediaStream = stream;
     this.cameraActive.set(true);
     this.cameraErrorKind.set('none');
@@ -2388,11 +2476,16 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     this.attachVideoStream(slot, stream, 10);
     for (const track of stream.getTracks()) {
       track.onended = () => {
-        if (this.mediaStream === stream) {
+        if (!this.isDestroyed && this.mediaStream === stream) {
           this.cameraActive.set(false);
           this.detectedFaceBox.set(null);
-          if (this.keepCameraOn() && this.activeSubTab() === 'terminal') {
-            setTimeout(() => void this.startCamera('verify', true), 250);
+          if (
+            this.keepCameraOn() &&
+            this.activeSubTab() === 'terminal' &&
+            this.scannerChannel() === 'face' &&
+            (typeof document === 'undefined' || document.visibilityState === 'visible')
+          ) {
+            this.scheduleCameraStart('verify', true, 250);
           }
         }
       };
@@ -2438,6 +2531,11 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   }
 
   private attachVideoStream(slot: 'verify' | 'enroll', stream: MediaStream, retries: number): void {
+    if (this.pendingAttachTimerId !== null) {
+      clearTimeout(this.pendingAttachTimerId);
+      this.pendingAttachTimerId = null;
+    }
+    if (this.isDestroyed || this.mediaStream !== stream) return;
     const el = slot === 'verify' ? this.verifyVideoEl?.nativeElement : this.enrollVideoEl?.nativeElement;
     if (el) {
       el.muted = true;
@@ -2450,7 +2548,10 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       return;
     }
     if (retries > 0) {
-      setTimeout(() => this.attachVideoStream(slot, stream, retries - 1), 80);
+      this.pendingAttachTimerId = setTimeout(() => {
+        this.pendingAttachTimerId = null;
+        this.attachVideoStream(slot, stream, retries - 1);
+      }, 80);
     }
   }
 
@@ -2468,6 +2569,12 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   }
 
   stopCamera(explicitUserStop: boolean = true): void {
+    this.cameraReqSeq++;
+    this.clearPendingCameraStart();
+    if (this.pendingAttachTimerId !== null) {
+      clearTimeout(this.pendingAttachTimerId);
+      this.pendingAttachTimerId = null;
+    }
     if (explicitUserStop) {
       this.keepCameraOn.set(false);
       this.phoneContinuousSnap.set(false);
@@ -2492,13 +2599,12 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       this.overlayTimerId = null;
     }
     this.scanOverlay.set(null);
-    if (this.mediaStream) {
-      for (const track of this.mediaStream.getTracks()) {
-        track.onended = null;
-        track.stop();
-      }
-      this.mediaStream = null;
-    }
+    releaseMediaStream(
+      this.mediaStream,
+      this.verifyVideoEl?.nativeElement,
+      this.enrollVideoEl?.nativeElement
+    );
+    this.mediaStream = null;
     this.cameraActive.set(false);
     this.activeCameraSlot = null;
   }
@@ -3323,7 +3429,11 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       this.fingerCamError.set('Camera not available in this browser. Tap Upload/Snap Photo to scan finger.');
       return false;
     }
+    if (this.isDestroyed) return false;
+    this.stopCamera(false);
+    this.stopGateQrCamera();
     this.stopFingerCamera();
+    const reqSeq = ++this.fingerCamReqSeq;
     this.fingerCamStarting.set(true);
     this.fingerCamError.set('');
     try {
@@ -3331,28 +3441,47 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
         video: { facingMode: this.fingerCamFacing(), width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false
       });
+      if (this.isDestroyed || reqSeq !== this.fingerCamReqSeq) {
+        releaseMediaStream(stream);
+        return false;
+      }
+      registerScannerStream(stream);
       this.fingerCamStream = stream;
       this.fingerCamActive.set(true);
       this.attachFingerCamStream(slot, stream, 10);
       return true;
     } catch {
+      if (this.isDestroyed || reqSeq !== this.fingerCamReqSeq) return false;
       try {
         const fallback = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        if (this.isDestroyed || reqSeq !== this.fingerCamReqSeq) {
+          releaseMediaStream(fallback);
+          return false;
+        }
+        registerScannerStream(fallback);
         this.fingerCamStream = fallback;
         this.fingerCamActive.set(true);
         this.attachFingerCamStream(slot, fallback, 10);
         return true;
       } catch {
+        if (this.isDestroyed || reqSeq !== this.fingerCamReqSeq) return false;
         this.fingerCamActive.set(false);
         this.fingerCamError.set('Allow Camera access in browser OR tap "Snap / Upload Finger Photo" on your phone.');
         return false;
       }
     } finally {
-      this.fingerCamStarting.set(false);
+      if (reqSeq === this.fingerCamReqSeq) {
+        this.fingerCamStarting.set(false);
+      }
     }
   }
 
   private attachFingerCamStream(slot: 'verify' | 'enroll', stream: MediaStream, retries: number): void {
+    if (this.pendingFingerAttachTimerId !== null) {
+      clearTimeout(this.pendingFingerAttachTimerId);
+      this.pendingFingerAttachTimerId = null;
+    }
+    if (this.isDestroyed || this.fingerCamStream !== stream) return;
     const el = slot === 'verify' ? this.fingerVerifyVideoEl?.nativeElement : this.fingerEnrollVideoEl?.nativeElement;
     if (el) {
       el.muted = true;
@@ -3364,18 +3493,27 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       return;
     }
     if (retries > 0) {
-      setTimeout(() => this.attachFingerCamStream(slot, stream, retries - 1), 80);
+      this.pendingFingerAttachTimerId = setTimeout(() => {
+        this.pendingFingerAttachTimerId = null;
+        this.attachFingerCamStream(slot, stream, retries - 1);
+      }, 80);
     }
   }
 
   stopFingerCamera(): void {
-    if (this.fingerCamStream) {
-      for (const t of this.fingerCamStream.getTracks()) {
-        t.stop();
-      }
-      this.fingerCamStream = null;
+    this.fingerCamReqSeq++;
+    if (this.pendingFingerAttachTimerId !== null) {
+      clearTimeout(this.pendingFingerAttachTimerId);
+      this.pendingFingerAttachTimerId = null;
     }
+    releaseMediaStream(
+      this.fingerCamStream,
+      this.fingerVerifyVideoEl?.nativeElement,
+      this.fingerEnrollVideoEl?.nativeElement
+    );
+    this.fingerCamStream = null;
     this.fingerCamActive.set(false);
+    this.fingerCamStarting.set(false);
   }
 
   flipFingerCamera(slot: 'verify' | 'enroll'): void {
@@ -3555,7 +3693,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     this.setScannerChannel('face');
     if (this.canVerifyCameraCurrentPortal()) {
       this.keepCameraOn.set(true);
-      setTimeout(() => void this.startCamera('verify', false), 60);
+      this.scheduleCameraStart('verify', false, 60);
     }
     this.emitToast('Switched to Face Camera Biometric.', 'info');
   }
@@ -3569,7 +3707,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
       this.quickEnrollDrawerOpen.set(true);
       if (this.canVerifyCameraCurrentPortal()) {
         this.keepCameraOn.set(true);
-        setTimeout(() => void this.startCamera('verify', false), 60);
+        this.scheduleCameraStart('verify', false, 60);
       }
       this.emitToast('Switched to Face Biometric Enrollment.', 'info');
       return;
@@ -3582,7 +3720,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     this.enrollChannel.set('face');
     if (this.canEnrollCurrentPortal()) {
       this.keepCameraOn.set(true);
-      setTimeout(() => void this.startCamera('enroll', false), 60);
+      this.scheduleCameraStart('enroll', false, 60);
     }
     this.emitToast('Switched to Face Biometric Enrollment.', 'info');
   }

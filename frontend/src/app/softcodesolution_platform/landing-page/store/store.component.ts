@@ -778,7 +778,7 @@ export class StoreComponent implements OnInit {
     {
       title: 'School / College Management',
       category: 'Education',
-      desc: 'Complete school and college ERP managing admissions, AI biometric & QR attendance, live WebRTC classes, fee challans, exams, parent portals, and campus operations.',
+      desc: 'Complete school and college ERP covering Admissions, Attendance, Biometric & Face AI, QR Scanner, Live Classes, Fees & Ledger, Exams & Grades, and Role Portals.',
       image: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?q=80&w=600&auto=format&fit=crop',
       price: 'RS 4,500',
       features: getSchoolCanonicalFeatureNames()

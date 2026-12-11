@@ -17,6 +17,11 @@ import { MatIconModule } from '@angular/material/icon';
 import jsQR from 'jsqr';
 import { BackendService } from '../../../../services/backend.service';
 import { SchoolTableDirective } from '../../directives/school-table.directive';
+import {
+  SCS_STOP_ALL_CAMERAS_EVENT,
+  registerScannerStream,
+  releaseMediaStream
+} from '../../utils/school-media-guard.util';
 
 export interface QrScannerJumpRequest {
   tableId: string;
@@ -292,6 +297,14 @@ export class SchoolQrScannerComponent implements OnInit, OnDestroy {
       this.localPolicy.set(passed);
       this.allowedNamesForm.patchValue({ namesText: (passed.allowedUserNames || []).join(', ') }, { emitEvent: false });
     }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', this.boundStopCamera);
+      window.addEventListener('beforeunload', this.boundStopCamera);
+      window.addEventListener(SCS_STOP_ALL_CAMERAS_EVENT, this.boundStopCamera);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.boundVisibilityChange);
+    }
     this.initBarcodeDetector();
     this.ledgerSearchSub = this.ledgerFilterForm.controls.query.valueChanges.subscribe((v) => {
       this.ledgerSearchTerm.set(v || '');
@@ -299,7 +312,30 @@ export class SchoolQrScannerComponent implements OnInit, OnDestroy {
     void this.loadAccessAndLedger();
   }
 
+  private isDestroyed = false;
+  private cameraReqSeq = 0;
+  private pendingAttachTimerId: ReturnType<typeof setTimeout> | null = null;
+
+  private readonly boundStopCamera = () => {
+    this.stopCamera();
+  };
+
+  private readonly boundVisibilityChange = () => {
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+      this.stopCamera();
+    }
+  };
+
   ngOnDestroy(): void {
+    this.isDestroyed = true;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pagehide', this.boundStopCamera);
+      window.removeEventListener('beforeunload', this.boundStopCamera);
+      window.removeEventListener(SCS_STOP_ALL_CAMERAS_EVENT, this.boundStopCamera);
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.boundVisibilityChange);
+    }
     this.stopCamera();
     if (this.ledgerSearchSub) {
       this.ledgerSearchSub.unsubscribe();
@@ -390,6 +426,9 @@ export class SchoolQrScannerComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (this.isDestroyed) return;
+    this.stopCamera();
+    const reqSeq = ++this.cameraReqSeq;
     this.cameraStarting.set(true);
     this.cameraError.set('');
     try {
@@ -401,6 +440,11 @@ export class SchoolQrScannerComponent implements OnInit, OnDestroy {
         },
         audio: false
       });
+      if (this.isDestroyed || reqSeq !== this.cameraReqSeq || this.scannerMode() !== 'scan') {
+        releaseMediaStream(stream);
+        return;
+      }
+      registerScannerStream(stream);
       this.mediaStream = stream;
       const track = stream.getVideoTracks()[0];
       if (track && typeof track.getCapabilities === 'function') {
@@ -411,39 +455,42 @@ export class SchoolQrScannerComponent implements OnInit, OnDestroy {
       }
       this.cameraActive.set(true);
 
-      setTimeout(() => {
+      this.pendingAttachTimerId = setTimeout(() => {
+        this.pendingAttachTimerId = null;
+        if (this.isDestroyed || this.mediaStream !== stream) return;
         const video = this.videoRef?.nativeElement;
-        if (video && this.mediaStream) {
-          video.srcObject = this.mediaStream;
+        if (video) {
+          video.srcObject = stream;
           void video.play().catch(() => {});
           this.scheduleScanLoop();
         }
       }, 40);
     } catch (err: any) {
+      if (this.isDestroyed || reqSeq !== this.cameraReqSeq) return;
       const msg = String(err?.message || 'Camera permission denied or unavailable.');
       this.cameraError.set(`${msg} — Tap "File Scanning" to upload a QR photo or use the lookup bar.`);
       this.cameraActive.set(false);
     } finally {
-      this.cameraStarting.set(false);
+      if (reqSeq === this.cameraReqSeq) {
+        this.cameraStarting.set(false);
+      }
     }
   }
 
   stopCamera(): void {
+    this.cameraReqSeq++;
+    if (this.pendingAttachTimerId !== null) {
+      clearTimeout(this.pendingAttachTimerId);
+      this.pendingAttachTimerId = null;
+    }
     if (this.rafHandle !== null && typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(this.rafHandle);
       this.rafHandle = null;
     }
-    if (this.mediaStream) {
-      for (const t of this.mediaStream.getTracks()) {
-        try { t.stop(); } catch {}
-      }
-      this.mediaStream = null;
-    }
-    const video = this.videoRef?.nativeElement;
-    if (video) {
-      video.srcObject = null;
-    }
+    releaseMediaStream(this.mediaStream, this.videoRef?.nativeElement);
+    this.mediaStream = null;
     this.cameraActive.set(false);
+    this.cameraStarting.set(false);
     this.torchEnabled.set(false);
     this.fillLightFallback.set(false);
   }

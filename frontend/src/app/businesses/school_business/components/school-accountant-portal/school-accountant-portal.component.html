@@ -1,4 +1,4 @@
-    <main class="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-6 space-y-6">
+    <main class="w-full max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-6 space-y-5 sm:space-y-6 min-w-0 overflow-x-clip">
 
       <!-- Accountant 3D Hero Bar -->
       <div class="rounded-2xl sm:rounded-[28px] p-4 sm:p-5 lg:p-6 border border-white/80 shadow-[0_20px_50px_-12px_rgba(16,185,129,0.18),0_8px_20px_-6px_rgba(0,0,0,0.06),inset_0_1px_2px_rgba(255,255,255,0.95)] bg-gradient-to-br from-white/95 via-emerald-50/40 to-slate-50/90 backdrop-blur-2xl relative overflow-hidden flex flex-col xl:flex-row xl:items-center justify-between gap-4 sm:gap-5 transition-all duration-300 group max-w-full min-w-0">
@@ -6,14 +6,29 @@
         <div class="absolute inset-0 bg-[radial-gradient(#8080800c_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none"></div>
         <div class="absolute -right-16 -top-16 w-80 h-80 bg-gradient-to-br from-emerald-200/40 via-teal-100/30 to-transparent rounded-full blur-3xl pointer-events-none group-hover:scale-110 transition-transform duration-700"></div>
         <div class="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/80 to-transparent"></div>
-        <div class="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 flex-1 w-full relative z-10">
-          <div class="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl sm:rounded-[22px] bg-gradient-to-br from-teal-600 via-emerald-600 to-cyan-700 text-white flex items-center justify-center font-black text-base sm:text-xl shadow-[0_12px_28px_-6px_rgba(13,148,136,0.45)] ring-4 ring-white/90 border border-white/50 shrink-0">
+
+        <!-- Notification Bell: Positioned in Top-Right Corner -->
+        <div class="absolute top-3.5 right-3.5 sm:top-5 sm:right-6 z-30">
+          <button type="button" data-audit-nav="1" (click)="vm.openCampusUpdatesDirectly()"
+                  title="Click to view latest campus notices, circulars & updates"
+                  class="relative flex items-center justify-center p-2.5 rounded-2xl bg-white/90 hover:bg-white text-slate-800 backdrop-blur-md border border-white/80 shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_1px_rgba(255,255,255,0.9)] cursor-pointer active:scale-95 transition-all group">
+            <lucide-icon [name]="'bell'" class="w-4 h-4 text-slate-700 group-hover:text-teal-600 transition-colors"></lucide-icon>
+            @if (vm.unreadNotificationsCount > 0) {
+              <span class="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white font-black text-[9px] shadow-sm animate-pulse">
+                {{ vm.unreadNotificationsCount }}
+              </span>
+            }
+          </button>
+        </div>
+
+        <div class="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0 xl:min-w-[280px] flex-1 w-full pr-12 sm:pr-14 xl:pr-0 relative z-10">
+          <div class="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl sm:rounded-[22px] bg-gradient-to-br from-teal-600 via-emerald-600 to-cyan-700 text-white flex items-center justify-center font-black text-base sm:text-xl shadow-[0_12px_28px_-6px_rgba(13,148,136,0.45)] ring-4 ring-white/90 border border-white/50 shrink-0 transform group-hover:rotate-1 transition-transform duration-300">
             {{ vm.activeAccountantProfile.initials }}
           </div>
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-teal-500/10 text-teal-800 border border-teal-300/60">Accountant / Fee Clerk Desk</span>
-              <span class="text-[11px] sm:text-xs text-emerald-700 font-extrabold bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-300/60">Fee Counter &amp; Closing Only</span>
+              <span class="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-teal-500/10 text-teal-800 border border-teal-300/60 shrink-0">Accountant / Fee Clerk Desk</span>
+              <span class="text-[11px] sm:text-xs text-emerald-700 font-extrabold bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-300/60 shrink-0">Fee Counter &amp; Closing Only</span>
             </div>
             <h2 class="text-base sm:text-lg lg:text-xl font-black text-slate-900 mt-1 break-words">{{ vm.activeAccountantProfile.name }} — {{ vm.activeAccountantProfile.title }}</h2>
             <p class="text-[11px] sm:text-xs text-slate-600 font-medium break-words">
@@ -22,31 +37,31 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 w-full xl:w-auto xl:shrink-0 xl:justify-end relative z-20">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full xl:w-auto xl:max-w-[56%] min-w-0 xl:justify-end xl:pr-14 relative z-20">
           @if (vm.isModuleEnabled('finance')) {
-            <button data-audit-nav="1" (click)="vm.setAccountantTab('collect')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-teal-600/20 active:scale-95 whitespace-nowrap">
+            <button type="button" data-audit-nav="1" (click)="vm.setAccountantTab('collect')" class="flex-1 sm:flex-initial min-w-[140px] sm:min-w-0 max-w-full px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md shadow-teal-600/20 active:scale-95 transition-all whitespace-nowrap">
               <lucide-icon [name]="'wallet'" class="w-4 h-4 shrink-0"></lucide-icon>
-              <span>Receive Fee Payment</span>
+              <span class="truncate">Receive Fee Payment</span>
             </button>
-            <button data-audit-nav="1" (click)="vm.setAccountantTab('daily_closing')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md active:scale-95 whitespace-nowrap">
+            <button type="button" data-audit-nav="1" (click)="vm.setAccountantTab('daily_closing')" class="flex-1 sm:flex-initial min-w-[140px] sm:min-w-0 max-w-full px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all whitespace-nowrap">
               <lucide-icon [name]="'shield-check'" class="w-4 h-4 text-white shrink-0"></lucide-icon>
-              <span>Submit Daily Closing to Owner</span>
+              <span class="truncate">Submit Daily Closing to Owner</span>
             </button>
           }
-          <button (click)="vm.openPasskeyProfileModal()" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs active:scale-95 whitespace-nowrap">
+          <button type="button" (click)="vm.openPasskeyProfileModal()" class="flex-1 sm:flex-initial min-w-[120px] sm:min-w-0 max-w-full px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-white/90 hover:bg-white text-slate-800 border border-slate-200 font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all whitespace-nowrap">
             <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-indigo-600 shrink-0">fingerprint</mat-icon>
-            <span>Passkey</span>
+            <span class="truncate">Passkey</span>
           </button>
           @if (vm.isModuleEnabled('print_studio') || vm.isModuleEnabled('qr_scanner')) {
-            <button (click)="vm.openHardwareTerminalModal('fee')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs active:scale-95 whitespace-nowrap">
+            <button type="button" (click)="vm.openHardwareTerminalModal('fee')" class="flex-1 sm:flex-initial min-w-[140px] sm:min-w-0 max-w-full px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs active:scale-95 transition-all whitespace-nowrap">
               <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-emerald-400 shrink-0">qr_code_scanner</mat-icon>
-              <span>Printer &amp; Scanner</span>
+              <span class="truncate">Printer &amp; Scanner</span>
             </button>
           }
           @if (vm.isOwnerSession) {
-            <button (click)="vm.exitToOwner()" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md active:scale-95 whitespace-nowrap">
+            <button type="button" data-audit-nav="1" (click)="vm.exitToOwner()" class="w-full sm:w-auto max-w-full px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all whitespace-nowrap">
               <lucide-icon [name]="'arrow-left'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
-              <span>Exit to School Owner</span>
+              <span class="truncate">Exit to School Owner</span>
             </button>
           }
         </div>

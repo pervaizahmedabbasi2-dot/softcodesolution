@@ -13,6 +13,7 @@ import { LucideAngularModule } from 'lucide-angular';
 import { dashboardIcons } from '../../dashboard/dashboard-icons';
 import { SchoolDashboardComponent } from '../../businesses/school_business/school-dashboard/school-dashboard.component';
 import { SchoolPortalRole } from '../../businesses/school_business/models/school-dashboard.models';
+import { stopAllScannerStreams } from '../../businesses/school_business/utils/school-media-guard.util';
 import {
   RuntimeCatalogModuleState,
   SCHOOL_BASE_COMPARISON_GROUPS,
@@ -718,6 +719,7 @@ const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
                 [demoToken]="demoToken"
                 [demoPlanCatalog]="planMatrixCatalog"
                 [demoPlanId]="selectedPlanId"
+                [demoEntryRole]="demoEntryRole"
                 [demoRole]="selectedRole"
                 [activeTab]="activeSubModule"
                 (tabChanged)="onSchoolTabChanged($event)"
@@ -1080,8 +1082,13 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
   demoToken = '';
   demoId = '';
   selectedPlanId: 'starter' | 'pro' | 'enterprise' = 'enterprise';
+  demoEntryRole: SchoolPortalRole = 'owner';
   selectedRole: SchoolPortalRole = 'owner';
   activeSubModule = 'overview';
+
+  get isDemoRoleLocked(): boolean {
+    return this.demoEntryRole !== 'owner';
+  }
   billingCycle: 'monthly' | 'yearly' = 'monthly';
 
   isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
@@ -1233,6 +1240,7 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
     const queryRole = String(this.route.snapshot.queryParamMap.get('role') || '').trim().toLowerCase() as SchoolPortalRole;
     if (VALID_PORTAL_ROLES.includes(queryRole)) {
       this.selectedRole = queryRole;
+      this.demoEntryRole = queryRole;
       this.requestedRoleFromQuery = true;
     }
 
@@ -1254,6 +1262,7 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    stopAllScannerStreams(true);
     this.stopCountdown();
     if (this.clockTimer) {
       clearInterval(this.clockTimer);
@@ -1370,14 +1379,16 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
       targetRole = 'student';
     } else if (lower === 'parent' || lower === 'parent-portal' || lower.startsWith('parent-')) {
       targetRole = 'parent';
-    } else if (
-      lower === 'owner' ||
-      lower === 'owner-portal' ||
-      (lower !== 'feed' && lower !== 'events' && lower !== 'live_classes' && lower !== 'qr_scanner')
-    ) {
+    } else if (lower === 'owner' || lower === 'owner-portal' || lower === 'overview') {
+      targetRole = 'owner';
+    } else if (lower !== 'feed' && lower !== 'events' && lower !== 'live_classes' && lower !== 'qr_scanner') {
       if (this.selectedRole === 'owner') {
         targetRole = 'owner';
       }
+    }
+
+    if (this.isDemoRoleLocked && targetRole && targetRole !== this.demoEntryRole) {
+      return;
     }
 
     if (targetRole && targetRole !== this.selectedRole) {
@@ -1422,6 +1433,7 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
 
   switchDemoPortal(role: SchoolPortalRole): void {
     if (!role || this.selectedRole === role) return;
+    if (this.isDemoRoleLocked && role !== this.demoEntryRole) return;
     this.selectedRole = role;
     this.activeSubModule = getSchoolDefaultTabForRole(role);
     setActiveDemoRole(role);
@@ -1440,6 +1452,12 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
 
   onPortalRoleChanged(role: SchoolPortalRole): void {
     if (!role) return;
+    if (this.isDemoRoleLocked && role !== this.demoEntryRole) {
+      this.selectedRole = this.demoEntryRole;
+      this.activeSubModule = getSchoolDefaultTabForRole(this.demoEntryRole);
+      this.cdr.markForCheck();
+      return;
+    }
     const roleChanged = this.selectedRole !== role;
     if (roleChanged) {
       this.selectedRole = role;
@@ -1635,6 +1653,7 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
       }
       if (!this.requestedRoleFromQuery && VALID_PORTAL_ROLES.includes(data.role)) {
         this.selectedRole = data.role;
+        this.demoEntryRole = data.role;
       } else if (this.requestedRoleFromQuery && data.role !== this.selectedRole) {
         needsSessionSync = true;
       }

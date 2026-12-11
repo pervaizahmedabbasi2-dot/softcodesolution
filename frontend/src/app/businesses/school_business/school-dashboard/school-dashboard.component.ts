@@ -1,6 +1,11 @@
 import { Component, OnInit, OnDestroy, Input, Output, EventEmitter, inject, ChangeDetectorRef, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
+import {
+  registerScannerStream,
+  releaseMediaStream,
+  stopAllScannerStreams
+} from '../utils/school-media-guard.util';
 import { dashboardIcons } from '../../../dashboard/dashboard-icons';
 const {
   LayoutDashboard,
@@ -1108,6 +1113,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   private _demoMode = false;
   private _demoToken = '';
   private _demoPlanId: 'starter' | 'pro' | 'enterprise' = 'enterprise';
+  private _demoEntryRole: SchoolPortalRole = 'owner';
   private _demoRole: SchoolPortalRole = 'owner';
   private _demoPlanCatalog: { plans?: any[]; modules?: any[] } | null = null;
   private readonly demoMemoryStore = new Map<string, string>();
@@ -1189,13 +1195,33 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   @Input()
+  set demoEntryRole(val: SchoolPortalRole | string) {
+    const clean = String(val || 'owner').trim().toLowerCase() as SchoolPortalRole;
+    if (!['owner', 'principal', 'teacher', 'student', 'parent', 'accountant'].includes(clean)) return;
+    this._demoEntryRole = clean;
+    if (this._demoMode && clean !== 'owner' && this._demoRole !== clean) {
+      this._demoRole = clean;
+      setActiveDemoRole(clean);
+      if (this.hasDemoInitialized && this.currentPortalRole !== clean) {
+        this.currentPortalRole = clean;
+        this.tableSchemaService.setPortalRole(clean);
+      }
+    }
+    this.syncAuditReadOnlyRuntime();
+  }
+  get demoEntryRole(): SchoolPortalRole {
+    return this._demoEntryRole;
+  }
+
+  @Input()
   set demoRole(val: SchoolPortalRole | string) {
     const clean = String(val || 'owner').trim().toLowerCase() as SchoolPortalRole;
     if (!['owner', 'principal', 'teacher', 'student', 'parent', 'accountant'].includes(clean)) return;
-    this._demoRole = clean;
-    setActiveDemoRole(clean);
-    if (this._demoMode && this.hasDemoInitialized && this.currentPortalRole !== clean) {
-      this.switchPortal(clean);
+    const effective = this._demoMode && this._demoEntryRole !== 'owner' ? this._demoEntryRole : clean;
+    this._demoRole = effective;
+    setActiveDemoRole(effective);
+    if (this._demoMode && this.hasDemoInitialized && this.currentPortalRole !== effective) {
+      this.switchPortal(effective);
     }
   }
   get demoRole(): SchoolPortalRole {
@@ -2392,6 +2418,9 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       this.showToast('This module is disabled for the school plan. Enable it from SuperAdmin > Plans & SaaS Control.', 'warning');
       return;
     }
+    if (this.principalTab !== tab) {
+      this.releaseAllScannerCameras();
+    }
     this.principalTab = tab;
     if (!this.isOwnerPortal) {
       void this.tableSchemaService.loadFromBackend();
@@ -2439,25 +2468,25 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       case 'live_classes': return this.getPrincipalModuleLabel('live_classes', 'Live Classes');
       case 'qr_scanner': return this.getPrincipalModuleLabel('qr_scanner', 'QR Scanner');
       case 'biometric_attendance': return this.getPrincipalModuleLabel('biometric_attendance', 'Biometric & Face AI');
-      case 'timetable': return 'Timetable';
+      case 'timetable': return this.getPrincipalModuleLabel('timetable', 'Timetable');
       case 'stage_wise': return this.getPrincipalModuleLabel('stage_wise', 'Classes & Wings');
       case 'master_registries': return 'Master Tables';
-      case 'supervision': return 'Lesson Approvals';
+      case 'supervision': return this.getPrincipalModuleLabel('supervision', 'Lesson Plans');
       case 'substitutions': return 'Substitutions';
       case 'syllabus': return 'Syllabus Progress';
       case 'inspections': return 'Walkthroughs';
       case 'discipline': return 'Discipline';
       case 'directives': return 'Directives';
       case 'appraisals': return 'Appraisals';
-      case 'exam_moderation': return 'Exam Moderation';
-      case 'academic_reports': return 'Academic Export';
+      case 'exam_moderation': return this.getPrincipalModuleLabel('exam_moderation', 'Exams & Grades');
+      case 'academic_reports': return this.getPrincipalModuleLabel('academic_reports', 'Reports');
       case 'faculty_tasks': return 'Faculty Tasks';
       case 'teacher_leaves': return 'Teacher Leaves';
       case 'student_certificates': return 'TC & Character';
       case 'all_certificates': return 'DMC & Certificates';
       case 'ptm_interventions': return 'PTM & Remedial';
-      case 'admissions_review': return 'Admissions Review';
-      case 'fee_oversight': return 'Fee Oversight';
+      case 'admissions_review': return this.getPrincipalModuleLabel('admissions_review', 'Admissions');
+      case 'fee_oversight': return this.getPrincipalModuleLabel('fee_oversight', 'Fees & Ledger');
       case 'parent_complaints': return 'Parent Complaints';
       case 'safeguarding': return 'Safeguarding';
       case 'facilities_transport': return this.getPrincipalModuleLabel('facilities_transport', 'Transport');
@@ -2473,11 +2502,11 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       case 'qr_scanner': return this.getModuleDisplayLabel('qr_scanner', 'QR Scanner');
       case 'feed': return 'Campus Feed';
       case 'events': return 'Events';
-      case 'attendance': return 'Class Attendance';
-      case 'marks': return 'Marks & Grades';
+      case 'attendance': return this.getModuleDisplayLabel('teacher-attendance', 'Attendance');
+      case 'marks': return this.getModuleDisplayLabel('teacher-marks', 'Exams & Grades');
       case 'lessons': return this.getModuleDisplayLabel('lesson_plans', 'Lesson Plans');
       case 'homework': return this.getModuleDisplayLabel('homework', 'Homework');
-      case 'students': return 'Student Roster';
+      case 'students': return this.getModuleDisplayLabel('teacher-students', 'Students');
       case 'duties': return 'Leaves & Duties';
       case 'communication': return 'Parent Chat';
       case 'library': return this.getModuleDisplayLabel('library', 'Library');
@@ -2521,6 +2550,9 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       this.showToast('This module is disabled for the school plan. Enable it from SuperAdmin > Plans & SaaS Control.', 'warning');
       return;
     }
+    if (this.parentTab !== tab) {
+      this.releaseAllScannerCameras();
+    }
     this.parentTab = tab;
     if (!this.isOwnerPortal) {
       void this.tableSchemaService.loadFromBackend();
@@ -2548,9 +2580,9 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       case 'live_classes': return this.getModuleDisplayLabel('live_classes', 'Live Classes');
       case 'feed': return 'Campus Feed';
       case 'events': return 'Events';
-      case 'attendance': return 'Attendance Record';
-      case 'academics': return 'Report Card';
-      case 'fee': return 'Pay Fees';
+      case 'attendance': return this.getModuleDisplayLabel('parent-attendance', 'Attendance');
+      case 'academics': return this.getModuleDisplayLabel('parent-academics', 'Exams & Grades');
+      case 'fee': return this.getModuleDisplayLabel('parent-fee', 'Fees & Ledger');
       case 'leave': return 'Leave Apply';
       case 'library': return this.getModuleDisplayLabel('library', 'Library');
       case 'communication': return 'Teacher Chat';
@@ -2565,9 +2597,9 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       case 'feed': return 'Campus Feed';
       case 'events': return 'Events';
       case 'routine': return this.getModuleDisplayLabel('timetable', 'Timetable');
-      case 'academics': return 'Report Card';
-      case 'attendance': return 'Attendance Logs';
-      case 'fee': return 'Fee Challan';
+      case 'academics': return this.getModuleDisplayLabel('student-academics', 'Exams & Grades');
+      case 'attendance': return this.getModuleDisplayLabel('student-attendance', 'Attendance');
+      case 'fee': return this.getModuleDisplayLabel('student-fee', 'Fees & Ledger');
       case 'homework': return this.getModuleDisplayLabel('homework', 'Homework');
       case 'library': return this.getModuleDisplayLabel('library', 'Library');
       default: return 'Overview';
@@ -2578,6 +2610,9 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     if (!this.isModuleEnabled(this.resolveRoleFeatureKey(tab))) {
       this.showToast('This module is disabled for the school plan. Enable it from SuperAdmin > Plans & SaaS Control.', 'warning');
       return;
+    }
+    if (this.studentTab !== tab) {
+      this.releaseAllScannerCameras();
     }
     this.studentTab = tab;
     if (!this.isOwnerPortal) {
@@ -2616,6 +2651,9 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     if (!this.isModuleEnabled(this.resolveRoleFeatureKey(tab))) {
       this.showToast('This module is disabled for the school plan. Enable it from SuperAdmin > Plans & SaaS Control.', 'warning');
       return;
+    }
+    if (this.teacherTab !== tab) {
+      this.releaseAllScannerCameras();
     }
     this.teacherTab = tab;
     if (!this.isOwnerPortal) {
@@ -2792,7 +2830,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       const userData = localStorage.getItem('user_data');
       if (userData) {
         const u = JSON.parse(userData);
-        if (u.role === 'super_admin' || u.role === 'SUPER_ADMIN') {
+        const r = String(u?.role || '').trim().toLowerCase();
+        if (r === 'super_admin' || r === 'superadmin') {
           return true;
         }
       }
@@ -2801,7 +2840,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   getRealUserRole(): string {
-    if (this._demoMode) return 'owner';
+    if (this._demoMode) return this._demoEntryRole;
     if (typeof localStorage === 'undefined') return '';
     try {
       const userData = localStorage.getItem('user_data');
@@ -2825,7 +2864,9 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   getLockedNonOwnerRole(): SchoolPortalRole | null {
-    if (this._demoMode) return null;
+    if (this._demoMode) {
+      return this._demoEntryRole === 'owner' ? null : this._demoEntryRole;
+    }
     if (this.isSuperAdminPreview) return null;
     if (typeof localStorage === 'undefined') return null;
     try {
@@ -2860,7 +2901,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   get isOwnerSession(): boolean {
-    if (this._demoMode) return true;
+    if (this._demoMode) return this._demoEntryRole === 'owner';
     // 1. Super Admin preview mode ALWAYS has full administrative preview & exit to owner capability
     if (this.isSuperAdminPreview) return true;
 
@@ -2895,12 +2936,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
         return false;
       }
 
-      // Without user_data (standalone workspace), block Owner controls whenever a non-owner role is active
-      const activeSchoolRole = String(localStorage.getItem('activeSchoolRole') || '').trim().toLowerCase();
-      if (['principal', 'teacher', 'student', 'parent', 'accountant', 'staff'].includes(activeSchoolRole)) {
-        return false;
-      }
-      return true;
+      // Fail-closed when unauthenticated (no user_data in storage)
+      return false;
     } catch {
       return false;
     }
@@ -11490,6 +11527,8 @@ INSTRUCTIONS:
   }
 
   ngOnDestroy(): void {
+    this.isDashboardDestroyed = true;
+    this.releaseAllScannerCameras();
     this.flushPendingStateSave();
     if (this.offlineSyncIntervalId !== null) {
       clearInterval(this.offlineSyncIntervalId);
@@ -15507,6 +15546,7 @@ INSTRUCTIONS:
       else if (role === 'parent') this.activeParentChildId = personaId;
     }
 
+    this.releaseAllScannerCameras();
     this.currentPortalRole = role as SchoolPortalRole;
     if (role === 'teacher') this.teacherTab = 'overview';
     else if (role === 'student') this.studentTab = 'overview';
@@ -17316,6 +17356,9 @@ INSTRUCTIONS:
 
   // --- EXISTING OWNER ERP METHODS ---
   setTab(tab: SchoolDashboardTab | string): void {
+    if (String(this.currentTab) !== String(tab)) {
+      this.releaseAllScannerCameras();
+    }
     const principalOnlyTabs: Record<string, 'supervision' | 'appraisals' | 'inspections' | 'exam_moderation' | 'parent_complaints' | 'substitutions' | 'syllabus' | 'safeguarding' | 'directives'> = {
       appraisals: 'appraisals',
       inspections: 'inspections',
@@ -24315,18 +24358,42 @@ INSTRUCTIONS:
     }
   }
 
+  private isDashboardDestroyed = false;
+  private cameraScannerReqSeq = 0;
+  private assetCameraReqSeq = 0;
+  private cameraAttachTimerId: ReturnType<typeof setTimeout> | null = null;
+  private assetAttachTimerId: ReturnType<typeof setTimeout> | null = null;
+
+  private releaseAllScannerCameras(): void {
+    this.stopCameraStream();
+    this.stopAssetCameraStream();
+    stopAllScannerStreams(true);
+  }
+
   startCameraScanner(targetMode: 'user' | 'environment' = 'environment', elementId: string = 'kiosk-iris-video-feed'): void {
+    if (this.isDashboardDestroyed) return;
     this.cameraFacingMode = targetMode;
     this.cameraPermissionError = '';
     if (typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
       this.stopCameraStream();
+      const reqSeq = ++this.cameraScannerReqSeq;
 
       const bindStreamToElement = (stream: MediaStream) => {
+        if (this.isDashboardDestroyed || reqSeq !== this.cameraScannerReqSeq) {
+          releaseMediaStream(stream);
+          return;
+        }
+        registerScannerStream(stream);
         this.cameraStream = stream;
         this.isCameraActive = true;
         this.cdr.detectChanges();
 
         const tryAttach = (attemptsLeft: number) => {
+          if (this.cameraAttachTimerId !== null) {
+            clearTimeout(this.cameraAttachTimerId);
+            this.cameraAttachTimerId = null;
+          }
+          if (this.isDashboardDestroyed || this.cameraStream !== stream) return;
           const videoEl = (
             document.getElementById(elementId) ||
             document.getElementById('barcode-video-feed') ||
@@ -24334,7 +24401,7 @@ INSTRUCTIONS:
             document.getElementById('secure-eye-overlay-video-feed') ||
             document.getElementById('kiosk-iris-video-feed') ||
             document.getElementById('enrollment-iris-video-feed')
-          ) as HTMLVideoElement;
+          ) as HTMLVideoElement | null;
 
           if (videoEl) {
             videoEl.muted = true;
@@ -24346,7 +24413,10 @@ INSTRUCTIONS:
               this.attachBarcodeDetectionLoop(videoEl);
             }
           } else if (attemptsLeft > 0) {
-            setTimeout(() => tryAttach(attemptsLeft - 1), 100);
+            this.cameraAttachTimerId = setTimeout(() => {
+              this.cameraAttachTimerId = null;
+              tryAttach(attemptsLeft - 1);
+            }, 100);
           }
         };
 
@@ -24356,10 +24426,12 @@ INSTRUCTIONS:
       navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: targetMode } } })
         .then((stream) => bindStreamToElement(stream))
         .catch((err) => {
+          if (this.isDashboardDestroyed || reqSeq !== this.cameraScannerReqSeq) return;
           console.warn('Camera facingMode constraints failed, retrying standard video:', err);
           navigator.mediaDevices.getUserMedia({ video: true })
             .then((stream) => bindStreamToElement(stream))
             .catch((cameraErr) => {
+              if (this.isDashboardDestroyed || reqSeq !== this.cameraScannerReqSeq) return;
               console.warn('Camera permission unavailable or denied in frame:', cameraErr);
               this.isCameraActive = false;
               this.cameraPermissionError = 'Device camera access unavailable. Upload a QR/Barcode image or enter ISBN below.';
@@ -24545,14 +24617,26 @@ INSTRUCTIONS:
   }
 
   stopCameraStream(): void {
+    this.cameraScannerReqSeq++;
+    if (this.cameraAttachTimerId !== null) {
+      clearTimeout(this.cameraAttachTimerId);
+      this.cameraAttachTimerId = null;
+    }
     if (this.barcodeScanRafId !== null && typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(this.barcodeScanRafId);
       this.barcodeScanRafId = null;
     }
-    if (this.cameraStream) {
-      this.cameraStream.getTracks().forEach(track => track.stop());
-      this.cameraStream = null;
-    }
+    const videoEls = typeof document !== 'undefined'
+      ? [
+          'barcode-video-feed',
+          'face-enrollment-video-feed',
+          'secure-eye-overlay-video-feed',
+          'kiosk-iris-video-feed',
+          'enrollment-iris-video-feed'
+        ].map((id) => document.getElementById(id) as HTMLVideoElement | null)
+      : [];
+    releaseMediaStream(this.cameraStream, ...videoEls);
+    this.cameraStream = null;
     this.isCameraActive = false;
   }
 
@@ -26621,6 +26705,9 @@ INSTRUCTIONS:
       this.assetCameraError = 'Camera API unavailable in this browser. Upload a sticker image or type Asset Code below.';
       return;
     }
+    if (this.isDashboardDestroyed) return;
+    this.stopAssetCameraStream();
+    const reqSeq = ++this.assetCameraReqSeq;
     this.ensureAssetBarcodeDetector();
     this.assetCameraStarting = true;
     this.assetCameraError = '';
@@ -26635,46 +26722,62 @@ INSTRUCTIONS:
       } catch {
         stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       }
+      if (this.isDashboardDestroyed || reqSeq !== this.assetCameraReqSeq) {
+        releaseMediaStream(stream);
+        return;
+      }
+      registerScannerStream(stream);
       this.assetCameraStream = stream;
       this.assetCameraActive = true;
       this.cdr.detectChanges();
 
       const bindVideo = (retries: number) => {
+        if (this.assetAttachTimerId !== null) {
+          clearTimeout(this.assetAttachTimerId);
+          this.assetAttachTimerId = null;
+        }
+        if (this.isDashboardDestroyed || this.assetCameraStream !== stream) return;
         const videoEl = document.getElementById('asset-scanner-video-feed') as HTMLVideoElement | null;
-        if (videoEl && this.assetCameraStream) {
+        if (videoEl) {
           videoEl.muted = true;
           videoEl.playsInline = true;
           videoEl.autoplay = true;
-          videoEl.srcObject = this.assetCameraStream;
+          videoEl.srcObject = stream;
           void videoEl.play().catch(() => {});
           this.scheduleAssetScanLoop(videoEl);
         } else if (retries > 0) {
-          setTimeout(() => bindVideo(retries - 1), 80);
+          this.assetAttachTimerId = setTimeout(() => {
+            this.assetAttachTimerId = null;
+            bindVideo(retries - 1);
+          }, 80);
         }
       };
       bindVideo(8);
     } catch (err: any) {
+      if (this.isDashboardDestroyed || reqSeq !== this.assetCameraReqSeq) return;
       this.assetCameraError = String(err?.message || 'Camera permission denied. You can upload QR photo or enter Asset Code below.');
       this.assetCameraActive = false;
     } finally {
-      this.assetCameraStarting = false;
-      this.cdr.detectChanges();
+      if (reqSeq === this.assetCameraReqSeq) {
+        this.assetCameraStarting = false;
+        this.cdr.detectChanges();
+      }
     }
   }
 
   stopAssetCameraStream(): void {
+    this.assetCameraReqSeq++;
+    if (this.assetAttachTimerId !== null) {
+      clearTimeout(this.assetAttachTimerId);
+      this.assetAttachTimerId = null;
+    }
     if (this.assetScanRafId !== null && typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(this.assetScanRafId);
       this.assetScanRafId = null;
     }
-    if (this.assetCameraStream) {
-      this.assetCameraStream.getTracks().forEach(t => { try { t.stop(); } catch {} });
-      this.assetCameraStream = null;
-    }
     const videoEl = typeof document !== 'undefined' ? (document.getElementById('asset-scanner-video-feed') as HTMLVideoElement | null) : null;
-    if (videoEl) {
-      videoEl.srcObject = null;
-    }
+    releaseMediaStream(this.assetCameraStream, videoEl);
+    this.assetCameraStream = null;
     this.assetCameraActive = false;
     this.assetCameraStarting = false;
   }
@@ -32551,6 +32654,9 @@ INSTRUCTIONS:
     if (!this.isModuleEnabled(this.resolveRoleFeatureKey(tab))) {
       this.showToast('This module is disabled for the school plan. Enable it from SuperAdmin > Plans & SaaS Control.', 'warning');
       return;
+    }
+    if (this.accountantTab !== tab) {
+      this.releaseAllScannerCameras();
     }
     this.accountantTab = tab;
     if (tab === 'live_classes') {
