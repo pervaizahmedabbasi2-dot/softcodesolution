@@ -57,7 +57,6 @@ import { SchoolTableSchemaService } from '../../services/school-table-schema.ser
 import { buildSchoolStatementA4Html } from '../../utils/school-statement-print.util';
 import { printHtmlInHiddenFrame } from '../../utils/thermal-print.util';
 import { isActiveDemoSandbox } from '../../utils/demo-sandbox.util';
-import { isActiveDemoSandbox } from '../../utils/demo-sandbox.util';
 
 export type AttendanceSubTab = 'terminal' | 'students' | 'teachers' | 'staff' | 'principals' | 'enrollment' | 'setup';
 export type ScannerCategoryFilter = 'all' | AttendanceMemberCategory;

@@ -41,7 +41,6 @@ import {
   setActiveDemoSandbox,
 } from '../../businesses/school_business/utils/demo-sandbox.util';
 import { SchoolTableSchemaService } from '../../businesses/school_business/services/school-table-schema.service';
-import { SchoolTableSchemaService } from '../../businesses/school_business/services/school-table-schema.service';
 import { CountryInfo, LanguageInfo, LocalizationService } from '../../services/localization.service';
 
 interface DemoPlanTier {

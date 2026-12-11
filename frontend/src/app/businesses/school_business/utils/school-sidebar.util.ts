@@ -542,3 +542,7 @@ export function getSchoolSidebarIconBgClass(modId: string, isActive: boolean): s
 
   return 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-2xs group-hover:scale-105';
 }
+
+export function getSchoolSidebarIconTextClass(_modId?: string, _isActive?: boolean): string {
+  return 'text-white';
+}

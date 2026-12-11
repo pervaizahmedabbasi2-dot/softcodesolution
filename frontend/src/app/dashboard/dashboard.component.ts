@@ -59,7 +59,6 @@ import {
   getSchoolSidebarItemsForRole,
 } from '../businesses/school_business/utils/school-sidebar.util';
 import { clearActiveDemoSandbox } from '../businesses/school_business/utils/demo-sandbox.util';
-import { clearActiveDemoSandbox } from '../businesses/school_business/utils/demo-sandbox.util';
 import { PaginationBarComponent } from '../components/pagination-bar/pagination-bar.component';
 import { TableRecordDetailsDirective } from '../shared/record-details/table-record-details.directive';
 import {
