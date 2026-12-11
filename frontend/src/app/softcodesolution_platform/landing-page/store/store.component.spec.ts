@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { StoreComponent } from './store.component';
 
@@ -47,15 +47,17 @@ describe('StoreComponent', () => {
     fetchSpy.mockRestore();
   });
 
-  it('prioritizes LIVE School / College Management first in School-Only Launch Mode', () => {
+  it('prioritizes LIVE School / College Management first in School-Only Launch Mode without a separate demo button', () => {
     const first = component.displayProducts[0];
     expect(first).toBeTruthy();
     expect(first.title).toBe('School / College Management');
     expect(component.getProductLaunchStatus(first)).toBe('live');
 
-    const html = (fixture.nativeElement as HTMLElement).textContent || '';
+    const root = fixture.nativeElement as HTMLElement;
+    const html = root.textContent || '';
     expect(html).toContain('Live Now');
     expect(html).toContain('Coming Soon');
+    expect(root.querySelector('button[title="Live Demo"]')).toBeNull();
   });
 
   it('guards unlaunched coming_soon suites with Early Access instead of opening checkout', () => {
@@ -77,4 +79,40 @@ describe('StoreComponent', () => {
     expect(visibleTitles).not.toContain('Accounting & Tax Services');
     expect(visibleTitles).toContain('School / College Management');
   });
+
+  it('renders plan-synced 6 role portal cards inside the Eye modal and launches with selected plan & billing cycle', () => {
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const school = component.products.find(p => p.title === 'School / College Management')!;
+
+    component.openModal(school);
+    fixture.detectChanges();
+
+    const starterPrincipal = component.getSchoolPortalPreviewForPlan('principal', 'starter');
+    const proPrincipal = component.getSchoolPortalPreviewForPlan('principal', 'pro');
+    const enterprisePrincipal = component.getSchoolPortalPreviewForPlan('principal', 'enterprise');
+
+    expect(starterPrincipal.featureCount).toBeLessThan(proPrincipal.featureCount);
+    expect(proPrincipal.featureCount).toBeLessThan(enterprisePrincipal.featureCount);
+
+    component.selectSchoolPlan('starter');
+    component.setSchoolBillingCycle('yearly');
+    fixture.detectChanges();
+
+    const modalHtml = (fixture.nativeElement as HTMLElement).textContent || '';
+    expect(modalHtml).toContain('Live Interactive Role Portals (Starter)');
+    expect(modalHtml).toContain('Owner Portal');
+    expect(modalHtml).toContain('Principal Portal');
+    expect(modalHtml).toContain('Accountant Portal');
+    expect(modalHtml).toContain('Teacher Portal');
+    expect(modalHtml).toContain('Student Portal');
+    expect(modalHtml).toContain('Parent Portal');
+
+    component.launchDemoPortalRole('principal');
+    expect(component.selectedProduct).toBeNull();
+    expect(navSpy).toHaveBeenCalledWith(['/demo', 'school_college'], {
+      queryParams: { role: 'principal', plan: 'starter', billingCycle: 'yearly' }
+    });
+  });
 });
+

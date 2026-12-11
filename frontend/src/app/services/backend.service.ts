@@ -2555,7 +2555,7 @@ export class BackendService {
 
   async deleteSchoolTableColumn(tableId: string, colId: string) {
     try {
-      const res = await fetch(
+      const res = await this.schoolFetch(
         `/api/school/table-schemas/${encodeURIComponent(tableId)}/columns/${encodeURIComponent(colId)}`,
         {
           method: 'DELETE',
@@ -2581,7 +2581,7 @@ export class BackendService {
 
   async updateSchoolTableRow(tableId: string, rowKey: string, payload: any) {
     try {
-      const res = await fetch(
+      const res = await this.schoolFetch(
         `/api/school/table-schemas/${encodeURIComponent(tableId)}/rows/${encodeURIComponent(rowKey)}`,
         {
           method: 'PUT',
@@ -2596,7 +2596,7 @@ export class BackendService {
 
   async deleteSchoolTableRow(tableId: string, rowKey: string) {
     try {
-      const res = await fetch(
+      const res = await this.schoolFetch(
         `/api/school/table-schemas/${encodeURIComponent(tableId)}/rows/${encodeURIComponent(rowKey)}`,
         {
           method: 'DELETE',
@@ -2610,7 +2610,7 @@ export class BackendService {
 
   async deleteSchoolTableCell(tableId: string, rowKey: string, colId: string) {
     try {
-      const res = await fetch(
+      const res = await this.schoolFetch(
         `/api/school/table-schemas/${encodeURIComponent(tableId)}/cells/${encodeURIComponent(rowKey)}/${encodeURIComponent(colId)}`,
         {
           method: 'DELETE',

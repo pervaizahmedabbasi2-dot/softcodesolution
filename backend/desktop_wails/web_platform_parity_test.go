@@ -804,14 +804,37 @@ func TestDemoSandboxAndActivationGateParity(t *testing.T) {
 		t.Fatalf("demo session PATCH failed: %d %s", recPatch.Code, recPatch.Body.String())
 	}
 
-	// 3. SuperAdmin, real checkout, support messaging, and uploads are blocked in demo mode
+	// 2b. Real School ERP endpoints return exact production keys in Demo mode (including read-only payment gateways)
+	for _, schoolPath := range []string{
+		"/api/school/workspace",
+		"/api/school/staff",
+		"/api/school/principals",
+		"/api/school/branches",
+		"/api/school/wings",
+		"/api/school/attendance/policy",
+		"/api/school/qr-scanner/access",
+		"/api/school/academic-docs/policy",
+		"/api/school/finance/monitoring",
+		"/api/school/compliance-profile",
+		"/api/school/payment-gateways",
+	} {
+		recS, outS := doJSON(http.MethodGet, schoolPath, nil, demoHdr)
+		if recS.Code != http.StatusOK || outS["ok"] != true || outS["sandbox"] != true {
+			t.Fatalf("expected 200 sandbox response for %s, got %d %s", schoolPath, recS.Code, recS.Body.String())
+		}
+	}
+
+	// 3. ALL non-school endpoints (GET & write) plus real checkout, gateway mutations, dispatch, and uploads are blocked
 	for _, blocked := range []struct {
 		method string
 		path   string
 		body   interface{}
 	}{
 		{http.MethodGet, "/api/superadmin/clients", nil},
+		{http.MethodGet, "/api/clinic/patients", nil},
+		{http.MethodGet, "/api/properties", nil},
 		{http.MethodPost, "/api/public/checkout", map[string]interface{}{"customerName": "Test", "customerEmail": "a@b.com", "gatewayId": "bank_transfer", "slipReference": "SLIP123"}},
+		{http.MethodPost, "/api/school/payment-gateways/init", map[string]interface{}{"amount": 500}},
 		{http.MethodPost, "/api/support/tickets", map[string]interface{}{"message": "hi"}},
 		{http.MethodPost, "/api/school/live-classes/recordings/upload", map[string]interface{}{"title": "rec"}},
 	} {
@@ -828,6 +851,41 @@ func TestDemoSandboxAndActivationGateParity(t *testing.T) {
 	}, nil)
 	if recRate.Code != http.StatusTooManyRequests || outRate["code"] != "DEMO_RATE_LIMITED" {
 		t.Fatalf("expected 429 DEMO_RATE_LIMITED on forceNew cooldown, got %d %s", recRate.Code, recRate.Body.String())
+	}
+
+	// 4b. Second concurrent visitor from the EXACT same IP gets a distinct isolated Demo ID with zero mixing
+	recVisitor2, outVisitor2 := doJSON(http.MethodPost, "/api/public/demo/start", map[string]interface{}{
+		"suite":  "school_college",
+		"planId": "pro",
+		"role":   "teacher",
+	}, nil)
+	if recVisitor2.Code != http.StatusOK || outVisitor2["ok"] != true {
+		t.Fatalf("second concurrent demo/start failed: %d %s", recVisitor2.Code, recVisitor2.Body.String())
+	}
+	demoID1, _ := outStart["demoId"].(string)
+	demoID2, _ := outVisitor2["demoId"].(string)
+	demoToken2, _ := outVisitor2["demoToken"].(string)
+	if demoID1 == "" || demoID2 == "" || demoID1 == demoID2 {
+		t.Fatalf("expected distinct non-empty demoIds across concurrent visitors, got %q and %q", demoID1, demoID2)
+	}
+	recListV2, outListV2 := doJSON(http.MethodGet, "/api/school/students", nil, map[string]string{"X-SCS-Demo-Token": demoToken2})
+	if recListV2.Code != http.StatusOK {
+		t.Fatalf("visitor 2 students GET failed: %d %s", recListV2.Code, recListV2.Body.String())
+	}
+	if stuSlice, ok := outListV2["students"].([]interface{}); ok {
+		for _, item := range stuSlice {
+			if m, ok := item.(map[string]interface{}); ok && m["name"] == "Ephemeral Demo Student" {
+				t.Fatalf("visitor 2 observed visitor 1 ephemeral mutation")
+			}
+		}
+	}
+
+	// End both concurrent demos and verify active demo count naturally drops to 0
+	doJSON(http.MethodPost, "/api/public/demo/end", nil, demoHdr)
+	doJSON(http.MethodPost, "/api/public/demo/end", nil, map[string]string{"X-SCS-Demo-Token": demoToken2})
+	recStatus, outStatus := doJSON(http.MethodGet, "/api/public/demo/status", nil, nil)
+	if recStatus.Code != http.StatusOK || outStatus["activeCount"] != float64(0) {
+		t.Fatalf("expected activeCount=0 after ending sessions, got %d %#v", recStatus.Code, outStatus)
 	}
 
 	// 5. Expired demo token fails closed with 410 DEMO_SESSION_EXPIRED

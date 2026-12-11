@@ -667,87 +667,99 @@
                 {{ vm.schoolBranchRecords.length }} Campuses · {{ vm.schoolWingRecords.length }} Wings · {{ vm.enabledSchoolPaymentGateways.length }} Gateways Active
               </span>
             </div>
-            <button type="button" (click)="vm.openFinancialMonitoring()"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs cursor-pointer active:scale-95 transition-colors shrink-0">
-              <lucide-icon [name]="'bar-chart-3'" class="w-3.5 h-3.5"></lucide-icon>
-              <span>Live Analytics</span>
-              <lucide-icon [name]="'chevron-right'" class="w-3.5 h-3.5"></lucide-icon>
-            </button>
+            @if (vm.isModuleEnabled('finance')) {
+              <button type="button" (click)="vm.openFinancialMonitoring()"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs cursor-pointer active:scale-95 transition-colors shrink-0">
+                <lucide-icon [name]="'bar-chart-3'" class="w-3.5 h-3.5"></lucide-icon>
+                <span>Live Analytics</span>
+                <lucide-icon [name]="'chevron-right'" class="w-3.5 h-3.5"></lucide-icon>
+              </button>
+            }
           </div>
 
           <!-- 1. TOP 4 METRIC CARDS -->
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
             <!-- Card 1: Active Students -->
-            <div (click)="vm.setTab('students')" class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer bg-white group scs-tile-3d min-w-0 overflow-hidden">
-              <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-blue-600 via-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-blue-500/25 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                <lucide-icon [name]="'users'" class="w-5 h-5 sm:w-6 sm:h-6 2xl:w-7 2xl:h-7 text-white stroke-[2.2] drop-shadow-xs"></lucide-icon>
-              </div>
-              <div class="min-w-0 flex-1">
-                <span class="text-[9px] font-black uppercase tracking-widest text-indigo-600 block truncate">Campus Directory</span>
-                <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.formatCurrency(vm.liveEnrolledCount) }}</span>
-                <div class="mt-1 flex items-center justify-between gap-2">
-                  <p class="text-xs font-bold text-slate-600 truncate">Active Students</p>
-                  <span class="text-[11px] font-bold text-indigo-700 shrink-0">Enrolled</span>
+            @if (vm.isModuleEnabled('students')) {
+              <div (click)="vm.setTab('students')" class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer bg-white group scs-tile-3d min-w-0 overflow-hidden">
+                <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-blue-600 via-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-blue-500/25 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                  <lucide-icon [name]="'users'" class="w-5 h-5 sm:w-6 sm:h-6 2xl:w-7 2xl:h-7 text-white stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <span class="text-[9px] font-black uppercase tracking-widest text-indigo-600 block truncate">Campus Directory</span>
+                  <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.formatCurrency(vm.liveEnrolledCount) }}</span>
+                  <div class="mt-1 flex items-center justify-between gap-2">
+                    <p class="text-xs font-bold text-slate-600 truncate">Active Students</p>
+                    <span class="text-[11px] font-bold text-indigo-700 shrink-0">Enrolled</span>
+                  </div>
                 </div>
               </div>
-            </div>
+            }
 
             <!-- Card 2: Total Collected -->
-            <div (click)="vm.setTab('finance')" class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer bg-white group scs-tile-3d min-w-0 overflow-hidden">
-              <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/25 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                <lucide-icon [name]="'wallet-cards'" class="w-5 h-5 sm:w-6 sm:h-6 2xl:w-7 2xl:h-7 text-white stroke-[2.2] drop-shadow-xs"></lucide-icon>
-              </div>
-              <div class="min-w-0 flex-1">
-                <span class="text-[9px] font-black uppercase tracking-widest text-emerald-600 block truncate">Fee Treasury</span>
-                <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(vm.totalRevenue) }}</span>
-                <div class="mt-1 flex items-center justify-between gap-2">
-                  <p class="text-xs font-bold text-slate-600 truncate">Today: {{ vm.formatCurrency(vm.todayCollected) }}</p>
-                  <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 shrink-0">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Live
-                  </span>
+            @if (vm.isModuleEnabled('finance')) {
+              <div (click)="vm.setTab('finance')" class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer bg-white group scs-tile-3d min-w-0 overflow-hidden">
+                <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/25 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                  <lucide-icon [name]="'wallet-cards'" class="w-5 h-5 sm:w-6 sm:h-6 2xl:w-7 2xl:h-7 text-white stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <span class="text-[9px] font-black uppercase tracking-widest text-emerald-600 block truncate">Fee Treasury</span>
+                  <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(vm.totalRevenue) }}</span>
+                  <div class="mt-1 flex items-center justify-between gap-2">
+                    <p class="text-xs font-bold text-slate-600 truncate">Today: {{ vm.formatCurrency(vm.todayCollected) }}</p>
+                    <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 shrink-0">
+                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Live
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
+            }
 
             <!-- Card 3: Pending Fees -->
-            <div (click)="vm.setTab('finance')" class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer bg-white group scs-tile-3d min-w-0 overflow-hidden">
-              <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-red-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-rose-500/25 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                <lucide-icon [name]="'alert-circle'" class="w-5 h-5 sm:w-6 sm:h-6 2xl:w-7 2xl:h-7 text-white stroke-[2.2] drop-shadow-xs"></lucide-icon>
-              </div>
-              <div class="min-w-0 flex-1">
-                <span class="text-[9px] font-black uppercase tracking-widest text-rose-600 block truncate">Recovery Queue</span>
-                <span class="text-base sm:text-lg 2xl:text-2xl font-black text-rose-600 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(vm.totalPendingFees) }}</span>
-                <div class="mt-1 flex items-center justify-between gap-2">
-                  <p class="text-xs font-bold text-slate-600 truncate">Pending Fees</p>
-                  <span class="text-[11px] font-bold text-rose-700 shrink-0 tabular-nums">{{ vm.overviewDefaultersPanel.totalCount }} Due</span>
+            @if (vm.isModuleEnabled('finance')) {
+              <div (click)="vm.setTab('finance')" class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer bg-white group scs-tile-3d min-w-0 overflow-hidden">
+                <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-red-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-rose-500/25 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                  <lucide-icon [name]="'alert-circle'" class="w-5 h-5 sm:w-6 sm:h-6 2xl:w-7 2xl:h-7 text-white stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <span class="text-[9px] font-black uppercase tracking-widest text-rose-600 block truncate">Recovery Queue</span>
+                  <span class="text-base sm:text-lg 2xl:text-2xl font-black text-rose-600 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(vm.totalPendingFees) }}</span>
+                  <div class="mt-1 flex items-center justify-between gap-2">
+                    <p class="text-xs font-bold text-slate-600 truncate">Pending Fees</p>
+                    <span class="text-[11px] font-bold text-rose-700 shrink-0 tabular-nums">{{ vm.overviewDefaultersPanel.totalCount }} Due</span>
+                  </div>
                 </div>
               </div>
-            </div>
+            }
 
             <!-- Card 4: Total Expenses (Synced Live with schoolExpensesTotal) -->
-            <div (click)="vm.setTab('expenses')" class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer bg-white group scs-tile-3d min-w-0 overflow-hidden">
-              <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/25 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                <lucide-icon [name]="'receipt'" class="w-5 h-5 sm:w-6 sm:h-6 2xl:w-7 2xl:h-7 text-white stroke-[2.2] drop-shadow-xs"></lucide-icon>
-              </div>
-              <div class="min-w-0 flex-1">
-                <span class="text-[9px] font-black uppercase tracking-widest text-amber-600 block truncate">Operating Ledger</span>
-                <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(vm.schoolExpensesTotal) }}</span>
-                <div class="mt-1 flex items-center justify-between gap-2">
-                  <p class="text-xs font-bold text-slate-600 truncate">Total Expenses</p>
-                  <span class="text-[11px] font-bold text-amber-700 shrink-0 tabular-nums">{{ vm.scopedSchoolExpenses.length }} Bills</span>
+            @if (vm.isModuleEnabled('expenses')) {
+              <div (click)="vm.setTab('expenses')" class="h-full rounded-2xl p-4 sm:p-5 flex items-center gap-3 sm:gap-3.5 border border-slate-200/90 hover:-translate-y-0.5 transition-all duration-200 ease-out cursor-pointer bg-white group scs-tile-3d min-w-0 overflow-hidden">
+                <div class="w-11 h-11 sm:w-12 sm:h-12 2xl:w-14 2xl:h-14 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/25 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                  <lucide-icon [name]="'receipt'" class="w-5 h-5 sm:w-6 sm:h-6 2xl:w-7 2xl:h-7 text-white stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <span class="text-[9px] font-black uppercase tracking-widest text-amber-600 block truncate">Operating Ledger</span>
+                  <span class="text-base sm:text-lg 2xl:text-2xl font-black text-slate-900 tabular-nums block leading-tight tracking-tight whitespace-nowrap truncate">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(vm.schoolExpensesTotal) }}</span>
+                  <div class="mt-1 flex items-center justify-between gap-2">
+                    <p class="text-xs font-bold text-slate-600 truncate">Total Expenses</p>
+                    <span class="text-[11px] font-bold text-amber-700 shrink-0 tabular-nums">{{ vm.scopedSchoolExpenses.length }} Bills</span>
+                  </div>
                 </div>
               </div>
-            </div>
+            }
           </div>
 
           <!-- Stage-Wise Operations has its dedicated 'stage_wise' tab and Principal Fee Cashiering is dedicated under 'finance' -> 'cashiering' -->
           <!-- 3. EXECUTIVE ANALYTICS ROW: MONTHLY FEE COLLECTION & STUDENTS BY CLASS -->
-          @let feeExec = vm.monthlyFeeExecutiveChart;
-          @let activeFeeMonth = vm.selectedFeeMonthDetail;
-          @let classStats = vm.studentsByClassAnalytics;
-          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+          @if (vm.isModuleEnabled('finance') || vm.isModuleEnabled('students')) {
+            @let feeExec = vm.monthlyFeeExecutiveChart;
+            @let activeFeeMonth = vm.selectedFeeMonthDetail;
+            @let classStats = vm.studentsByClassAnalytics;
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
             <!-- Left Chart (7 cols): Monthly Fee Collection & Cash Flow Trajectory -->
-            <div class="xl:col-span-7 h-full apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d flex flex-col gap-4 min-w-0 overflow-hidden">
+            @if (vm.isModuleEnabled('finance')) {
+              <div class="h-full apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d flex flex-col gap-4 min-w-0 overflow-hidden" [class]="vm.isModuleEnabled('students') ? 'xl:col-span-7' : 'xl:col-span-12'">
               <!-- Card Header & Interactive Controls -->
               <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div class="space-y-1 min-w-0">
@@ -769,11 +781,13 @@
                       [class]="vm.feeChartMode === 'collection' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
                       Collection
                     </button>
-                    <button type="button" (click)="vm.feeChartMode = 'cashflow'"
-                      class="px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap"
-                      [class]="vm.feeChartMode === 'cashflow' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
-                      Cash Flow
-                    </button>
+                    @if (vm.isModuleEnabled('expenses')) {
+                      <button type="button" (click)="vm.feeChartMode = 'cashflow'"
+                        class="px-2.5 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                        [class]="vm.feeChartMode === 'cashflow' ? 'bg-white text-slate-950 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'">
+                        Cash Flow
+                      </button>
+                    }
                   </div>
 
                   <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 text-[11px] font-semibold">
@@ -968,9 +982,11 @@
                 }
               </div>
             </div>
+            }
 
             <!-- Right Chart (5 cols): Students by Class & Fee Clearance Matrix -->
-            <div class="xl:col-span-5 h-full apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d flex flex-col gap-4 min-w-0 overflow-hidden">
+            @if (vm.isModuleEnabled('students')) {
+              <div class="h-full apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d flex flex-col gap-4 min-w-0 overflow-hidden" [class]="vm.isModuleEnabled('finance') ? 'xl:col-span-5' : 'xl:col-span-12'">
               <!-- Card Header -->
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="space-y-1 min-w-0">
@@ -1129,12 +1145,14 @@
                 </button>
               </div>
             </div>
+            }
           </div>
+          }
 
           <!-- 4. ENTERPRISE RECEIVABLES & SETTLEMENT QUEUES (Top Fee Defaulters + Recent Payments) -->
-          @let defaulterPanel = vm.overviewDefaultersPanel;
-          @let paymentPanel = vm.overviewRecentPaymentsPanel;
-          @let noticePanel = vm.overviewNoticesPanel;
+          @if (vm.isModuleEnabled('finance')) {
+            @let defaulterPanel = vm.overviewDefaultersPanel;
+            @let paymentPanel = vm.overviewRecentPaymentsPanel;
           <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-stretch">
             <!-- Left Panel: Receivables & Fee Defaulters Queue -->
             <div class="h-full apple-card rounded-2xl p-5 scs-surface-3d flex flex-col justify-between gap-4 min-w-0">
@@ -1333,9 +1351,11 @@
               </div>
             </div>
           </div>
+          }
 
           <!-- 4B. MULTI-BRANCH & MULTI-WING EXECUTIVE COMPARISON MATRIX -->
-          <div class="apple-card scs-surface-3d rounded-2xl p-4 sm:p-5 space-y-4 overflow-hidden">
+          @if (vm.isModuleEnabled('branches')) {
+            <div class="apple-card scs-surface-3d rounded-2xl p-4 sm:p-5 space-y-4 overflow-hidden">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="space-y-0.5">
                 <div class="flex items-center gap-2">
@@ -1412,9 +1432,11 @@
               </table>
             </div>
           </div>
+          }
 
           <!-- 4C. LIVE CAMPUS COMMAND & ONLINE CLASSES STRIP -->
-          <div class="apple-card scs-surface-3d rounded-2xl p-4 sm:p-5 border border-slate-200/90 space-y-4">
+          @if (vm.isModuleEnabled('live_classes')) {
+            <div class="apple-card scs-surface-3d rounded-2xl p-4 sm:p-5 border border-slate-200/90 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
                 <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 via-rose-500 to-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -1517,20 +1539,23 @@
               </div>
             }
           </div>
+          }
 
           <!-- 4D. UNIFIED CAMPUS DIRECTORY & EXECUTIVE STAFF KPI GRID -->
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex items-center gap-2">
-                <lucide-icon [name]="'layers'" class="w-4 h-4 text-indigo-600"></lucide-icon>
-                <h3 class="font-bold text-slate-900 text-sm tracking-tight">Campus Registry &amp; Executive Directorate</h3>
+          @if (vm.isModuleEnabled('students') || vm.isModuleEnabled('teachers')) {
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2">
+                  <lucide-icon [name]="'layers'" class="w-4 h-4 text-indigo-600"></lucide-icon>
+                  <h3 class="font-bold text-slate-900 text-sm tracking-tight">Campus Registry &amp; Executive Directorate</h3>
+                </div>
+                <span class="text-xs text-slate-500 font-medium">Click any card to open full records, attendance &amp; management tables</span>
               </div>
-              <span class="text-xs text-slate-500 font-medium">Click any card to open full records, attendance &amp; management tables</span>
-            </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
-              <!-- KPI 1: Students Registry -->
-              <button type="button" (click)="vm.openRegistryDirectory('students')"
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+                <!-- KPI 1: Students Registry -->
+                @if (vm.isModuleEnabled('students')) {
+                  <button type="button" (click)="vm.openRegistryDirectory('students')"
                 class="h-full p-4 rounded-2xl text-left transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 group border bg-white border-slate-200/90 hover:-translate-y-0.5 scs-tile-3d min-w-0 overflow-hidden">
                 <div class="min-w-0 flex-1">
                   <span class="text-[10px] font-black uppercase tracking-wider block text-indigo-600/90 mb-0.5 truncate">Students Registry</span>
@@ -1545,8 +1570,10 @@
                   <lucide-icon [name]="'backpack'" class="w-5 h-5 stroke-[2.3]"></lucide-icon>
                 </div>
               </button>
+              }
 
               <!-- KPI 2: Teachers & Faculty Registry -->
+              @if (vm.isModuleEnabled('teachers')) {
               <button type="button" (click)="vm.openRegistryDirectory('teachers')"
                 class="h-full p-4 rounded-2xl text-left transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 group border bg-white border-slate-200/90 hover:-translate-y-0.5 scs-tile-3d min-w-0 overflow-hidden">
                 <div class="min-w-0 flex-1">
@@ -1562,8 +1589,10 @@
                   <lucide-icon [name]="'users'" class="w-5 h-5 stroke-[2.3]"></lucide-icon>
                 </div>
               </button>
+              }
 
               <!-- KPI 3: Parents & Guardians Directory -->
+              @if (vm.isModuleEnabled('students')) {
               <button type="button" (click)="vm.openRegistryDirectory('parents')"
                 class="h-full p-4 rounded-2xl text-left transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 group border bg-white border-slate-200/90 hover:-translate-y-0.5 scs-tile-3d min-w-0 overflow-hidden">
                 <div class="min-w-0 flex-1">
@@ -1579,8 +1608,10 @@
                   <lucide-icon [name]="'heart'" class="w-5 h-5 stroke-[2.3]"></lucide-icon>
                 </div>
               </button>
+              }
 
               <!-- KPI 4: Principals Directorate -->
+              @if (vm.isModuleEnabled('teachers')) {
               <button type="button" (click)="vm.openRegistryDirectory('principals')"
                 class="h-full p-4 rounded-2xl text-left transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 group border bg-white border-slate-200/90 hover:-translate-y-0.5 scs-tile-3d min-w-0 overflow-hidden">
                 <div class="min-w-0 flex-1">
@@ -1596,8 +1627,10 @@
                   <lucide-icon [name]="'award'" class="w-5 h-5 stroke-[2.3]"></lucide-icon>
                 </div>
               </button>
+              }
 
               <!-- KPI 5: Accountants & Fee Clerks -->
+              @if (vm.isModuleEnabled('teachers')) {
               <button type="button" (click)="vm.openRegistryDirectory('accountants')"
                 class="h-full p-4 rounded-2xl text-left transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 group border bg-white border-slate-200/90 hover:-translate-y-0.5 scs-tile-3d min-w-0 overflow-hidden">
                 <div class="min-w-0 flex-1">
@@ -1613,8 +1646,10 @@
                   <lucide-icon [name]="'wallet'" class="w-5 h-5 stroke-[2.3]"></lucide-icon>
                 </div>
               </button>
+              }
 
               <!-- KPI 6: Complete Campus Staff & Support -->
+              @if (vm.isModuleEnabled('teachers')) {
               <button type="button" (click)="vm.openRegistryDirectory('all_staff')"
                 class="h-full p-4 rounded-2xl text-left transition-all duration-200 cursor-pointer flex items-center justify-between gap-3 group border bg-white border-slate-200/90 hover:-translate-y-0.5 scs-tile-3d min-w-0 overflow-hidden">
                 <div class="min-w-0 flex-1">
@@ -1630,8 +1665,10 @@
                   <lucide-icon [name]="'shield-check'" class="w-5 h-5 stroke-[2.3]"></lucide-icon>
                 </div>
               </button>
+              }
             </div>
           </div>
+          }
 
           <!-- 4E. QUICK ACTIONS (Balanced 15-Card 5x3 Executive Grid) -->
           <div class="space-y-2.5">
@@ -1788,15 +1825,17 @@
               }
 
               <!-- Action 12: Export Data -->
-              <button type="button" (click)="vm.exportAllSchoolData()" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
-                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-teal-500 via-teal-600 to-emerald-500 text-white shadow-md shadow-teal-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
-                  <lucide-icon [name]="'download'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
-                </div>
-                <div class="space-y-0.5">
-                  <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Export Data</span>
-                  <span class="text-[10px] font-semibold text-slate-500 block">Full Backup JSON/CSV</span>
-                </div>
-              </button>
+              @if (vm.isModuleEnabled('reports')) {
+                <button type="button" (click)="vm.exportAllSchoolData()" class="h-full rounded-2xl px-4 pt-5 pb-4 bg-white border border-slate-200/90 text-center transition-all duration-200 ease-out cursor-pointer hover:-translate-y-0.5 active:scale-[0.98] flex flex-col items-center justify-start space-y-2.5 min-h-[120px] group scs-tile-3d">
+                  <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-teal-500 via-teal-600 to-emerald-500 text-white shadow-md shadow-teal-500/25 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-200 border border-white/30">
+                    <lucide-icon [name]="'download'" class="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2] drop-shadow-xs"></lucide-icon>
+                  </div>
+                  <div class="space-y-0.5">
+                    <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center block">Export Data</span>
+                    <span class="text-[10px] font-semibold text-slate-500 block">Full Backup JSON/CSV</span>
+                  </div>
+                </button>
+              }
 
               <!-- Action 13: Payment Gateway & Online Fees -->
               @if (vm.isModuleEnabled('payment_gateway')) {
@@ -1862,46 +1901,52 @@
           </div>
 
           <!-- 4F. COMPACT PRINT STUDIO & HARDWARE SETUP BAR -->
-          <div class="apple-card scs-surface-3d rounded-2xl px-4 py-3.5 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
-                <lucide-icon [name]="'printer'" class="w-4 h-4"></lucide-icon>
-              </div>
-              <div class="min-w-0">
-                <div class="flex items-center gap-2 flex-wrap text-xs">
-                  <span class="font-bold text-slate-900">Print Formats &amp; Hardware Studio</span>
-                  <span class="text-slate-300">·</span>
-                  <span class="font-mono font-semibold text-emerald-700">{{ vm.printBranding.defaultPaperWidth }} Receipt &amp; A4 Challans</span>
+          @if (vm.isModuleEnabled('print_studio') || vm.isModuleEnabled('qr_scanner')) {
+            <div class="apple-card scs-surface-3d rounded-2xl px-4 py-3.5 sm:px-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+                  <lucide-icon [name]="'printer'" class="w-4 h-4"></lucide-icon>
                 </div>
-                <p class="text-[11px] text-slate-500 truncate">Thermal receipts, 3-copy bank challans, ID cards, result DMCs &amp; barcode scanner setup</p>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap text-xs">
+                    <span class="font-bold text-slate-900">Print Formats &amp; Hardware Studio</span>
+                    <span class="text-slate-300">·</span>
+                    <span class="font-mono font-semibold text-emerald-700">{{ vm.printBranding.defaultPaperWidth }} Receipt &amp; A4 Challans</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 truncate">Thermal receipts, 3-copy bank challans, ID cards, result DMCs &amp; barcode scanner setup</p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 flex-wrap shrink-0">
+                @if (vm.isModuleEnabled('qr_scanner')) {
+                  <button type="button" (click)="vm.openHardwareTerminalModal('auto')"
+                    class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors">
+                    <lucide-icon [name]="'scan'" class="w-3.5 h-3.5 text-indigo-600"></lucide-icon>
+                    <span>Quick Scanner</span>
+                  </button>
+                }
+                @if ((vm.isOwnerPortal || vm.isOwnerSession) && vm.isModuleEnabled('qr_scanner')) {
+                  <button type="button" (click)="vm.setTab('qr_scanner')"
+                    class="px-3 py-2 rounded-xl bg-[#1D8EFF] hover:bg-blue-600 text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors">
+                    <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5"></lucide-icon>
+                    <span>{{ vm.getModuleDisplayLabel('qr_scanner', 'QR Scanner') }}</span>
+                  </button>
+                }
+                @if (vm.canManagePrintStudio && vm.isModuleEnabled('print_studio')) {
+                  <button type="button" (click)="vm.setTab('print_studio')"
+                    class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors">
+                    <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
+                    <span>{{ vm.getModuleDisplayLabel('print_studio', 'Open Print Studio') }}</span>
+                  </button>
+                }
               </div>
             </div>
-
-            <div class="flex items-center gap-2 flex-wrap shrink-0">
-              <button type="button" (click)="vm.openHardwareTerminalModal('auto')"
-                class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors">
-                <lucide-icon [name]="'scan'" class="w-3.5 h-3.5 text-indigo-600"></lucide-icon>
-                <span>Quick Scanner</span>
-              </button>
-              @if ((vm.isOwnerPortal || vm.isOwnerSession) && vm.isModuleEnabled('qr_scanner')) {
-                <button type="button" (click)="vm.setTab('qr_scanner')"
-                  class="px-3 py-2 rounded-xl bg-[#1D8EFF] hover:bg-blue-600 text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors">
-                  <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>{{ vm.getModuleDisplayLabel('qr_scanner', 'QR Scanner') }}</span>
-                </button>
-              }
-              @if (vm.canManagePrintStudio && vm.isModuleEnabled('print_studio')) {
-                <button type="button" (click)="vm.setTab('print_studio')"
-                  class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer inline-flex items-center gap-1.5 transition-colors">
-                  <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
-                  <span>{{ vm.getModuleDisplayLabel('print_studio', 'Open Print Studio') }}</span>
-                </button>
-              }
-            </div>
-          </div>
+          }
 
           <!-- 5. INSTITUTIONAL GOVERNANCE CIRCULARS & LATEST NOTICES -->
-          <div class="apple-card rounded-2xl p-5 scs-surface-3d space-y-4 min-w-0 overflow-hidden">
+          @if (vm.isModuleEnabled('feed')) {
+            @let noticePanel = vm.overviewNoticesPanel;
+            <div class="apple-card rounded-2xl p-5 scs-surface-3d space-y-4 min-w-0 overflow-hidden">
             <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
@@ -1977,6 +2022,7 @@
               }
             </div>
           </div>
+          }
 
           <!-- 6. QUICK LAUNCH ROLE PORTALS (SuperAdmin Preview Only) -->
           @if (vm.isSuperAdminPreview) {

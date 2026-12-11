@@ -16,12 +16,14 @@ import { SchoolPortalRole } from '../../businesses/school_business/models/school
 import {
   RuntimeCatalogModuleState,
   SCHOOL_CANONICAL_CATALOG_MODULES,
+  resolveSchoolTabEnabled,
 } from '../../businesses/school_business/utils/school-module-sync.util';
 import {
   SCHOOL_OWNER_SIDEBAR_SECTIONS,
   SCHOOL_PRINCIPAL_SIDEBAR_SECTIONS,
   SchoolSidebarItem,
   SchoolSidebarSection,
+  filterSchoolSidebarSections,
   getSchoolDefaultTabForRole,
   getSchoolRoleLabel,
   getSchoolSidebarIconBgClass,
@@ -204,8 +206,8 @@ const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
               <div class="space-y-4">
                 <div class="flex items-center justify-between px-1 mb-1">
                   <p class="text-[10px] font-black text-amber-700 uppercase tracking-wider">Principal Master Modules</p>
-                  <span class="text-[9px] font-black text-amber-800 bg-amber-100 px-2 py-0.5 rounded border border-amber-300">
-                    18 Modules Live
+                  <span class="text-[9px] font-black text-amber-800 bg-amber-100 px-2 py-0.5 rounded border border-amber-300 tabular-nums">
+                    {{ principalActiveModuleCount }} Modules Live
                   </span>
                 </div>
 
@@ -344,8 +346,8 @@ const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
       <!-- Right Workspace Column (White Header on top, School ERP underneath) -->
       <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative">
         <!-- Exact White School ERP Top Header -->
-        <header class="h-16 border-b border-slate-200/70 px-3 sm:px-6 flex items-center justify-between flex-shrink-0 z-40 relative bg-white">
-          <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <header class="min-h-16 border-b border-slate-200/70 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 flex-shrink-0 z-40 relative bg-white">
+          <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-wrap">
             @if (!isSidebarOpen) {
               <button
                 type="button"
@@ -375,10 +377,85 @@ const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
                 {{ loc.t('school_hub') }}
               </span>
             </div>
+
+            <!-- Ephemeral Isolated Demo ID & 1-Hour Expiry Countdown -->
+            @if (demoId) {
+              <div
+                class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-700 tabular-nums"
+                title="Isolated 1-hour sandbox session. Zero database writes; automatically deleted when timer reaches 0.">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                <span class="font-mono font-black text-slate-900">{{ demoId }}</span>
+                <span class="text-slate-300">·</span>
+                <span class="font-black text-indigo-700">{{ formattedRemainingTime }}</span>
+                <span class="hidden xl:inline text-slate-500 font-semibold">· Auto-Clear 1h</span>
+              </div>
+            }
           </div>
 
-          <div class="flex items-center gap-2 sm:gap-3">
-            <div class="hidden lg:flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
+          <!-- Interactive Plan & 6-Portal Controls + Session Actions -->
+          <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
+            <!-- Plan Switcher -->
+            <div class="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200/80">
+              @for (tier of planTiers; track tier.id) {
+                <button
+                  type="button"
+                  (click)="selectPlan(tier.id)"
+                  class="px-2 py-1 rounded-lg text-[10px] font-extrabold transition-all cursor-pointer whitespace-nowrap"
+                  [class.bg-indigo-600]="selectedPlanId === tier.id"
+                  [class.text-white]="selectedPlanId === tier.id"
+                  [class.shadow-xs]="selectedPlanId === tier.id"
+                  [class.text-slate-600]="selectedPlanId !== tier.id"
+                  [class.hover:text-slate-900]="selectedPlanId !== tier.id">
+                  {{ tier.name }} ({{ tier.moduleCount }})
+                </button>
+              }
+            </div>
+
+            <!-- 6 Portal Switcher (Desktop pills + compact tablet/mobile selector) -->
+            <div class="hidden xl:inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200/80">
+              @for (roleOpt of portalRoleOptions; track roleOpt.id) {
+                <button
+                  type="button"
+                  (click)="switchDemoPortal(roleOpt.id)"
+                  class="px-2 py-1 rounded-lg text-[10px] font-extrabold transition-all cursor-pointer whitespace-nowrap"
+                  [class.bg-slate-900]="selectedRole === roleOpt.id"
+                  [class.text-white]="selectedRole === roleOpt.id"
+                  [class.shadow-xs]="selectedRole === roleOpt.id"
+                  [class.text-slate-600]="selectedRole !== roleOpt.id"
+                  [class.hover:text-slate-900]="selectedRole !== roleOpt.id">
+                  {{ roleOpt.label }}
+                </button>
+              }
+            </div>
+            <select
+              aria-label="Switch Demo Portal Role"
+              [value]="selectedRole"
+              (change)="onPortalSelectChange($event)"
+              class="xl:hidden px-2 py-1 rounded-xl bg-slate-900 text-white text-[10px] font-extrabold border border-slate-700 cursor-pointer focus:outline-none">
+              @for (roleOpt of portalRoleOptions; track roleOpt.id) {
+                <option [value]="roleOpt.id">{{ roleOpt.label }} Portal</option>
+              }
+            </select>
+
+            <button
+              type="button"
+              (click)="openCompareModal()"
+              class="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[10px] font-extrabold cursor-pointer">
+              <lucide-icon [name]="icons.Layers" class="w-3 h-3 text-indigo-600"></lucide-icon>
+              <span>Plans</span>
+            </button>
+
+            <button
+              type="button"
+              (click)="resetSandbox()"
+              [disabled]="resetting"
+              class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[10px] font-extrabold cursor-pointer disabled:opacity-50"
+              title="Start fresh isolated 1-hour demo session">
+              <lucide-icon [name]="icons.RefreshCcw" class="w-3 h-3 text-slate-600"></lucide-icon>
+              <span>{{ resetting ? 'Resetting...' : 'Reset' }}</span>
+            </button>
+
+            <div class="hidden 2xl:flex items-center gap-1.5 text-[11px] font-bold text-slate-400">
               <lucide-icon [name]="icons.Calendar" class="w-3.5 h-3.5"></lucide-icon>
               <span>{{ currentDate }} · {{ currentTime }}</span>
             </div>
@@ -684,13 +761,13 @@ const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
               </div>
             } @else {
               <app-school-dashboard
-                [activeTab]="activeSubModule"
                 [schoolName]="'Al-Huda International Academy'"
                 [demoMode]="true"
                 [demoToken]="demoToken"
                 [demoPlanCatalog]="planMatrixCatalog"
                 [demoPlanId]="selectedPlanId"
                 [demoRole]="selectedRole"
+                [activeTab]="activeSubModule"
                 (tabChanged)="onSchoolTabChanged($event)"
                 (demoExpired)="handleDemoExpired()"
                 (demoRoleChanged)="onPortalRoleChanged($event)">
@@ -893,11 +970,18 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
   readonly loc = inject(LocalizationService);
   readonly icons = dashboardIcons;
 
-  readonly schoolSidebarSections: SchoolSidebarSection[] = SCHOOL_OWNER_SIDEBAR_SECTIONS;
-  readonly principalSidebarSections: SchoolSidebarSection[] = SCHOOL_PRINCIPAL_SIDEBAR_SECTIONS;
+  readonly portalRoleOptions: Array<{ id: SchoolPortalRole; label: string }> = [
+    { id: 'owner', label: 'Owner' },
+    { id: 'principal', label: 'Principal' },
+    { id: 'accountant', label: 'Accountant' },
+    { id: 'teacher', label: 'Teacher' },
+    { id: 'student', label: 'Student' },
+    { id: 'parent', label: 'Parent' },
+  ];
 
   suiteSlug = 'school_college';
   demoToken = '';
+  demoId = '';
   selectedPlanId: 'starter' | 'pro' | 'enterprise' = 'starter';
   selectedRole: SchoolPortalRole = 'owner';
   activeSubModule = 'overview';
@@ -1070,6 +1154,27 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
     if (this.selectedRole === 'parent') return 'Parent';
     if (this.selectedRole === 'accountant') return 'Accountant';
     return 'School Owner';
+  }
+
+  get schoolSidebarSections(): SchoolSidebarSection[] {
+    return filterSchoolSidebarSections(SCHOOL_OWNER_SIDEBAR_SECTIONS, this.buildDemoCatalogLookup());
+  }
+
+  get principalSidebarSections(): SchoolSidebarSection[] {
+    return filterSchoolSidebarSections(SCHOOL_PRINCIPAL_SIDEBAR_SECTIONS, this.buildDemoCatalogLookup());
+  }
+
+  get principalActiveModuleCount(): number {
+    return this.principalSidebarSections.reduce((sum, sec) => sum + sec.items.length, 0);
+  }
+
+  get formattedRemainingTime(): string {
+    const total = Math.max(0, Math.floor(this.remainingSeconds || 0));
+    const hrs = Math.floor(total / 3600);
+    const mins = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
   }
 
   get activeSchoolSidebarItems(): SchoolSidebarItem[] {
@@ -1298,6 +1403,24 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
     this.cdr.markForCheck();
   }
 
+  switchDemoPortal(role: SchoolPortalRole): void {
+    if (!role || this.selectedRole === role) return;
+    this.selectedRole = role;
+    this.activeSubModule = getSchoolDefaultTabForRole(role);
+    setActiveDemoRole(role);
+    this.cdr.markForCheck();
+    void this.syncDemoSessionState({ role });
+    this.scrollMainCanvasToTop();
+  }
+
+  onPortalSelectChange(event: Event): void {
+    const sel = event.target as HTMLSelectElement | null;
+    const role = String(sel?.value || '').trim().toLowerCase() as SchoolPortalRole;
+    if (VALID_PORTAL_ROLES.includes(role)) {
+      this.switchDemoPortal(role);
+    }
+  }
+
   onPortalRoleChanged(role: SchoolPortalRole): void {
     if (!role) return;
     const roleChanged = this.selectedRole !== role;
@@ -1475,7 +1598,8 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
         return;
       }
-      if (!res.ok || !data?.ok || !data?.token) {
+      const resolvedToken = String(data?.token || data?.demoToken || '').trim();
+      if (!res.ok || !data?.ok || !resolvedToken) {
         this.loading = false;
         this.resetting = false;
         this.unavailableMessage =
@@ -1484,7 +1608,8 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
         return;
       }
 
-      this.demoToken = String(data.token);
+      this.demoToken = resolvedToken;
+      this.demoId = String(data.demoId || data.sid || '');
       let needsSessionSync = false;
       if (!this.requestedPlanFromQuery && (data.planId === 'starter' || data.planId === 'pro' || data.planId === 'enterprise')) {
         this.selectedPlanId = data.planId;
@@ -1496,14 +1621,18 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
       } else if (this.requestedRoleFromQuery && data.role !== this.selectedRole) {
         needsSessionSync = true;
       }
-      this.activeSubModule = getSchoolDefaultTabForRole(this.selectedRole);
+      const fallbackTab = getSchoolDefaultTabForRole(this.selectedRole);
+      this.activeSubModule = resolveSchoolTabEnabled(this.activeSubModule, this.buildDemoCatalogLookup())
+        ? this.activeSubModule || fallbackTab
+        : fallbackTab;
 
       const serverNow = Number(data.serverNow || Date.now());
       this.serverClockOffsetMs = serverNow - Date.now();
-      this.expiresAtMs = Number(data.exp || serverNow + 3600 * 1000);
+      const rawExp = Number(data.exp || data.expiresAt || serverNow + 3600 * 1000);
+      this.expiresAtMs = Number.isFinite(rawExp) ? rawExp : serverNow + 3600 * 1000;
       this.remainingSeconds = Math.max(
         0,
-        Number(data.remainingSec ?? Math.floor((this.expiresAtMs - serverNow) / 1000))
+        Number(data.remainingSec ?? data.remainingSeconds ?? Math.floor((this.expiresAtMs - serverNow) / 1000))
       );
 
       persistDemoSessionStorage(this.demoToken, this.expiresAtMs);
@@ -1560,6 +1689,10 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
   selectPlan(planId: 'starter' | 'pro' | 'enterprise'): void {
     if (this.selectedPlanId === planId) return;
     this.selectedPlanId = planId;
+    const catalog = this.buildDemoCatalogLookup();
+    if (!resolveSchoolTabEnabled(this.activeSubModule, catalog)) {
+      this.activeSubModule = getSchoolDefaultTabForRole(this.selectedRole);
+    }
     this.cdr.markForCheck();
     void this.syncDemoSessionState({ planId });
   }
@@ -1617,6 +1750,7 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
     this.stopCountdown();
     clearActiveDemoSandbox(true);
     this.demoToken = '';
+    this.demoId = '';
     this.compareModalOpen = false;
     void this.router.navigate(['/'], {
       fragment: 'store',
@@ -1630,6 +1764,7 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
     const token = this.demoToken;
     clearActiveDemoSandbox(true);
     this.demoToken = '';
+    this.demoId = '';
     if (token) {
       try {
         await fetch('/api/public/demo/end', {
@@ -1659,6 +1794,7 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
     const token = this.demoToken;
     clearActiveDemoSandbox(true);
     this.demoToken = '';
+    this.demoId = '';
     if (token) {
       void fetch('/api/public/demo/end', {
         method: 'POST',

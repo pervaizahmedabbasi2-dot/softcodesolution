@@ -72,16 +72,20 @@
 
         <!-- Student Actions -->
         <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-2.5 w-full xl:w-auto xl:shrink-0 xl:justify-end xl:pr-14 relative z-20">
-          <button (click)="vm.openIdCardModal()" 
-            class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-white/80 hover:bg-white text-slate-800 font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 border border-slate-200/90 shadow-[0_4px_12px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.9)] transition-all active:scale-95 whitespace-nowrap">
-            <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5 text-sky-600 shrink-0"></lucide-icon>
-            <span>View ID Card</span>
-          </button>
-          <button (click)="vm.openAdmitCardModal()" 
-            class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-white/80 hover:bg-white text-slate-800 font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 border border-slate-200/90 shadow-[0_4px_12px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.9)] transition-all active:scale-95 whitespace-nowrap">
-            <lucide-icon [name]="'award'" class="w-3.5 h-3.5 text-amber-600 shrink-0"></lucide-icon>
-            <span>Exam Roll Slip</span>
-          </button>
+          @if (vm.isModuleEnabled('students')) {
+            <button (click)="vm.openIdCardModal()" 
+              class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-white/80 hover:bg-white text-slate-800 font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 border border-slate-200/90 shadow-[0_4px_12px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.9)] transition-all active:scale-95 whitespace-nowrap">
+              <lucide-icon [name]="'qr-code'" class="w-3.5 h-3.5 text-sky-600 shrink-0"></lucide-icon>
+              <span>View ID Card</span>
+            </button>
+          }
+          @if (vm.isModuleEnabled('exams')) {
+            <button (click)="vm.openAdmitCardModal()" 
+              class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-white/80 hover:bg-white text-slate-800 font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 border border-slate-200/90 shadow-[0_4px_12px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.9)] transition-all active:scale-95 whitespace-nowrap">
+              <lucide-icon [name]="'award'" class="w-3.5 h-3.5 text-amber-600 shrink-0"></lucide-icon>
+              <span>Exam Roll Slip</span>
+            </button>
+          }
           <button (click)="vm.openPasskeyProfileModal()"
             class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-white/90 hover:bg-white text-slate-800 font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-1.5 border border-slate-200/90 shadow-[0_4px_12px_rgba(0,0,0,0.04),inset_0_1px_1px_rgba(255,255,255,0.9)] transition-all active:scale-95 whitespace-nowrap">
             <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-indigo-600 shrink-0">fingerprint</mat-icon>
@@ -304,26 +308,32 @@
               </div>
 
               <!-- STUDENT QUICK ACTIONS -->
-              <div class="space-y-1">
-                <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">STUDENT PASSES</span>
-                <button (click)="vm.openIdCardModal()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left scs-nav-3d-idle text-slate-600 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'qr-code'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">View Digital ID Card</span>
-                  </div>
-                </button>
-                <button (click)="vm.openAdmitCardModal()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left scs-nav-3d-idle text-slate-600 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                      <lucide-icon [name]="'award'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <span class="text-xs truncate">Exam Admit Roll Slip</span>
-                  </div>
-                  <span class="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[10px] font-black border border-amber-200/60 shrink-0">Slip</span>
-                </button>
-              </div>
+              @if (vm.isModuleEnabled('students') || vm.isModuleEnabled('exams')) {
+                <div class="space-y-1">
+                  <span class="text-[10px] font-black uppercase tracking-wider text-slate-400 block px-2.5 mb-1.5">STUDENT PASSES</span>
+                  @if (vm.isModuleEnabled('students')) {
+                    <button (click)="vm.openIdCardModal()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left scs-nav-3d-idle text-slate-600 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-sky-500 via-sky-600 to-blue-600 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                          <lucide-icon [name]="'qr-code'" class="w-4 h-4"></lucide-icon>
+                        </div>
+                        <span class="text-xs truncate">View Digital ID Card</span>
+                      </div>
+                    </button>
+                  }
+                  @if (vm.isModuleEnabled('exams')) {
+                    <button (click)="vm.openAdmitCardModal()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left scs-nav-3d-idle text-slate-600 hover:text-slate-900 font-bold transition-all duration-200 cursor-pointer group">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-2xs flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                          <lucide-icon [name]="'award'" class="w-4 h-4"></lucide-icon>
+                        </div>
+                        <span class="text-xs truncate">Exam Admit Roll Slip</span>
+                      </div>
+                      <span class="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[10px] font-black border border-amber-200/60 shrink-0">Slip</span>
+                    </button>
+                  }
+                </div>
+              }
             </div>
 
             <!-- Sidebar Footer (Matching SuperAdmin Standard) -->
@@ -652,103 +662,105 @@
           </div>
 
           <!-- Academic Alerts & Campus Notice Feed -->
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          @if (vm.isModuleEnabled('exams') || vm.isModuleEnabled('feed')) {
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
               <!-- Upcoming Examination Routine Widget -->
-              <div class="rounded-3xl p-5 sm:p-6 bg-white border border-slate-200/90 transition-all duration-300 space-y-3.5 scs-tile-3d">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                  <div class="flex items-center gap-2">
-                    <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-black">
-                      <lucide-icon [name]="'calendar'" class="w-4 h-4"></lucide-icon>
+              @if (vm.isModuleEnabled('exams')) {
+                <div class="rounded-3xl p-5 sm:p-6 bg-white border border-slate-200/90 transition-all duration-300 space-y-3.5 scs-tile-3d">
+                  <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <div class="flex items-center gap-2">
+                      <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-black">
+                        <lucide-icon [name]="'calendar'" class="w-4 h-4"></lucide-icon>
+                      </div>
+                      <h4 class="font-black text-slate-900 text-sm tracking-tight">Upcoming Examination Routine</h4>
                     </div>
-                    <h4 class="font-black text-slate-900 text-sm tracking-tight">Upcoming Examination Routine</h4>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-50 text-amber-800 border border-amber-200/80">{{ stuExam.status }}</span>
                   </div>
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-50 text-amber-800 border border-amber-200/80">{{ stuExam.status }}</span>
-                </div>
 
-                <div class="p-4 rounded-2xl bg-gradient-to-br from-indigo-50/80 to-blue-50/50 border border-indigo-100 space-y-2">
-                  <div class="flex items-center justify-between gap-2 text-xs font-black">
-                    <span class="text-indigo-900 text-sm truncate">{{ stuExam.examName }}</span>
-                    <span class="px-2.5 py-1 rounded-xl bg-indigo-600 text-white font-extrabold text-[11px] shadow-2xs shrink-0">{{ stuExam.startDate }}</span>
-                  </div>
-                  <p class="text-xs text-slate-600 font-semibold leading-relaxed">
-                    Core subjects: {{ stuExam.subjectsSummary }}. Admit slips are synced to your student profile.
-                  </p>
-                  <div class="flex items-center gap-3 pt-1">
-                    @if (vm.isModuleEnabled('timetable')) {
-                      <button (click)="vm.setStudentTab('routine')" class="text-[11px] font-black text-indigo-700 hover:underline cursor-pointer">View Timetable →</button>
-                    }
-                    @if (vm.isModuleEnabled('exams')) {
+                  <div class="p-4 rounded-2xl bg-gradient-to-br from-indigo-50/80 to-blue-50/50 border border-indigo-100 space-y-2">
+                    <div class="flex items-center justify-between gap-2 text-xs font-black">
+                      <span class="text-indigo-900 text-sm truncate">{{ stuExam.examName }}</span>
+                      <span class="px-2.5 py-1 rounded-xl bg-indigo-600 text-white font-extrabold text-[11px] shadow-2xs shrink-0">{{ stuExam.startDate }}</span>
+                    </div>
+                    <p class="text-xs text-slate-600 font-semibold leading-relaxed">
+                      Core subjects: {{ stuExam.subjectsSummary }}. Admit slips are synced to your student profile.
+                    </p>
+                    <div class="flex items-center gap-3 pt-1">
+                      @if (vm.isModuleEnabled('timetable')) {
+                        <button (click)="vm.setStudentTab('routine')" class="text-[11px] font-black text-indigo-700 hover:underline cursor-pointer">View Timetable →</button>
+                      }
                       <button (click)="vm.setStudentTab('academics')" class="text-[11px] font-black text-emerald-700 hover:underline cursor-pointer">Open Report Card →</button>
-                    }
+                    </div>
                   </div>
                 </div>
-              </div>
+              }
 
               <!-- Campus Notice Board Feed Widget -->
-              <div class="rounded-3xl p-5 sm:p-6 bg-white border border-slate-200/90 transition-all duration-300 space-y-3.5 scs-tile-3d">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                  <div class="flex items-center gap-2">
-                    <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-black">
-                      <lucide-icon [name]="'bell'" class="w-4 h-4"></lucide-icon>
-                    </div>
-                    <h4 class="font-black text-slate-900 text-sm tracking-tight">Campus Notice Board Feed</h4>
-                  </div>
-                  @if (vm.isModuleEnabled('feed')) {
-                    <button (click)="vm.setStudentTab('feed')" class="text-xs font-bold text-indigo-600 hover:underline cursor-pointer">View All →</button>
-                  }
-                </div>
-
-                <div class="space-y-2.5 max-h-[280px] overflow-y-auto custom-scrollbar pr-1">
-                  @for (ann of vm.scopedAnnouncements; track ann.id) {
-                    <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80 hover:bg-white transition-all space-y-1">
-                      <div class="flex items-center justify-between gap-2">
-                        <p class="text-xs font-black text-slate-900 tracking-tight">{{ ann.title }}</p>
-                        <span class="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/60 shrink-0">{{ ann.target || 'All' }}</span>
+              @if (vm.isModuleEnabled('feed')) {
+                <div class="rounded-3xl p-5 sm:p-6 bg-white border border-slate-200/90 transition-all duration-300 space-y-3.5 scs-tile-3d">
+                  <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <div class="flex items-center gap-2">
+                      <div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-black">
+                        <lucide-icon [name]="'bell'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <p class="text-xs text-slate-600 font-medium leading-relaxed">{{ ann.content }}</p>
+                      <h4 class="font-black text-slate-900 text-sm tracking-tight">Campus Notice Board Feed</h4>
                     </div>
-                  }
+                    <button (click)="vm.setStudentTab('feed')" class="text-xs font-bold text-indigo-600 hover:underline cursor-pointer">View All →</button>
+                  </div>
+
+                  <div class="space-y-2.5 max-h-[280px] overflow-y-auto custom-scrollbar pr-1">
+                    @for (ann of vm.scopedAnnouncements; track ann.id) {
+                      <div class="p-3.5 rounded-2xl bg-white border border-slate-200/80 hover:bg-white transition-all space-y-1">
+                        <div class="flex items-center justify-between gap-2">
+                          <p class="text-xs font-black text-slate-900 tracking-tight">{{ ann.title }}</p>
+                          <span class="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/60 shrink-0">{{ ann.target || 'All' }}</span>
+                        </div>
+                        <p class="text-xs text-slate-600 font-medium leading-relaxed">{{ ann.content }}</p>
+                      </div>
+                    }
+                  </div>
                 </div>
-              </div>
-          </div>
+              }
+            </div>
+          }
 
           <!-- STUDENT SUBJECT MASTERY ANALYTICS CHART -->
-          <div class="apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d space-y-4">
-            <div class="flex items-start justify-between gap-3">
-              <div class="space-y-0.5">
-                <div class="flex items-center gap-2">
-                  <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-indigo-600">bar_chart</mat-icon>
-                  <h3 class="font-bold text-slate-950 text-base tracking-tight">Subject-Wise Academic Mastery Breakdown</h3>
-                </div>
-                <p class="text-xs text-slate-500">Live continuous assessment &amp; term evaluation scores for {{ vm.currentStudentProfile.name }}</p>
-              </div>
-              <div class="text-right tabular-nums shrink-0">
-                <span class="text-lg font-black text-indigo-700 block leading-none">{{ stuChart.avgPct }}%</span>
-                <span class="text-[10px] font-semibold text-slate-400">Overall Subject Average</span>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3 pt-2 border-t border-slate-100 tabular-nums">
-              @for (sub of stuChart.subjects; track sub.code) {
-                <div class="space-y-1">
-                  <div class="flex items-center justify-between text-xs gap-2">
-                    <span class="font-bold text-slate-800 truncate">{{ sub.name }} <span class="text-[10px] font-mono text-slate-400">({{ sub.code }})</span></span>
-                    <span class="font-mono font-black text-slate-900 shrink-0">{{ sub.marksObtained }}/{{ sub.maxMarks }} · {{ sub.grade }}</span>
+          @if (vm.isModuleEnabled('exams')) {
+            <div class="apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d space-y-4">
+              <div class="flex items-start justify-between gap-3">
+                <div class="space-y-0.5">
+                  <div class="flex items-center gap-2">
+                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-indigo-600">bar_chart</mat-icon>
+                    <h3 class="font-bold text-slate-950 text-base tracking-tight">Subject-Wise Academic Mastery Breakdown</h3>
                   </div>
-                  <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                    <div class="h-full rounded-full transition-all duration-500" [class]="sub.barClass" [style.width.%]="sub.pct"></div>
-                  </div>
+                  <p class="text-xs text-slate-500">Live continuous assessment &amp; term evaluation scores for {{ vm.currentStudentProfile.name }}</p>
                 </div>
-              }
-            </div>
+                <div class="text-right tabular-nums shrink-0">
+                  <span class="text-lg font-black text-indigo-700 block leading-none">{{ stuChart.avgPct }}%</span>
+                  <span class="text-[10px] font-semibold text-slate-400">Overall Subject Average</span>
+                </div>
+              </div>
 
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-              <span>Gradebook Sync Active ({{ stuChart.subjects.length }} Enrolled Courses)</span>
-              @if (vm.isModuleEnabled('exams')) {
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3 pt-2 border-t border-slate-100 tabular-nums">
+                @for (sub of stuChart.subjects; track sub.code) {
+                  <div class="space-y-1">
+                    <div class="flex items-center justify-between text-xs gap-2">
+                      <span class="font-bold text-slate-800 truncate">{{ sub.name }} <span class="text-[10px] font-mono text-slate-400">({{ sub.code }})</span></span>
+                      <span class="font-mono font-black text-slate-900 shrink-0">{{ sub.marksObtained }}/{{ sub.maxMarks }} · {{ sub.grade }}</span>
+                    </div>
+                    <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                      <div class="h-full rounded-full transition-all duration-500" [class]="sub.barClass" [style.width.%]="sub.pct"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span>Gradebook Sync Active ({{ stuChart.subjects.length }} Enrolled Courses)</span>
                 <button type="button" (click)="vm.setStudentTab('academics')" class="font-bold text-indigo-700 hover:underline cursor-pointer">Open Full Report Card →</button>
-              }
+              </div>
             </div>
-          </div>
+          }
         </div>
       }
 

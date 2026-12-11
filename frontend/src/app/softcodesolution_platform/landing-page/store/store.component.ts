@@ -4,6 +4,14 @@ import { ReactiveFormsModule, FormGroup, FormControl } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { LocalizationService } from '../../../services/localization.service';
+import {
+  RuntimeCatalogModuleState,
+  SCHOOL_CANONICAL_CATALOG_MODULES
+} from '../../../businesses/school_business/utils/school-module-sync.util';
+import {
+  SchoolSidebarItem,
+  getSchoolSidebarItemsForRole
+} from '../../../businesses/school_business/utils/school-sidebar.util';
 
 export type StoreCategory =
   | 'All'
@@ -116,9 +124,6 @@ export class StoreComponent implements OnInit {
 
   selectedCategory: StoreCategory = 'All';
   selectedProduct: StoreProduct | null = null;
-  demoPortalModalProduct: StoreProduct | null = null;
-  demoModalPlanId: 'starter' | 'pro' | 'enterprise' = 'starter';
-  demoModalBilling: 'monthly' | 'yearly' = 'monthly';
   authGateProduct: StoreProduct | null = null;
   authGatePlanId: '' | 'starter' | 'pro' | 'enterprise' = '';
   authGateBillingCycle: 'monthly' | 'yearly' = 'monthly';
@@ -136,6 +141,17 @@ export class StoreComponent implements OnInit {
   selectedSchoolPlanId: 'starter' | 'pro' | 'enterprise' = 'pro';
   checkoutPlanId: '' | 'starter' | 'pro' | 'enterprise' = '';
   schoolTotalModulesCount = 28;
+  private liveCatalogModulesById = new Map<string, RuntimeCatalogModuleState>();
+  private schoolMatrixVersion = 0;
+  private readonly portalPreviewCache = new Map<
+    string,
+    {
+      totalViews: number;
+      featureCount: number;
+      featureLabels: string[];
+      remainingCount: number;
+    }
+  >();
 
   readonly demoRolePortalCards: {
     id: 'owner' | 'principal' | 'accountant' | 'teacher' | 'student' | 'parent';
@@ -476,57 +492,77 @@ export class StoreComponent implements OnInit {
     });
   }
 
-  launchLiveDemo(p: StoreProduct, event?: Event): void {
-    if (event) event.stopPropagation();
-    if (this.getProductLaunchStatus(p) !== 'live') {
-      this.requestEarlyAccess(p, event);
-      return;
+  getSchoolPortalPreviewForPlan(
+    roleId: 'owner' | 'principal' | 'accountant' | 'teacher' | 'student' | 'parent',
+    planId: 'starter' | 'pro' | 'enterprise' = this.selectedSchoolPlanId
+  ): {
+    totalViews: number;
+    featureCount: number;
+    featureLabels: string[];
+    remainingCount: number;
+  } {
+    const cacheKey = `${roleId}:${planId}:${this.schoolMatrixVersion}`;
+    const cached = this.portalPreviewCache.get(cacheKey);
+    if (cached) return cached;
+
+    const tier = this.getSchoolPlanTier(planId);
+    const enabledIds = new Set<string>(tier?.moduleIds || []);
+    const catalogMap = new Map<string, RuntimeCatalogModuleState>();
+
+    for (const baseMod of SCHOOL_CANONICAL_CATALOG_MODULES) {
+      const liveMeta = this.liveCatalogModulesById.get(baseMod.id);
+      const isEnabled = enabledIds.has(baseMod.id);
+      catalogMap.set(baseMod.id, {
+        id: baseMod.id,
+        name: liveMeta?.name || baseMod.name,
+        category: 'school',
+        enabled: isEnabled,
+        status: isEnabled ? 'active' : 'disabled',
+        route: liveMeta?.route || baseMod.route,
+        icon: liveMeta?.icon || baseMod.icon,
+        sort_order: liveMeta?.sort_order ?? baseMod.sort_order
+      });
     }
-    this.selectedProduct = null;
-    this.demoPortalModalProduct = p;
-    this.demoModalPlanId = 'starter';
-    this.demoModalBilling = 'monthly';
-    if (this.isSchoolProduct(p)) {
-      void this.loadSchoolPlanMatrix();
-    }
-    this.cdr.detectChanges();
-  }
 
-  closeDemoPortalModal(): void {
-    this.demoPortalModalProduct = null;
-    this.cdr.detectChanges();
-  }
+    this.liveCatalogModulesById.forEach((mod, modId) => {
+      if (!catalogMap.has(modId)) {
+        const isEnabled = enabledIds.has(modId);
+        catalogMap.set(modId, {
+          ...mod,
+          enabled: isEnabled,
+          status: isEnabled ? 'active' : 'disabled'
+        });
+      }
+    });
 
-  setDemoModalPlan(planId: 'starter' | 'pro' | 'enterprise'): void {
-    this.demoModalPlanId = planId;
-    this.cdr.detectChanges();
-  }
-
-  setDemoModalBilling(cycle: 'monthly' | 'yearly'): void {
-    this.demoModalBilling = cycle;
-    this.cdr.detectChanges();
-  }
-
-  getDemoModalPlanTiers(): SchoolPlanTier[] {
-    return this.schoolPlanTiers.filter(
-      (t): t is SchoolPlanTier & { id: 'starter' | 'pro' | 'enterprise' } =>
-        t.id === 'starter' || t.id === 'pro' || t.id === 'enterprise'
-    );
-  }
-
-  getDemoPlanPriceFormatted(tier: SchoolPlanTier | undefined): string {
-    if (!tier || tier.id === 'custom') return this.formatProductPrice('RS 0');
-    const amount = this.demoModalBilling === 'yearly' ? tier.yearlyPrice : tier.monthlyPrice;
-    return this.formatProductPrice(`RS ${amount}`);
-  }
-
-  switchDemoPopupToCompareModal(): void {
-    const prod = this.demoPortalModalProduct;
-    if (!prod) return;
-    this.demoPortalModalProduct = null;
-    this.selectedSchoolPlanId = this.demoModalPlanId;
-    this.schoolPreviewBilling = this.demoModalBilling;
-    this.openModal(prod);
+    const items: SchoolSidebarItem[] = getSchoolSidebarItemsForRole(roleId, catalogMap);
+    const excludedChromeIds = new Set([
+      'overview',
+      'principal',
+      'principal-portal',
+      'accountant',
+      'accountant-portal',
+      'teacher-portal',
+      'student-portal',
+      'parent-portal',
+      'principal-overview',
+      'accountant-overview',
+      'teacher-overview',
+      'student-overview',
+      'parent-overview',
+      'password_change',
+      'logout',
+      'settings'
+    ]);
+    const featureItems = items.filter((item) => !excludedChromeIds.has(item.id));
+    const result = {
+      totalViews: items.length,
+      featureCount: featureItems.length,
+      featureLabels: featureItems.slice(0, 4).map((item) => item.label),
+      remainingCount: Math.max(0, featureItems.length - 4)
+    };
+    this.portalPreviewCache.set(cacheKey, result);
+    return result;
   }
 
   launchDemoPortalRole(
@@ -534,12 +570,12 @@ export class StoreComponent implements OnInit {
     event?: Event
   ): void {
     if (event) event.stopPropagation();
-    const prod = this.demoPortalModalProduct;
-    if (!prod) return;
+    const prod = this.selectedProduct;
+    if (!prod || this.getProductLaunchStatus(prod) !== 'live') return;
     const suiteSlug = this.getBusinessTypeSlug(prod);
-    const plan = this.demoModalPlanId || 'starter';
-    const billingCycle = this.demoModalBilling || 'monthly';
-    this.demoPortalModalProduct = null;
+    const plan = this.selectedSchoolPlanId || 'pro';
+    const billingCycle = this.schoolPreviewBilling || 'monthly';
+    this.selectedProduct = null;
     this.cdr.detectChanges();
     void this.router.navigate(['/demo', suiteSlug], {
       queryParams: { role: roleId, plan, billingCycle }
@@ -581,9 +617,25 @@ export class StoreComponent implements OnInit {
 
       const liveMods: any[] = Array.isArray(data.modules) ? data.modules : [];
       const modById = new Map<string, any>();
+      const syncedStateMap = new Map<string, RuntimeCatalogModuleState>();
       for (const m of liveMods) {
         const id = String(m?.id || '').trim();
-        if (id) modById.set(id, m);
+        if (id) {
+          modById.set(id, m);
+          syncedStateMap.set(id, {
+            id,
+            name: String(m?.name || id),
+            category: String(m?.category || 'school'),
+            enabled: m?.enabled !== false,
+            status: String(m?.status || 'active'),
+            route: m?.route,
+            icon: m?.icon,
+            sort_order: typeof m?.sort_order === 'number' ? m.sort_order : undefined
+          });
+        }
+      }
+      if (syncedStateMap.size > 0) {
+        this.liveCatalogModulesById = syncedStateMap;
       }
 
       const schoolVerticalMods = liveMods.filter((m) => String(m?.category || '').toLowerCase() === 'school');
@@ -713,6 +765,8 @@ export class StoreComponent implements OnInit {
           }
         }
       }
+      this.schoolMatrixVersion++;
+      this.portalPreviewCache.clear();
       this.cdr.detectChanges();
     } catch {}
   }
@@ -1710,7 +1764,6 @@ export class StoreComponent implements OnInit {
       return;
     }
     this.selectedProduct = null;
-    this.demoPortalModalProduct = null;
 
     const suiteSlug = this.getBusinessTypeSlug(p);
     const effectivePlanId: '' | 'starter' | 'pro' | 'enterprise' =

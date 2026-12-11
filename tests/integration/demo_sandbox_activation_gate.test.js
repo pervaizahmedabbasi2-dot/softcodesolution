@@ -142,9 +142,37 @@ test('Track H1: Ephemeral Live Demo enforces Live Now suite, rate limit, 1h sign
   const afterRows = runtime.sqliteDb.prepare('SELECT COUNT(*) AS cnt FROM local_school_students').get().cnt;
   assert.equal(afterRows, beforeRows, 'Demo mutations must NEVER write to SQLite');
 
-  // 6. Hard-block SuperAdmin, Checkout, Payment Gateways, SMS/Email Dispatch & Persistent Uploads
+  // 5b. Real School ERP endpoints return exact production JSON keys inside ephemeral sandbox
+  const schoolParityChecks = [
+    ['/api/school/workspace', (d) => Boolean(d.workspace?.schoolName)],
+    ['/api/school/staff', (d) => Array.isArray(d.staff) && d.staff.length >= 6],
+    ['/api/school/principals', (d) => Array.isArray(d.principals) && d.principals.length >= 2],
+    ['/api/school/branches', (d) => Array.isArray(d.branches) && d.branches.length === 3],
+    ['/api/school/wings', (d) => Array.isArray(d.wings) && d.wings.length === 12],
+    ['/api/school/attendance/policy', (d) => Boolean(d.policy?.roleAccess?.principal)],
+    ['/api/school/qr-scanner/access', (d) => Boolean(d.policy?.roles)],
+    ['/api/school/academic-docs/policy', (d) => Boolean(d.policy?.marksheetConfig && d.effective)],
+    ['/api/school/finance/monitoring', (d) => Boolean(d.summary?.cashFlow && d.summary?.pendingDues)],
+    ['/api/school/compliance-profile', (d) => Boolean(d.profile?.ssoProviders)],
+    ['/api/school/payment-gateways', (d) => Array.isArray(d.gateways) && d.gateways.length > 0 && Boolean(d.settings)]
+  ];
+  for (const [schoolPath, validator] of schoolParityChecks) {
+    const r = await fetch(`${baseUrl}${schoolPath}`, {
+      headers: { 'X-SCS-Demo-Token': demoToken }
+    });
+    assert.equal(r.status, 200, `Expected 200 for School endpoint ${schoolPath}`);
+    const j = await r.json();
+    assert.equal(j.ok, true);
+    assert.equal(j.sandbox, true);
+    assert.ok(validator(j), `Expected canonical response shape for ${schoolPath}`);
+  }
+
+  // 6. Hard-block ALL non-school endpoints (GET & write) plus external gateway/dispatch/upload mutations
   const blockedCalls = [
     ['GET', '/api/superadmin/clients', null, 'application/json'],
+    ['GET', '/api/clinic/patients', null, 'application/json'],
+    ['GET', '/api/properties', null, 'application/json'],
+    ['GET', '/api/clients', null, 'application/json'],
     ['POST', '/api/public/checkout', JSON.stringify({ softwareTitle: 'School', gatewayId: 'stripe' }), 'application/json'],
     ['POST', '/api/school/payment-gateways/init', JSON.stringify({ amount: 500 }), 'application/json'],
     ['POST', '/api/school/reminders/dispatch', JSON.stringify({ message: 'test' }), 'application/json'],
@@ -172,15 +200,73 @@ test('Track H1: Ephemeral Live Demo enforces Live Now suite, rate limit, 1h sign
   const spamBody = await spam1.json();
   assert.equal(spamBody.code, 'DEMO_RATE_LIMITED');
 
-  // 8. Ending demo destroys ephemeral state cleanly
+  // 8. Ending demo destroys ephemeral state cleanly & updates activeCount
   const endRes = await fetch(`${baseUrl}/api/public/demo/end`, {
     method: 'POST',
     headers: { 'X-SCS-Demo-Token': demoToken }
   });
   assert.equal(endRes.status, 200);
+  const endBody = await endRes.json();
+  assert.equal(endBody.activeCount, 0);
 });
 
-test('Track H1: Expired demo session rejects mutations with 410 DEMO_SESSION_EXPIRED', async () => {
+test('Track H1b: Concurrent visitors on shared IP receive distinct isolated Demo IDs with zero state mixing & auto-zero on expiry', async () => {
+  const sharedIpHeaders = { 'Content-Type': 'application/json', 'x-forwarded-for': '198.51.100.77' };
+
+  const [v1Res, v2Res] = await Promise.all([
+    fetch(`${baseUrl}/api/public/demo/start`, {
+      method: 'POST',
+      headers: sharedIpHeaders,
+      body: JSON.stringify({ suite: 'school_college', planId: 'starter', role: 'owner' })
+    }),
+    fetch(`${baseUrl}/api/public/demo/start`, {
+      method: 'POST',
+      headers: sharedIpHeaders,
+      body: JSON.stringify({ suite: 'school_college', planId: 'pro', role: 'principal' })
+    })
+  ]);
+
+  assert.equal(v1Res.status, 200);
+  assert.equal(v2Res.status, 200);
+  const v1 = await v1Res.json();
+  const v2 = await v2Res.json();
+
+  assert.ok(v1.demoId && v1.demoId === v1.sid);
+  assert.ok(v2.demoId && v2.demoId === v2.sid);
+  assert.notEqual(v1.demoId, v2.demoId, 'Concurrent visitors on the same IP must receive distinct Demo IDs');
+  assert.notEqual(v1.token, v2.token);
+  assert.equal(v1.planId, 'starter');
+  assert.equal(v2.planId, 'pro');
+
+  // Mutate Visitor 1 student list and verify Visitor 2 stays isolated
+  const mutV1 = await fetch(`${baseUrl}/api/school/students`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-SCS-Demo-Token': v1.token },
+    body: JSON.stringify({ name: 'Visitor One Exclusive Student', grade: 'Grade 7' })
+  });
+  assert.equal(mutV1.status, 200);
+
+  const listV2 = await fetch(`${baseUrl}/api/school/students`, {
+    headers: { 'X-SCS-Demo-Token': v2.token }
+  });
+  assert.equal(listV2.status, 200);
+  const listV2Data = await listV2.json();
+  assert.equal(
+    listV2Data.students.some((s) => s.name === 'Visitor One Exclusive Student'),
+    false,
+    'Visitor 2 sandbox must not leak mutations from Visitor 1'
+  );
+
+  // Ending both sessions returns active count cleanly to 0
+  await fetch(`${baseUrl}/api/public/demo/end`, { method: 'POST', headers: { 'X-SCS-Demo-Token': v1.token } });
+  await fetch(`${baseUrl}/api/public/demo/end`, { method: 'POST', headers: { 'X-SCS-Demo-Token': v2.token } });
+  const statusRes = await fetch(`${baseUrl}/api/public/demo/status`);
+  assert.equal(statusRes.status, 200);
+  const statusBody = await statusRes.json();
+  assert.equal(statusBody.activeCount, 0);
+});
+
+test('Track H1: Expired demo session rejects mutations with 410 DEMO_SESSION_EXPIRED and naturally drops active count to 0', async () => {
   const startRes = await fetch(`${expiredBaseUrl}/api/public/demo/start`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -199,6 +285,11 @@ test('Track H1: Expired demo session rejects mutations with 410 DEMO_SESSION_EXP
   assert.equal(body.code, 'DEMO_SESSION_EXPIRED');
   assert.equal(body.expired, true);
   assert.equal(body.redirectTo, '/#store');
+
+  const statusRes = await fetch(`${expiredBaseUrl}/api/public/demo/status`);
+  assert.equal(statusRes.status, 200);
+  const statusBody = await statusRes.json();
+  assert.equal(statusBody.activeCount, 0);
 });
 
 test('Track H2: Pending tenant can log in, is locked with 402 SUBSCRIPTION_ACTIVATION_REQUIRED until paid/approved, and unlocks chosen Pro plan', async () => {

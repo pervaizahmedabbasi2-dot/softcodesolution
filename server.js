@@ -691,6 +691,7 @@ app.use(observability.errorMiddleware());
     db,
     observability,
     sessionAuth,
+    demoSandbox,
     syncEngine,
     attachLiveSignaling: (httpServer) => {
       liveSignalingHub = attachLiveRoomSignaling({ httpServer, sqliteDb });
@@ -699,6 +700,9 @@ app.use(observability.errorMiddleware());
     close: () => {
       if (liveSignalingHub && typeof liveSignalingHub.close === 'function') {
         try { liveSignalingHub.close(); } catch {}
+      }
+      if (demoSandbox && typeof demoSandbox.cleanup === 'function') {
+        try { demoSandbox.cleanup(); } catch {}
       }
       if (syncIntervalId) clearInterval(syncIntervalId);
       if (syncTimeoutId) clearTimeout(syncTimeoutId);

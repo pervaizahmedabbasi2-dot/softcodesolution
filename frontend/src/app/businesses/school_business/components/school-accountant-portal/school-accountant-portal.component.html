@@ -37,10 +37,12 @@
             <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-indigo-600 shrink-0">fingerprint</mat-icon>
             <span>Passkey</span>
           </button>
-          <button (click)="vm.openHardwareTerminalModal('fee')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs active:scale-95 whitespace-nowrap">
-            <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-emerald-400 shrink-0">qr_code_scanner</mat-icon>
-            <span>Printer &amp; Scanner</span>
-          </button>
+          @if (vm.isModuleEnabled('print_studio') || vm.isModuleEnabled('qr_scanner')) {
+            <button (click)="vm.openHardwareTerminalModal('fee')" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs active:scale-95 whitespace-nowrap">
+              <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-emerald-400 shrink-0">qr_code_scanner</mat-icon>
+              <span>Printer &amp; Scanner</span>
+            </button>
+          }
           @if (vm.isOwnerSession) {
             <button (click)="vm.exitToOwner()" class="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-black text-[11px] sm:text-xs cursor-pointer flex items-center justify-center gap-2 shadow-md active:scale-95 whitespace-nowrap">
               <lucide-icon [name]="'arrow-left'" class="w-3.5 h-3.5 shrink-0"></lucide-icon>
@@ -316,143 +318,141 @@
               }
 
               <!-- ACCOUNTANT FINANCIAL ANALYTICS CHARTS ROW -->
-              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-                <!-- Left Chart: Payment Channel Mix -->
-                <div class="h-full apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d flex flex-col justify-between gap-4 min-w-0 overflow-hidden">
-                  <div class="space-y-4">
-                    <div class="flex items-start justify-between gap-3">
-                      <div class="space-y-0.5">
-                        <div class="flex items-center gap-2">
-                          <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-teal-600">payments</mat-icon>
-                          <h3 class="font-bold text-slate-950 text-base tracking-tight">Payment Channel Mix</h3>
+              @if (vm.isModuleEnabled('finance')) {
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                  <!-- Left Chart: Payment Channel Mix -->
+                  <div class="h-full apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d flex flex-col justify-between gap-4 min-w-0 overflow-hidden">
+                    <div class="space-y-4">
+                      <div class="flex items-start justify-between gap-3">
+                        <div class="space-y-0.5">
+                          <div class="flex items-center gap-2">
+                            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-teal-600">payments</mat-icon>
+                            <h3 class="font-bold text-slate-950 text-base tracking-tight">Payment Channel Mix</h3>
+                          </div>
+                          <p class="text-xs text-slate-500">Live collection distribution across Cash, Bank IBFT &amp; Mobile Wallets</p>
                         </div>
-                        <p class="text-xs text-slate-500">Live collection distribution across Cash, Bank IBFT &amp; Mobile Wallets</p>
+                        <div class="text-right tabular-nums shrink-0">
+                          <span class="text-lg font-black text-teal-700 font-mono block leading-none">{{ accChart.receiptsCount }}</span>
+                          <span class="text-[10px] font-semibold text-slate-400">Logged Receipts</span>
+                        </div>
                       </div>
-                      <div class="text-right tabular-nums shrink-0">
-                        <span class="text-lg font-black text-teal-700 font-mono block leading-none">{{ accChart.receiptsCount }}</span>
-                        <span class="text-[10px] font-semibold text-slate-400">Logged Receipts</span>
-                      </div>
-                    </div>
 
-                    <div class="space-y-3 pt-2 border-t border-slate-100 tabular-nums">
-                      @for (ch of accChart.channels; track ch.label) {
-                        <div class="space-y-1.5">
-                          <div class="flex items-center justify-between text-xs gap-2">
-                            <span class="font-bold text-slate-800 truncate">{{ ch.label }}</span>
-                            <span class="font-mono font-black shrink-0" [class]="ch.textClass">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(ch.amount) }} · {{ ch.pct }}%</span>
+                      <div class="space-y-3 pt-2 border-t border-slate-100 tabular-nums">
+                        @for (ch of accChart.channels; track ch.label) {
+                          <div class="space-y-1.5">
+                            <div class="flex items-center justify-between text-xs gap-2">
+                              <span class="font-bold text-slate-800 truncate">{{ ch.label }}</span>
+                              <span class="font-mono font-black shrink-0" [class]="ch.textClass">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(ch.amount) }} · {{ ch.pct }}%</span>
+                            </div>
+                            <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                              <div class="h-full rounded-full transition-all duration-500" [class]="ch.barClass" [style.width.%]="ch.pct"></div>
+                            </div>
                           </div>
-                          <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                            <div class="h-full rounded-full transition-all duration-500" [class]="ch.barClass" [style.width.%]="ch.pct"></div>
-                          </div>
-                        </div>
-                      }
+                        }
+                      </div>
                     </div>
-                  </div>
-                  <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 mt-auto">
-                    <span>Cash &amp; Bank Reconciliation Ready</span>
-                    @if (vm.isModuleEnabled('finance')) {
+                    <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 mt-auto">
+                      <span>Cash &amp; Bank Reconciliation Ready</span>
                       <button type="button" (click)="vm.setAccountantTab('collect')" class="font-bold text-teal-700 hover:underline cursor-pointer">Open Receipt Counter →</button>
-                    }
-                  </div>
-                </div>
-
-                <!-- Right Chart: Recovery vs Defaulter Exposure -->
-                <div class="h-full apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d flex flex-col justify-between gap-4 min-w-0 overflow-hidden">
-                  <div class="space-y-4">
-                    <div class="flex items-start justify-between gap-3">
-                      <div class="space-y-0.5">
-                        <div class="flex items-center gap-2">
-                          <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-rose-600">account_balance_wallet</mat-icon>
-                          <h3 class="font-bold text-slate-950 text-base tracking-tight">Collection Recovery vs Defaulters</h3>
-                        </div>
-                        <p class="text-xs text-slate-500">Realized counter recovery rate against pending student fee arrears</p>
-                      </div>
-                      <div class="text-right tabular-nums shrink-0">
-                        <span class="text-lg font-black text-emerald-700 font-mono block leading-none">{{ accChart.recoveryPct }}%</span>
-                        <span class="text-[10px] font-semibold text-slate-400">Recovery Rate</span>
-                      </div>
-                    </div>
-
-                    <div class="space-y-3 pt-2 border-t border-slate-100 tabular-nums">
-                      <div class="space-y-1.5">
-                        <div class="flex items-center justify-between text-xs">
-                          <span class="font-bold text-slate-800">Collected vs Remaining Exposure</span>
-                          <span class="font-mono font-black text-emerald-700">{{ accChart.recoveryPct }}% Collected</span>
-                        </div>
-                        <div class="w-full h-3 rounded-full bg-rose-100 overflow-hidden">
-                          <div class="h-full rounded-full bg-emerald-600 transition-all duration-500" [style.width.%]="accChart.recoveryPct"></div>
-                        </div>
-                      </div>
-
-                      <div class="grid grid-cols-2 gap-3 pt-1">
-                        <div class="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3">
-                          <span class="text-[10px] font-bold uppercase text-emerald-700 block">Total Collected</span>
-                          <span class="text-sm font-mono font-black text-emerald-900">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(accChart.totalCollected) }}</span>
-                        </div>
-                        <div class="rounded-xl bg-rose-50/70 border border-rose-200/80 p-3">
-                          <span class="text-[10px] font-bold uppercase text-rose-700 block">Pending Arrears ({{ accChart.defaultersCount }})</span>
-                          <span class="text-sm font-mono font-black text-rose-900">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(accChart.defaultersTotal) }}</span>
-                        </div>
-                      </div>
                     </div>
                   </div>
-                  <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 mt-auto">
-                    <span>Fee Defaulter Watchlist Active</span>
-                    @if (vm.isModuleEnabled('finance')) {
+
+                  <!-- Right Chart: Recovery vs Defaulter Exposure -->
+                  <div class="h-full apple-card rounded-2xl p-5 sm:p-6 scs-surface-3d flex flex-col justify-between gap-4 min-w-0 overflow-hidden">
+                    <div class="space-y-4">
+                      <div class="flex items-start justify-between gap-3">
+                        <div class="space-y-0.5">
+                          <div class="flex items-center gap-2">
+                            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-rose-600">account_balance_wallet</mat-icon>
+                            <h3 class="font-bold text-slate-950 text-base tracking-tight">Collection Recovery vs Defaulters</h3>
+                          </div>
+                          <p class="text-xs text-slate-500">Realized counter recovery rate against pending student fee arrears</p>
+                        </div>
+                        <div class="text-right tabular-nums shrink-0">
+                          <span class="text-lg font-black text-emerald-700 font-mono block leading-none">{{ accChart.recoveryPct }}%</span>
+                          <span class="text-[10px] font-semibold text-slate-400">Recovery Rate</span>
+                        </div>
+                      </div>
+
+                      <div class="space-y-3 pt-2 border-t border-slate-100 tabular-nums">
+                        <div class="space-y-1.5">
+                          <div class="flex items-center justify-between text-xs">
+                            <span class="font-bold text-slate-800">Collected vs Remaining Exposure</span>
+                            <span class="font-mono font-black text-emerald-700">{{ accChart.recoveryPct }}% Collected</span>
+                          </div>
+                          <div class="w-full h-3 rounded-full bg-rose-100 overflow-hidden">
+                            <div class="h-full rounded-full bg-emerald-600 transition-all duration-500" [style.width.%]="accChart.recoveryPct"></div>
+                          </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3 pt-1">
+                          <div class="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-3">
+                            <span class="text-[10px] font-bold uppercase text-emerald-700 block">Total Collected</span>
+                            <span class="text-sm font-mono font-black text-emerald-900">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(accChart.totalCollected) }}</span>
+                          </div>
+                          <div class="rounded-xl bg-rose-50/70 border border-rose-200/80 p-3">
+                            <span class="text-[10px] font-bold uppercase text-rose-700 block">Pending Arrears ({{ accChart.defaultersCount }})</span>
+                            <span class="text-sm font-mono font-black text-rose-900">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(accChart.defaultersTotal) }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 mt-auto">
+                      <span>Fee Defaulter Watchlist Active</span>
                       <button type="button" (click)="vm.setAccountantTab('defaulters')" class="font-bold text-rose-700 hover:underline cursor-pointer">Open Defaulters &amp; Reminders →</button>
-                    }
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <!-- Recent Fee Receipts Across Desks -->
-              <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
-                <div class="flex items-center justify-between flex-wrap gap-3">
-                  <div>
-                    <h3 class="font-black text-slate-900 text-sm">Live Counter Receipts Ledger (Accountant &amp; Principal Synced)</h3>
-                    <p class="text-xs text-slate-500">Petty Cash Outflow Today: <strong class="font-mono text-rose-700">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(vm.totalAccountantPettyVouchers) }}</strong> ({{ vm.scopedAccountantPettyVouchers.length }} vouchers)</p>
+                <!-- Recent Fee Receipts Across Desks -->
+                <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
+                  <div class="flex items-center justify-between flex-wrap gap-3">
+                    <div>
+                      <h3 class="font-black text-slate-900 text-sm">Live Counter Receipts Ledger (Accountant &amp; Principal Synced)</h3>
+                      <p class="text-xs text-slate-500">Petty Cash Outflow Today: <strong class="font-mono text-rose-700">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(vm.totalAccountantPettyVouchers) }}</strong> ({{ vm.scopedAccountantPettyVouchers.length }} vouchers)</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <button (click)="vm.printAccountantShiftHandover()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5">
+                        <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
+                        <span>Print Shift Handover</span>
+                      </button>
+                    </div>
                   </div>
-                  <div class="flex items-center gap-2">
-                    <button (click)="vm.printAccountantShiftHandover()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs cursor-pointer flex items-center gap-1.5">
-                      <lucide-icon [name]="'printer'" class="w-3.5 h-3.5"></lucide-icon>
-                      <span>Print Shift Handover</span>
-                    </button>
-                  </div>
-                </div>
-                <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                  <table appSchoolTable="accountant_recent_receipts" tableTitle="Accountant Recent Receipts" class="w-full text-left text-xs">
-                    <thead class="bg-white text-slate-600 uppercase font-black text-[10px] border-b border-slate-200">
-                      <tr>
-                        <th class="px-3 py-2.5">Receipt #</th>
-                        <th class="px-3 py-2.5">Student</th>
-                        <th class="px-3 py-2.5">Channel</th>
-                        <th class="px-3 py-2.5">Desk Role</th>
-                        <th class="px-3 py-2.5 text-right">Amount</th>
-                        <th class="px-3 py-2.5 text-right">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 font-medium">
-                      @for (r of vm.scopedPrincipalFeeCollections.slice(0, 12); track r.id) {
-                        <tr [attr.data-row-key]="r.id" class="hover:bg-slate-50/70">
-                          <td class="px-3 py-2.5 font-mono font-black text-teal-700">{{ r.receiptNo }}</td>
-                          <td class="px-3 py-2.5 font-bold text-slate-900">{{ r.studentName }} ({{ r.grade }})</td>
-                          <td class="px-3 py-2.5 text-slate-700">{{ r.paymentResource }}</td>
-                          <td class="px-3 py-2.5">
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase"
-                              [class]="r.collectorRole === 'accountant' ? 'bg-teal-100 text-teal-800' : 'bg-amber-100 text-amber-800'">
-                              {{ r.collectorRole === 'accountant' ? 'Accountant Desk' : 'Principal Desk' }}
-                            </span>
-                          </td>
-                          <td class="px-3 py-2.5 text-right font-mono font-black text-emerald-700">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(r.amount) }}</td>
-                          <td class="px-3 py-2.5 text-right">
-                            <div class="flex items-center justify-end gap-1.5" (click)="$event.stopPropagation()"></div>
-                          </td>
+                  <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table appSchoolTable="accountant_recent_receipts" tableTitle="Accountant Recent Receipts" class="w-full text-left text-xs">
+                      <thead class="bg-white text-slate-600 uppercase font-black text-[10px] border-b border-slate-200">
+                        <tr>
+                          <th class="px-3 py-2.5">Receipt #</th>
+                          <th class="px-3 py-2.5">Student</th>
+                          <th class="px-3 py-2.5">Channel</th>
+                          <th class="px-3 py-2.5">Desk Role</th>
+                          <th class="px-3 py-2.5 text-right">Amount</th>
+                          <th class="px-3 py-2.5 text-right">Action</th>
                         </tr>
-                      }
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100 font-medium">
+                        @for (r of vm.scopedPrincipalFeeCollections.slice(0, 12); track r.id) {
+                          <tr [attr.data-row-key]="r.id" class="hover:bg-slate-50/70">
+                            <td class="px-3 py-2.5 font-mono font-black text-teal-700">{{ r.receiptNo }}</td>
+                            <td class="px-3 py-2.5 font-bold text-slate-900">{{ r.studentName }} ({{ r.grade }})</td>
+                            <td class="px-3 py-2.5 text-slate-700">{{ r.paymentResource }}</td>
+                            <td class="px-3 py-2.5">
+                              <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase"
+                                [class]="r.collectorRole === 'accountant' ? 'bg-teal-100 text-teal-800' : 'bg-amber-100 text-amber-800'">
+                                {{ r.collectorRole === 'accountant' ? 'Accountant Desk' : 'Principal Desk' }}
+                              </span>
+                            </td>
+                            <td class="px-3 py-2.5 text-right font-mono font-black text-emerald-700">{{ vm.activeCurrencyCode }} {{ vm.formatCurrency(r.amount) }}</td>
+                            <td class="px-3 py-2.5 text-right">
+                              <div class="flex items-center justify-end gap-1.5" (click)="$event.stopPropagation()"></div>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
+              }
             </div>
           }
 

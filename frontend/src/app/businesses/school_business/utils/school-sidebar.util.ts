@@ -283,10 +283,32 @@ export function getSchoolDefaultTabForRole(role: SchoolPortalRole): string {
   return 'overview';
 }
 
+export function filterSchoolSidebarSections(
+  sections: SchoolSidebarSection[],
+  catalogMap: Map<string, RuntimeCatalogModuleState>
+): SchoolSidebarSection[] {
+  return sections
+    .map((section) => {
+      const items = section.items
+        .filter((item) => resolveSchoolTabEnabled(item.id, catalogMap))
+        .map((item) => ({
+          ...item,
+          label: resolveSchoolTabLabel(item.id, item.label, catalogMap),
+        }));
+      return { ...section, items };
+    })
+    .filter((section) => section.items.length > 0);
+}
+
 export function getSchoolSidebarItemsForRole(
   role: SchoolPortalRole,
   catalogMap: Map<string, RuntimeCatalogModuleState>
 ): SchoolSidebarItem[] {
+  const filterItems = (items: SchoolSidebarItem[]): SchoolSidebarItem[] =>
+    items
+      .filter((m) => resolveSchoolTabEnabled(m.id, catalogMap))
+      .map((m) => ({ ...m, label: resolveSchoolTabLabel(m.id, m.label, catalogMap) }));
+
   if (role === 'principal') {
     const principalItems: SchoolSidebarItem[] = [
       { id: 'principal-overview', label: 'Overview', icon: 'LayoutDashboard', badge: 'Director' },
@@ -317,13 +339,11 @@ export function getSchoolSidebarItemsForRole(
       { id: 'principal-safeguarding', label: 'Safeguarding & Health', icon: 'ShieldCheck', badge: 'Urgent' },
       { id: 'principal-facilities_transport', label: 'Facilities & Transport', icon: 'Bus', badge: 'Fleet' },
     ];
-    return principalItems
-      .filter((m) => resolveSchoolTabEnabled(m.id, catalogMap))
-      .map((m) => ({ ...m, label: resolveSchoolTabLabel(m.id, m.label, catalogMap) }));
+    return filterItems(principalItems);
   }
 
   if (role === 'teacher') {
-    return [
+    return filterItems([
       { id: 'teacher-portal', label: 'Overview', icon: 'LayoutDashboard', badge: 'LIVE' },
       { id: 'teacher-schedule', label: 'Lecture Schedule', icon: 'Calendar', badge: 'Active' },
       { id: 'teacher-live_classes', label: 'Live Classes', icon: 'Video', badge: 'LIVE' },
@@ -338,11 +358,11 @@ export function getSchoolSidebarItemsForRole(
       { id: 'teacher-library', label: 'Library Desk', icon: 'Library', badge: 'Catalog' },
       { id: 'teacher-qr_scanner', label: 'QR Scanner', icon: 'QrCode', badge: 'Verify' },
       { id: 'teacher-communication', label: 'Parent Council Chat', icon: 'MessageSquare', count: '2 New' },
-    ];
+    ]);
   }
 
   if (role === 'student') {
-    return [
+    return filterItems([
       { id: 'student-portal', label: 'Overview', icon: 'LayoutDashboard', badge: 'LIVE' },
       { id: 'student-id_card', label: 'Digital ID Card Pass', icon: 'QrCode', badge: 'Active' },
       { id: 'student-live_classes', label: 'My Live Classes', icon: 'Video', badge: 'LIVE' },
@@ -354,11 +374,11 @@ export function getSchoolSidebarItemsForRole(
       { id: 'student-timetable', label: 'Weekly Class Timetable', icon: 'Calendar', count: '6 Periods' },
       { id: 'student-homework', label: 'Homework & Tasks', icon: 'FileText', badge: 'Due' },
       { id: 'student-library', label: 'My Library & E-Books', icon: 'Library', badge: 'Books' },
-    ];
+    ]);
   }
 
   if (role === 'parent') {
-    return [
+    return filterItems([
       { id: 'parent-portal', label: 'Overview', icon: 'LayoutDashboard', badge: 'LIVE' },
       { id: 'parent-rfid_log', label: 'Child Live Summary & RFID', icon: 'ShieldCheck', badge: 'LIVE' },
       { id: 'parent-live_classes', label: 'Live Classes & PTM', icon: 'Video', badge: 'PTM' },
@@ -370,11 +390,11 @@ export function getSchoolSidebarItemsForRole(
       { id: 'parent-leave', label: 'Leave Applications', icon: 'FileText', badge: 'Apply' },
       { id: 'parent-communication', label: 'Teacher Messaging', icon: 'MessageSquare', count: '1 New' },
       { id: 'parent-library', label: 'Child Library & Books', icon: 'Library', badge: 'Books' },
-    ];
+    ]);
   }
 
   if (role === 'accountant') {
-    return [
+    return filterItems([
       { id: 'accountant-portal', label: 'Overview', icon: 'LayoutDashboard', badge: 'Live' },
       { id: 'accountant-challans', label: 'Generate Fee Challans', icon: 'Receipt', badge: 'Print' },
       { id: 'accountant-collect', label: 'Receive Cash & Bank Slips', icon: 'Banknote', badge: 'PKR' },
@@ -382,15 +402,10 @@ export function getSchoolSidebarItemsForRole(
       { id: 'accountant-daily_closing', label: 'Daily Closing & Owner Report', icon: 'FileCheck2', badge: 'Submit' },
       { id: 'accountant-live_classes', label: 'Live Briefings', icon: 'Video', badge: 'Briefing' },
       { id: 'accountant-qr_scanner', label: 'QR Scanner', icon: 'QrCode', badge: 'Verify' },
-    ];
+    ]);
   }
 
-  const syncedOwnerTabs = SCHOOL_OWNER_SIDEBAR_MODULES
-    .filter((m) => resolveSchoolTabEnabled(m.id, catalogMap))
-    .map((m) => ({
-      ...m,
-      label: resolveSchoolTabLabel(m.id, m.label, catalogMap),
-    }));
+  const syncedOwnerTabs = filterItems(SCHOOL_OWNER_SIDEBAR_MODULES);
 
   catalogMap.forEach((mod, id) => {
     if (

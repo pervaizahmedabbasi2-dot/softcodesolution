@@ -1121,6 +1121,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     if (next === this._demoMode) return;
     this._demoMode = next;
     if (next) {
+      this.isSidebarDocked = false;
       setActiveDemoSandbox({
         active: true,
         token: this._demoToken,
@@ -2471,11 +2472,13 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       case 'communication': return 'portals';
       case 'students':
       case 'id_card': return 'students';
+      case 'all_certificates': return 'result_cards';
       case 'duties': return 'teachers';
       case 'marks':
       case 'academics': return 'exams';
       case 'lessons': return 'lesson_plans';
       case 'schedule':
+      case 'timetable':
       case 'routine': return 'timetable';
       case 'fee':
       case 'challans':
@@ -2574,9 +2577,12 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   setTeacherTab(tab: 'overview' | 'schedule' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'marks' | 'lessons' | 'homework' | 'students' | 'duties' | 'communication' | 'library' | 'qr_scanner'): void {
-    const teacherAllowed = this.canTeacherUseAttendanceVerification || (this.isModuleEnabled('biometric') && Boolean(this.ownerAttendancePolicy?.roleAccess?.teacher?.enabled));
+    const teacherAllowed =
+      this.canTeacherUseAttendanceVerification ||
+      this.isModuleEnabled('attendance') ||
+      (this.isModuleEnabled('biometric') && Boolean(this.ownerAttendancePolicy?.roleAccess?.teacher?.enabled));
     if (tab === 'attendance' && !teacherAllowed) {
-      this.showToast('Class Attendance Verification access is disabled by School Owner Setup.', 'warning');
+      this.showToast('Class Attendance Verification access is disabled for this plan or by School Owner Setup.', 'warning');
       return;
     }
     if (tab === 'qr_scanner' && !this.canTeacherUseQrScanner) {
@@ -2970,7 +2976,10 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       else if (v.includes('academic_report') || v.includes('export') || v.includes('analytics')) this.principalTab = 'academic_reports';
       else if (v.includes('faculty_task') || v.includes('duty') || v.includes('task')) this.principalTab = 'faculty_tasks';
       else if (v.includes('teacher_leave') || v.includes('staff_leave') || v.includes('hr_notice')) this.principalTab = 'teacher_leaves';
-      else if (v.includes('tc') || v.includes('leaving_cert') || v.includes('character_cert') || v.includes('certificate')) this.principalTab = 'student_certificates';
+      else if (v.includes('all_certificates') || v.includes('all-certificates') || v.includes('dmc')) {
+        this.principalTab = 'overview';
+        this.openStudentDMCForStudent(this.scopedActiveStudents[0] || this.activeStudents[0]);
+      } else if (v.includes('tc') || v.includes('leaving_cert') || v.includes('character_cert') || v.includes('certificate')) this.principalTab = 'student_certificates';
       else if (v.includes('ptm') || v.includes('remedial') || v.includes('weak_student') || v.includes('intervention')) this.principalTab = 'ptm_interventions';
       else if (v.includes('admission') || v.includes('enrollment') || v.includes('entrance')) this.principalTab = 'admissions_review';
       else if (v.includes('fee_oversight') || v.includes('concession') || v.includes('scholarship')) this.principalTab = 'fee_oversight';
@@ -2979,7 +2988,10 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       else if (v.includes('facility') || v.includes('transport_supervision') || v.includes('bus_route')) this.principalTab = 'facilities_transport';
       else this.principalTab = 'overview';
     } else if (this.currentPortalRole === 'accountant') {
-      if (v.includes('qr_scanner') || v.includes('qr-scanner')) this.accountantTab = this.canAccountantUseQrScanner ? 'qr_scanner' : 'overview';
+      if (v.includes('live_classes') || v.includes('live-classes')) {
+        this.accountantTab = 'live_classes';
+        void this.refreshLiveWorkspace();
+      } else if (v.includes('qr_scanner') || v.includes('qr-scanner')) this.accountantTab = this.canAccountantUseQrScanner ? 'qr_scanner' : 'overview';
       else if (v.includes('challan')) this.accountantTab = 'challans';
       else if (v.includes('collect') || v.includes('receipt') || v.includes('cash')) this.accountantTab = 'collect';
       else if (v.includes('defaulter') || v.includes('reminder')) this.accountantTab = 'defaulters';
@@ -2996,7 +3008,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       else if (v.includes('feed') || v.includes('notice')) this.teacherTab = 'feed';
       else if (v.includes('event')) this.teacherTab = 'events';
       else if (v.includes('attendance')) {
-        if (this.canTeacherUseAttendanceVerification || this.ownerAttendancePolicy?.roleAccess?.teacher?.enabled) {
+        if (this.canTeacherUseAttendanceVerification || this.isModuleEnabled('attendance') || this.ownerAttendancePolicy?.roleAccess?.teacher?.enabled) {
           this.teacherTab = 'attendance';
         }
       } else if (v.includes('mark') || v.includes('grade')) this.teacherTab = 'marks';
@@ -9446,6 +9458,11 @@ INSTRUCTIONS:
   isClassicSidebarOpen: boolean = false;
   isSidebarDocked: boolean = false;
   toggleSidebarDock() {
+    if (this._demoMode) {
+      this.isSidebarDocked = false;
+      this.cdr.detectChanges();
+      return;
+    }
     this.isSidebarDocked = !this.isSidebarDocked;
     this.setSessionPrefItem('scs_school_sidebar_docked', JSON.stringify(this.isSidebarDocked));
     this.cdr.detectChanges();
@@ -11848,6 +11865,14 @@ INSTRUCTIONS:
       return;
     }
 
+    const alwaysAllowedOwnerActions = new Set([
+      'overview', 'logout', 'password_change', 'admin_settings', 'admin-settings', 'settings'
+    ]);
+    if (!alwaysAllowedOwnerActions.has(a) && !a.startsWith('custom_mod:') && !this.isModuleEnabled(a)) {
+      this.showToast('This module is disabled for the selected plan.', 'warning');
+      return;
+    }
+
     if (a === 'live_classes' || a === 'live-classes' || a === 'online_classes') this.setTab('live_classes');
     else if (a === 'feed') this.setTab('feed');
     else if (a === 'events' || a.includes('event')) this.setTab('events');
@@ -12537,7 +12562,9 @@ INSTRUCTIONS:
       }
 
       const savedDocked = this.getSessionPrefItem('scs_school_sidebar_docked');
-      if (savedDocked !== null) {
+      if (this._demoMode) {
+        this.isSidebarDocked = false;
+      } else if (savedDocked !== null) {
         try { this.isSidebarDocked = JSON.parse(savedDocked); } catch {}
       }
 
