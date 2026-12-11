@@ -266,6 +266,99 @@ test('Track H1b: Concurrent visitors on shared IP receive distinct isolated Demo
   assert.equal(statusBody.activeCount, 0);
 });
 
+test('Track H1c: Logged-in real tenant & SuperAdmin headers alongside Demo token never leak real school/tenant data or mutate real DB', async () => {
+  const realTenantId = 'tenant-real-leak-check-01';
+  const realEmail = 'real-owner-leakcheck@example.com';
+  const realPassword = 'RealOwnerPassword!2026';
+  const nowIso = new Date().toISOString();
+  const pwHash = await argon2.hash(realPassword, {
+    type: argon2.argon2id,
+    memoryCost: 16384,
+    timeCost: 2,
+    parallelism: 1,
+    hashLength: 32
+  });
+
+  runtime.sqliteDb.prepare(`
+    INSERT INTO local_tenants
+    (id, idempotency_key, tenant_id, full_name, email, country_code, phone, company_name, business_type, business_size, country, city, state, address, password_hash, status, created_at, updated_at)
+    VALUES (?, ?, ?, 'Real School Owner', ?, '+92', '03009998877', 'Real Confidential Academy', 'school_college', '200+', 'Pakistan', 'Karachi', 'Sindh', 'Clifton', ?, 'ACTIVE', ?, ?)
+  `).run(realTenantId, `idem-${realTenantId}`, realTenantId, realEmail, pwHash, nowIso, nowIso);
+
+  runtime.sqliteDb.prepare(`
+    INSERT INTO local_school_students (id, tenant_id, roll_no, full_name, grade, section, updated_at)
+    VALUES ('STU-REAL-999', ?, '999', 'Real Private Tenant Student', 'Grade 12', 'A', ?)
+  `).run(realTenantId, nowIso);
+
+  const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: realEmail, password: realPassword })
+  });
+  assert.equal(loginRes.status, 200);
+  const loginBody = await loginRes.json();
+  const realAuthToken = loginBody.token;
+  assert.ok(realAuthToken);
+
+  const demoIpHeaders = { 'Content-Type': 'application/json', 'x-forwarded-for': '198.51.100.88' };
+  const startDemoRes = await fetch(`${baseUrl}/api/public/demo/start`, {
+    method: 'POST',
+    headers: demoIpHeaders,
+    body: JSON.stringify({ suite: 'school_college', planId: 'enterprise', role: 'owner' })
+  });
+  assert.equal(startDemoRes.status, 200);
+  const { token: demoToken } = await startDemoRes.json();
+
+  // Send BOTH the real tenant auth session AND the demo token (simulating logged-in user opening Live Demo)
+  const mixedUserDemoHeaders = {
+    Authorization: `Bearer ${realAuthToken}`,
+    Cookie: `scs_session=${realAuthToken}`,
+    'x-tenant-id': realTenantId,
+    'X-SCS-Demo-Token': demoToken,
+    'Content-Type': 'application/json'
+  };
+
+  const wsRes = await fetch(`${baseUrl}/api/school/workspace`, { headers: mixedUserDemoHeaders });
+  assert.equal(wsRes.status, 200);
+  const wsData = await wsRes.json();
+  assert.equal(wsData.sandbox, true);
+  assert.equal(wsData.workspace.schoolName, 'Al-Huda International Academy');
+  assert.notEqual(wsData.workspace.schoolName, 'Real Confidential Academy');
+
+  const stuRes = await fetch(`${baseUrl}/api/school/students`, { headers: mixedUserDemoHeaders });
+  assert.equal(stuRes.status, 200);
+  const stuData = await stuRes.json();
+  assert.equal(stuData.sandbox, true);
+  assert.equal(
+    stuData.students.some((s) => s.name === 'Real Private Tenant Student'),
+    false,
+    'Real logged-in tenant student MUST NEVER appear in Demo mode'
+  );
+
+  // Even SuperAdmin headers combined with Demo token must remain strictly isolated to Demo sandbox
+  const mixedSaDemoHeaders = superAdminHeaders(runtime.sqliteDb, {
+    'X-SCS-Demo-Token': demoToken,
+    'Content-Type': 'application/json'
+  });
+  const blockedSaRes = await fetch(`${baseUrl}/api/superadmin/clients`, { headers: mixedSaDemoHeaders });
+  assert.equal(blockedSaRes.status, 403);
+  assert.equal((await blockedSaRes.json()).code, 'DEMO_ACTION_BLOCKED');
+
+  const blockedWaRes = await fetch(`${baseUrl}/api/notifications/dispatch-whatsapp-reminders`, {
+    method: 'POST',
+    headers: mixedUserDemoHeaders,
+    body: JSON.stringify({ reminders: [{ id: 'STU-REAL-999' }] })
+  });
+  assert.equal(blockedWaRes.status, 403);
+  assert.equal((await blockedWaRes.json()).code, 'DEMO_ACTION_BLOCKED');
+
+  // Verify real tenant DB still intact and untouched
+  const realCount = runtime.sqliteDb.prepare('SELECT COUNT(*) AS cnt FROM local_school_students WHERE tenant_id = ?').get(realTenantId).cnt;
+  assert.equal(realCount, 1);
+
+  await fetch(`${baseUrl}/api/public/demo/end`, { method: 'POST', headers: { 'X-SCS-Demo-Token': demoToken } });
+});
+
 test('Track H1: Expired demo session rejects mutations with 410 DEMO_SESSION_EXPIRED and naturally drops active count to 0', async () => {
   const startRes = await fetch(`${expiredBaseUrl}/api/public/demo/start`, {
     method: 'POST',

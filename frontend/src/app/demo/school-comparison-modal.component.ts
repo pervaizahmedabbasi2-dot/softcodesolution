@@ -2,29 +2,15 @@ import { Component, OnInit, Input, Output, EventEmitter, inject, ChangeDetectorR
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { LocalizationService } from '../services/localization.service';
+import {
+  SCHOOL_BASE_COMPARISON_GROUPS,
+  SCHOOL_DEFAULT_PLAN_TIERS,
+  SchoolComparisonGroupDef,
+  SchoolPlanTierDef
+} from '../businesses/school_business/utils/school-module-sync.util';
 
-export interface PlanTier {
-  id: 'starter' | 'pro' | 'enterprise' | 'custom';
-  name: string;
-  badge: string;
-  tagline: string;
-  monthlyPrice: number;
-  yearlyPrice: number;
-  moduleCount: number;
-  popular?: boolean;
-  highlights: string[];
-  moduleIds: string[];
-}
-
-export interface ComparisonGroup {
-  groupTitle: string;
-  subtitle: string;
-  items: {
-    id: string;
-    label: string;
-    detail: string;
-  }[];
-}
+export type PlanTier = SchoolPlanTierDef;
+export type ComparisonGroup = SchoolComparisonGroupDef;
 
 @Component({
   selector: 'app-school-comparison-modal',
@@ -262,204 +248,13 @@ export class SchoolComparisonModalComponent implements OnInit {
 
   totalModulesCount = 28;
 
-  planTiers: PlanTier[] = [
-    {
-      id: 'starter',
-      name: 'Starter',
-      badge: 'Core Campus',
-      tagline: 'Essential campus setup for primary & growing schools.',
-      monthlyPrice: 4500,
-      yearlyPrice: 43200,
-      moduleCount: 9,
-      highlights: [
-        'Campus Core & 6 Role Portals',
-        'Students Directory & Admissions',
-        'Teachers & Stage-Wise Wings',
-        'Daily Attendance & Late Policy',
-        'Fees, Invoices, Expenses & Reports'
-      ],
-      moduleIds: [
-        'school_management',
-        'students',
-        'school_admissions',
-        'teachers',
-        'classes_sections',
-        'attendance',
-        'fees',
-        'school_invoices_expenses',
-        'school_reports'
-      ]
-    },
-    {
-      id: 'pro',
-      name: 'Pro Campus',
-      badge: 'Most Popular',
-      tagline: 'AI Biometric attendance, Live Classes, Exams & Parent Hub.',
-      monthlyPrice: 9500,
-      yearlyPrice: 91200,
-      moduleCount: 19,
-      popular: true,
-      highlights: [
-        'Everything in Starter, plus:',
-        'AI Face + Finger Biometric Gate',
-        'QR Gate & Hall Pass Scanner',
-        'Live WebRTC Classroom Studio',
-        'Timetable, Lesson Plans & Homework',
-        'Exams Moderation & Parent Hub'
-      ],
-      moduleIds: [
-        'school_management',
-        'students',
-        'school_admissions',
-        'teachers',
-        'classes_sections',
-        'attendance',
-        'fees',
-        'school_invoices_expenses',
-        'school_reports',
-        'school_biometric_face_ai',
-        'school_qr_scanner',
-        'school_live_classes',
-        'timetable',
-        'school_lesson_plans',
-        'school_homework',
-        'exams_results',
-        'school_certificates',
-        'parents_portal',
-        'library'
-      ]
-    },
-    {
-      id: 'enterprise',
-      name: 'Enterprise Full Suite',
-      badge: 'All 28 Modules',
-      tagline: 'Multi-wing campuses with gateways, print studio & full audit.',
-      monthlyPrice: 16500,
-      yearlyPrice: 158400,
-      moduleCount: 28,
-      highlights: [
-        'Everything in Pro Campus, plus:',
-        '1Bill, JazzCash, Easypaisa & Raast Gateways',
-        '80mm Thermal POS & A4 Bank Challans',
-        'Faculty & Staff Payroll HRMS',
-        'Transport Fleet, Hostel & Mess',
-        'Visitors Gate, Assets & Safeguarding Audit'
-      ],
-      moduleIds: [
-        'school_management',
-        'students',
-        'school_admissions',
-        'teachers',
-        'classes_sections',
-        'attendance',
-        'fees',
-        'school_invoices_expenses',
-        'school_reports',
-        'school_biometric_face_ai',
-        'school_qr_scanner',
-        'school_live_classes',
-        'timetable',
-        'school_lesson_plans',
-        'school_homework',
-        'exams_results',
-        'school_certificates',
-        'parents_portal',
-        'library',
-        'school_payment_gateway',
-        'school_print_studio',
-        'school_staff_payroll',
-        'school_transport',
-        'school_hostel',
-        'school_visitors_assets',
-        'school_feed_events',
-        'school_alumni',
-        'school_audit_compliance'
-      ]
-    },
-    {
-      id: 'custom',
-      name: 'Custom Pick & Mix',
-      badge: 'Pay-Per-Module',
-      tagline: 'Choose only the exact modules your campus requires.',
-      monthlyPrice: 0,
-      yearlyPrice: 0,
-      moduleCount: 28,
-      highlights: [
-        'Mix any Starter, Pro or Enterprise modules',
-        'Monthly or Annual (Save 20%) billing',
-        'Instant module provisioning in SaaS Control',
-        'Upgrade anytime'
-      ],
-      moduleIds: []
-    }
-  ];
+  planTiers: PlanTier[] = SCHOOL_DEFAULT_PLAN_TIERS.map((tier) => ({
+    ...tier,
+    highlights: [...tier.highlights],
+    moduleIds: [...tier.moduleIds]
+  }));
 
-  comparisonGroups: ComparisonGroup[] = [
-    {
-      groupTitle: '1. Campus Core & Admissions',
-      subtitle: 'Foundation portals, student lifecycle & stage-wise wings',
-      items: [
-        { id: 'school_management', label: 'Campus Core & 6 Role Portals', detail: 'Owner, Principal, Teacher, Student, Parent & Accountant views' },
-        { id: 'students', label: 'Students Directory & Roll Lifecycle', detail: 'Profiles, class history, promotion & archive records' },
-        { id: 'school_admissions', label: 'Online & Walk-In Admissions', detail: 'Inquiry pipeline, document intake & seat allocation' },
-        { id: 'teachers', label: 'Teachers, Workload & Allocation', detail: 'Subject specialization & weekly lecture balance' },
-        { id: 'classes_sections', label: 'Classes, Wings & Sections (Nursery-10)', detail: 'Stage-wise wings, sections & class teachers' }
-      ]
-    },
-    {
-      groupTitle: '2. Biometric, AI Face & QR Gate',
-      subtitle: 'Zero-delay anti-duplicate verification & attendance policy',
-      items: [
-        { id: 'attendance', label: 'Daily Attendance & Late Policy', detail: 'Morning roll call, leave approvals & registers' },
-        { id: 'school_biometric_face_ai', label: 'AI Face (0-Delay & 30m Lock) + Finger Gate', detail: 'Instant duplicate/unenrolled alerts & 30-min IN lock across face/finger' },
-        { id: 'school_qr_scanner', label: 'QR Gate & Hall Pass Scanner', detail: 'Encrypted QR student IDs & anti-spoof gate check-in' }
-      ]
-    },
-    {
-      groupTitle: '3. Live Classes, Academics & Portals',
-      subtitle: 'Digital classroom delivery, grading & parent communication',
-      items: [
-        { id: 'school_live_classes', label: 'Live WebRTC Classroom Studio', detail: 'Video rooms, screen share, whiteboard & recording vault' },
-        { id: 'timetable', label: 'Timetable & Teacher Substitutions', detail: 'Conflict-free period grid & daily cover alerts' },
-        { id: 'school_lesson_plans', label: 'Lesson Plans & Syllabus Mapping', detail: 'Weekly unit tracking & curriculum completion' },
-        { id: 'school_homework', label: 'Homework, Assignments & Study Vault', detail: 'Digital submissions, attachments & grading feedback' },
-        { id: 'exams_results', label: 'Exams, Marks Entry & Moderation', detail: 'Date sheets, subject marks, GPA/grades & merit lists' },
-        { id: 'school_certificates', label: 'Certificates Hub (DMC, SLC, Character)', detail: 'One-click verified report cards & school leaving certificates' },
-        { id: 'parents_portal', label: 'Parent, Student & Teacher Hub + Chat', detail: 'Direct announcements, notices & live progress updates' },
-        { id: 'library', label: 'Library Catalog & Book Circulation', detail: 'ISBN inventory, issue/return tracking & fine rules' }
-      ]
-    },
-    {
-      groupTitle: '4. Finance, Invoices & Payment Gateways',
-      subtitle: 'Automated billing, reconciliation & digital checkout',
-      items: [
-        { id: 'fees', label: 'Fee Structures, Concessions & Vouchers', detail: 'Tuition heads, sibling discounts, scholarship rules & fine waiver' },
-        { id: 'school_invoices_expenses', label: 'Fee Invoices, Receipts & Campus Expenses', detail: 'Voucher generation, petty cash vouchers & balance ledger' },
-        { id: 'school_reports', label: 'Campus Finance & Academic Reports', detail: 'Revenue summaries, defaulter lists & profit-and-loss insights' },
-        { id: 'school_payment_gateway', label: '1Bill, JazzCash, Easypaisa & Raast Gateways', detail: 'Kuickpay/1Bill consumer IDs & real-time webhook confirmation' }
-      ]
-    },
-    {
-      groupTitle: '5. Campus Operations, Fleet & Boarding',
-      subtitle: 'Physical infrastructure, payroll & security workflows',
-      items: [
-        { id: 'school_print_studio', label: 'Print Studio (80mm Thermal + A4 Challans & IDs)', detail: 'Thermal vouchers, 3-copy bank challans, student & staff ID cards' },
-        { id: 'school_staff_payroll', label: 'Faculty & Staff Payroll HRMS', detail: 'Salary structures, allowances, deductions & one-click payslips' },
-        { id: 'school_transport', label: 'Transport Fleet, Routes & Stops', detail: 'Bus allocation, stop stops, driver contacts & vehicle logs' },
-        { id: 'school_hostel', label: 'Hostel Rooms, Boarding & Mess', detail: 'Room allocation, resident roll call & meal plan subscriptions' },
-        { id: 'school_visitors_assets', label: 'Visitor Gate Passes & Campus Assets', detail: 'Visitor badges, check-in logs & asset warranty tracker' },
-        { id: 'school_feed_events', label: 'School Notices, Feed & Events Calendar', detail: 'Campus announcements, gazetted holidays & sports fixtures' },
-        { id: 'school_alumni', label: 'Alumni Directory & Past Records', detail: 'Graduated batches, higher-ed placements & reunion tracking' }
-      ]
-    },
-    {
-      groupTitle: '6. Safeguarding, Audit & Multi-Wing Controls',
-      subtitle: 'Regulatory compliance & complete change provenance',
-      items: [
-        { id: 'school_audit_compliance', label: 'Audit Trail, Inspections & Safeguarding', detail: 'Immutable change logs, inspection checklist & safeguarding incident desk' }
-      ]
-    }
-  ];
+  comparisonGroups: ComparisonGroup[] = SCHOOL_BASE_COMPARISON_GROUPS;
 
   ngOnInit(): void {
     void this.loadPlanMatrix();
@@ -475,6 +270,40 @@ export class SchoolComparisonModalComponent implements OnInit {
       const byId = new Map<string, any>();
       for (const p of data.plans) {
         byId.set(String(p?.id || p?.plan_id).toLowerCase(), p);
+      }
+
+      const modById = new Map<string, any>();
+      for (const m of Array.isArray(data.modules) ? data.modules : []) {
+        const id = String(m?.id || '').trim();
+        if (id) modById.set(id, m);
+      }
+
+      if (modById.size > 0) {
+        const seen = new Set<string>();
+        const updated = SCHOOL_BASE_COMPARISON_GROUPS.map((g) => ({
+          ...g,
+          items: g.items
+            .filter((it) => modById.has(it.id))
+            .map((it) => {
+              seen.add(it.id);
+              return { ...it, label: String(modById.get(it.id)?.name || it.label) };
+            })
+        })).filter((g) => g.items.length > 0);
+        const extra = (Array.isArray(data.modules) ? data.modules : [])
+          .filter((m: any) => m?.id && !seen.has(String(m.id)))
+          .map((m: any) => ({
+            id: String(m.id),
+            label: String(m.name || m.id),
+            detail: 'Live synced catalog module'
+          }));
+        if (extra.length > 0) {
+          updated.push({
+            groupTitle: '7. Additional & Custom Catalog Modules',
+            subtitle: 'Newly added or custom modules synced live from SuperAdmin Catalog',
+            items: extra
+          });
+        }
+        this.comparisonGroups = updated;
       }
 
       this.planTiers = this.planTiers.map((t) => {

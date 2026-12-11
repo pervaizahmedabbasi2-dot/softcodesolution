@@ -192,6 +192,7 @@ import { OwnerAuditReadOnlyDirective } from '../directives/owner-audit-readonly.
 import { setOwnerAuditReadOnlyRuntime } from '../utils/owner-audit-readonly.util';
 import {
   clearActiveDemoSandbox,
+  isActiveDemoSandbox,
   setActiveDemoRole,
   setActiveDemoSandbox
 } from '../utils/demo-sandbox.util';
@@ -1106,7 +1107,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
 
   private _demoMode = false;
   private _demoToken = '';
-  private _demoPlanId: 'starter' | 'pro' | 'enterprise' = 'starter';
+  private _demoPlanId: 'starter' | 'pro' | 'enterprise' = 'enterprise';
   private _demoRole: SchoolPortalRole = 'owner';
   private _demoPlanCatalog: { plans?: any[]; modules?: any[] } | null = null;
   private readonly demoMemoryStore = new Map<string, string>();
@@ -1121,7 +1122,6 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     if (next === this._demoMode) return;
     this._demoMode = next;
     if (next) {
-      this.isSidebarDocked = false;
       setActiveDemoSandbox({
         active: true,
         token: this._demoToken,
@@ -1142,7 +1142,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   @Input()
   set demoToken(val: string) {
     const next = String(val || '').trim();
-    if (next === this._demoToken) return;
+    const prev = this._demoToken;
+    if (next === prev) return;
     this._demoToken = next;
     if (this._demoMode) {
       setActiveDemoSandbox({
@@ -1152,6 +1153,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
         onExpired: () => this.demoExpired.emit()
       });
       if (this.hasDemoInitialized && next) {
+        this.resetDemoWorkspaceToFreshDefaults();
         void this.loadStateFromBackend();
       }
     }
@@ -1198,6 +1200,27 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
   get demoRole(): SchoolPortalRole {
     return this._demoRole;
+  }
+
+  private resetDemoWorkspaceToFreshDefaults(): void {
+    this.demoMemoryStore.clear();
+    this.tableSchemaService.clearDemoMemory();
+    this.tableSchemaService.setTenantId('demo-school-sandbox');
+    this.isSidebarDocked = false;
+    this.selectedBranchScope = 'ALL';
+    this.selectedWingScope = 'ALL';
+    this.currentTab = 'overview';
+    this.principalTab = 'overview';
+    this.teacherTab = 'overview';
+    this.studentTab = 'overview';
+    this.parentTab = 'overview';
+    this.accountantTab = 'overview';
+    this.isPasswordModalOpen = false;
+    this.feeConcessionRequests = [];
+    this.parentComplaintList = [];
+    this.loadStateFromStorage();
+    this.applyDemoPlanEntitlements();
+    this.cdr.detectChanges();
   }
 
   private getSessionPrefItem(key: string): string | null {
@@ -1835,7 +1858,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   currentTab: SchoolDashboardTab | string = 'overview';
-  principalTab: 'overview' | 'live_classes' | 'timetable' | 'stage_wise' | 'master_registries' | 'supervision' | 'substitutions' | 'syllabus' | 'inspections' | 'discipline' | 'directives' | 'appraisals' | 'exam_moderation' | 'academic_reports' | 'faculty_tasks' | 'teacher_leaves' | 'student_certificates' | 'ptm_interventions' | 'admissions_review' | 'fee_oversight' | 'parent_complaints' | 'safeguarding' | 'facilities_transport' | 'library' | 'biometric_attendance' | 'qr_scanner' = 'overview';
+  principalTab: 'overview' | 'live_classes' | 'timetable' | 'stage_wise' | 'master_registries' | 'supervision' | 'substitutions' | 'syllabus' | 'inspections' | 'discipline' | 'directives' | 'appraisals' | 'exam_moderation' | 'academic_reports' | 'faculty_tasks' | 'teacher_leaves' | 'student_certificates' | 'all_certificates' | 'ptm_interventions' | 'admissions_review' | 'fee_oversight' | 'parent_complaints' | 'safeguarding' | 'facilities_transport' | 'library' | 'biometric_attendance' | 'qr_scanner' = 'overview';
   teacherTab: 'overview' | 'schedule' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'marks' | 'lessons' | 'homework' | 'students' | 'duties' | 'communication' | 'library' | 'qr_scanner' = 'overview';
   studentTab: 'overview' | 'id_card' | 'live_classes' | 'feed' | 'events' | 'routine' | 'academics' | 'attendance' | 'fee' | 'homework' | 'library' = 'overview';
   parentTab: 'overview' | 'rfid_log' | 'live_classes' | 'feed' | 'events' | 'attendance' | 'academics' | 'fee' | 'leave' | 'library' | 'communication' = 'overview';
@@ -2413,50 +2436,51 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
 
   get currentPrincipalTabLabel(): string {
     switch (this.principalTab) {
-      case 'live_classes': return 'Live Classes & Observe';
-      case 'qr_scanner': return 'QR Scanner';
-      case 'biometric_attendance': return 'Biometric Gate Station';
-      case 'timetable': return 'Timetable & Periods';
-      case 'stage_wise': return 'Stage-Wise Operations';
-      case 'master_registries': return 'Master Data Tables';
-      case 'supervision': return 'Lesson Plan Approvals';
-      case 'substitutions': return 'Period Substitutions';
-      case 'syllabus': return 'Syllabus Completion';
-      case 'inspections': return 'Campus Walkthrough Log';
-      case 'discipline': return 'Discipline & Hearings';
-      case 'directives': return 'Assembly Directives';
-      case 'appraisals': return 'Faculty Appraisals';
-      case 'exam_moderation': return 'Exam Paper Moderation';
-      case 'academic_reports': return 'Academic Data Export';
-      case 'faculty_tasks': return 'Faculty Duty & Tasks';
-      case 'teacher_leaves': return 'Teacher Leaves & HR';
-      case 'student_certificates': return 'TC & Character Certs';
+      case 'live_classes': return this.getPrincipalModuleLabel('live_classes', 'Live Classes');
+      case 'qr_scanner': return this.getPrincipalModuleLabel('qr_scanner', 'QR Scanner');
+      case 'biometric_attendance': return this.getPrincipalModuleLabel('biometric_attendance', 'Biometric & Face AI');
+      case 'timetable': return 'Timetable';
+      case 'stage_wise': return this.getPrincipalModuleLabel('stage_wise', 'Classes & Wings');
+      case 'master_registries': return 'Master Tables';
+      case 'supervision': return 'Lesson Approvals';
+      case 'substitutions': return 'Substitutions';
+      case 'syllabus': return 'Syllabus Progress';
+      case 'inspections': return 'Walkthroughs';
+      case 'discipline': return 'Discipline';
+      case 'directives': return 'Directives';
+      case 'appraisals': return 'Appraisals';
+      case 'exam_moderation': return 'Exam Moderation';
+      case 'academic_reports': return 'Academic Export';
+      case 'faculty_tasks': return 'Faculty Tasks';
+      case 'teacher_leaves': return 'Teacher Leaves';
+      case 'student_certificates': return 'TC & Character';
+      case 'all_certificates': return 'DMC & Certificates';
       case 'ptm_interventions': return 'PTM & Remedial';
       case 'admissions_review': return 'Admissions Review';
-      case 'fee_oversight': return 'Fee & Rooznama Oversight';
-      case 'parent_complaints': return 'Parent Complaints Log';
-      case 'safeguarding': return 'Safeguarding & Health';
-      case 'facilities_transport': return 'Facilities & Transport';
-      case 'library': return 'Library Resource Manager';
+      case 'fee_oversight': return 'Fee Oversight';
+      case 'parent_complaints': return 'Parent Complaints';
+      case 'safeguarding': return 'Safeguarding';
+      case 'facilities_transport': return this.getPrincipalModuleLabel('facilities_transport', 'Transport');
+      case 'library': return this.getPrincipalModuleLabel('library', 'Library');
       default: return 'Overview';
     }
   }
 
   get currentTeacherTabLabel(): string {
     switch (this.teacherTab) {
-      case 'schedule': return 'Lecture Schedule';
-      case 'live_classes': return 'Live Classes';
-      case 'qr_scanner': return 'QR Scanner';
-      case 'feed': return 'Campus Top Feed & Notice';
-      case 'events': return 'Events & Committees';
+      case 'schedule': return this.getModuleDisplayLabel('timetable', 'Timetable');
+      case 'live_classes': return this.getModuleDisplayLabel('live_classes', 'Live Classes');
+      case 'qr_scanner': return this.getModuleDisplayLabel('qr_scanner', 'QR Scanner');
+      case 'feed': return 'Campus Feed';
+      case 'events': return 'Events';
       case 'attendance': return 'Class Attendance';
-      case 'marks': return 'Marks & Grading';
-      case 'lessons': return 'Lesson Planner';
-      case 'homework': return 'Homework & Tasks';
+      case 'marks': return 'Marks & Grades';
+      case 'lessons': return this.getModuleDisplayLabel('lesson_plans', 'Lesson Plans');
+      case 'homework': return this.getModuleDisplayLabel('homework', 'Homework');
       case 'students': return 'Student Roster';
       case 'duties': return 'Leaves & Duties';
-      case 'communication': return 'Parent Council Chat';
-      case 'library': return 'Library Desk';
+      case 'communication': return 'Parent Chat';
+      case 'library': return this.getModuleDisplayLabel('library', 'Library');
       default: return 'Overview';
     }
   }
@@ -2520,32 +2544,32 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
 
   get currentParentTabLabel(): string {
     switch (this.parentTab) {
-      case 'rfid_log': return 'Child Live Summary & RFID';
-      case 'live_classes': return this.getModuleDisplayLabel('live_classes', 'Live Classes & PTM');
-      case 'feed': return this.getModuleDisplayLabel('feed', 'Campus Top Feed & Notice');
-      case 'events': return this.getModuleDisplayLabel('events', 'School Events & Galas');
-      case 'attendance': return this.getModuleDisplayLabel('attendance', 'Attendance Record');
-      case 'academics': return 'Terminal Report Card';
-      case 'fee': return 'Fee Vouchers & Pay Online';
-      case 'leave': return 'Leave Applications';
-      case 'library': return this.getModuleDisplayLabel('library', 'Child Library & Books');
-      case 'communication': return 'Teacher Messaging';
+      case 'rfid_log': return 'Child RFID';
+      case 'live_classes': return this.getModuleDisplayLabel('live_classes', 'Live Classes');
+      case 'feed': return 'Campus Feed';
+      case 'events': return 'Events';
+      case 'attendance': return 'Attendance Record';
+      case 'academics': return 'Report Card';
+      case 'fee': return 'Pay Fees';
+      case 'leave': return 'Leave Apply';
+      case 'library': return this.getModuleDisplayLabel('library', 'Library');
+      case 'communication': return 'Teacher Chat';
       default: return 'Overview';
     }
   }
 
   get currentStudentTabLabel(): string {
     switch (this.studentTab) {
-      case 'id_card': return 'Digital ID Card Pass';
-      case 'live_classes': return this.getModuleDisplayLabel('live_classes', 'My Live Classes');
-      case 'feed': return this.getModuleDisplayLabel('feed', 'Campus Top Feed & Notice');
-      case 'events': return this.getModuleDisplayLabel('events', 'Events & Passes');
-      case 'routine': return this.getModuleDisplayLabel('timetable', 'Weekly Class Timetable');
-      case 'academics': return 'Report Card & Grades';
-      case 'attendance': return this.getModuleDisplayLabel('attendance', 'Attendance & Gate Logs');
-      case 'fee': return 'Fee Status & Challan';
-      case 'homework': return this.getModuleDisplayLabel('homework', 'Homework & Tasks');
-      case 'library': return this.getModuleDisplayLabel('library', 'My Library & E-Books');
+      case 'id_card': return 'Digital ID';
+      case 'live_classes': return this.getModuleDisplayLabel('live_classes', 'Live Classes');
+      case 'feed': return 'Campus Feed';
+      case 'events': return 'Events';
+      case 'routine': return this.getModuleDisplayLabel('timetable', 'Timetable');
+      case 'academics': return 'Report Card';
+      case 'attendance': return 'Attendance Logs';
+      case 'fee': return 'Fee Challan';
+      case 'homework': return this.getModuleDisplayLabel('homework', 'Homework');
+      case 'library': return this.getModuleDisplayLabel('library', 'Library');
       default: return 'Overview';
     }
   }
@@ -5940,32 +5964,32 @@ INSTRUCTIONS:
 
   private readonly baseSidebarItems: Array<{ id: string; label: string; shortLabel: string; icon: any; badge?: string; count?: string }> = [
     { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard, badge: 'LIVE' },
-    { id: 'live_classes', label: 'Live Classes & Meetings', shortLabel: 'Live Classes & Meetings', icon: Activity, badge: 'LIVE' },
-    { id: 'feed', label: 'Campus Top Feed & Notice', shortLabel: 'Campus Top Feed & Notice', icon: MessageSquare, badge: 'LIVE' },
-    { id: 'events', label: 'School Events Hub', shortLabel: 'School Events Hub', icon: Trophy, badge: 'GALA' },
-    { id: 'students', label: 'Students & Parents', shortLabel: 'Students & Parents', icon: Users, count: 'Live' },
-    { id: 'result_cards', label: 'All Certificates', shortLabel: 'All Certificates', icon: Award, badge: 'ALL' },
+    { id: 'live_classes', label: 'Live Classes', shortLabel: 'Live Classes', icon: Activity, badge: 'LIVE' },
+    { id: 'feed', label: 'Campus Feed', shortLabel: 'Campus Feed', icon: MessageSquare, badge: 'LIVE' },
+    { id: 'events', label: 'Events', shortLabel: 'Events', icon: Trophy, badge: 'GALA' },
+    { id: 'students', label: 'Students', shortLabel: 'Students', icon: Users, count: 'Live' },
+    { id: 'result_cards', label: 'Certificates', shortLabel: 'Certificates', icon: Award, badge: 'ALL' },
     { id: 'teachers', label: 'Faculty & Staff', shortLabel: 'Faculty & Staff', icon: GraduationCap, count: 'Live' },
-    { id: 'admissions', label: 'Admissions & Inquiries', shortLabel: 'Admissions & Inquiries', icon: BookOpen, badge: 'New' },
-    { id: 'stage_wise', label: 'Stage-Wise Operations', shortLabel: 'Stage-Wise Operations', icon: Layers, badge: 'Nur-10' },
-    { id: 'attendance', label: 'Attendance & Biometrics', shortLabel: 'Attendance & Biometrics', icon: Clock, count: 'Live' },
-    { id: 'finance', label: 'Fees & Finance Ledger', shortLabel: 'Fees & Finance Ledger', icon: CreditCard, badge: 'PKR' },
-    { id: 'invoices', label: 'Invoices & Billing Hub', shortLabel: 'Invoices & Billing Hub', icon: Receipt, badge: 'PRO' },
-    { id: 'expenses', label: 'School Expenses Ledger', shortLabel: 'School Expenses Ledger', icon: Receipt, badge: 'Bills' },
-    { id: 'payment_gateway', label: 'Payment Gateway & Online Fees', shortLabel: 'Payment Gateway & Online Fees', icon: WalletCards, badge: 'PK' },
-    { id: 'reports', label: 'All Reports', shortLabel: 'All Reports', icon: FileText, badge: 'Charts/PDF' },
-    { id: 'exams', label: 'Examinations & Grades', shortLabel: 'Examinations & Grades', icon: Trophy, count: 'GPA 3.8' },
-    { id: 'timetable', label: 'Timetable & Routine', shortLabel: 'Timetable & Routine', icon: Calendar, count: '8 Periods' },
-    { id: 'lesson_plans', label: 'Lesson Plans & Syllabus', shortLabel: 'Lesson Plans & Syllabus', icon: BookOpen, badge: 'CRUD' },
-    { id: 'library', label: 'Library & Book Register', shortLabel: 'Library & Book Register', icon: Library, count: '4,500' },
-    { id: 'transport', label: 'School Bus & Transport', shortLabel: 'School Bus & Transport', icon: Bus, badge: 'GPS' },
-    { id: 'hostel', label: 'Hostel & Boarding', shortLabel: 'Hostel & Boarding', icon: Building2, badge: 'Rooms' },
-    { id: 'alumni', label: 'Alumni & Graduate Archive', shortLabel: 'Alumni & Graduate Archive', icon: Award, count: '450+' },
-    { id: 'visitors', label: 'Security & Visitors', shortLabel: 'Security & Visitors', icon: ShieldCheck, badge: 'Gate' },
-    { id: 'assets', label: 'Assets & Inventory', shortLabel: 'Assets & Inventory', icon: Layers, badge: 'Stock' },
-    { id: 'portals', label: 'Role Portals & RBAC', shortLabel: 'Role Portals & RBAC', icon: ShieldCheck, count: '5 Portals' },
-    { id: 'audit', label: 'Campus Audit Hub', shortLabel: 'Campus Audit Hub', icon: ShieldCheck, badge: '98.4%' },
-    { id: 'print_studio', label: 'Print & Hardware Studio', shortLabel: 'Print & Hardware Studio', icon: Printer, badge: 'A4/80mm' },
+    { id: 'admissions', label: 'Admissions', shortLabel: 'Admissions', icon: BookOpen, badge: 'New' },
+    { id: 'stage_wise', label: 'Classes & Wings', shortLabel: 'Classes & Wings', icon: Layers, badge: 'Nur-10' },
+    { id: 'attendance', label: 'Attendance', shortLabel: 'Attendance', icon: Clock, count: 'Live' },
+    { id: 'finance', label: 'Fees & Ledger', shortLabel: 'Fees & Ledger', icon: CreditCard, badge: 'PKR' },
+    { id: 'invoices', label: 'Invoices', shortLabel: 'Invoices', icon: Receipt, badge: 'PRO' },
+    { id: 'expenses', label: 'Expenses', shortLabel: 'Expenses', icon: Receipt, badge: 'Bills' },
+    { id: 'payment_gateway', label: 'Payment Gateways', shortLabel: 'Payment Gateways', icon: WalletCards, badge: 'PK' },
+    { id: 'reports', label: 'Reports', shortLabel: 'Reports', icon: FileText, badge: 'Charts/PDF' },
+    { id: 'exams', label: 'Exams & Grades', shortLabel: 'Exams & Grades', icon: Trophy, count: 'GPA 3.8' },
+    { id: 'timetable', label: 'Timetable', shortLabel: 'Timetable', icon: Calendar, count: '8 Periods' },
+    { id: 'lesson_plans', label: 'Lesson Plans', shortLabel: 'Lesson Plans', icon: BookOpen, badge: 'CRUD' },
+    { id: 'library', label: 'Library', shortLabel: 'Library', icon: Library, count: '4,500' },
+    { id: 'transport', label: 'Transport', shortLabel: 'Transport', icon: Bus, badge: 'GPS' },
+    { id: 'hostel', label: 'Hostel', shortLabel: 'Hostel', icon: Building2, badge: 'Rooms' },
+    { id: 'alumni', label: 'Alumni', shortLabel: 'Alumni', icon: Award, count: '450+' },
+    { id: 'visitors', label: 'Visitors', shortLabel: 'Visitors', icon: ShieldCheck, badge: 'Gate' },
+    { id: 'assets', label: 'Assets & Stock', shortLabel: 'Assets & Stock', icon: Layers, badge: 'Stock' },
+    { id: 'portals', label: 'Role Portals', shortLabel: 'Role Portals', icon: ShieldCheck, count: '5 Portals' },
+    { id: 'audit', label: 'Audit & Compliance', shortLabel: 'Audit & Compliance', icon: ShieldCheck, badge: '98.4%' },
+    { id: 'print_studio', label: 'Print Studio', shortLabel: 'Print Studio', icon: Printer, badge: 'A4/80mm' },
     { id: 'qr_scanner', label: 'QR Scanner', shortLabel: 'QR Scanner', icon: QrCode, badge: 'Anti-Fake' },
     { id: 'settings', label: 'School Settings', shortLabel: 'School Settings', icon: Settings }
   ];
@@ -8588,6 +8612,30 @@ INSTRUCTIONS:
       this.whatsappSendProgress = 50;
       this.whatsappBatchStatusMessage = `Compiling localized WhatsApp message payloads & encryption tokens...`;
 
+      if (this._demoMode || isActiveDemoSandbox()) {
+        this.whatsappSendProgress = 85;
+        this.whatsappBatchStatusMessage = `Simulating Live Demo WhatsApp reminder preview...`;
+        await new Promise(r => setTimeout(r, 250));
+        const nowIso = new Date().toISOString();
+        const simulatedLogs = selectedList.map((stu, idx) => ({
+          id: `DEMO-WA-${Date.now()}-${idx + 1}`,
+          studentId: stu.id,
+          studentName: stu.studentName,
+          parentName: stu.parentName,
+          parentPhone: stu.parentPhone,
+          amount: stu.amount,
+          channel: 'WHATSAPP_SANDBOX_PREVIEW',
+          status: 'PREVIEW_SENT',
+          sentAt: nowIso,
+          sandbox: true
+        }));
+        this.whatsappDispatchedLogs = [...simulatedLogs, ...this.whatsappDispatchedLogs];
+        this.whatsappSendProgress = 100;
+        this.showToast(`Demo Sandbox: Simulated ${simulatedLogs.length} WhatsApp reminder preview(s) in-memory only (no real messages sent).`, 'info');
+        this.whatsappModalActiveTab = 'logs';
+        return;
+      }
+
       const response = await fetch('/api/notifications/dispatch-whatsapp-reminders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -9458,11 +9506,6 @@ INSTRUCTIONS:
   isClassicSidebarOpen: boolean = false;
   isSidebarDocked: boolean = false;
   toggleSidebarDock() {
-    if (this._demoMode) {
-      this.isSidebarDocked = false;
-      this.cdr.detectChanges();
-      return;
-    }
     this.isSidebarDocked = !this.isSidebarDocked;
     this.setSessionPrefItem('scs_school_sidebar_docked', JSON.stringify(this.isSidebarDocked));
     this.cdr.detectChanges();
@@ -12562,10 +12605,10 @@ INSTRUCTIONS:
       }
 
       const savedDocked = this.getSessionPrefItem('scs_school_sidebar_docked');
-      if (this._demoMode) {
+      if (savedDocked !== null) {
+        try { this.isSidebarDocked = JSON.parse(savedDocked); } catch { this.isSidebarDocked = false; }
+      } else {
         this.isSidebarDocked = false;
-      } else if (savedDocked !== null) {
-        try { this.isSidebarDocked = JSON.parse(savedDocked); } catch {}
       }
 
       const savedMasterInvoices = this.getSessionPrefItem('masterSchoolInvoices');

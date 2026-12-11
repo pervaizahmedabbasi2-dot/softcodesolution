@@ -1354,7 +1354,20 @@ export class SchoolTableSchemaService {
     if (clean !== this.activeTenantId) {
       this.activeTenantId = clean;
       this.hasLoadedFromBackend = false;
+      this.printBranding.set({ ...DEFAULT_SCHOOL_PRINT_BRANDING });
+      this.schemas.set({});
       this.loadFromLocalStorage();
+      this.schemaRevision.update((n) => n + 1);
+    }
+  }
+
+  clearDemoMemory(): void {
+    this.demoSchemaMemory.clear();
+    if (this.activeTenantId === 'demo-school-sandbox' || isActiveDemoSandbox()) {
+      this.hasLoadedFromBackend = false;
+      this.printBranding.set({ ...DEFAULT_SCHOOL_PRINT_BRANDING });
+      this.schemas.set({});
+      this.schemaRevision.update((n) => n + 1);
     }
   }
 
@@ -3774,7 +3787,7 @@ export class SchoolTableSchemaService {
   }
 
   private getScopedStorageKey(): string {
-    if (isActiveDemoSandbox()) {
+    if (isActiveDemoSandbox() || this.activeTenantId === 'demo-school-sandbox') {
       return `${STORAGE_KEY_BASE}_demo_sandbox`;
     }
     let tid = this.activeTenantId;
@@ -3791,7 +3804,7 @@ export class SchoolTableSchemaService {
   private saveToLocalStorageOnly(): void {
     try {
       const json = JSON.stringify(this.schemas());
-      if (isActiveDemoSandbox()) {
+      if (isActiveDemoSandbox() || this.activeTenantId === 'demo-school-sandbox') {
         this.demoSchemaMemory.set(this.getScopedStorageKey(), json);
         return;
       }
@@ -3812,7 +3825,7 @@ export class SchoolTableSchemaService {
 
   private loadFromLocalStorage(): void {
     try {
-      if (isActiveDemoSandbox()) {
+      if (isActiveDemoSandbox() || this.activeTenantId === 'demo-school-sandbox') {
         const rawDemo = this.demoSchemaMemory.get(this.getScopedStorageKey());
         if (rawDemo) {
           this.importSchemas(JSON.parse(rawDemo));

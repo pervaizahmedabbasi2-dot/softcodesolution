@@ -15,7 +15,10 @@ import { SchoolDashboardComponent } from '../../businesses/school_business/schoo
 import { SchoolPortalRole } from '../../businesses/school_business/models/school-dashboard.models';
 import {
   RuntimeCatalogModuleState,
+  SCHOOL_BASE_COMPARISON_GROUPS,
   SCHOOL_CANONICAL_CATALOG_MODULES,
+  SCHOOL_DEFAULT_PLAN_TIERS,
+  SchoolComparisonGroupDef,
   resolveSchoolTabEnabled,
 } from '../../businesses/school_business/utils/school-module-sync.util';
 import {
@@ -27,6 +30,7 @@ import {
   getSchoolDefaultTabForRole,
   getSchoolRoleLabel,
   getSchoolSidebarIconBgClass,
+  getSchoolSidebarIconTextClass,
   getSchoolSidebarItemsForRole,
 } from '../../businesses/school_business/utils/school-sidebar.util';
 import {
@@ -36,6 +40,8 @@ import {
   setActiveDemoRole,
   setActiveDemoSandbox,
 } from '../../businesses/school_business/utils/demo-sandbox.util';
+import { SchoolTableSchemaService } from '../../businesses/school_business/services/school-table-schema.service';
+import { SchoolTableSchemaService } from '../../businesses/school_business/services/school-table-schema.service';
 import { CountryInfo, LanguageInfo, LocalizationService } from '../../services/localization.service';
 
 interface DemoPlanTier {
@@ -50,11 +56,7 @@ interface DemoPlanTier {
   moduleIds: string[];
 }
 
-interface DemoComparisonGroup {
-  groupTitle: string;
-  subtitle: string;
-  items: { id: string; label: string; detail: string }[];
-}
+type DemoComparisonGroup = SchoolComparisonGroupDef;
 
 const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
   'owner',
@@ -72,6 +74,9 @@ const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
   host: {
     '[class.school-white-theme]': 'true',
     '(document:click)': 'onDocumentClick($event)',
+    '(window:online)': 'onConnectivityChange(true)',
+    '(window:offline)': 'onConnectivityChange(false)',
+    '(window:scs-school-logout)': 'exitDemoToStore()',
   },
   template: `
     <div class="h-[100dvh] scs-canvas-3d flex overflow-hidden font-sans tracking-tight school-white-theme">
@@ -393,6 +398,15 @@ const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
               <span>Raise Ticket</span>
             </button>
 
+            <div class="flex items-center gap-1.5 px-1.5 py-1 text-slate-700 text-[10px] font-black uppercase tracking-wider transition-all">
+              <div
+                class="w-1.5 h-1.5 rounded-full"
+                [class.bg-emerald-500]="isOnline"
+                [class.animate-pulse]="isOnline"
+                [class.bg-red-500]="!isOnline"></div>
+              <span>{{ isOnline ? loc.t('live') : loc.t('offline') }}</span>
+            </div>
+
             <!-- Corner User Profile & Options Dropdown -->
             <div class="relative" (click)="$event.stopPropagation()">
               <button
@@ -443,7 +457,7 @@ const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
 
                     <button
                       type="button"
-                      (click)="isProfileMenuOpen = false"
+                      (click)="selectSchoolModule(selectedRole === 'owner' ? 'overview' : activeDefaultRoleTab); isProfileMenuOpen = false"
                       class="w-full p-2.5 rounded-xl hover:bg-slate-100 text-left flex items-center gap-3 transition-colors cursor-pointer group">
                       <div class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors">
                         <lucide-icon [name]="icons.Building2" class="w-3.5 h-3.5"></lucide-icon>
@@ -451,21 +465,6 @@ const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
                       <div class="min-w-0 flex-1">
                         <p class="text-xs font-black text-slate-800">{{ loc.t('active_workspace') }}</p>
                         <p class="text-[10px] text-slate-500 font-medium truncate">Al-Huda Academy Hub</p>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      (click)="subscribeSelectedPlan(); isProfileMenuOpen = false"
-                      class="w-full p-2.5 rounded-xl hover:bg-emerald-50 text-left flex items-center gap-3 transition-colors cursor-pointer group">
-                      <div class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-                        <lucide-icon [name]="icons.ShoppingCart" class="w-3.5 h-3.5"></lucide-icon>
-                      </div>
-                      <div class="min-w-0 flex-1">
-                        <p class="text-xs font-black text-emerald-900">Subscribe &amp; Activate</p>
-                        <p class="text-[10px] text-emerald-700 font-medium truncate">
-                          {{ activeTierName }} · Rs {{ activeTierDisplayPrice | number:'1.0-0' }}/{{ billingCycle === 'yearly' ? 'yr' : 'mo' }}
-                        </p>
                       </div>
                     </button>
                   </div>
@@ -535,6 +534,34 @@ const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
                             </button>
                           }
                         </div>
+
+                        @if (!countrySearchQuery) {
+                          <div class="space-y-1">
+                            <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Popular Currencies</p>
+                            <div class="grid grid-cols-3 gap-1">
+                              @for (c of popularQuickCurrencies; track c.code) {
+                                <button
+                                  type="button"
+                                  (click)="changeCurrency(c.code)"
+                                  class="px-2 py-1.5 rounded-lg border text-[10px] font-extrabold flex items-center gap-1.5 transition-all cursor-pointer"
+                                  [class.bg-indigo-50]="loc.currentCountry().code === c.code"
+                                  [class.border-indigo-300]="loc.currentCountry().code === c.code"
+                                  [class.text-indigo-900]="loc.currentCountry().code === c.code"
+                                  [class.bg-white]="loc.currentCountry().code !== c.code"
+                                  [class.border-slate-200\/80]="loc.currentCountry().code !== c.code"
+                                  [class.text-slate-700]="loc.currentCountry().code !== c.code"
+                                  [class.hover:bg-slate-50]="loc.currentCountry().code !== c.code">
+                                  <img
+                                    [src]="getFlagUrl(c.code)"
+                                    [alt]="c.name"
+                                    class="w-4 h-2.5 object-cover rounded-xs shadow-2xs shrink-0"
+                                    (error)="onFlagImgError($event)" />
+                                  <span class="truncate">{{ c.cur }}</span>
+                                </button>
+                              }
+                            </div>
+                          </div>
+                        }
 
                         <div class="space-y-1">
                           <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest">{{ loc.t('all_countries') }} ({{ filteredCountries.length }})</p>
@@ -1003,7 +1030,14 @@ const VALID_PORTAL_ROLES: SchoolPortalRole[] = [
               </div>
             </div>
 
-            <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+              <button
+                type="button"
+                (click)="isProfileModalOpen = false; openCompareModal()"
+                class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors cursor-pointer inline-flex items-center gap-1.5">
+                <lucide-icon [name]="icons.ShoppingCart" class="w-3.5 h-3.5"></lucide-icon>
+                <span>Plans &amp; Subscribe</span>
+              </button>
               <button
                 type="button"
                 (click)="isProfileModalOpen = false"
@@ -1021,6 +1055,7 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly tableSchemaService = inject(SchoolTableSchemaService);
   readonly loc = inject(LocalizationService);
   readonly icons = dashboardIcons;
 
@@ -1033,14 +1068,24 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
     { id: 'parent', label: 'Parent' },
   ];
 
+  readonly popularQuickCurrencies = [
+    { code: 'PK', name: 'Pakistan', cur: 'PKR', sym: 'Rs.' },
+    { code: 'US', name: 'USA', cur: 'USD', sym: '$' },
+    { code: 'SA', name: 'Saudi', cur: 'SAR', sym: 'ر.س' },
+    { code: 'AE', name: 'UAE', cur: 'AED', sym: 'د.إ' },
+    { code: 'GB', name: 'UK', cur: 'GBP', sym: '£' },
+    { code: 'EU', name: 'Eurozone', cur: 'EUR', sym: '€' },
+  ];
+
   suiteSlug = 'school_college';
   demoToken = '';
   demoId = '';
-  selectedPlanId: 'starter' | 'pro' | 'enterprise' = 'starter';
+  selectedPlanId: 'starter' | 'pro' | 'enterprise' = 'enterprise';
   selectedRole: SchoolPortalRole = 'owner';
   activeSubModule = 'overview';
   billingCycle: 'monthly' | 'yearly' = 'monthly';
 
+  isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
   isSidebarOpen = typeof window === 'undefined' ? false : window.innerWidth >= 768;
   isProfileMenuOpen = false;
   isProfileModalOpen = false;
@@ -1062,6 +1107,7 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
   private serverClockOffsetMs = 0;
   private countdownTimer: ReturnType<typeof setInterval> | null = null;
   private clockTimer: ReturnType<typeof setInterval> | null = null;
+  private autoResetInFlight = false;
 
   loading = true;
   resetting = false;
@@ -1072,136 +1118,21 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
   planMatrixCatalog: { plans: any[]; modules: any[] } | null = null;
   totalModulesCount = 28;
 
-  planTiers: DemoPlanTier[] = [
-    {
-      id: 'starter',
-      name: 'Starter',
-      badge: 'Core Campus',
-      tagline: 'Essential campus setup for primary & growing schools.',
-      monthlyPrice: 4500,
-      yearlyPrice: 43200,
-      moduleCount: 9,
-      moduleIds: [
-        'school_management',
-        'students',
-        'school_admissions',
-        'teachers',
-        'classes_sections',
-        'attendance',
-        'fees',
-        'school_invoices_expenses',
-        'school_reports',
-      ],
-    },
-    {
-      id: 'pro',
-      name: 'Pro Campus',
-      badge: 'Most Popular',
-      tagline: 'AI Biometric attendance, Live Classes, Exams & Parent Hub.',
-      monthlyPrice: 9500,
-      yearlyPrice: 91200,
-      moduleCount: 19,
-      popular: true,
-      moduleIds: [
-        'school_management',
-        'students',
-        'school_admissions',
-        'teachers',
-        'classes_sections',
-        'attendance',
-        'fees',
-        'school_invoices_expenses',
-        'school_reports',
-        'school_biometric_face_ai',
-        'school_qr_scanner',
-        'school_live_classes',
-        'timetable',
-        'school_lesson_plans',
-        'school_homework',
-        'exams_results',
-        'school_certificates',
-        'parents_portal',
-        'library',
-      ],
-    },
-    {
-      id: 'enterprise',
-      name: 'Enterprise',
-      badge: 'All 28 Modules',
-      tagline: 'Multi-wing campuses with gateways, print studio & full audit.',
-      monthlyPrice: 16500,
-      yearlyPrice: 158400,
-      moduleCount: 28,
-      moduleIds: SCHOOL_CANONICAL_CATALOG_MODULES.map((m) => m.id),
-    },
-  ];
+  planTiers: DemoPlanTier[] = SCHOOL_DEFAULT_PLAN_TIERS
+    .filter((t): t is typeof t & { id: 'starter' | 'pro' | 'enterprise' } => t.id !== 'custom')
+    .map((t) => ({
+      id: t.id,
+      name: t.id === 'enterprise' ? 'Enterprise' : t.name,
+      badge: t.badge,
+      tagline: t.tagline,
+      monthlyPrice: t.monthlyPrice,
+      yearlyPrice: t.yearlyPrice,
+      moduleCount: t.moduleCount,
+      popular: t.popular,
+      moduleIds: [...t.moduleIds],
+    }));
 
-  readonly baseComparisonGroups: DemoComparisonGroup[] = [
-    {
-      groupTitle: '1. Campus Core & Admissions',
-      subtitle: 'Foundation portals, student lifecycle & stage-wise wings',
-      items: [
-        { id: 'school_management', label: 'Campus Core & 6 Role Portals', detail: 'Owner, Principal, Teacher, Student, Parent & Accountant views' },
-        { id: 'students', label: 'Students Directory & Roll Lifecycle', detail: 'Profiles, class history, promotion & archive records' },
-        { id: 'school_admissions', label: 'Online & Walk-In Admissions', detail: 'Inquiry pipeline, document intake & seat allocation' },
-        { id: 'teachers', label: 'Teachers, Workload & Allocation', detail: 'Subject specialization & weekly lecture balance' },
-        { id: 'classes_sections', label: 'Classes, Wings & Sections (Nursery-10)', detail: 'Stage-wise wings, sections & class teachers' },
-      ],
-    },
-    {
-      groupTitle: '2. Biometric, AI Face & QR Gate',
-      subtitle: 'Zero-delay anti-duplicate verification & attendance policy',
-      items: [
-        { id: 'attendance', label: 'Daily Attendance & Late Policy', detail: 'Morning roll call, leave approvals & registers' },
-        { id: 'school_biometric_face_ai', label: 'AI Face (0-Delay & 30m Lock) + Finger Gate', detail: 'Instant duplicate alerts & 30-min IN lock across face/finger' },
-        { id: 'school_qr_scanner', label: 'QR Gate & Hall Pass Scanner', detail: 'Encrypted QR student IDs & anti-spoof gate check-in' },
-      ],
-    },
-    {
-      groupTitle: '3. Live Classes, Academics & Portals',
-      subtitle: 'Digital classroom delivery, grading & parent communication',
-      items: [
-        { id: 'school_live_classes', label: 'Live WebRTC Classroom Studio', detail: 'Video rooms, screen share, whiteboard & recording vault' },
-        { id: 'timetable', label: 'Timetable & Teacher Substitutions', detail: 'Conflict-free period grid & daily cover alerts' },
-        { id: 'school_lesson_plans', label: 'Lesson Plans & Syllabus Mapping', detail: 'Weekly unit tracking & curriculum completion' },
-        { id: 'school_homework', label: 'Homework, Assignments & Study Vault', detail: 'Digital submissions, attachments & grading feedback' },
-        { id: 'exams_results', label: 'Exams, Marks Entry & Moderation', detail: 'Date sheets, subject marks, GPA/grades & merit lists' },
-        { id: 'school_certificates', label: 'Certificates Hub (DMC, SLC, Character)', detail: 'One-click verified report cards & school leaving certificates' },
-        { id: 'parents_portal', label: 'Parent, Student & Teacher Hub + Chat', detail: 'Direct announcements, notices & live progress updates' },
-        { id: 'library', label: 'Library Catalog & Book Circulation', detail: 'ISBN inventory, issue/return tracking & fine rules' },
-      ],
-    },
-    {
-      groupTitle: '4. Fees, Payment Gateways & Print Studio',
-      subtitle: 'Revenue collection, challans & hardware receipts',
-      items: [
-        { id: 'fees', label: 'Fee Structures, Concessions & Vouchers', detail: 'Monthly fee runs, discounts & defaulter alerts' },
-        { id: 'school_invoices_expenses', label: 'Fee Invoices, Receipts & Campus Expenses', detail: 'Cashbook entries, petty cash & expense heads' },
-        { id: 'school_reports', label: 'Campus Finance & Academic Reports', detail: 'Collection summaries, attendance & performance exports' },
-        { id: 'school_payment_gateway', label: '1Bill, JazzCash, Easypaisa & Raast Gateways', detail: 'Automated digital fee reconciliation & instant receipts' },
-        { id: 'school_print_studio', label: 'Print Studio (80mm Thermal + A4 Challans & IDs)', detail: 'POS thermal slips, 3-copy bank challans & bulk PVC ID cards' },
-      ],
-    },
-    {
-      groupTitle: '5. Staff HRMS, Fleet & Boarding',
-      subtitle: 'Payroll, campus transport & residential hostel management',
-      items: [
-        { id: 'school_staff_payroll', label: 'Faculty & Staff Payroll HRMS', detail: 'Attendance-linked salaries, deductions & payslips' },
-        { id: 'school_transport', label: 'Transport Fleet, Routes & Stops', detail: 'Bus passes, driver logs & route fee tracking' },
-        { id: 'school_hostel', label: 'Hostel Rooms, Boarding & Mess', detail: 'Hostel wing beds, warden attendance & mess billing' },
-      ],
-    },
-    {
-      groupTitle: '6. Security, Community & Audit Governance',
-      subtitle: 'Visitors, assets, alumni & safeguarding audit compliance',
-      items: [
-        { id: 'school_visitors_assets', label: 'Visitor Gate Passes & Campus Assets', detail: 'CNIC visitor slips & lab/furniture asset register' },
-        { id: 'school_feed_events', label: 'School Notices, Feed & Events Calendar', detail: 'Campus circulars, PTM dates & photo highlights' },
-        { id: 'school_alumni', label: 'Alumni Directory & Past Records', detail: 'Graduated batches, verification & alumni network' },
-        { id: 'school_audit_compliance', label: 'Audit Trail, Inspections & Safeguarding', detail: 'Appraisals, compliance logs & full action history' },
-      ],
-    },
-  ];
+  readonly baseComparisonGroups: DemoComparisonGroup[] = SCHOOL_BASE_COMPARISON_GROUPS;
 
   comparisonGroups: DemoComparisonGroup[] = this.baseComparisonGroups;
 
@@ -1237,6 +1168,10 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
     const secs = total % 60;
     const pad = (n: number) => String(n).padStart(2, '0');
     return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+  }
+
+  get activeDefaultRoleTab(): string {
+    return getSchoolDefaultTabForRole(this.selectedRole);
   }
 
   get activeSchoolSidebarItems(): SchoolSidebarItem[] {
@@ -1326,6 +1261,7 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
       this.clockTimer = null;
     }
     clearActiveDemoSandbox(false);
+    this.tableSchemaService.clearDemoMemory();
   }
 
   onDocumentClick(_event: MouseEvent): void {
@@ -1333,6 +1269,11 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
       this.isProfileMenuOpen = false;
       this.cdr.markForCheck();
     }
+  }
+
+  onConnectivityChange(online: boolean): void {
+    this.isOnline = online;
+    this.cdr.markForCheck();
   }
 
   onBrandLogoClick(event: MouseEvent): void {
@@ -1410,7 +1351,7 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
   }
 
   getSidebarIconTileClass(modId: string, isActive: boolean): string {
-    return `${getSchoolSidebarIconBgClass(modId, isActive)} text-white`;
+    return `${getSchoolSidebarIconBgClass(modId, isActive)} ${getSchoolSidebarIconTextClass(modId, isActive)}`;
   }
 
   selectSchoolModule(modId: string): void {
@@ -1446,14 +1387,29 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
       void this.syncDemoSessionState({ role: targetRole });
     }
 
-    const tabUnchanged = this.activeSubModule === modId;
-    this.activeSubModule = modId;
+    let resolvedModId = modId;
+    if (lower === 'principal' || lower === 'principal-portal') {
+      resolvedModId = 'principal-overview';
+    } else if (lower === 'accountant') {
+      resolvedModId = 'accountant-portal';
+    } else if (lower === 'teacher') {
+      resolvedModId = 'teacher-portal';
+    } else if (lower === 'student') {
+      resolvedModId = 'student-portal';
+    } else if (lower === 'parent') {
+      resolvedModId = 'parent-portal';
+    } else if (lower === 'owner' || lower === 'owner-portal') {
+      resolvedModId = 'overview';
+    }
+
+    const tabUnchanged = this.activeSubModule === resolvedModId;
+    this.activeSubModule = resolvedModId;
 
     if (this.isSidebarOpen && typeof window !== 'undefined' && window.innerWidth < 768) {
       this.isSidebarOpen = false;
     }
     if (typeof window !== 'undefined' && tabUnchanged) {
-      window.dispatchEvent(new CustomEvent('scs-school-action', { detail: modId }));
+      window.dispatchEvent(new CustomEvent('scs-school-action', { detail: resolvedModId }));
     }
     this.cdr.markForCheck();
     this.scrollMainCanvasToTop();
@@ -1805,19 +1761,26 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
 
   resetSandbox(): void {
     clearActiveDemoSandbox(true);
+    this.tableSchemaService.clearDemoMemory();
     void this.startOrReuseDemoSession(true);
   }
 
   handleDemoExpired(): void {
+    if (this.autoResetInFlight) return;
+    this.autoResetInFlight = true;
     this.stopCountdown();
     clearActiveDemoSandbox(true);
+    this.tableSchemaService.clearDemoMemory();
     this.demoToken = '';
     this.demoId = '';
     this.compareModalOpen = false;
-    void this.router.navigate(['/'], {
-      fragment: 'store',
-      queryParams: { demoExpired: '1' },
-      replaceUrl: true,
+    this.clientSupportDrawerOpen = false;
+    this.isProfileModalOpen = false;
+    this.isProfileMenuOpen = false;
+    this.activeSubModule = getSchoolDefaultTabForRole(this.selectedRole);
+    void this.startOrReuseDemoSession(true).finally(() => {
+      this.autoResetInFlight = false;
+      this.cdr.markForCheck();
     });
   }
 
@@ -1825,6 +1788,7 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
     this.stopCountdown();
     const token = this.demoToken;
     clearActiveDemoSandbox(true);
+    this.tableSchemaService.clearDemoMemory();
     this.demoToken = '';
     this.demoId = '';
     if (token) {
@@ -1907,25 +1871,11 @@ export class LiveDemoComponent implements OnInit, OnDestroy {
     this.clientSupportSubmitting = true;
     this.cdr.markForCheck();
     try {
-      const res = await fetch('/api/support/tickets', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          client_name: 'Al-Huda International Academy',
-          client_email: 'demo@softcodesolution.com',
-          category: this.clientTicketCategory,
-          subject: this.clientTicketSubject || 'Demo Campus Inquiry',
-          message: this.clientTicketMessage,
-          priority: 'NORMAL',
-        }),
-      });
-      const data = await res.json().catch(() => null);
-      const ticketNo = data?.ticket?.ticket_no || data?.ticketNo || 'TKT-' + Math.floor(100000 + Math.random() * 900000);
-      this.clientSupportBanner = `Ticket ${ticketNo} submitted successfully! Support team has been notified.`;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const ticketNo = 'SCS-DEMO-' + Math.floor(100000 + Math.random() * 900000);
+      this.clientSupportBanner = `Demo preview inquiry ${ticketNo} logged in sandbox memory only (no live support ticket created).`;
       this.clientTicketSubject = '';
       this.clientTicketMessage = '';
-    } catch {
-      this.clientSupportBanner = 'Inquiry logged. Our support team will assist you shortly.';
     } finally {
       this.clientSupportSubmitting = false;
       this.cdr.markForCheck();

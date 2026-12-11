@@ -10,34 +10,34 @@ export interface CanonicalSchoolModuleMeta {
 }
 
 export const SCHOOL_CANONICAL_CATALOG_MODULES: CanonicalSchoolModuleMeta[] = [
-  { id: 'school_management', name: 'Campus Core & 6 Role Portals', category: 'school', price_monthly: 1500, price_yearly: 14400, route: 'school-hub', icon: 'graduation-cap', sort_order: 1 },
-  { id: 'students', name: 'Students Directory & Roll Lifecycle', category: 'school', price_monthly: 600, price_yearly: 5760, route: 'school-hub:students', icon: 'users', sort_order: 2 },
-  { id: 'school_admissions', name: 'Online & Walk-In Admissions', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:admissions', icon: 'user-plus', sort_order: 3 },
-  { id: 'teachers', name: 'Teachers, Workload & Allocation', category: 'school', price_monthly: 600, price_yearly: 5760, route: 'school-hub:teachers', icon: 'user-check', sort_order: 4 },
-  { id: 'classes_sections', name: 'Classes, Wings & Sections (Nursery-10)', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:classes', icon: 'layers', sort_order: 5 },
-  { id: 'attendance', name: 'Daily Attendance & Late Policy', category: 'school', price_monthly: 600, price_yearly: 5760, route: 'school-hub:attendance', icon: 'check-square', sort_order: 6 },
-  { id: 'fees', name: 'Fee Structures, Concessions & Vouchers', category: 'school', price_monthly: 700, price_yearly: 6720, route: 'school-hub:fees', icon: 'credit-card', sort_order: 7 },
-  { id: 'school_invoices_expenses', name: 'Fee Invoices, Receipts & Campus Expenses', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:invoices', icon: 'receipt', sort_order: 8 },
-  { id: 'school_reports', name: 'Campus Finance & Academic Reports', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:reports', icon: 'bar-chart-2', sort_order: 9 },
-  { id: 'school_biometric_face_ai', name: 'AI Face (0-Delay & 30m Lock) + Finger Gate', category: 'school', price_monthly: 1800, price_yearly: 17280, route: 'school-hub:biometric-attendance', icon: 'scan', sort_order: 10 },
-  { id: 'school_qr_scanner', name: 'QR Gate & Hall Pass Scanner', category: 'school', price_monthly: 700, price_yearly: 6720, route: 'school-hub:qr-scanner', icon: 'qr-code', sort_order: 11 },
-  { id: 'school_live_classes', name: 'Live WebRTC Classroom Studio', category: 'school', price_monthly: 1400, price_yearly: 13440, route: 'school-hub:live-classes', icon: 'video', sort_order: 12 },
-  { id: 'timetable', name: 'Timetable & Teacher Substitutions', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:timetable', icon: 'calendar', sort_order: 13 },
-  { id: 'school_lesson_plans', name: 'Lesson Plans & Syllabus Mapping', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:lesson-plans', icon: 'book-open', sort_order: 14 },
-  { id: 'school_homework', name: 'Homework, Assignments & Study Vault', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:homework', icon: 'clipboard-list', sort_order: 15 },
-  { id: 'exams_results', name: 'Exams, Marks Entry & Moderation', category: 'school', price_monthly: 800, price_yearly: 7680, route: 'school-hub:exams', icon: 'award', sort_order: 16 },
-  { id: 'school_certificates', name: 'Certificates Hub (DMC, SLC, Character)', category: 'school', price_monthly: 700, price_yearly: 6720, route: 'school-hub:certificates', icon: 'file-check', sort_order: 17 },
-  { id: 'parents_portal', name: 'Parent, Student & Teacher Hub + Chat', category: 'school', price_monthly: 700, price_yearly: 6720, route: 'school-hub:portals', icon: 'message-square', sort_order: 18 },
-  { id: 'library', name: 'Library Catalog & Book Circulation', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:library', icon: 'book', sort_order: 19 },
-  { id: 'school_payment_gateway', name: '1Bill, JazzCash, Easypaisa & Raast Gateways', category: 'school', price_monthly: 1200, price_yearly: 11520, route: 'school-hub:payment-gateway', icon: 'wallet', sort_order: 20 },
-  { id: 'school_print_studio', name: 'Print Studio (80mm Thermal + A4 Challans & IDs)', category: 'school', price_monthly: 900, price_yearly: 8640, route: 'school-hub:print-studio', icon: 'printer', sort_order: 21 },
-  { id: 'school_staff_payroll', name: 'Faculty & Staff Payroll HRMS', category: 'school', price_monthly: 900, price_yearly: 8640, route: 'school-hub:payroll', icon: 'briefcase', sort_order: 22 },
-  { id: 'school_transport', name: 'Transport Fleet, Routes & Stops', category: 'school', price_monthly: 800, price_yearly: 7680, route: 'school-hub:transport', icon: 'bus', sort_order: 23 },
-  { id: 'school_hostel', name: 'Hostel Rooms, Boarding & Mess', category: 'school', price_monthly: 800, price_yearly: 7680, route: 'school-hub:hostel', icon: 'home', sort_order: 24 },
-  { id: 'school_visitors_assets', name: 'Visitor Gate Passes & Campus Assets', category: 'school', price_monthly: 600, price_yearly: 5760, route: 'school-hub:visitors', icon: 'shield', sort_order: 25 },
-  { id: 'school_feed_events', name: 'School Notices, Feed & Events Calendar', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:feed', icon: 'bell', sort_order: 26 },
-  { id: 'school_alumni', name: 'Alumni Directory & Past Records', category: 'school', price_monthly: 400, price_yearly: 3840, route: 'school-hub:alumni', icon: 'graduation-cap', sort_order: 27 },
-  { id: 'school_audit_compliance', name: 'Audit Trail, Inspections & Safeguarding', category: 'school', price_monthly: 900, price_yearly: 8640, route: 'school-hub:audit', icon: 'shield-check', sort_order: 28 }
+  { id: 'school_management', name: 'Campus Core', category: 'school', price_monthly: 1500, price_yearly: 14400, route: 'school-hub', icon: 'graduation-cap', sort_order: 1 },
+  { id: 'students', name: 'Students', category: 'school', price_monthly: 600, price_yearly: 5760, route: 'school-hub:students', icon: 'users', sort_order: 2 },
+  { id: 'school_admissions', name: 'Admissions', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:admissions', icon: 'user-plus', sort_order: 3 },
+  { id: 'teachers', name: 'Faculty & Staff', category: 'school', price_monthly: 600, price_yearly: 5760, route: 'school-hub:teachers', icon: 'user-check', sort_order: 4 },
+  { id: 'classes_sections', name: 'Classes & Wings', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:classes', icon: 'layers', sort_order: 5 },
+  { id: 'attendance', name: 'Attendance', category: 'school', price_monthly: 600, price_yearly: 5760, route: 'school-hub:attendance', icon: 'check-square', sort_order: 6 },
+  { id: 'fees', name: 'Fees & Ledger', category: 'school', price_monthly: 700, price_yearly: 6720, route: 'school-hub:fees', icon: 'credit-card', sort_order: 7 },
+  { id: 'school_invoices_expenses', name: 'Invoices & Expenses', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:invoices', icon: 'receipt', sort_order: 8 },
+  { id: 'school_reports', name: 'Reports', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:reports', icon: 'bar-chart-2', sort_order: 9 },
+  { id: 'school_biometric_face_ai', name: 'Biometric & Face AI', category: 'school', price_monthly: 1800, price_yearly: 17280, route: 'school-hub:biometric-attendance', icon: 'scan', sort_order: 10 },
+  { id: 'school_qr_scanner', name: 'QR Scanner', category: 'school', price_monthly: 700, price_yearly: 6720, route: 'school-hub:qr-scanner', icon: 'qr-code', sort_order: 11 },
+  { id: 'school_live_classes', name: 'Live Classes', category: 'school', price_monthly: 1400, price_yearly: 13440, route: 'school-hub:live-classes', icon: 'video', sort_order: 12 },
+  { id: 'timetable', name: 'Timetable', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:timetable', icon: 'calendar', sort_order: 13 },
+  { id: 'school_lesson_plans', name: 'Lesson Plans', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:lesson-plans', icon: 'book-open', sort_order: 14 },
+  { id: 'school_homework', name: 'Homework', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:homework', icon: 'clipboard-list', sort_order: 15 },
+  { id: 'exams_results', name: 'Exams & Grades', category: 'school', price_monthly: 800, price_yearly: 7680, route: 'school-hub:exams', icon: 'award', sort_order: 16 },
+  { id: 'school_certificates', name: 'Certificates', category: 'school', price_monthly: 700, price_yearly: 6720, route: 'school-hub:certificates', icon: 'file-check', sort_order: 17 },
+  { id: 'parents_portal', name: 'Role Portals', category: 'school', price_monthly: 700, price_yearly: 6720, route: 'school-hub:portals', icon: 'message-square', sort_order: 18 },
+  { id: 'library', name: 'Library', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:library', icon: 'book', sort_order: 19 },
+  { id: 'school_payment_gateway', name: 'Payment Gateways', category: 'school', price_monthly: 1200, price_yearly: 11520, route: 'school-hub:payment-gateway', icon: 'wallet', sort_order: 20 },
+  { id: 'school_print_studio', name: 'Print Studio', category: 'school', price_monthly: 900, price_yearly: 8640, route: 'school-hub:print-studio', icon: 'printer', sort_order: 21 },
+  { id: 'school_staff_payroll', name: 'Staff Payroll', category: 'school', price_monthly: 900, price_yearly: 8640, route: 'school-hub:payroll', icon: 'briefcase', sort_order: 22 },
+  { id: 'school_transport', name: 'Transport', category: 'school', price_monthly: 800, price_yearly: 7680, route: 'school-hub:transport', icon: 'bus', sort_order: 23 },
+  { id: 'school_hostel', name: 'Hostel', category: 'school', price_monthly: 800, price_yearly: 7680, route: 'school-hub:hostel', icon: 'home', sort_order: 24 },
+  { id: 'school_visitors_assets', name: 'Visitors & Assets', category: 'school', price_monthly: 600, price_yearly: 5760, route: 'school-hub:visitors', icon: 'shield', sort_order: 25 },
+  { id: 'school_feed_events', name: 'Feed & Events', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:feed', icon: 'bell', sort_order: 26 },
+  { id: 'school_alumni', name: 'Alumni', category: 'school', price_monthly: 400, price_yearly: 3840, route: 'school-hub:alumni', icon: 'graduation-cap', sort_order: 27 },
+  { id: 'school_audit_compliance', name: 'Audit & Compliance', category: 'school', price_monthly: 900, price_yearly: 8640, route: 'school-hub:audit', icon: 'shield-check', sort_order: 28 }
 ];
 
 export const SCHOOL_CANONICAL_NAME_MAP: Record<string, string> = SCHOOL_CANONICAL_CATALOG_MODULES.reduce(
@@ -213,7 +213,6 @@ export const SCHOOL_DIRECT_TAB_CATALOG_ID: Record<string, string> = {
   lesson_plans: 'school_lesson_plans',
   exams: 'exams_results',
   result_cards: 'school_certificates',
-  all_certificates: 'school_certificates',
   portals: 'parents_portal',
   library: 'library',
   payment_gateway: 'school_payment_gateway',
@@ -319,4 +318,201 @@ export function resolveSchoolTabLabel(
   }
 
   return defaultLabel;
+}
+
+export interface SchoolPlanTierDef {
+  id: 'starter' | 'pro' | 'enterprise' | 'custom';
+  name: string;
+  badge: string;
+  tagline: string;
+  monthlyPrice: number;
+  yearlyPrice: number;
+  moduleCount: number;
+  popular?: boolean;
+  highlights: string[];
+  moduleIds: string[];
+}
+
+export interface SchoolComparisonGroupDef {
+  groupTitle: string;
+  subtitle: string;
+  items: {
+    id: string;
+    label: string;
+    detail: string;
+  }[];
+}
+
+export const SCHOOL_DEFAULT_PLAN_TIERS: SchoolPlanTierDef[] = [
+  {
+    id: 'starter',
+    name: 'Starter',
+    badge: 'Core Campus',
+    tagline: 'Essential campus setup for primary & growing schools.',
+    monthlyPrice: 4500,
+    yearlyPrice: 43200,
+    moduleCount: 9,
+    highlights: [
+      'Campus Core',
+      'Students & Admissions',
+      'Faculty & Staff & Classes & Wings',
+      'Attendance',
+      'Fees & Ledger, Invoices & Expenses & Reports'
+    ],
+    moduleIds: [
+      'school_management',
+      'students',
+      'school_admissions',
+      'teachers',
+      'classes_sections',
+      'attendance',
+      'fees',
+      'school_invoices_expenses',
+      'school_reports'
+    ]
+  },
+  {
+    id: 'pro',
+    name: 'Pro Campus',
+    badge: 'Most Popular',
+    tagline: 'AI Biometric attendance, Live Classes, Exams & Parent Hub.',
+    monthlyPrice: 9500,
+    yearlyPrice: 91200,
+    moduleCount: 19,
+    popular: true,
+    highlights: [
+      'Everything in Starter, plus:',
+      'Biometric & Face AI',
+      'QR Scanner',
+      'Live Classes',
+      'Timetable, Lesson Plans, Homework & Library',
+      'Exams & Grades, Certificates & Role Portals'
+    ],
+    moduleIds: [
+      'school_management',
+      'students',
+      'school_admissions',
+      'teachers',
+      'classes_sections',
+      'attendance',
+      'fees',
+      'school_invoices_expenses',
+      'school_reports',
+      'school_biometric_face_ai',
+      'school_qr_scanner',
+      'school_live_classes',
+      'timetable',
+      'school_lesson_plans',
+      'school_homework',
+      'exams_results',
+      'school_certificates',
+      'parents_portal',
+      'library'
+    ]
+  },
+  {
+    id: 'enterprise',
+    name: 'Enterprise Full Suite',
+    badge: 'All 28 Modules',
+    tagline: 'Multi-wing campuses with gateways, print studio & full audit.',
+    monthlyPrice: 16500,
+    yearlyPrice: 158400,
+    moduleCount: 28,
+    highlights: [
+      'Everything in Pro Campus, plus:',
+      'Payment Gateways',
+      'Print Studio',
+      'Staff Payroll',
+      'Transport & Hostel',
+      'Visitors & Assets, Feed & Events, Alumni & Audit & Compliance'
+    ],
+    moduleIds: SCHOOL_CANONICAL_CATALOG_MODULES.map((m) => m.id)
+  },
+  {
+    id: 'custom',
+    name: 'Custom Pick & Mix',
+    badge: 'Pay-Per-Module',
+    tagline: 'Choose only the exact modules your campus requires.',
+    monthlyPrice: 0,
+    yearlyPrice: 0,
+    moduleCount: 28,
+    highlights: [
+      'Mix any Starter, Pro or Enterprise modules',
+      'Monthly or Annual (Save 20%) flexible billing',
+      'Instant module provisioning in SaaS Control',
+      'Upgrade or add individual modules anytime'
+    ],
+    moduleIds: []
+  }
+];
+
+export const SCHOOL_BASE_COMPARISON_GROUPS: SchoolComparisonGroupDef[] = [
+  {
+    groupTitle: '1. Campus Core & Admissions',
+    subtitle: 'Foundation portals, student lifecycle & stage-wise wings',
+    items: [
+      { id: 'school_management', label: SCHOOL_CANONICAL_NAME_MAP['school_management'], detail: 'Owner, Principal, Teacher, Student, Parent & Accountant views' },
+      { id: 'students', label: SCHOOL_CANONICAL_NAME_MAP['students'], detail: 'Profiles, class history, promotion & archive records' },
+      { id: 'school_admissions', label: SCHOOL_CANONICAL_NAME_MAP['school_admissions'], detail: 'Inquiry pipeline, document intake & seat allocation' },
+      { id: 'teachers', label: SCHOOL_CANONICAL_NAME_MAP['teachers'], detail: 'Subject specialization & weekly lecture balance' },
+      { id: 'classes_sections', label: SCHOOL_CANONICAL_NAME_MAP['classes_sections'], detail: 'Stage-wise wings, sections & class teachers' }
+    ]
+  },
+  {
+    groupTitle: '2. Biometric, AI Face & QR Gate',
+    subtitle: 'Zero-delay anti-duplicate verification & attendance policy',
+    items: [
+      { id: 'attendance', label: SCHOOL_CANONICAL_NAME_MAP['attendance'], detail: 'Morning roll call, leave approvals & registers' },
+      { id: 'school_biometric_face_ai', label: SCHOOL_CANONICAL_NAME_MAP['school_biometric_face_ai'], detail: 'Instant duplicate alerts & 30-min IN lock across face/finger' },
+      { id: 'school_qr_scanner', label: SCHOOL_CANONICAL_NAME_MAP['school_qr_scanner'], detail: 'Encrypted QR student IDs & anti-spoof gate check-in' }
+    ]
+  },
+  {
+    groupTitle: '3. Live Classes, Academics & Portals',
+    subtitle: 'Digital classroom delivery, grading & parent communication',
+    items: [
+      { id: 'school_live_classes', label: SCHOOL_CANONICAL_NAME_MAP['school_live_classes'], detail: 'Video rooms, screen share, whiteboard & recording vault' },
+      { id: 'timetable', label: SCHOOL_CANONICAL_NAME_MAP['timetable'], detail: 'Conflict-free period grid & daily cover alerts' },
+      { id: 'school_lesson_plans', label: SCHOOL_CANONICAL_NAME_MAP['school_lesson_plans'], detail: 'Weekly unit tracking & curriculum completion' },
+      { id: 'school_homework', label: SCHOOL_CANONICAL_NAME_MAP['school_homework'], detail: 'Digital submissions, attachments & grading feedback' },
+      { id: 'exams_results', label: SCHOOL_CANONICAL_NAME_MAP['exams_results'], detail: 'Date sheets, subject marks, GPA/grades & merit lists' },
+      { id: 'school_certificates', label: SCHOOL_CANONICAL_NAME_MAP['school_certificates'], detail: 'One-click verified report cards & school leaving certificates' },
+      { id: 'parents_portal', label: SCHOOL_CANONICAL_NAME_MAP['parents_portal'], detail: 'Direct announcements, notices & live progress updates' },
+      { id: 'library', label: SCHOOL_CANONICAL_NAME_MAP['library'], detail: 'ISBN inventory, issue/return tracking & fine rules' }
+    ]
+  },
+  {
+    groupTitle: '4. Fees, Payment Gateways & Print Studio',
+    subtitle: 'Revenue collection, challans & hardware receipts',
+    items: [
+      { id: 'fees', label: SCHOOL_CANONICAL_NAME_MAP['fees'], detail: 'Monthly fee runs, discounts & defaulter alerts' },
+      { id: 'school_invoices_expenses', label: SCHOOL_CANONICAL_NAME_MAP['school_invoices_expenses'], detail: 'Cashbook entries, petty cash & expense heads' },
+      { id: 'school_reports', label: SCHOOL_CANONICAL_NAME_MAP['school_reports'], detail: 'Collection summaries, attendance & performance exports' },
+      { id: 'school_payment_gateway', label: SCHOOL_CANONICAL_NAME_MAP['school_payment_gateway'], detail: 'Automated digital fee reconciliation & instant receipts' },
+      { id: 'school_print_studio', label: SCHOOL_CANONICAL_NAME_MAP['school_print_studio'], detail: 'POS thermal slips, 3-copy bank challans & bulk PVC ID cards' }
+    ]
+  },
+  {
+    groupTitle: '5. Staff HRMS, Fleet & Boarding',
+    subtitle: 'Payroll, campus transport & residential hostel management',
+    items: [
+      { id: 'school_staff_payroll', label: SCHOOL_CANONICAL_NAME_MAP['school_staff_payroll'], detail: 'Attendance-linked salaries, deductions & payslips' },
+      { id: 'school_transport', label: SCHOOL_CANONICAL_NAME_MAP['school_transport'], detail: 'Bus passes, driver logs & route fee tracking' },
+      { id: 'school_hostel', label: SCHOOL_CANONICAL_NAME_MAP['school_hostel'], detail: 'Hostel wing beds, warden attendance & mess billing' }
+    ]
+  },
+  {
+    groupTitle: '6. Security, Community & Audit Governance',
+    subtitle: 'Visitors, assets, alumni & safeguarding audit compliance',
+    items: [
+      { id: 'school_visitors_assets', label: SCHOOL_CANONICAL_NAME_MAP['school_visitors_assets'], detail: 'CNIC visitor slips & lab/furniture asset register' },
+      { id: 'school_feed_events', label: SCHOOL_CANONICAL_NAME_MAP['school_feed_events'], detail: 'Campus circulars, PTM dates & photo highlights' },
+      { id: 'school_alumni', label: SCHOOL_CANONICAL_NAME_MAP['school_alumni'], detail: 'Graduated batches, verification & alumni network' },
+      { id: 'school_audit_compliance', label: SCHOOL_CANONICAL_NAME_MAP['school_audit_compliance'], detail: 'Appraisals, compliance logs & full action history' }
+    ]
+  }
+];
+
+export function getSchoolCanonicalFeatureNames(): string[] {
+  return SCHOOL_CANONICAL_CATALOG_MODULES.map((m) => m.name);
 }

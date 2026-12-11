@@ -56,6 +56,8 @@ import { SchoolAttendanceAnalyticsComponent } from '../school-attendance-analyti
 import { SchoolTableSchemaService } from '../../services/school-table-schema.service';
 import { buildSchoolStatementA4Html } from '../../utils/school-statement-print.util';
 import { printHtmlInHiddenFrame } from '../../utils/thermal-print.util';
+import { isActiveDemoSandbox } from '../../utils/demo-sandbox.util';
+import { isActiveDemoSandbox } from '../../utils/demo-sandbox.util';
 
 export type AttendanceSubTab = 'terminal' | 'students' | 'teachers' | 'staff' | 'principals' | 'enrollment' | 'setup';
 export type ScannerCategoryFilter = 'all' | AttendanceMemberCategory;
@@ -221,7 +223,9 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   phoneContinuousSnap = signal<boolean>(false);
   cameraFacingMode = signal<'user' | 'environment'>((() => {
     try {
-      const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('scs_att_camera_facing') : null;
+      const saved = !isActiveDemoSandbox() && typeof localStorage !== 'undefined'
+        ? localStorage.getItem('scs_att_camera_facing')
+        : null;
       return saved === 'environment' ? 'environment' : 'user';
     } catch {
       return 'user';
@@ -2455,7 +2459,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
     const next = this.cameraFacingMode() === 'user' ? 'environment' : 'user';
     this.cameraFacingMode.set(next);
     try {
-      if (typeof localStorage !== 'undefined') {
+      if (!isActiveDemoSandbox() && typeof localStorage !== 'undefined') {
         localStorage.setItem('scs_att_camera_facing', next);
       }
     } catch {}
@@ -4657,6 +4661,9 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   // Customizable Columns & Dynamic PDF / CSV Export Engine
   private loadInitialColumnSelection(): Record<AttendanceColumnKey, boolean> {
     const defaults = createDefaultColumnSelection('essential');
+    if (isActiveDemoSandbox()) {
+      return defaults;
+    }
     try {
       if (typeof localStorage !== 'undefined') {
         const raw = localStorage.getItem('scs_att_visible_columns_v2');
@@ -4678,6 +4685,7 @@ export class SchoolAttendanceHubComponent implements AfterViewInit, OnDestroy {
   }
 
   private persistColumnSelection(next: Record<AttendanceColumnKey, boolean>): void {
+    if (isActiveDemoSandbox()) return;
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem('scs_att_visible_columns_v2', JSON.stringify(next));

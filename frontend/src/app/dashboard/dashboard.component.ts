@@ -45,12 +45,21 @@ import { DashboardLegalHubComponent } from '../businesses/law_firm/legal-hub/leg
 import { DashboardBusinessSuitesComponent } from '../businesses/business-suites/business-suites.component';
 import { SchoolDashboardComponent } from '../businesses/school_business/school-dashboard/school-dashboard.component';
 import {
-  SCHOOL_CANONICAL_CATALOG_MODULES,
   RuntimeCatalogModuleState,
-  isSchoolCatalogModule,
-  resolveSchoolTabEnabled,
-  resolveSchoolTabLabel,
+  SCHOOL_CANONICAL_CATALOG_MODULES,
 } from '../businesses/school_business/utils/school-module-sync.util';
+import {
+  SCHOOL_OWNER_SIDEBAR_MODULES,
+  SCHOOL_OWNER_SIDEBAR_SECTIONS,
+  SCHOOL_PRINCIPAL_SIDEBAR_SECTIONS,
+  SchoolSidebarItem,
+  SchoolSidebarSection,
+  filterSchoolSidebarSections,
+  getSchoolRoleLabel,
+  getSchoolSidebarItemsForRole,
+} from '../businesses/school_business/utils/school-sidebar.util';
+import { clearActiveDemoSandbox } from '../businesses/school_business/utils/demo-sandbox.util';
+import { clearActiveDemoSandbox } from '../businesses/school_business/utils/demo-sandbox.util';
 import { PaginationBarComponent } from '../components/pagination-bar/pagination-bar.component';
 import { TableRecordDetailsDirective } from '../shared/record-details/table-record-details.directive';
 import {
@@ -2117,250 +2126,15 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return false;
   }
 
-  readonly schoolSidebarSections = [
-    {
-      title: 'MAIN',
-      badge: 'LIVE',
-      items: [
-        { id: 'overview', label: 'Overview', icon: 'LayoutDashboard', badge: 'LIVE' },
-        { id: 'live_classes', label: 'Live Classes & Meetings', icon: 'Video', badge: 'LIVE' },
-        { id: 'principal', label: 'Principal Portal', icon: 'Award' },
-        { id: 'accountant', label: 'Accountant Portal', icon: 'Wallet' },
-        { id: 'teacher-portal', label: 'Teacher Portal', icon: 'Users' },
-        { id: 'student-portal', label: 'Student Portal', icon: 'Backpack' },
-        { id: 'parent-portal', label: 'Parent Portal', icon: 'Heart' },
-      ]
-    },
-    {
-      title: 'STUDENTS',
-      badge: '1,240',
-      items: [
-        { id: 'admissions', label: 'Admissions & Inquiries', icon: 'BookOpen', badge: 'New' },
-        { id: 'new_admission', label: 'New Admission', icon: 'UserPlus', badge: 'Form' },
-        { id: 'students', label: 'Students & Parents', icon: 'Users', count: '1,240' },
-        { id: 'parents', label: 'Parents & Guardians', icon: 'Heart', badge: 'Family' },
-        { id: 'alumni', label: 'Alumni & Graduate Archive', icon: 'Award', count: '450+' },
-        { id: 'promotion', label: 'Promotion', icon: 'GraduationCap', badge: 'Promote' },
-        { id: 'session_report', label: 'Session Report', icon: 'FileText', badge: '2026-27' },
-        { id: 'result_cards', label: 'All Certificates', icon: 'Award', badge: 'ALL' },
-        { id: 'reports', label: 'All Reports', icon: 'FileText', badge: 'Charts/PDF' },
-      ]
-    },
-    {
-      title: 'FEES',
-      badge: 'PKR',
-      items: [
-        { id: 'fee_structure', label: 'Fee Structure', icon: 'FileText', badge: 'Slab' },
-        { id: 'financial_monitoring', label: 'Financial Monitoring', icon: 'TrendingUp', badge: 'Live' },
-        { id: 'finance', label: 'Fees & Finance Ledger', icon: 'CreditCard', badge: 'PKR' },
-        { id: 'quick_fee', label: 'Quick Fee Collect', icon: 'Zap', badge: 'Fast' },
-        { id: 'payment_gateway', label: 'Payment Gateway & Online Fees', icon: 'WalletCards', badge: 'Online Pay' },
-        { id: 'whatsapp_reminder', label: 'WhatsApp Reminder', icon: 'MessageSquare', badge: 'Send' },
-        { id: 'fee_deletion_log', label: 'Fee Deletion Log', icon: 'Trash2', badge: 'Log' },
-      ]
-    },
-    {
-      title: 'ACADEMICS',
-      badge: 'Routine',
-      items: [
-        { id: 'stage_wise', label: 'Stage-Wise Operations', icon: 'Layers', badge: 'Nur-10' },
-        { id: 'attendance', label: 'Attendance & Biometrics', icon: 'Clock', count: '95.3%' },
-        { id: 'timetable', label: 'Timetable & Routine', icon: 'Calendar', count: '8 Periods' },
-        { id: 'lesson_plans', label: 'Lesson Plans & Syllabus', icon: 'BookOpen', badge: 'CRUD' },
-        { id: 'exams', label: 'Examinations & Grades', icon: 'Trophy', count: 'GPA 3.8' },
-        { id: 'marks_entry', label: 'Marks Entry', icon: 'Pencil', badge: 'Entry' },
-        { id: 'class_result', label: 'Merit List & Results', icon: 'FileText', badge: 'Result' },
-        { id: 'subjects', label: 'Subjects', icon: 'BookOpen', count: '14' },
-        { id: 'class_subject_map', label: 'Class-Subject Map', icon: 'Layers', badge: 'Mapped' },
-      ]
-    },
-    {
-      title: 'FINANCE',
-      badge: 'PKR',
-      items: [
-        { id: 'invoices', label: 'Invoices & Billing Hub', icon: 'Receipt', badge: 'PRO' },
-        { id: 'expenses', label: 'School Expenses Ledger', icon: 'Receipt', count: '42 Entries' },
-        { id: 'all_reports', label: 'Statements & P&L', icon: 'BarChart3', badge: 'P&L' },
-      ]
-    },
-    {
-      title: 'STAFF & PAYROLL',
-      badge: '86',
-      items: [
-        { id: 'all_staff', label: 'All Campus Personnel', icon: 'Users', badge: 'All' },
-        { id: 'principals', label: 'Principals Registry', icon: 'Award', badge: 'Heads' },
-        { id: 'accountants', label: 'Accountants / Fee Clerks', icon: 'Wallet', badge: 'Clerks' },
-        { id: 'teachers', label: 'Faculty & Staff', icon: 'Users', count: '86' },
-        { id: 'support_staff', label: 'Support & Admin Staff', icon: 'ShieldCheck', badge: 'Support' },
-        { id: 'salary_management', label: 'Staff Payroll & Bank Advice', icon: 'CreditCard', badge: 'Auto Batch' },
-        { id: 'salary_report', label: 'Salary Report', icon: 'FileText', badge: 'Slip' },
-      ]
-    },
-    {
-      title: 'FACILITIES & LOGISTICS',
-      badge: 'GPS',
-      items: [
-        { id: 'transport', label: 'School Bus & Transport', icon: 'Bus', badge: 'GPS' },
-        { id: 'hostel', label: 'Hostel & Boarding', icon: 'Building2', badge: 'Rooms' },
-        { id: 'library', label: 'Library & Book Register', icon: 'Library', count: '4,500' },
-        { id: 'portals', label: 'Role Portals & RBAC', icon: 'ShieldCheck', count: '5 Portals' },
-      ]
-    },
-    {
-      title: 'FEED & EVENTS',
-      badge: 'Live',
-      items: [
-        { id: 'feed', label: 'Campus Top Feed & Notice', icon: 'Newspaper', badge: 'LIVE' },
-        { id: 'events', label: 'School Events Hub', icon: 'Trophy', badge: 'GALA' },
-        { id: 'notices', label: 'Broadcast Alert', icon: 'Bell', count: '5 Active' },
-      ]
-    },
-    {
-      title: 'ADMIN & AUDIT',
-      badge: 'System',
-      items: [
-        { id: 'audit', label: 'Campus Audit Hub', icon: 'ShieldCheck', badge: '98.4%' },
-        { id: 'scan_integrity', label: 'Scan Integrity', icon: 'Sparkles', badge: 'Audit' },
-        { id: 'issue_slc', label: 'Issue SLC / TC', icon: 'FileText', badge: 'SLC/TC' },
-        { id: 'fee_reconciliation', label: 'Fee Reconciliation', icon: 'CreditCard', badge: 'Match' },
-        { id: 'visitors', label: 'Security & Visitors', icon: 'ShieldCheck', badge: 'Gate' },
-        { id: 'assets', label: 'Assets & Inventory', icon: 'Layers', badge: 'Stock' },
-        { id: 'print_studio', label: 'Print & Hardware Studio', icon: 'Printer', badge: 'A4/80mm' },
-        { id: 'qr_scanner', label: 'QR Scanner', icon: 'QrCode', badge: 'Anti-Fake' },
-        { id: 'settings', label: 'School Settings', icon: 'Settings', badge: 'Campus' },
-      ]
-    },
-    {
-      title: 'ACCOUNT',
-      badge: 'Security',
-      items: [
-        { id: 'password_change', label: 'Password Change', icon: 'KeyRound', badge: 'Key' },
-        { id: 'logout', label: 'Logout', icon: 'LogOut', badge: 'Exit' },
-      ]
-    }
-  ];
+  readonly schoolSidebarModules = SCHOOL_OWNER_SIDEBAR_MODULES;
 
-  readonly principalSidebarSections = [
-    {
-      title: 'A. COMMAND CENTER',
-      badge: 'LIVE',
-      items: [
-        { id: 'principal-overview', label: 'Overview', icon: 'LayoutDashboard', badge: 'Director' },
-        { id: 'principal-biometric_attendance', label: 'Biometric Gate Station', icon: 'FingerprintPattern', badge: 'Gate' },
-        { id: 'principal-qr_scanner', label: 'QR Scanner', icon: 'QrCode', badge: 'Verify' },
-        { id: 'principal-live_classes', label: 'Live Classes & Observe', icon: 'Video', badge: 'LIVE' },
-        { id: 'principal-stage_wise', label: 'Stage-Wise Operations', icon: 'Layers', badge: 'Nur-10' },
-        { id: 'principal-master_registries', label: 'Master Data Tables', icon: 'FileText', badge: 'Tables' },
-        { id: 'principal-directives', label: 'Assembly Directives', icon: 'Bell', badge: 'Circular' },
-        { id: 'principal-academic_reports', label: 'Academic Data Export', icon: 'FileText', badge: 'Export' },
-      ]
-    },
-    {
-      title: 'B. STUDENTS & ADMISSIONS',
-      badge: 'Nur-10',
-      items: [
-        { id: 'principal-admissions_review', label: 'Admissions Review', icon: 'BookOpen', badge: 'Nur-10' },
-        { id: 'principal-student_certificates', label: 'TC & Character Certs', icon: 'Award', badge: 'Verify' },
-        { id: 'principal-all_certificates', label: 'All Certificates & DMC', icon: 'Award', badge: 'DMC' },
-        { id: 'principal-ptm_interventions', label: 'PTM & Remedial', icon: 'Users', badge: 'Remedial' },
-      ]
-    },
-    {
-      title: 'C. ACADEMICS & CURRICULUM',
-      badge: 'Curriculum',
-      items: [
-        { id: 'principal-timetable', label: 'Timetable & Periods', icon: 'Calendar', badge: 'Assign' },
-        { id: 'principal-supervision', label: 'Lesson Plan Approvals', icon: 'BookOpen', badge: 'Approve' },
-        { id: 'principal-syllabus', label: 'Syllabus Completion', icon: 'Award', count: '84.5%' },
-        { id: 'principal-library', label: 'Library Resource Manager', icon: 'Library', badge: 'Books' },
-      ]
-    },
-    {
-      title: 'D. TIMETABLE & SUBSTITUTIONS',
-      badge: 'Duty',
-      items: [
-        { id: 'principal-substitutions', label: 'Period Substitutions', icon: 'Clock', count: 'Cover' },
-      ]
-    },
-    {
-      title: 'E. EXAMS & MODERATION',
-      badge: 'Sign-Off',
-      items: [
-        { id: 'principal-exam_moderation', label: 'Exam Paper Moderation', icon: 'Trophy', badge: 'Sign-Off' },
-      ]
-    },
-    {
-      title: 'F. TEACHERS & HR GOVERNANCE',
-      badge: 'Staff',
-      items: [
-        { id: 'principal-faculty_tasks', label: 'Faculty Duty & Tasks', icon: 'Users', count: 'Roster' },
-        { id: 'principal-teacher_leaves', label: 'Teacher Leaves & HR', icon: 'FileText', badge: 'HR' },
-        { id: 'principal-appraisals', label: 'Faculty Appraisals', icon: 'GraduationCap', badge: 'KPI' },
-      ]
-    },
-    {
-      title: 'G. FEES & FINANCIAL OVERSIGHT',
-      badge: 'Policy',
-      items: [
-        { id: 'principal-fee_oversight', label: 'Fee & Rooznama Oversight', icon: 'CreditCard', badge: 'PKR' },
-      ]
-    },
-    {
-      title: 'H. DISCIPLINE & SAFEGUARDING',
-      badge: 'Pastoral',
-      items: [
-        { id: 'principal-discipline', label: 'Discipline & Hearings', icon: 'ShieldCheck', badge: 'Action' },
-        { id: 'principal-safeguarding', label: 'Safeguarding & Health', icon: 'ShieldAlert', badge: 'Urgent' },
-      ]
-    },
-    {
-      title: 'I. COMMUNICATION & GRIEVANCES',
-      badge: 'Parents',
-      items: [
-        { id: 'principal-parent_complaints', label: 'Parent Complaints Log', icon: 'MessageSquare', count: 'Redress' },
-      ]
-    },
-    {
-      title: 'J. FACILITIES & TRANSPORT',
-      badge: 'Campus',
-      items: [
-        { id: 'principal-inspections', label: 'Campus Walkthrough Log', icon: 'CheckSquare', count: 'Rounds' },
-        { id: 'principal-facilities_transport', label: 'Facilities & Transport', icon: 'Bus', badge: 'Fleet' },
-      ]
-    }
-  ];
+  get schoolSidebarSections(): SchoolSidebarSection[] {
+    return filterSchoolSidebarSections(SCHOOL_OWNER_SIDEBAR_SECTIONS, this.buildSchoolCatalogLookup());
+  }
 
-  readonly schoolSidebarModules = [
-    { id: 'overview', label: 'Overview', icon: 'LayoutDashboard', badge: 'LIVE' },
-    { id: 'live_classes', label: 'Live Classes & Meetings', icon: 'Video', badge: 'LIVE' },
-    { id: 'feed', label: 'Campus Top Feed & Notice', icon: 'Newspaper', badge: 'LIVE' },
-    { id: 'events', label: 'School Events Hub', icon: 'Trophy', badge: 'GALA' },
-    { id: 'students', label: 'Students & Parents', icon: 'Users', count: '1,240' },
-    { id: 'result_cards', label: 'All Certificates', icon: 'Award', badge: 'ALL' },
-    { id: 'teachers', label: 'Faculty & Staff', icon: 'GraduationCap', count: '86' },
-    { id: 'admissions', label: 'Admissions & Inquiries', icon: 'BookOpen', badge: 'New' },
-    { id: 'stage_wise', label: 'Stage-Wise Operations', icon: 'Layers', badge: 'Nur-10' },
-    { id: 'attendance', label: 'Attendance & Biometrics', icon: 'Clock', count: '95.3%' },
-    { id: 'finance', label: 'Fees & Finance Ledger', icon: 'CreditCard', badge: 'PKR' },
-    { id: 'invoices', label: 'Invoices & Billing Hub', icon: 'Receipt', badge: 'PRO' },
-    { id: 'expenses', label: 'School Expenses Ledger', icon: 'Receipt', badge: 'Bills' },
-    { id: 'payment_gateway', label: 'Payment Gateway & Online Fees', icon: 'WalletCards', badge: 'Online Pay' },
-    { id: 'reports', label: 'All Reports', icon: 'FileText', badge: 'Charts/PDF' },
-    { id: 'exams', label: 'Examinations & Grades', icon: 'Trophy', count: 'GPA 3.8' },
-    { id: 'timetable', label: 'Timetable & Routine', icon: 'Calendar', count: '8 Periods' },
-    { id: 'lesson_plans', label: 'Lesson Plans & Syllabus', icon: 'BookOpen', badge: 'CRUD' },
-    { id: 'library', label: 'Library & Book Register', icon: 'Library', count: '4,500' },
-    { id: 'transport', label: 'School Bus & Transport', icon: 'Bus', badge: 'GPS' },
-    { id: 'hostel', label: 'Hostel & Boarding', icon: 'Building2', badge: 'Rooms' },
-    { id: 'alumni', label: 'Alumni & Graduate Archive', icon: 'Award', count: '450+' },
-    { id: 'visitors', label: 'Security & Visitors', icon: 'ShieldCheck', badge: 'Gate' },
-    { id: 'assets', label: 'Assets & Inventory', icon: 'Layers', badge: 'Stock' },
-    { id: 'portals', label: 'Role Portals & RBAC', icon: 'ShieldCheck', count: '5 Portals' },
-    { id: 'audit', label: 'Campus Audit Hub', icon: 'ShieldCheck', badge: '98.4%' },
-    { id: 'print_studio', label: 'Print & Hardware Studio', icon: 'Printer', badge: 'A4/80mm' },
-    { id: 'qr_scanner', label: 'QR Scanner', icon: 'QrCode', badge: 'Anti-Fake' },
-    { id: 'settings', label: 'School Settings', icon: 'Settings' }
-  ];
+  get principalSidebarSections(): SchoolSidebarSection[] {
+    return filterSchoolSidebarSections(SCHOOL_PRINCIPAL_SIDEBAR_SECTIONS, this.buildSchoolCatalogLookup());
+  }
 
   get activeSchoolRole(): 'owner' | 'principal' | 'teacher' | 'student' | 'parent' | 'accountant' {
     const locked = this.getLockedSchoolUserRole();
@@ -2371,134 +2145,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   get activeSchoolRoleLabel(): string {
-    const r = this.activeSchoolRole;
-    if (r === 'principal') return 'Principal Academic Directorate';
-    if (r === 'teacher') return 'Faculty / Teacher Portal';
-    if (r === 'student') return 'Student Academic Portal';
-    if (r === 'parent') return 'Parent & Guardian Portal';
-    if (r === 'accountant') return 'Accountant / Fee Clerk Desk';
-    return 'School Owner Executive ERP';
+    return getSchoolRoleLabel(this.activeSchoolRole);
   }
 
-  get activeSchoolSidebarItems(): Array<{ id: string; label: string; icon: string; count?: string; badge?: string }> {
-    const role = this.activeSchoolRole;
-    const catalogMap = this.buildSchoolCatalogLookup();
-    if (role === 'principal') {
-      const principalItems = [
-        { id: 'principal-overview', label: 'Overview', icon: 'LayoutDashboard', badge: 'Director' },
-        { id: 'principal-biometric_attendance', label: 'Biometric Gate Station', icon: 'FingerprintPattern', badge: 'Gate' },
-        { id: 'principal-qr_scanner', label: 'QR Scanner', icon: 'QrCode', badge: 'Verify' },
-        { id: 'principal-live_classes', label: 'Live Classes & Observe', icon: 'Video', badge: 'LIVE' },
-        { id: 'principal-stage_wise', label: 'Stage-Wise Operations', icon: 'Layers', badge: 'Nur-10' },
-        { id: 'principal-master_registries', label: 'Master Data Tables', icon: 'FileText', badge: 'Tables' },
-        { id: 'principal-directives', label: 'Assembly Directives', icon: 'Bell', badge: 'Circular' },
-        { id: 'principal-timetable', label: 'Timetable & Periods', icon: 'Calendar', badge: 'Assign' },
-        { id: 'principal-supervision', label: 'Lesson Plan Approvals', icon: 'BookOpen', badge: 'Approve' },
-        { id: 'principal-substitutions', label: 'Period Substitutions', icon: 'Clock', count: 'Cover' },
-        { id: 'principal-syllabus', label: 'Syllabus Completion', icon: 'Award', count: '84.5%' },
-        { id: 'principal-library', label: 'Library Resource Manager', icon: 'Library', badge: 'Books' },
-        { id: 'principal-inspections', label: 'Campus Walkthrough Log', icon: 'CheckSquare', count: 'Rounds' },
-        { id: 'principal-discipline', label: 'Discipline & Hearings', icon: 'ShieldCheck', badge: 'Action' },
-        { id: 'principal-appraisals', label: 'Faculty Appraisals', icon: 'GraduationCap', badge: 'KPI' },
-        { id: 'principal-exam_moderation', label: 'Exam Paper Moderation', icon: 'Trophy', badge: 'Sign-Off' },
-        { id: 'principal-academic_reports', label: 'Academic Data Export', icon: 'FileText', badge: 'Export' },
-        { id: 'principal-faculty_tasks', label: 'Faculty Duty & Tasks', icon: 'Users', count: 'Roster' },
-        { id: 'principal-teacher_leaves', label: 'Teacher Leaves & HR', icon: 'FileText', badge: 'HR' },
-        { id: 'principal-student_certificates', label: 'TC & Character Certs', icon: 'Award', badge: 'Verify' },
-        { id: 'principal-all_certificates', label: 'All Certificates & DMC', icon: 'Award', badge: 'DMC' },
-        { id: 'principal-ptm_interventions', label: 'PTM & Remedial', icon: 'Users', badge: 'Remedial' },
-        { id: 'principal-admissions_review', label: 'Admissions Review', icon: 'BookOpen', badge: 'Nur-10' },
-        { id: 'principal-fee_oversight', label: 'Fee & Rooznama Oversight', icon: 'CreditCard', badge: 'PKR' },
-        { id: 'principal-parent_complaints', label: 'Parent Complaints Log', icon: 'MessageSquare', count: 'Redress' },
-        { id: 'principal-safeguarding', label: 'Safeguarding & Health', icon: 'ShieldCheck', badge: 'Urgent' },
-        { id: 'principal-facilities_transport', label: 'Facilities & Transport', icon: 'Bus', badge: 'Fleet' }
-      ];
-      return principalItems
-        .filter((m) => resolveSchoolTabEnabled(m.id, catalogMap))
-        .map((m) => ({ ...m, label: resolveSchoolTabLabel(m.id, m.label, catalogMap) }));
-    } else if (role === 'teacher') {
-      return [
-        { id: 'teacher-portal', label: 'Overview', icon: 'LayoutDashboard', badge: 'LIVE' },
-        { id: 'teacher-schedule', label: 'Lecture Schedule', icon: 'Calendar', badge: 'Active' },
-        { id: 'teacher-live_classes', label: 'Live Classes', icon: 'Video', badge: 'LIVE' },
-        { id: 'feed', label: 'Campus Top Feed & Notice', icon: 'Newspaper', badge: 'NEW' },
-        { id: 'events', label: 'Events & Committees', icon: 'Trophy', badge: 'GALA' },
-        { id: 'teacher-attendance', label: 'Class Attendance', icon: 'Clock', count: '100%' },
-        { id: 'teacher-marks', label: 'Marks & Grading', icon: 'Award', count: 'Grade 10-A' },
-        { id: 'teacher-homework', label: 'Homework & Tasks', icon: 'FileText', count: '3 Due' },
-        { id: 'teacher-students', label: 'Student Roster', icon: 'Users', count: '38' },
-        { id: 'teacher-lessons', label: 'Lesson Planner', icon: 'BookOpen', badge: 'Plan' },
-        { id: 'teacher-duties', label: 'Leaves & Duties', icon: 'CalendarCheck', badge: 'Duty' },
-        { id: 'teacher-library', label: 'Library Desk', icon: 'Library', badge: 'Catalog' },
-        { id: 'teacher-qr_scanner', label: 'QR Scanner', icon: 'QrCode', badge: 'Verify' },
-        { id: 'teacher-communication', label: 'Parent Council Chat', icon: 'MessageSquare', count: '2 New' }
-      ];
-    } else if (role === 'student') {
-      return [
-        { id: 'student-portal', label: 'Overview', icon: 'LayoutDashboard', badge: 'LIVE' },
-        { id: 'student-id_card', label: 'Digital ID Card Pass', icon: 'QrCode', badge: 'Active' },
-        { id: 'student-live_classes', label: 'My Live Classes', icon: 'Video', badge: 'LIVE' },
-        { id: 'feed', label: 'Campus Top Feed & Notice', icon: 'Newspaper', badge: 'NEW' },
-        { id: 'events', label: 'Events & Passes', icon: 'Trophy', badge: 'GALA' },
-        { id: 'student-academics', label: 'Report Card & Grades', icon: 'Award', badge: '3.92 GPA' },
-        { id: 'student-attendance', label: 'Attendance & Gate Logs', icon: 'Clock', count: '98.5%' },
-        { id: 'student-fee', label: 'Fee Status & Challan', icon: 'CreditCard', count: 'Paid' },
-        { id: 'student-timetable', label: 'Weekly Class Timetable', icon: 'Calendar', count: '6 Periods' },
-        { id: 'student-homework', label: 'Homework & Tasks', icon: 'FileText', badge: 'Due' },
-        { id: 'student-library', label: 'My Library & E-Books', icon: 'Library', badge: 'Books' }
-      ];
-    } else if (role === 'parent') {
-      return [
-        { id: 'parent-portal', label: 'Overview', icon: 'LayoutDashboard', badge: 'LIVE' },
-        { id: 'parent-rfid_log', label: 'Child Live Summary & RFID', icon: 'ShieldCheck', badge: 'LIVE' },
-        { id: 'parent-live_classes', label: 'Live Classes & PTM', icon: 'Video', badge: 'PTM' },
-        { id: 'feed', label: 'Campus Top Feed & Notice', icon: 'Newspaper', badge: 'NEW' },
-        { id: 'events', label: 'School Events & Galas', icon: 'Trophy', badge: 'GALA' },
-        { id: 'parent-attendance', label: 'Attendance Record', icon: 'Clock', count: '98%' },
-        { id: 'parent-academics', label: 'Terminal Report Card', icon: 'Award', count: 'A+' },
-        { id: 'parent-fee', label: 'Fee Vouchers & Pay Online', icon: 'CreditCard', badge: 'Pay' },
-        { id: 'parent-leave', label: 'Leave Applications', icon: 'FileText', badge: 'Apply' },
-        { id: 'parent-communication', label: 'Teacher Messaging', icon: 'MessageSquare', count: '1 New' },
-        { id: 'parent-library', label: 'Child Library & Books', icon: 'Library', badge: 'Books' }
-      ];
-    } else if (role === 'accountant') {
-      return [
-        { id: 'accountant-portal', label: 'Overview', icon: 'LayoutDashboard', badge: 'Live' },
-        { id: 'accountant-challans', label: 'Generate Fee Challans', icon: 'Receipt', badge: 'Print' },
-        { id: 'accountant-collect', label: 'Receive Cash & Bank Slips', icon: 'Banknote', badge: 'PKR' },
-        { id: 'accountant-defaulters', label: 'Defaulters & Reminders', icon: 'MessageSquare', badge: 'Alert' },
-        { id: 'accountant-daily_closing', label: 'Daily Closing & Owner Report', icon: 'FileCheck2', badge: 'Submit' },
-        { id: 'accountant-live_classes', label: 'Live Briefings', icon: 'Video', badge: 'Briefing' },
-        { id: 'accountant-qr_scanner', label: 'QR Scanner', icon: 'QrCode', badge: 'Verify' }
-      ];
-    }
-
-    const syncedOwnerTabs = this.schoolSidebarModules
-      .filter((m) => resolveSchoolTabEnabled(m.id, catalogMap))
-      .map((m) => ({
-        ...m,
-        label: resolveSchoolTabLabel(m.id, m.label, catalogMap),
-      }));
-
-    // Append any newly added active custom school modules from Catalog
-    catalogMap.forEach((mod, id) => {
-      if (
-        String(mod.category || '').toLowerCase() === 'school' &&
-        mod.enabled !== false &&
-        String(mod.status || 'active') === 'active' &&
-        !isSchoolCatalogModule(id) &&
-        !syncedOwnerTabs.some((t) => t.id === `custom_mod:${id}` || t.id === id)
-      ) {
-        syncedOwnerTabs.push({
-          id: `custom_mod:${id}`,
-          label: String(mod.name || id),
-          icon: 'Sparkles',
-          badge: 'Custom',
-        });
-      }
-    });
-
-    return syncedOwnerTabs;
+  get activeSchoolSidebarItems(): SchoolSidebarItem[] {
+    return getSchoolSidebarItemsForRole(this.activeSchoolRole, this.buildSchoolCatalogLookup());
   }
 
   private buildSchoolCatalogLookup(): Map<string, RuntimeCatalogModuleState> {
@@ -4391,6 +4042,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   async ngOnInit(): Promise<void> {
+    clearActiveDemoSandbox(true);
     if (typeof window !== 'undefined' && window.innerWidth < 768) {
       this.isSidebarOpen = false;
     }

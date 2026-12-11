@@ -939,6 +939,12 @@ export class SchoolLiveRoomService {
 
   private openSignalingSocket(wsPath = '/ws/live-room'): void {
     if (typeof window === 'undefined' || !this.currentJoinToken) return;
+    if (isActiveDemoSandbox() || String(this.currentJoinToken).startsWith('demo-room-')) {
+      this.connectionState.set('connected');
+      this.connectionError.set('');
+      this.emitMediaState();
+      return;
+    }
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;

@@ -102,23 +102,23 @@
                 <button (click)="vm.setAccountantTab('challans')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
                   [class]="vm.accountantTab === 'challans' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
                   <lucide-icon [name]="'receipt'" class="w-4 h-4"></lucide-icon>
-                  <span>Generate Fee Challans</span>
+                  <span>Fee Challans</span>
                 </button>
                 <button (click)="vm.setAccountantTab('collect')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
                   [class]="vm.accountantTab === 'collect' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
                   <lucide-icon [name]="'credit-card'" class="w-4 h-4"></lucide-icon>
-                  <span>Receive Cash &amp; Bank Slips</span>
+                  <span>Collect Fees</span>
                 </button>
                 <button (click)="vm.setAccountantTab('defaulters')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
                   [class]="vm.accountantTab === 'defaulters' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
                   <lucide-icon [name]="'alert-circle'" class="w-4 h-4"></lucide-icon>
-                  <span>Defaulters &amp; Reminders</span>
+                  <span>Defaulters</span>
                 </button>
                 <button (click)="vm.setAccountantTab('daily_closing')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer"
                   [class]="vm.accountantTab === 'daily_closing' ? 'bg-gradient-to-r from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-md shadow-indigo-600/30 border border-indigo-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
                   <div class="flex items-center gap-2.5">
                     <lucide-icon [name]="'shield-check'" class="w-4 h-4"></lucide-icon>
-                    <span>Daily Closing &amp; Owner Report</span>
+                    <span>Daily Closing</span>
                   </div>
                   @if (vm.pendingOwnerClosingsCount > 0) {
                     <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black bg-amber-100 text-amber-800">{{ vm.pendingOwnerClosingsCount }}</span>
@@ -130,7 +130,7 @@
                   [class]="vm.accountantTab === 'live_classes' ? 'bg-gradient-to-r from-[#1D8EFF] via-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30 border border-blue-500/20 font-extrabold' : 'scs-nav-3d-idle text-slate-600 hover:text-slate-900'">
                   <div class="flex items-center gap-2.5">
                     <mat-icon class="!w-4 !h-4 !text-[16px]">video_camera_front</mat-icon>
-                    <span>{{ vm.getModuleDisplayLabel('live_classes', 'Live Briefings') }}</span>
+                    <span>{{ vm.getModuleDisplayLabel('live_classes', 'Live Classes') }}</span>
                   </div>
                   @if (vm.liveRoomsRunningCount > 0) {
                     <span class="px-1.5 py-0.5 rounded-md text-[9px] font-black" [class]="vm.accountantTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-700'">{{ vm.liveRoomsRunningCount }}</span>
@@ -187,7 +187,7 @@
                        [class]="vm.accountantTab === 'challans' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-blue-600 to-indigo-700 text-white shadow-2xs'">
                     <lucide-icon [name]="'receipt'" class="w-3.5 h-3.5"></lucide-icon>
                   </div>
-                  <span>Generate Fee Challans</span>
+                  <span>Fee Challans</span>
                 </button>
                 <button type="button" (click)="vm.setAccountantTab('collect')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
                   [class]="vm.accountantTab === 'collect' ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-md font-black border border-emerald-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
@@ -195,7 +195,7 @@
                        [class]="vm.accountantTab === 'collect' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-2xs'">
                     <lucide-icon [name]="'wallet'" class="w-3.5 h-3.5"></lucide-icon>
                   </div>
-                  <span>Receive Cash &amp; Bank Slips</span>
+                  <span>Collect Fees</span>
                 </button>
                 <button type="button" (click)="vm.setAccountantTab('defaulters')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
                   [class]="vm.accountantTab === 'defaulters' ? 'bg-gradient-to-r from-rose-600 via-rose-600 to-orange-600 text-white shadow-md font-black border border-rose-500/30' : 'bg-white/80 hover:bg-slate-100 text-slate-700 font-bold border border-slate-200/80'">
@@ -203,7 +203,7 @@
                        [class]="vm.accountantTab === 'defaulters' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-orange-600 text-white shadow-2xs'">
                     <lucide-icon [name]="'alert-circle'" class="w-3.5 h-3.5"></lucide-icon>
                   </div>
-                  <span>Defaulters &amp; Reminders</span>
+                  <span>Defaulters</span>
                   <span class="px-1.5 py-0.5 rounded-md text-[10px] font-black" [class]="vm.accountantTab === 'defaulters' ? 'bg-white/20 text-white' : 'bg-rose-50 text-rose-700'">{{ vm.filteredAccountantDefaulters.length }}</span>
                 </button>
                 <button type="button" (click)="vm.setAccountantTab('daily_closing')" class="px-3.5 py-2 rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap group active:scale-95"
@@ -212,7 +212,7 @@
                        [class]="vm.accountantTab === 'daily_closing' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-600 text-white shadow-2xs'">
                     <lucide-icon [name]="'shield-check'" class="w-3.5 h-3.5"></lucide-icon>
                   </div>
-                  <span>Daily Closing &amp; Owner Report</span>
+                  <span>Daily Closing</span>
                 </button>
               }
               @if (vm.isModuleEnabled('live_classes')) {
@@ -222,7 +222,7 @@
                        [class]="vm.accountantTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-2xs'">
                     <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">video_camera_front</mat-icon>
                   </div>
-                  <span>{{ vm.getModuleDisplayLabel('live_classes', 'Live Briefings') }}</span>
+                  <span>{{ vm.getModuleDisplayLabel('live_classes', 'Live Classes') }}</span>
                 </button>
               }
               @if (vm.canAccountantUseQrScanner) {
@@ -1295,7 +1295,7 @@
               <div class="apple-card scs-surface-3d rounded-2xl p-5 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h3 class="text-base font-black text-slate-900">Accountant &amp; Finance Desk — Executive Live Briefings</h3>
+                    <h3 class="text-base font-black text-slate-900">Live Classes Desk</h3>
                     <p class="text-xs text-slate-500">Join Owner Fee-Audit Meetings, Daily Closing Syncs &amp; All-Staff Briefings. Student academic classrooms remain isolated for privacy.</p>
                   </div>
                   <button type="button" (click)="vm.refreshLiveWorkspace()" class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold cursor-pointer inline-flex items-center gap-1.5">

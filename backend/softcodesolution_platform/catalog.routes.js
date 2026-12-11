@@ -56,18 +56,18 @@ export const MODULE_PRESETS = {
     { id: 'mod-kot-pos', name: 'KOT & Counter Billing', category: 'FNB', price_monthly: 39, price_yearly: 390, route: 'restaurant-billing', icon: 'CreditCard', enabled: true, source: 'default' }
   ],
   education_school: [
-    { id: 'school_management', name: 'Campus Core & 6 Role Portals', category: 'school', price_monthly: 1200, price_yearly: 11520, route: 'school-hub', icon: 'GraduationCap', enabled: true, source: 'default' },
-    { id: 'students', name: 'Student Directory & Digital IDs', category: 'school', price_monthly: 600, price_yearly: 5760, route: 'school-hub:students', icon: 'Users', enabled: true, source: 'default' },
-    { id: 'school_admissions', name: 'Admissions & Online Inquiries', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:admissions', icon: 'UserPlus', enabled: true, source: 'default' },
-    { id: 'teachers', name: 'Faculty & Staff Permissions', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:teachers', icon: 'UserCog', enabled: true, source: 'default' },
-    { id: 'classes_sections', name: 'Stage-Wise Wings (Nursery–Grade 10)', category: 'school', price_monthly: 450, price_yearly: 4320, route: 'school-hub:stage_wise', icon: 'Layers', enabled: true, source: 'default' },
-    { id: 'attendance', name: 'Daily Attendance & Policy Register', category: 'school', price_monthly: 450, price_yearly: 4320, route: 'school-hub:attendance', icon: 'CheckCircle', enabled: true, source: 'default' },
-    { id: 'fees', name: 'Fees Ledger, Concessions & Defaulters', category: 'school', price_monthly: 800, price_yearly: 7680, route: 'school-hub:finance', icon: 'CreditCard', enabled: true, source: 'default' },
-    { id: 'school_biometric_face_ai', name: 'AI Face (0-Delay Alert & 30m Lock) + Fingerprint', category: 'school', price_monthly: 1200, price_yearly: 11520, route: 'school-hub:attendance', icon: 'ScanFace', enabled: true, source: 'default' },
-    { id: 'school_qr_scanner', name: 'Anti-Fake QR Gate Scanner & Passes', category: 'school', price_monthly: 600, price_yearly: 5760, route: 'school-hub:qr_scanner', icon: 'QrCode', enabled: true, source: 'default' },
-    { id: 'school_live_classes', name: 'Live Classes & WFH WebRTC Rooms', category: 'school', price_monthly: 1200, price_yearly: 11520, route: 'school-hub:live_classes', icon: 'Video', enabled: true, source: 'default' },
-    { id: 'exams_results', name: 'Exams, Marks Entry & Moderation', category: 'school', price_monthly: 700, price_yearly: 6720, route: 'school-hub:exams', icon: 'FileText', enabled: true, source: 'default' },
-    { id: 'school_payment_gateway', name: 'Online Fee Gateways (1Bill/JazzCash/Raast)', category: 'school', price_monthly: 1200, price_yearly: 11520, route: 'school-hub:payment_gateway', icon: 'WalletCards', enabled: true, source: 'default' }
+    { id: 'school_management', name: 'Campus Core', category: 'school', price_monthly: 1200, price_yearly: 11520, route: 'school-hub', icon: 'GraduationCap', enabled: true, source: 'default' },
+    { id: 'students', name: 'Students', category: 'school', price_monthly: 600, price_yearly: 5760, route: 'school-hub:students', icon: 'Users', enabled: true, source: 'default' },
+    { id: 'school_admissions', name: 'Admissions', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:admissions', icon: 'UserPlus', enabled: true, source: 'default' },
+    { id: 'teachers', name: 'Faculty & Staff', category: 'school', price_monthly: 500, price_yearly: 4800, route: 'school-hub:teachers', icon: 'UserCog', enabled: true, source: 'default' },
+    { id: 'classes_sections', name: 'Classes & Wings', category: 'school', price_monthly: 450, price_yearly: 4320, route: 'school-hub:stage_wise', icon: 'Layers', enabled: true, source: 'default' },
+    { id: 'attendance', name: 'Attendance', category: 'school', price_monthly: 450, price_yearly: 4320, route: 'school-hub:attendance', icon: 'CheckCircle', enabled: true, source: 'default' },
+    { id: 'fees', name: 'Fees & Ledger', category: 'school', price_monthly: 800, price_yearly: 7680, route: 'school-hub:finance', icon: 'CreditCard', enabled: true, source: 'default' },
+    { id: 'school_biometric_face_ai', name: 'Biometric & Face AI', category: 'school', price_monthly: 1200, price_yearly: 11520, route: 'school-hub:attendance', icon: 'ScanFace', enabled: true, source: 'default' },
+    { id: 'school_qr_scanner', name: 'QR Scanner', category: 'school', price_monthly: 600, price_yearly: 5760, route: 'school-hub:qr_scanner', icon: 'QrCode', enabled: true, source: 'default' },
+    { id: 'school_live_classes', name: 'Live Classes', category: 'school', price_monthly: 1200, price_yearly: 11520, route: 'school-hub:live_classes', icon: 'Video', enabled: true, source: 'default' },
+    { id: 'exams_results', name: 'Exams & Grades', category: 'school', price_monthly: 700, price_yearly: 6720, route: 'school-hub:exams', icon: 'FileText', enabled: true, source: 'default' },
+    { id: 'school_payment_gateway', name: 'Payment Gateways', category: 'school', price_monthly: 1200, price_yearly: 11520, route: 'school-hub:payment_gateway', icon: 'WalletCards', enabled: true, source: 'default' }
   ],
   real_estate: [
     { id: 'mod-properties', name: 'Properties & Units Directory', category: 'REALESTATE', price_monthly: 69, price_yearly: 690, route: 'property-units', icon: 'Building2', enabled: true, source: 'default' },
@@ -659,6 +659,46 @@ export function createCatalogRouter(sqliteDb, db, existingSessionAuth = null) {
         );
       }
     }
+
+    // Upgrade only legacy uncustomized seed names to canonical short names (never overwrite SuperAdmin custom edits)
+    const legacySchoolNameUpgrades = [
+      ['school_management', 'Campus Core & 6 Role Portals', 'Campus Core'],
+      ['students', 'Student Directory & Digital IDs', 'Students'],
+      ['school_admissions', 'Admissions & Online Inquiries', 'Admissions'],
+      ['teachers', 'Faculty & Staff Permissions', 'Faculty & Staff'],
+      ['classes_sections', 'Stage-Wise Wings (Nursery–Grade 10)', 'Classes & Wings'],
+      ['attendance', 'Daily Attendance & Policy Register', 'Attendance'],
+      ['fees', 'Fees Ledger, Concessions & Defaulters', 'Fees & Ledger'],
+      ['school_invoices_expenses', 'Fee Invoices, Challans & Expenses', 'Invoices & Expenses'],
+      ['school_reports', 'Executive & Statutory Campus Reports', 'Reports'],
+      ['exams_results', 'Exams, Marks Entry & Moderation', 'Exams & Grades'],
+      ['timetable', 'Timetable & Period Substitutions', 'Timetable'],
+      ['parents_portal', 'Companion Portals (Parent/Student/Teacher)', 'Role Portals'],
+      ['library', 'Library Circulation & Digital E-Library', 'Library'],
+      ['school_biometric_face_ai', 'AI Face (0-Delay Alert & 30m Lock) + Fingerprint', 'Biometric & Face AI'],
+      ['school_qr_scanner', 'Anti-Fake QR Gate Scanner & Passes', 'QR Scanner'],
+      ['school_live_classes', 'Live Classes & WFH WebRTC Rooms', 'Live Classes'],
+      ['school_lesson_plans', 'Lesson Plans, Curriculum & Syllabus', 'Lesson Plans'],
+      ['school_homework', 'Homework & Study Material Vault', 'Homework'],
+      ['school_certificates', 'Certificates Hub (DMC, SLC & Result Cards)', 'Certificates'],
+      ['school_print_studio', 'Print Studio (80mm Thermal, A4 & IDs)', 'Print Studio'],
+      ['school_payment_gateway', 'Online Fee Gateways (1Bill/JazzCash/Raast)', 'Payment Gateways'],
+      ['school_staff_payroll', 'Staff Payroll HRMS & Salary Slips', 'Staff Payroll'],
+      ['school_transport', 'School Bus Fleet & Route Passes', 'Transport'],
+      ['school_hostel', 'Hostel, Dormitory & Room Allocation', 'Hostel'],
+      ['school_visitors_assets', 'Visitor Security & Campus Asset Stock', 'Visitors & Assets'],
+      ['school_feed_events', 'Campus Broadcast Feed & Events Hub', 'Feed & Events'],
+      ['school_alumni', 'Alumni & Graduate Archive', 'Alumni'],
+      ['school_audit_compliance', 'Audit Trail, Inspections & Safeguarding', 'Audit & Compliance']
+    ];
+    try {
+      const upgradeLegacyStmt = sqliteDb.prepare(
+        `UPDATE platform_modules SET name = ?, updated_at = datetime('now') WHERE id = ? AND name = ?`
+      );
+      for (const [id, legacyName, canonicalName] of legacySchoolNameUpgrades) {
+        upgradeLegacyStmt.run(canonicalName, id, legacyName);
+      }
+    } catch {}
 
     // Remove legacy placeholder school module IDs if present
     try {

@@ -133,7 +133,7 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors" [class]="vm.parentTab === 'rfid_log' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-emerald-600 to-teal-500 text-white shadow-2xs group-hover:scale-105'">
                         <lucide-icon [name]="'heart'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Child Live Summary & RFID</span>
+                      <span class="text-xs truncate">Child RFID</span>
                     </div>
                     @if (vm.parentTab === 'rfid_log') {
                       <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -148,7 +148,7 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors" [class]="vm.parentTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-2xs group-hover:scale-105'">
                         <mat-icon class="!w-4 !h-4 !text-[16px]">podcasts</mat-icon>
                       </div>
-                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('live_classes', 'Live Classes & PTM') }}</span>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('live_classes', 'Live Classes') }}</span>
                     </div>
                     <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border shrink-0" [class]="vm.parentTab === 'live_classes' ? 'bg-white/20 text-white border-white/20' : 'bg-purple-50 text-purple-700 border-purple-200/60'">PTM / Status</span>
                   </button>
@@ -159,7 +159,7 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors" [class]="vm.parentTab === 'feed' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-violet-500 text-white shadow-2xs group-hover:scale-105'">
                         <lucide-icon [name]="'newspaper'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Campus Top Feed &amp; Notice</span>
+                      <span class="text-xs truncate">Campus Feed</span>
                     </div>
                     @if (vm.parentTab === 'feed') {
                       <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -174,7 +174,7 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors" [class]="vm.parentTab === 'events' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-2xs group-hover:scale-105'">
                         <lucide-icon [name]="'trophy'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">School Events & Galas</span>
+                      <span class="text-xs truncate">Events</span>
                     </div>
                     @if (vm.parentTab === 'events') {
                       <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -204,7 +204,7 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors" [class]="vm.parentTab === 'academics' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-purple-600 to-indigo-500 text-white shadow-2xs group-hover:scale-105'">
                         <lucide-icon [name]="'award'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Terminal Report Card</span>
+                      <span class="text-xs truncate">Report Card</span>
                     </div>
                     @if (vm.parentTab === 'academics') {
                       <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -219,7 +219,7 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors" [class]="vm.parentTab === 'fee' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-2xs group-hover:scale-105'">
                         <lucide-icon [name]="'credit-card'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Fee Vouchers &amp; Pay Online</span>
+                      <span class="text-xs truncate">Pay Fees</span>
                     </div>
                     @if (vm.parentTab === 'fee') {
                       <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -237,7 +237,7 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors" [class]="vm.parentTab === 'leave' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-600 via-rose-600 to-pink-500 text-white shadow-2xs group-hover:scale-105'">
                         <lucide-icon [name]="'file-text'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Leave Applications</span>
+                      <span class="text-xs truncate">Leave Apply</span>
                     </div>
                     @if (vm.parentTab === 'leave') {
                       <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -250,7 +250,7 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors" [class]="vm.parentTab === 'communication' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-2xs group-hover:scale-105'">
                         <lucide-icon [name]="'message-square'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">Teacher Messaging</span>
+                      <span class="text-xs truncate">Teacher Chat</span>
                     </div>
                     @if (vm.parentTab === 'communication') {
                       <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -265,7 +265,7 @@
                       <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors" [class]="vm.parentTab === 'library' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-indigo-600 to-sky-600 text-white shadow-2xs group-hover:scale-105'">
                         <lucide-icon [name]="'book-open'" class="w-4 h-4"></lucide-icon>
                       </div>
-                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('library', 'Child Library & Books') }}</span>
+                      <span class="text-xs truncate">{{ vm.getModuleDisplayLabel('library', 'Library') }}</span>
                     </div>
                     @if (vm.parentTab === 'library') {
                       <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse shrink-0"></span>
@@ -341,7 +341,7 @@
                        [class]="vm.parentTab === 'rfid_log' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-600 via-emerald-600 to-teal-500 text-white shadow-2xs'">
                     <lucide-icon [name]="'heart'" class="w-3.5 h-3.5"></lucide-icon>
                   </div>
-                  <span>Child Live Summary &amp; RFID</span>
+                  <span>Child RFID</span>
                 </button>
               }
               @if (vm.isModuleEnabled('live_classes')) {
@@ -351,7 +351,7 @@
                        [class]="vm.parentTab === 'live_classes' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-2xs'">
                     <mat-icon class="!w-3.5 !h-3.5 !text-[14px]">podcasts</mat-icon>
                   </div>
-                  <span>{{ vm.getModuleDisplayLabel('live_classes', 'Live Classes & PTM') }}</span>
+                  <span>{{ vm.getModuleDisplayLabel('live_classes', 'Live Classes') }}</span>
                 </button>
               }
               @if (vm.isModuleEnabled('feed')) {
@@ -361,7 +361,7 @@
                        [class]="vm.parentTab === 'feed' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-violet-500 text-white shadow-2xs'">
                     <lucide-icon [name]="'newspaper'" class="w-3.5 h-3.5"></lucide-icon>
                   </div>
-                  <span>Campus Top Feed &amp; Notice</span>
+                  <span>Campus Feed</span>
                 </button>
               }
               @if (vm.isModuleEnabled('events')) {
@@ -371,7 +371,7 @@
                        [class]="vm.parentTab === 'events' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-2xs'">
                     <lucide-icon [name]="'trophy'" class="w-3.5 h-3.5"></lucide-icon>
                   </div>
-                  <span>School Events &amp; Galas</span>
+                  <span>Events</span>
                 </button>
               }
               @if (vm.isModuleEnabled('attendance')) {
@@ -391,7 +391,7 @@
                        [class]="vm.parentTab === 'academics' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-purple-600 to-indigo-500 text-white shadow-2xs'">
                     <lucide-icon [name]="'award'" class="w-3.5 h-3.5"></lucide-icon>
                   </div>
-                  <span>Terminal Report Card</span>
+                  <span>Report Card</span>
                 </button>
               }
               @if (vm.isModuleEnabled('finance')) {
@@ -401,7 +401,7 @@
                        [class]="vm.parentTab === 'fee' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 text-white shadow-2xs'">
                     <lucide-icon [name]="'credit-card'" class="w-3.5 h-3.5"></lucide-icon>
                   </div>
-                  <span>Fee Vouchers &amp; Pay Online</span>
+                  <span>Pay Fees</span>
                 </button>
               }
               @if (vm.isModuleEnabled('attendance')) {
@@ -411,7 +411,7 @@
                        [class]="vm.parentTab === 'leave' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-rose-600 via-rose-600 to-pink-500 text-white shadow-2xs'">
                     <lucide-icon [name]="'file-text'" class="w-3.5 h-3.5"></lucide-icon>
                   </div>
-                  <span>Leave Applications</span>
+                  <span>Leave Apply</span>
                 </button>
               }
               @if (vm.isModuleEnabled('portals')) {
@@ -421,7 +421,7 @@
                        [class]="vm.parentTab === 'communication' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-2xs'">
                     <lucide-icon [name]="'message-square'" class="w-3.5 h-3.5"></lucide-icon>
                   </div>
-                  <span>Teacher Messaging</span>
+                  <span>Teacher Chat</span>
                 </button>
               }
               @if (vm.isModuleEnabled('library')) {
@@ -431,7 +431,7 @@
                        [class]="vm.parentTab === 'library' ? 'bg-white/20 text-white' : 'bg-gradient-to-tr from-purple-600 via-indigo-600 to-sky-600 text-white shadow-2xs'">
                     <lucide-icon [name]="'book-open'" class="w-3.5 h-3.5"></lucide-icon>
                   </div>
-                  <span>{{ vm.getModuleDisplayLabel('library', 'Child Library & Books') }}</span>
+                  <span>{{ vm.getModuleDisplayLabel('library', 'Library') }}</span>
                 </button>
               }
             </div>
@@ -461,7 +461,7 @@
                       <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-emerald-500/40 transition-all duration-300 border border-white/30">
                         <lucide-icon [name]="'user-check'" class="w-6 h-6 sm:w-7 sm:h-7 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                       </div>
-                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Child Live Summary &amp; RFID</span>
+                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Child RFID</span>
                     </button>
                   }
 
@@ -472,7 +472,7 @@
                       <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-amber-500 text-white shadow-md shadow-rose-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-rose-500/40 transition-all duration-300 border border-white/30">
                         <mat-icon class="!w-6 !h-6 !text-[24px] sm:!w-7 sm:!h-7 sm:!text-[28px]">video_camera_front</mat-icon>
                       </div>
-                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">{{ vm.getModuleDisplayLabel('live_classes', 'Live Classes & PTM') }}</span>
+                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">{{ vm.getModuleDisplayLabel('live_classes', 'Live Classes') }}</span>
                     </button>
                   }
 
@@ -483,7 +483,7 @@
                       <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-indigo-700 text-white shadow-md shadow-indigo-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-indigo-500/40 transition-all duration-300 border border-white/30">
                         <lucide-icon [name]="'newspaper'" class="w-6 h-6 sm:w-7 sm:h-7 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                       </div>
-                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Campus Top Feed &amp; Notice</span>
+                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Campus Feed</span>
                     </button>
                   }
 
@@ -494,7 +494,7 @@
                       <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-600 to-orange-500 text-white shadow-md shadow-amber-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-amber-500/40 transition-all duration-300 border border-white/30">
                         <lucide-icon [name]="'trophy'" class="w-6 h-6 sm:w-7 sm:h-7 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                       </div>
-                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">School Events &amp; Galas</span>
+                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Events</span>
                     </button>
                   }
 
@@ -516,7 +516,7 @@
                       <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-purple-600 via-purple-600 to-indigo-600 text-white shadow-md shadow-purple-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-purple-500/40 transition-all duration-300 border border-white/30">
                         <lucide-icon [name]="'award'" class="w-6 h-6 sm:w-7 sm:h-7 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                       </div>
-                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Terminal Report Card</span>
+                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Report Card</span>
                     </button>
                   }
 
@@ -527,7 +527,7 @@
                       <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-teal-500 via-teal-600 to-cyan-600 text-white shadow-md shadow-teal-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-teal-500/40 transition-all duration-300 border border-white/30">
                         <lucide-icon [name]="'credit-card'" class="w-6 h-6 sm:w-7 sm:h-7 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                       </div>
-                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Fee Vouchers &amp; Pay Online</span>
+                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Pay Fees</span>
                     </button>
                   }
 
@@ -538,7 +538,7 @@
                       <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-rose-500 via-rose-600 to-pink-500 text-white shadow-md shadow-rose-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-rose-500/40 transition-all duration-300 border border-white/30">
                         <lucide-icon [name]="'file-text'" class="w-6 h-6 sm:w-7 sm:h-7 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                       </div>
-                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Leave Applications</span>
+                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Leave Apply</span>
                     </button>
                   }
 
@@ -549,7 +549,7 @@
                       <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-500 text-white shadow-md shadow-emerald-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-emerald-500/40 transition-all duration-300 border border-white/30">
                         <lucide-icon [name]="'message-square'" class="w-6 h-6 sm:w-7 sm:h-7 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                       </div>
-                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Teacher Messaging</span>
+                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">Teacher Chat</span>
                     </button>
                   }
 
@@ -560,7 +560,7 @@
                       <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-sky-600 text-white shadow-md shadow-purple-500/30 flex items-center justify-center group-hover:scale-110 group-hover:-translate-y-0.5 group-hover:shadow-lg group-hover:shadow-purple-500/40 transition-all duration-300 border border-white/30">
                         <lucide-icon [name]="'book-open'" class="w-6 h-6 sm:w-7 sm:h-7 stroke-[2.2] drop-shadow-xs"></lucide-icon>
                       </div>
-                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">{{ vm.getModuleDisplayLabel('library', 'Child Library & Books') }}</span>
+                      <span class="text-xs sm:text-sm font-black text-slate-800 leading-tight tracking-tight text-center">{{ vm.getModuleDisplayLabel('library', 'Library') }}</span>
                     </button>
                   }
 
@@ -915,7 +915,7 @@
         <div class="apple-card scs-surface-3d rounded-2xl p-6 space-y-6 printable-voucher">
           <div class="flex items-center justify-between flex-wrap gap-4 pb-4 border-b border-slate-200">
             <div>
-              <h3 class="text-lg font-black text-slate-900">Child Academic Terminal Report Card</h3>
+              <h3 class="text-lg font-black text-slate-900">Report Card</h3>
               <p class="text-xs text-slate-500">Student: <strong>{{ vm.selectedParentChild?.name || 'Zayan Ahmed Khan' }}</strong> • {{ vm.selectedParentChild?.grade || 'Class 10-A' }} • Session 2026-27</p>
             </div>
             <button type="button" (click)="vm.printStudentResultSlip()" class="px-4 py-2 rounded-xl bg-[#0f2e63] hover:bg-[#163f85] text-white font-extrabold text-xs cursor-pointer shadow-xs flex items-center gap-1.5 transition-all active:scale-95">
@@ -925,7 +925,7 @@
           </div>
 
           <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl">
-            <table appSchoolTable="parent_academics" tableTitle="Parent Terminal Report Card" class="w-full text-left border-collapse text-xs">
+            <table appSchoolTable="parent_academics" tableTitle="Report Card" class="w-full text-left border-collapse text-xs">
               <thead class="bg-white text-slate-600 uppercase font-black text-[10px] border-b border-slate-200">
                 <tr>
                   <th class="px-4 py-3">Subject Name</th>
