@@ -14,6 +14,7 @@ import {
   downloadStudentsTablePdf,
   downloadTableCardsPdf
 } from './school-pdf-export.util';
+import { isActiveDemoSandbox } from '../utils/demo-sandbox.util';
 
 export type SchoolTablePortalRole = 'owner' | 'principal' | 'teacher' | 'student' | 'parent' | 'accountant';
 export type CustomColumnType = 'text' | 'number' | 'date' | 'badge' | 'select';
@@ -1330,6 +1331,7 @@ export class SchoolTableSchemaService {
 
   private activeTenantId = 'tenant-root-platform';
   private persistHook: (() => void) | null = null;
+  private readonly demoSchemaMemory = new Map<string, string>();
   hasLoadedFromBackend = false;
   private readonly statementProviders = new Map<string, () => StatementDataset | null>();
   private tableRegistry = new Map<string, {
@@ -3772,6 +3774,9 @@ export class SchoolTableSchemaService {
   }
 
   private getScopedStorageKey(): string {
+    if (isActiveDemoSandbox()) {
+      return `${STORAGE_KEY_BASE}_demo_sandbox`;
+    }
     let tid = this.activeTenantId;
     try {
       const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('user_data') : null;
@@ -3785,8 +3790,13 @@ export class SchoolTableSchemaService {
 
   private saveToLocalStorageOnly(): void {
     try {
+      const json = JSON.stringify(this.schemas());
+      if (isActiveDemoSandbox()) {
+        this.demoSchemaMemory.set(this.getScopedStorageKey(), json);
+        return;
+      }
       if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(this.getScopedStorageKey(), JSON.stringify(this.schemas()));
+        localStorage.setItem(this.getScopedStorageKey(), json);
       }
     } catch {}
   }
@@ -3802,6 +3812,15 @@ export class SchoolTableSchemaService {
 
   private loadFromLocalStorage(): void {
     try {
+      if (isActiveDemoSandbox()) {
+        const rawDemo = this.demoSchemaMemory.get(this.getScopedStorageKey());
+        if (rawDemo) {
+          this.importSchemas(JSON.parse(rawDemo));
+        } else {
+          this.schemas.set({});
+        }
+        return;
+      }
       if (typeof localStorage === 'undefined') return;
       const raw = localStorage.getItem(this.getScopedStorageKey());
       if (raw) {

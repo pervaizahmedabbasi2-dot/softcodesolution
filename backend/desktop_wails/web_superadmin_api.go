@@ -938,6 +938,10 @@ func handleSuperadminClientPopupBackendStub(w http.ResponseWriter, r *http.Reque
 // SCS_CLIENT_POPUP_BACKEND_STUBS_END
 
 func requireSuperadmin(ctx context.Context, w http.ResponseWriter, r *http.Request) (*sql.DB, authUser, bool) {
+	if extractDemoTokenGo(r) != "" {
+		writeAPIError(w, http.StatusForbidden, "DEMO_ACTION_BLOCKED", "SuperAdmin governance routes are disabled in Live Demo.")
+		return nil, authUser{}, false
+	}
 	db, err := openRegisterDB(ctx)
 	if err != nil {
 		writeAPIError(w, http.StatusInternalServerError, "db_failed", "Database connection failed")

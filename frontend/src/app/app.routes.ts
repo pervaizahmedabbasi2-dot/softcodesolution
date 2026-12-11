@@ -66,5 +66,10 @@ export const routes: Routes = [
         (m) => m.TripleBackupComponent
       ),
   },
+  {
+    path: 'demo/:suite',
+    loadChildren: () =>
+      import('./softcodesolution_platform/demo/demo.routes').then((m) => m.DEMO_ROUTES),
+  },
   { path: '**', redirectTo: '' },
 ];

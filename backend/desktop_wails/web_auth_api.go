@@ -107,7 +107,7 @@ func handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if user.Status != "active" {
+	if !isLoginStatusAllowedGo(user.Status) {
 		auditAuthEvent(ctx, db, user.ID, nullStringValue(user.TenantID), user.Email, "login_blocked", "status="+user.Status, r)
 		writeAPIError(w, http.StatusForbidden, "account_not_active", "Account is not active")
 		return
@@ -139,19 +139,41 @@ func handleAuthLogin(w http.ResponseWriter, r *http.Request) {
 	auditAuthEvent(ctx, db, user.ID, nullStringValue(user.TenantID), user.Email, "login_success", "role="+user.Role, r)
 
 	setAuthCookie(w, sessionToken, expiresAt)
+	act := computeTenantActivationStateGo(ctx, db, user)
 
 	writeAPIJSON(w, http.StatusOK, map[string]interface{}{
-		"ok":           true,
-		"message":      "Login successful",
-		"token":        sessionToken,
-		"sessionToken": sessionToken,
-		"redirect":     redirectForRole(user.Role),
+		"ok":                     true,
+		"message":                "Login successful",
+		"token":                  sessionToken,
+		"sessionToken":           sessionToken,
+		"redirect":               redirectForRole(user.Role),
+		"accountStatus":          act.AccountStatus,
+		"hasActiveSubscription":  act.HasActiveSubscription,
+		"requiresActivation":     act.RequiresActivation,
+		"pendingPaymentApproval": act.PendingPaymentApproval,
+		"pendingInvoice":         act.PendingInvoice,
+		"planId":                 act.PlanID,
+		"billingCycle":           act.BillingCycle,
+		"activeSubscription":     act.ActiveSubscription,
 		"user": map[string]interface{}{
-			"id":        user.ID,
-			"tenant_id": nullStringValue(user.TenantID),
-			"email":     user.Email,
-			"role":      user.Role,
-			"status":    user.Status,
+			"id":                       user.ID,
+			"tenant_id":                nullStringValue(user.TenantID),
+			"email":                    user.Email,
+			"role":                     user.Role,
+			"status":                   act.AccountStatus,
+			"hasActiveSubscription":    act.HasActiveSubscription,
+			"has_active_subscription":  act.HasActiveSubscription,
+			"requiresActivation":       act.RequiresActivation,
+			"requires_activation":      act.RequiresActivation,
+			"pendingPaymentApproval":   act.PendingPaymentApproval,
+			"pending_payment_approval": act.PendingPaymentApproval,
+			"pendingInvoice":           act.PendingInvoice,
+			"pending_invoice":          act.PendingInvoice,
+			"planId":                   act.PlanID,
+			"plan_id":                  act.PlanID,
+			"billingCycle":             act.BillingCycle,
+			"billing_cycle":            act.BillingCycle,
+			"activeSubscription":       act.ActiveSubscription,
 		},
 		"request_id": requestID,
 	})
@@ -193,15 +215,38 @@ func handleAuthMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	act := computeTenantActivationStateGo(ctx, db, user)
+
 	writeAPIJSON(w, http.StatusOK, map[string]interface{}{
-		"ok":       true,
-		"redirect": redirectForRole(user.Role),
+		"ok":                     true,
+		"redirect":               redirectForRole(user.Role),
+		"accountStatus":          act.AccountStatus,
+		"hasActiveSubscription":  act.HasActiveSubscription,
+		"requiresActivation":     act.RequiresActivation,
+		"pendingPaymentApproval": act.PendingPaymentApproval,
+		"pendingInvoice":         act.PendingInvoice,
+		"planId":                 act.PlanID,
+		"billingCycle":           act.BillingCycle,
+		"activeSubscription":     act.ActiveSubscription,
 		"user": map[string]interface{}{
-			"id":        user.ID,
-			"tenant_id": nullStringValue(user.TenantID),
-			"email":     user.Email,
-			"role":      user.Role,
-			"status":    user.Status,
+			"id":                       user.ID,
+			"tenant_id":                nullStringValue(user.TenantID),
+			"email":                    user.Email,
+			"role":                     user.Role,
+			"status":                   act.AccountStatus,
+			"hasActiveSubscription":    act.HasActiveSubscription,
+			"has_active_subscription":  act.HasActiveSubscription,
+			"requiresActivation":       act.RequiresActivation,
+			"requires_activation":      act.RequiresActivation,
+			"pendingPaymentApproval":   act.PendingPaymentApproval,
+			"pending_payment_approval": act.PendingPaymentApproval,
+			"pendingInvoice":           act.PendingInvoice,
+			"pending_invoice":          act.PendingInvoice,
+			"planId":                   act.PlanID,
+			"plan_id":                  act.PlanID,
+			"billingCycle":             act.BillingCycle,
+			"billing_cycle":            act.BillingCycle,
+			"activeSubscription":       act.ActiveSubscription,
 		},
 		"request_id": requestID,
 	})
@@ -486,7 +531,7 @@ WHERE
 	s.session_hash = $1
 	AND s.revoked_at IS NULL
 	AND s.expires_at > CURRENT_TIMESTAMP
-	AND u.status = 'active'
+	AND LOWER(u.status) IN ('active', 'approved', 'pending', 'pending_verification', 'pending_payment', 'payment_verification_pending')
 LIMIT 1;
 `, sessionHash).Scan(
 		&user.ID,
@@ -626,4 +671,186 @@ func emptyToNil(value string) interface{} {
 	}
 
 	return value
+}
+
+type tenantActivationStateGo struct {
+	AccountStatus          string
+	HasActiveSubscription  bool
+	RequiresActivation     bool
+	PendingPaymentApproval bool
+	PendingInvoice         map[string]interface{}
+	PlanID                 string
+	BillingCycle           string
+	ActiveSubscription     map[string]interface{}
+}
+
+func isLoginStatusAllowedGo(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "active", "approved", "pending", "pending_verification", "pending_payment", "payment_verification_pending":
+		return true
+	default:
+		return false
+	}
+}
+
+func isPendingActivationStatusGo(rawUpper string) bool {
+	switch strings.ToUpper(strings.TrimSpace(rawUpper)) {
+	case "PENDING", "PENDING_VERIFICATION", "PENDING_PAYMENT", "PAYMENT_VERIFICATION_PENDING", "PENDING_APPROVAL":
+		return true
+	default:
+		return false
+	}
+}
+
+func computeTenantActivationStateGo(ctx context.Context, db *sql.DB, user authUser) tenantActivationStateGo {
+	role := strings.ToLower(strings.TrimSpace(user.Role))
+	if role == "super_admin" {
+		return tenantActivationStateGo{
+			AccountStatus:         "ACTIVE",
+			HasActiveSubscription: true,
+			PlanID:                "enterprise",
+			BillingCycle:          "monthly",
+		}
+	}
+	if db == nil {
+		return tenantActivationStateGo{
+			AccountStatus:         "ACTIVE",
+			HasActiveSubscription: true,
+			BillingCycle:          "monthly",
+		}
+	}
+
+	pg := isPostgresDriverConfigured()
+	tid := strings.TrimSpace(nullStringValue(user.TenantID))
+	emailLower := strings.ToLower(strings.TrimSpace(user.Email))
+
+	var subPlanID, subStatus, subCycle, subUpdated sql.NullString
+	var subAmount sql.NullFloat64
+	hasSub := false
+	if tid != "" {
+		if db.QueryRowContext(ctx, rebindHybridSQL(`
+			SELECT plan_id, status, billing_cycle, amount, updated_at
+			FROM platform_subscriptions WHERE tenant_id = ? LIMIT 1
+		`, pg), tid).Scan(&subPlanID, &subStatus, &subCycle, &subAmount, &subUpdated) == nil {
+			hasSub = true
+		} else {
+			_ = db.QueryRowContext(ctx, rebindHybridSQL(`
+				SELECT plan_id, status, billing_cycle, amount, updated_at
+				FROM tenant_subscriptions WHERE tenant_id = ? LIMIT 1
+			`, pg), tid).Scan(&subPlanID, &subStatus, &subCycle, &subAmount, &subUpdated)
+			if subPlanID.Valid || subStatus.Valid {
+				hasSub = true
+			}
+		}
+	}
+
+	var tenantStatus sql.NullString
+	hasTenantRow := false
+	if pg {
+		if tid != "" && db.QueryRowContext(ctx, `SELECT status FROM client_business_register WHERE id::text = $1 OR lower(email::text) = $2 LIMIT 1`, tid, emailLower).Scan(&tenantStatus) == nil {
+			hasTenantRow = true
+		} else if emailLower != "" && db.QueryRowContext(ctx, `SELECT status FROM client_business_register WHERE lower(email::text) = $1 LIMIT 1`, emailLower).Scan(&tenantStatus) == nil {
+			hasTenantRow = true
+		}
+	}
+	if !hasTenantRow {
+		if tid != "" && db.QueryRowContext(ctx, rebindHybridSQL(`SELECT status FROM local_tenants WHERE tenant_id = ? OR id = ? LIMIT 1`, pg), tid, tid).Scan(&tenantStatus) == nil {
+			hasTenantRow = true
+		} else if emailLower != "" {
+			blind := vaultBlindIndex(emailLower, "email")
+			if db.QueryRowContext(ctx, rebindHybridSQL(`SELECT status FROM local_tenants WHERE email = ? OR (email_blind_idx != '' AND email_blind_idx = ?) LIMIT 1`, pg), emailLower, blind).Scan(&tenantStatus) == nil {
+				hasTenantRow = true
+			}
+		}
+	}
+
+	var txID, txInvNo, txAmtStr, txGwID, txMethod, txStatus, txCycle, txCreated sql.NullString
+	var txAmtNum sql.NullFloat64
+	hasPendingTx := false
+	if tid != "" {
+		if db.QueryRowContext(ctx, rebindHybridSQL(`
+			SELECT id, invoice_number, amount, amount_numeric, gateway_id, payment_method, status, billing_cycle, created_at
+			FROM platform_transactions
+			WHERE tenant_id = ? AND status IN ('PENDING_APPROVAL', 'PENDING_PAYMENT')
+			ORDER BY created_at DESC LIMIT 1
+		`, pg), tid).Scan(&txID, &txInvNo, &txAmtStr, &txAmtNum, &txGwID, &txMethod, &txStatus, &txCycle, &txCreated) == nil {
+			hasPendingTx = true
+		}
+	}
+
+	subStatusLower := strings.ToLower(strings.TrimSpace(subStatus.String))
+	subActive := subStatusLower == "active" || subStatusLower == "trial" || subStatusLower == "manual"
+	tStatusUpper := strings.ToUpper(strings.TrimSpace(tenantStatus.String))
+	uStatusUpper := strings.ToUpper(strings.TrimSpace(user.Status))
+	tenantActive := tStatusUpper == "ACTIVE" || tStatusUpper == "APPROVED"
+
+	explicitlyPending := (hasTenantRow && isPendingActivationStatusGo(tStatusUpper)) ||
+		(!hasTenantRow && isPendingActivationStatusGo(uStatusUpper))
+
+	hasActiveSubscription := subActive || tenantActive || !explicitlyPending
+	requiresActivation := !hasActiveSubscription
+	pendingPaymentApproval := requiresActivation && hasPendingTx && strings.ToUpper(strings.TrimSpace(txStatus.String)) == "PENDING_APPROVAL"
+
+	accountStatus := tStatusUpper
+	if accountStatus == "" {
+		accountStatus = uStatusUpper
+	}
+	if accountStatus == "" {
+		accountStatus = "ACTIVE"
+	}
+	if hasActiveSubscription {
+		accountStatus = "ACTIVE"
+	} else if pendingPaymentApproval {
+		accountStatus = "PAYMENT_VERIFICATION_PENDING"
+	} else if !isPendingActivationStatusGo(accountStatus) {
+		accountStatus = "PENDING"
+	}
+
+	var pendingInvoice map[string]interface{}
+	if hasPendingTx {
+		var amtVal interface{} = txAmtStr.String
+		if txAmtNum.Valid && txAmtNum.Float64 > 0 {
+			amtVal = txAmtNum.Float64
+		}
+		pendingInvoice = map[string]interface{}{
+			"id":             txID.String,
+			"invoice_number": txInvNo.String,
+			"amount":         amtVal,
+			"gateway_id":     txGwID.String,
+			"payment_method": txMethod.String,
+			"status":         txStatus.String,
+			"created_at":     txCreated.String,
+		}
+	}
+
+	planID := strings.ToLower(strings.TrimSpace(subPlanID.String))
+	cycle := strings.ToLower(strings.TrimSpace(subCycle.String))
+	if cycle == "" {
+		cycle = strings.ToLower(strings.TrimSpace(txCycle.String))
+	}
+	if cycle == "" {
+		cycle = "monthly"
+	}
+
+	var activeSub map[string]interface{}
+	if hasSub {
+		activeSub = map[string]interface{}{
+			"planId":       subPlanID.String,
+			"status":       subStatus.String,
+			"billingCycle": cycle,
+			"amount":       subAmount.Float64,
+			"updatedAt":    subUpdated.String,
+		}
+	}
+
+	return tenantActivationStateGo{
+		AccountStatus:          accountStatus,
+		HasActiveSubscription:  hasActiveSubscription,
+		RequiresActivation:     requiresActivation,
+		PendingPaymentApproval: pendingPaymentApproval,
+		PendingInvoice:         pendingInvoice,
+		PlanID:                 planID,
+		BillingCycle:           cycle,
+		ActiveSubscription:     activeSub,
+	}
 }

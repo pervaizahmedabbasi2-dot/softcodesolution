@@ -577,7 +577,7 @@
          </div>
 
          <!-- Client Modules -->
-         <div *ngIf="userRole === 'CLIENT'" class="space-y-4">
+         <div *ngIf="userRole === 'CLIENT' && !isAccountActivationRequired" class="space-y-4">
            <div class="flex items-center justify-between px-1 mb-1">
              <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Assigned Business Modules</p>
              <span class="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-100">{{ categories.length }} Active</span>
@@ -1544,15 +1544,15 @@
               <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
                 <div>
                   <div class="flex items-center justify-between mb-2">
-                    <h4 class="font-extrabold text-slate-900 text-lg">Starter</h4>
-                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Core Campus</span>
+                    <h4 class="font-extrabold text-slate-900 text-lg">{{ getActivationPlanName('starter') }}</h4>
+                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">{{ getActivationPlanModuleCount('starter') }} Modules</span>
                   </div>
                   <p class="text-xs text-slate-500 min-h-[32px] mb-4">
-                    9 Core modules: Students, Teachers, Admissions, Attendance &amp; Finance.
+                    Essential campus setup: Students, Teachers, Admissions, Attendance &amp; Finance.
                   </p>
                   <div class="mb-5">
                     <div class="text-2xl font-black text-indigo-700 tabular-nums">
-                      {{ activationBillingCycle === 'yearly' ? 'RS 43,200' : 'RS 4,500' }}
+                      {{ getActivationPlanPriceFormatted('starter') }}
                     </div>
                     <div class="text-[11px] text-slate-400">per {{ activationBillingCycle === 'yearly' ? 'year' : 'month' }}</div>
                   </div>
@@ -1576,7 +1576,7 @@
                   (click)="payAndActivatePlan('starter')"
                   class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm">
                   <mat-icon class="!w-4 !h-4 !text-[16px]">credit_card</mat-icon>
-                  <span>Pay &amp; Activate Starter</span>
+                  <span>Pay &amp; Activate {{ getActivationPlanName('starter') }}</span>
                 </button>
               </div>
 
@@ -1587,15 +1587,15 @@
                 </div>
                 <div>
                   <div class="flex items-center justify-between mb-2">
-                    <h4 class="font-extrabold text-slate-900 text-lg">Pro Campus</h4>
-                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800">19 Modules</span>
+                    <h4 class="font-extrabold text-slate-900 text-lg">{{ getActivationPlanName('pro') }}</h4>
+                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800">{{ getActivationPlanModuleCount('pro') }} Modules</span>
                   </div>
                   <p class="text-xs text-slate-500 min-h-[32px] mb-4">
                     AI Biometric attendance, Live Video classes, Exams &amp; Parent chat hub.
                   </p>
                   <div class="mb-5">
                     <div class="text-2xl font-black text-indigo-700 tabular-nums">
-                      {{ activationBillingCycle === 'yearly' ? 'RS 91,200' : 'RS 9,500' }}
+                      {{ getActivationPlanPriceFormatted('pro') }}
                     </div>
                     <div class="text-[11px] text-slate-400">per {{ activationBillingCycle === 'yearly' ? 'year' : 'month' }}</div>
                   </div>
@@ -1623,7 +1623,7 @@
                   (click)="payAndActivatePlan('pro')"
                   class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm">
                   <mat-icon class="!w-4 !h-4 !text-[16px]">credit_card</mat-icon>
-                  <span>Pay &amp; Activate Pro Campus</span>
+                  <span>Pay &amp; Activate {{ getActivationPlanName('pro') }}</span>
                 </button>
               </div>
 
@@ -1631,22 +1631,22 @@
               <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
                 <div>
                   <div class="flex items-center justify-between mb-2">
-                    <h4 class="font-extrabold text-slate-900 text-lg">Enterprise</h4>
-                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">All 28 Modules</span>
+                    <h4 class="font-extrabold text-slate-900 text-lg">{{ getActivationPlanName('enterprise') }}</h4>
+                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">All {{ getActivationPlanModuleCount('enterprise') }} Modules</span>
                   </div>
                   <p class="text-xs text-slate-500 min-h-[32px] mb-4">
                     Multi-wing campuses, 1Bill/JazzCash/Easypaisa gateways, Fleet, Hostel &amp; Audit.
                   </p>
                   <div class="mb-5">
                     <div class="text-2xl font-black text-indigo-700 tabular-nums">
-                      {{ activationBillingCycle === 'yearly' ? 'RS 158,400' : 'RS 16,500' }}
+                      {{ getActivationPlanPriceFormatted('enterprise') }}
                     </div>
                     <div class="text-[11px] text-slate-400">per {{ activationBillingCycle === 'yearly' ? 'year' : 'month' }}</div>
                   </div>
                   <ul class="space-y-2 text-xs text-slate-600 border-t border-slate-100 pt-4 mb-6">
                     <li class="flex items-center gap-2">
                       <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-600">check</mat-icon>
-                      <span>All 28 Modules Unlocked</span>
+                      <span>All {{ getActivationPlanModuleCount('enterprise') }} Modules Unlocked</span>
                     </li>
                     <li class="flex items-center gap-2">
                       <mat-icon class="!w-4 !h-4 !text-[16px] text-emerald-600">check</mat-icon>
@@ -1667,7 +1667,7 @@
                   (click)="payAndActivatePlan('enterprise')"
                   class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm">
                   <mat-icon class="!w-4 !h-4 !text-[16px]">credit_card</mat-icon>
-                  <span>Pay &amp; Activate Enterprise</span>
+                  <span>Pay &amp; Activate {{ getActivationPlanName('enterprise') }}</span>
                 </button>
               </div>
             </div>

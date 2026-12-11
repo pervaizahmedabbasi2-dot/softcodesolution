@@ -27,7 +27,7 @@ func phase3CORSHeaders(w http.ResponseWriter) {
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 	w.Header().Set(
 		"Access-Control-Allow-Headers",
-		"Content-Type, Authorization, X-Request-ID, Idempotency-Key, X-Tenant-Id, X-User-Role, X-User-Id, X-User-Name, X-Branch-Id, X-Wing-Id, X-Wing-Scope-Locked, X-Student-Grade, X-Child-Id, X-Child-Name, X-SCS-Session",
+		"Content-Type, Authorization, X-Request-ID, Idempotency-Key, X-Tenant-Id, X-User-Role, X-User-Id, X-User-Name, X-Branch-Id, X-Wing-Id, X-Wing-Scope-Locked, X-Student-Grade, X-Child-Id, X-Child-Name, X-SCS-Session, X-SCS-Demo-Token",
 	)
 }
 
@@ -446,6 +446,29 @@ func resolveAuthenticatedTenantScopeGo(ctx context.Context, w http.ResponseWrite
 			return authenticatedScopeGo{}, false
 		}
 		effectiveTenant = requestedTenant
+	}
+
+	if extractDemoTokenGo(r) == "" && !isSuper {
+		gateUser := user
+		gateUser.TenantID = sql.NullString{String: effectiveTenant, Valid: true}
+		actState := computeTenantActivationStateGo(ctx, db, gateUser)
+		if actState.RequiresActivation {
+			_ = db.Close()
+			msg := "Please activate a subscription plan to access production ERP modules."
+			if actState.PendingPaymentApproval {
+				msg = "Payment verification is pending SuperAdmin approval. Workspace writes are locked until approved."
+			}
+			writeAPIJSON(w, http.StatusPaymentRequired, map[string]interface{}{
+				"ok":                     false,
+				"code":                   "SUBSCRIPTION_ACTIVATION_REQUIRED",
+				"error":                  "SUBSCRIPTION_ACTIVATION_REQUIRED",
+				"requiresActivation":     true,
+				"pendingPaymentApproval": actState.PendingPaymentApproval,
+				"accountStatus":          actState.AccountStatus,
+				"message":                msg,
+			})
+			return authenticatedScopeGo{}, false
+		}
 	}
 
 	requestedRole := ""

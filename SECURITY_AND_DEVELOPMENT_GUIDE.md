@@ -1,24 +1,25 @@
 # SoftCodeSolution — Security & Future Development Guide
 
-> **Note:** Before creating this file, there were **no `.md` files** in this repository. This guide is the master checklist for future feature development, security maintenance, and live production deployment.
+> **Note:** Yeh guide **SoftCodeSolution (Go Backend + Angular 21 Frontend)** ke liye security maintenance, feature expansion, aur live production deployment ka master checklist hai.  
+> **Architecture Policy (Go-First):** Tamam naye backend features aur migrations ab **sirf Go (`backend/desktop_wails/*.go`, `backend/<domain>/`)** mein likhein. Node.js (`server.js` / `*.routes.js`) legacy hai aur AI Studio sandbox preview (`NO_GO` container) ke liye temporarily rakha gaya hai jab tak **Step G6 (`SOFTCODESOLUTION_HANDOVER_ROADMAP.md`)** par complete cutover na ho jaye.
 
 ---
 
 ## 1. Jo Security Already Lag Chuki Hai (One-Time Core Setup — Baar Baar Change Nahi Hogi)
 
-Yeh tamaam layers **core level** par lag chuki hain. Naya code likhte waqt inhein dobara banane ya change karne ki zaroorat nahi hoti — sirf jab naya API route ya sensitive DB table banayein to neeche Section 2 ke 3 simple steps follow karein:
+Yeh tamaam layers **core level** par lag chuki hain. Naya code likhte waqt inhein dobara banane ya change karne ki zaroorat nahi hoti — sirf jab naya Go API route ya sensitive DB table banayein to neeche Section 2 ke simple steps follow karein:
 
-| Layer | Primary + Independent Backup Family | Where It Lives |
+| Layer | Primary + Independent Backup Family | Where It Lives (Go Primary / Legacy Node) |
 |---|---|---|
-| **Password & VIP KDF** | `Argon2id v=19` (`256 MB`) + `scrypt` Hybrid VIP KDF (`$scrypt$` / `bcrypt` fallback) | `backend/auth_security/auth.routes.js`, `crypto_vault.js`, `superadmin.routes.js`, `auth.go`, `web_register_api.go` |
-| **Post-Quantum Key Lock (KEM)** | `ML-KEM-1024` (NIST FIPS 203) + `X25519` (Classical ECDH) + `HKDF-SHA3-512` | `backend/auth_security/crypto_vault.js`, `backend/desktop_wails/web_vault_helper.go` |
-| **Double Data Encryption** | Cascading `AES-256-GCM` + `ChaCha20-Poly1305` (`enc:v2:`, legacy `enc:v1:` supported) | `backend/auth_security/crypto_vault.js`, `backend/desktop_wails/web_vault_helper.go` |
-| **Digital Signatures (Licenses / QR / Backups)** | Triple-Family: `ML-DSA-87` (FIPS 204 Lattice) + `SLH-DSA-SHA2-128f` (FIPS 205 Hash) + `Ed25519` | `crypto_vault.js`, `licenses.routes.js`, `qr-scanner.routes.js`, `license.component.ts` |
-| **Backup & Record Integrity** | Dual `SHA3-512` + `BLAKE2b-512` + Triple Signature Seal (unsigned envelopes rejected) | `scripts/verify-backup-restore.mjs`, `crypto_vault.js`, `backend/backup/backup_service.go` |
-| **Session Tokens** | `scs_v3` Dual-MAC (`HMAC-SHA3-512` + `HMAC-BLAKE2b-512`), backward-compatible `scs_v2`/`scs_v1` | `backend/auth_security/auth.routes.js` |
-| **Transport & Cache Hardening** | `HSTS` header, `Cache-Control: no-store` on `/api/auth` & `/api/license`, `SCS_FORCE_HTTPS=true` | `server.js` |
-| **Hardware Biometrics** | WebAuthn Passkeys (`ES256` SPKI verification) | `backend/auth_security/auth.routes.js`, `passkey-manager.component.ts` |
-| **DDoS & RAM OOM Shield** | `Argon2ConcurrencyGuard`, `BoundedMap`, `AuthSurgeShield`, Slowloris timeouts | `backend/auth_security/surge_shield.js`, `server.js`, `web_api_gateway_security.go` |
+| **Password & VIP KDF** | `Argon2id v=19` (`256 MB`) + `scrypt` Hybrid VIP KDF (`$scrypt$` / `bcrypt` fallback) | `backend/desktop_wails/web_register_api.go`, `backend/auth_security/auth.go` *(legacy JS: `auth.routes.js`, `crypto_vault.js`)* |
+| **Post-Quantum Key Lock (KEM)** | `ML-KEM-1024` (NIST FIPS 203) + `X25519` (Classical ECDH) + `HKDF-SHA3-512` | `backend/desktop_wails/web_vault_helper.go` *(legacy JS: `crypto_vault.js`)* |
+| **Double Data Encryption** | Cascading `AES-256-GCM` + `ChaCha20-Poly1305` (`enc:v2:`, legacy `enc:v1:` supported) | `backend/desktop_wails/web_vault_helper.go` *(legacy JS: `crypto_vault.js`)* |
+| **Digital Signatures (Licenses / QR / Backups)** | `Ed25519` + Dual `SHA3-512` / `BLAKE2b-512` + `ML-DSA-87` / `SLH-DSA-SHA2-128f` | `backend/desktop_wails/web_licenses_api.go`, `web_school_compliance_qr_api.go`, `backend/backup/` |
+| **Backup & Record Integrity** | Dual `SHA3-512` + `BLAKE2b-512` + Signature Seal (unsigned envelopes rejected) | `backend/backup/backup_service.go`, `scripts/verify-backup-restore.mjs` |
+| **Session Tokens & Auth** | HTTP-only `scs_session` + Bearer session tokens (`auth_sessions`) | `backend/desktop_wails/web_auth_api.go`, `web_common.go` |
+| **Transport & Cache Hardening** | `HSTS` / `secureHeaders`, `Cache-Control: no-store`, `SCS_FORCE_HTTPS=true` | `backend/desktop_wails/main.go`, `web_register_api.go` |
+| **Hardware Biometrics** | WebAuthn Passkeys (`ES256` SPKI verification) | `backend/desktop_wails/web_school_staff_biometric_api.go` *(platform passkeys Track G5)* |
+| **DDoS & RAM OOM Shield** | `Argon2SlotSem` (`acquireArgon2Slot`), API Gateway Rate Limiter, Slowloris timeouts | `backend/desktop_wails/web_register_api.go`, `web_api_gateway_security.go`, `main.go` |
 | **Edge WAF Templates** | Cloudflare Anycast DDoS rules + NGINX Origin Shield | `deploy/cloudflare-edge-ddos-rules.json`, `deploy/nginx-origin-shield.conf` |
 
 ---
@@ -27,26 +28,22 @@ Yeh tamaam layers **core level** par lag chuki hain. Naya code likhte waqt inhei
 
 > **Important:** Core crypto, HTTPS headers, rate limiting, DDoS shield, session `scs_v3`, aur password hashing **khud hi har request par apply hote hain** — naye features par unhein dobara nahi likhna. Sirf yeh cheezein yaad rakhein:
 
-### A. Naya Business Module (e.g. 34th+ Module) Add Karte Waqt
-1. **Crypto Middleware Lagayein (`server.js`):**
-   Naya router mount karte waqt bas `vaultFor('naya_domain_name')` lagayein (isse automatically `ML-KEM-1024 + X25519` aur `AES-256-GCM + ChaCha20-Poly1305` lag jayega):
-   ```js
-   app.use('/api/new-module', vaultFor('new_module_key'), createNewModuleRouter(sqliteDb, db));
-   ```
-2. **Sensitive Columns Encrypt Karein (Sirf Agar Naya PII Table Banayein):**
+### A. Naya Business Module / Endpoint Add Karte Waqt (Go-First)
+> **Strict Rule:** Naya code Node.js (`server.js` ya `*.routes.js`) mein **mat likhein**. Seedha **Go (`backend/desktop_wails/web_<module>_api.go`)** mein likhein aur `registerHTTPRoutes` (`web_register_api.go`) mein wire karein.
+
+1. **Standard Security Headers & CORS Lagayein:**
+   Har naye Go HTTP handler ke shuru mein `phase3Begin(w, r)` ya `secureHeaders(w, requestID)` + `apiCORSHeaders(w)` call karein.
+2. **Sensitive Columns Encrypt Karein (`web_vault_helper.go`):**
    Agar naye table mein PII ya sensitive fields (`email`, `phone`, `cnic`, `address`, `salary`, `account_no`) save ho rahe hain:
-   - Save se pehle: `vault.encryptField(tenantId, value)`
-   - Read ke baad: `vault.decryptField(tenantId, row.value)`
-   - Searchable email/phone column ke liye: `vault.blindIndex(value, 'email')` (kabhi plaintext sensitive data par search query na lagayein).
-3. **Agar Naya Official Certificate / Printable Receipt / License Banayein:**
-   Tamper-proofing ke liye `vault.signPq(canonicalPayload, 'context-name')` aur `vault.verifyPq(...)` call kar lein — isse teeno signatures (`ML-DSA-87 + SLH-DSA-SHA2-128f + Ed25519`) khud attach ho jayengi.
-4. **Authentication, Tenant Isolation & Parameterized SQL:**
-   - Private endpoints par session check (`verifySessionRequest`) aur `tenant_id` isolation verify karein.
-   - SQLite aur PostgreSQL mein sirf parameterized queries (`?` / `$1, $2`) use karein — string concatenation se SQL kabhi na banayein.
+   - Save se pehle: `vaultEncryptField(db, tenantID, value)` (`ML-KEM-1024` + Cascading `AES-256-GCM` + `ChaCha20-Poly1305` `enc:v2:`)
+   - Read ke baad: `vaultDecryptField(db, tenantID, storedValue)`
+3. **Authentication, Tenant Isolation & Parameterized SQL:**
+   - Protected routes par `requireAuthSessionGo(ctx, w, r)`, `resolveAuthenticatedTenantScopeGo(ctx, w, r, bodyTid, bodyRole)`, ya `requirePlatformSuperadminGo(ctx, w, r)` use karein.
+   - SQLite aur PostgreSQL dono mein sirf parameterized queries (`?` / `$1, $2` with rebind helper) use karein — string concatenation se SQL kabhi na banayein.
 
 ### B. Go + PostgreSQL + Offline SQLite Sync Rules
-1. **Schema Parity:** Jab bhi SQLite (`backend/<module>/*_schema.sql`) mein naya table ya column add karein, uska matching PostgreSQL schema (`*_postgres_schema.sql` / Go migrations) bhi update karein.
-2. **Same Crypto Standard:** Go backend (`web_vault_helper.go`, `web_register_api.go`) Node.js vault ke sath `enc:v2:` aur `ML-KEM-1024` seed format par aligned hai — naye Go handlers mein bhi wahi helpers use karein.
+1. **Schema Parity:** Jab bhi SQLite table banayein, uska matching PostgreSQL schema (`CREATE TABLE IF NOT EXISTS ...` / `ADD COLUMN IF NOT EXISTS`) bhi Go migration helper aur `*.sql` mein update karein.
+2. **Same Crypto Standard:** Go backend (`web_vault_helper.go`, `web_register_api.go`) `enc:v2:` aur `ML-KEM-1024` + `Ed25519` format par standard hai — sab naye Go handlers mein yahi helpers use karein.
 3. **Offline-First Sync (`is_synced`):** Har offline write par `is_synced = 0` mark karein taa ke internet aane par background worker cloud (PostgreSQL / Firestore) par sync kar sake.
 
 ### C. Angular Frontend Rules
@@ -106,18 +103,17 @@ ARGON2_MAX_CONCURRENT=4
 ## 4. Verification Commands (Har Bade Change Ke Baad Run Karein)
 
 ```bash
-# Node.js unit + integration tests
-npm test
+# Go backend compile & unit tests (Go environment / GitHub Actions go-backend-verify)
+go build -tags webkit2_41 ./backend/desktop_wails ./backend/backup/... ./backend/guardian/... ./backend/code_source_recovery/... ./backend/softcodesolution_platform/... ./backend/school_business/...
+go test -tags webkit2_41 ./backend/desktop_wails ./backend/backup/... ./backend/guardian/... ./backend/code_source_recovery/...
 
-# Post-Quantum backup & integrity verification
-npm run verify:backup
-
-# Frontend Angular production build + lint
+# Frontend Angular 21 production build + lint
 npm run lint
 npm run build
 
-# Go backend compile & tests (Go environment par)
-go test ./...
+# Legacy Node preview smoke checks (only while server.js preview shim remains before Step G6)
+npm test
+npm run verify:backup
 ```
 
 ---
@@ -148,14 +144,13 @@ Jab **SoftCodeSolution** live domain aur hosting par **School ERP** rent par cha
 
 1. **Jab School Mein Naya Feature Banayein (Baaki 34 Businesses Ko Touch Kiye Bina):**
    - Sirf in folders mein kaam karein:
-     - Frontend: `frontend/src/app/school_business/` (shared `auth_security/` ya doosre business folders ko unnecessary edit na karein).
-     - Node Backend: `backend/school_business/` (sirf `/api/school/*` routes).
-     - Go Backend: `backend/desktop_wails/web_school_*.go`.
+     - Frontend (Angular 21): `frontend/src/app/school_business/` (shared `auth_security/` ya doosre business folders ko unnecessary edit na karein).
+     - Go Backend: `backend/desktop_wails/web_school_*.go` aur `backend/school_business/` (sirf `/api/school/*` routes).
      - Schema: `local_school_*` tables only (`ADD COLUMN IF NOT EXISTS` / new `local_school_*` table).
    - Is se baaki 34 businesses aur SuperAdmin billing bilkul untouched rehte hain.
 
 2. **Jab Doosra Business Banayein (e.g. Pharmacy / Retail — School Ko 1% Touch Kiye Bina):**
-   - Sirf us business ke apne isolated folder mein kaam karein: e.g. `backend/pharmacy_store/` aur `frontend/src/app/<business>/`, aur Go mein us ka alag `web_<business>_api.go`.
+   - Sirf us business ke apne isolated folder mein kaam karein: Frontend `frontend/src/app/<business>/`, aur Go backend mein us ka alag `backend/desktop_wails/web_<business>_api.go` + `backend/<business>/`.
    - Naye business ke SQL tables us ke apne prefix (`pharmacy_*`, `retail_*`) se banayein — **kabhi kisi `local_school_*`, `tenant_crypto_keys`, ya `local_tenants` column ko rename/delete na karein**.
    - **SuperAdmin Business Catalog Toggle (`business_types`):** Jab tak naya business 100% ready na ho, uska `launch_status` `'coming_soon'` ya `'hidden'` rakhein. Live production mein deploy karne ke baad pehle **sirf apne 1 test tenant** par enable karein, phir sab customers ke liye `'live'` switch karein.
 
@@ -163,10 +158,9 @@ Jab **SoftCodeSolution** live domain aur hosting par **School ERP** rent par cha
 
 1. **Git Branching:** `main` branch ko protect karein. Har naye kaam ke liye alag branch banayein (`git checkout -b feat/school-transport-gps` ya `feat/pharmacy-pos-v2`).
 2. **Pre-Merge CI Gate (`.github/workflows/ci-cd.yml`):**
-   - `npm run lint` + `npm test` (148+ checks) + `npm run test:frontend`
-   - `npm run verify:backup` + `npm run verify:postgres`
-   - `go test ./backend/desktop_wails/... ./backend/backup/...`
-   - `npm run build`
+   - `go-backend-verify` (`go build ...`, `go test ./backend/desktop_wails/... ./backend/backup/...`)
+   - `frontend-tests-and-build` (`npm run test:frontend`, `npm run build`)
+   - `backend-lint-test-backup` *(pre-G6 legacy Node preview checks until Step G6 retires Node.js)*
 3. **Database Migration Rule (Additive-Only):**
    - Live DB par kabhi `DROP TABLE`, `DROP COLUMN`, ya column rename/type-break na karein.
    - Sirf `CREATE TABLE IF NOT EXISTS ...` aur `ALTER TABLE ... ADD COLUMN IF NOT EXISTS ...` chalayein taa ke agar rollback karna pare to purana app version bina error chalta rahe.

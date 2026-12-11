@@ -621,7 +621,7 @@ export function createAuthRouter(sqliteDb, db, existingSessionAuth = null) {
           try {
             const authStmt = sqliteDb.prepare(`
               INSERT INTO auth_users (id, tenant_id, email, email_blind_idx, password_hash, role, status, failed_login_count, created_at, updated_at)
-              VALUES (?, ?, ?, ?, ?, 'client_admin', 'active', 0, ?, ?)
+              VALUES (?, ?, ?, ?, ?, 'client_admin', 'pending', 0, ?, ?)
             `);
             authStmt.run(docId, tenantId, encEmail, emailBlindIdx, passwordHash, nowIso, nowIso);
           } catch (authErr) {}
@@ -710,6 +710,10 @@ export function createAuthRouter(sqliteDb, db, existingSessionAuth = null) {
             country_code: safeCountryCode,
             role: 'client_admin',
             status: 'PENDING',
+            hasActiveSubscription: false,
+            requiresActivation: true,
+            pendingPaymentApproval: false,
+            pendingInvoice: null,
             created_at: nowIso
           }
         }
@@ -1060,6 +1064,7 @@ export function createAuthRouter(sqliteDb, db, existingSessionAuth = null) {
       const role = foundUser.role || 'client_admin';
       const company_name = foundUser.company_name || foundUser.business_name || 'Enterprise Client';
       const tenant_id = foundUser.tenant_id || ('tenant-' + Date.now());
+      const activationState = sessionAuth.computeTenantActivationState(tenant_id, role, emailLower);
 
       const { password_hash: _ignoredHash, ...safeUserFields } = foundUser;
       const userObj = {
@@ -1067,7 +1072,14 @@ export function createAuthRouter(sqliteDb, db, existingSessionAuth = null) {
         id: foundUser.id || ('user-' + Date.now()),
         email: emailLower,
         role: role,
-        status: 'ACTIVE',
+        status: activationState.accountStatus,
+        hasActiveSubscription: activationState.hasActiveSubscription,
+        requiresActivation: activationState.requiresActivation,
+        pendingPaymentApproval: activationState.pendingPaymentApproval,
+        pendingInvoice: activationState.pendingInvoice,
+        planId: activationState.planId,
+        billingCycle: activationState.billingCycle,
+        activeSubscription: activationState.activeSubscription,
         company_name: company_name,
         tenant_id: tenant_id,
         authSource: authSource,
@@ -2208,6 +2220,19 @@ export function createAuthRouter(sqliteDb, db, existingSessionAuth = null) {
         };
       }
 
+      const pkActivation = sessionAuth.computeTenantActivationState(userObj.tenant_id, role, userObj.email);
+      userObj = {
+        ...userObj,
+        status: pkActivation.accountStatus,
+        hasActiveSubscription: pkActivation.hasActiveSubscription,
+        requiresActivation: pkActivation.requiresActivation,
+        pendingPaymentApproval: pkActivation.pendingPaymentApproval,
+        pendingInvoice: pkActivation.pendingInvoice,
+        planId: pkActivation.planId,
+        billingCycle: pkActivation.billingCycle,
+        activeSubscription: pkActivation.activeSubscription
+      };
+
       const usedAtIso = new Date().toISOString();
       if (sqliteDb) {
         try {
@@ -2316,6 +2341,23 @@ export function createAuthRouter(sqliteDb, db, existingSessionAuth = null) {
         }
       } catch {}
     }
+
+    const meActivation = sessionAuth.computeTenantActivationState(
+      userPayload.tenant_id,
+      userPayload.role,
+      userPayload.email
+    );
+    userPayload = {
+      ...userPayload,
+      status: meActivation.accountStatus,
+      hasActiveSubscription: meActivation.hasActiveSubscription,
+      requiresActivation: meActivation.requiresActivation,
+      pendingPaymentApproval: meActivation.pendingPaymentApproval,
+      pendingInvoice: meActivation.pendingInvoice,
+      planId: meActivation.planId,
+      billingCycle: meActivation.billingCycle,
+      activeSubscription: meActivation.activeSubscription
+    };
 
     res.json({
       ok: true,

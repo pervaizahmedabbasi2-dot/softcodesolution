@@ -39,6 +39,10 @@ spec:
             periodSeconds: 15
             timeoutSeconds: 3
           env:
+            - name: GO_ENV
+              value: "production"
+            - name: SOFTCODE_WEB_ONLY
+              value: "1"
             - name: NODE_ENV
               value: "production"
             - name: SCS_REQUIRE_STRICT_SECRETS

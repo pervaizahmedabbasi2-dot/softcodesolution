@@ -12,6 +12,7 @@ import { initAdminFirebase, collection, getDocs } from './backend/auth_security/
 
 // SoftCodeSolution Company & Platform Core Modules
 import { mountSoftCodePlatform } from './backend/softcodesolution_platform/index.js';
+import { createDemoSandbox } from './backend/softcodesolution_platform/demo_sandbox.js';
 import { createAuthRouter } from './backend/auth_security/auth.routes.js';
 import { createSuperAdminRouter } from './backend/superadmin_core/superadmin.routes.js';
 import { getCryptoVault, validateStrictSecrets } from './backend/auth_security/crypto_vault.js';
@@ -438,7 +439,16 @@ app.get('/api/metrics/prometheus', (req, res) => {
 const cryptoVault = getCryptoVault(sqliteDb);
 const vaultFor = (domainKey) => cryptoVault.createDomainVaultMiddleware(domainKey, db);
 const sessionAuth = createSessionAuth(sqliteDb);
-const { requireAuthSession, requireSuperAdmin } = sessionAuth;
+const { requireAuthSession, requireSuperAdmin, requireActiveSubscription } = sessionAuth;
+
+const demoSandbox = createDemoSandbox(sqliteDb, {
+  disableRateLimit: options.disableDemoRateLimit,
+  demoTtlMs: options.demoTtlMs,
+  maxStartsPerWindow: options.maxDemoStartsPerWindow,
+  cooldownMs: options.demoCooldownMs
+});
+app.use('/api', demoSandbox.demoGuardMiddleware);
+app.use('/api', demoSandbox.router);
 
 mountSoftCodePlatform(app, { sqliteDb, db, sqliteDbPath: SQLITE_DB_PATH, getCollectionDocs, sessionAuth, observability, fetchImpl: options.fetchImpl, syncEngine });
 
@@ -457,6 +467,9 @@ app.use('/api', superAdminRouter);
 //   2. Payment gateway IPN callbacks (/payment-gateways/webhook*), verified via gateway secret/HMAC
 //   3. Hardware biometric terminal punches (/attendance/hardware-punch) authenticating via deviceId + deviceSecret
 const requireSchoolSessionGate = (req, res, next) => {
+  if (req.demoSandbox) {
+    return next();
+  }
   if ((req.method === 'GET' || req.method === 'HEAD') && /^\/live-classes\/recordings\/[^/]+\/media$/.test(req.path) && String(req.query?.mt || '').trim()) {
     return next();
   }
@@ -476,63 +489,63 @@ const requireSchoolSessionGate = (req, res, next) => {
       return next();
     }
   }
-  return requireAuthSession(req, res, next);
+  return requireAuthSession(req, res, () => requireActiveSubscription(req, res, next));
 };
 
 // B. All 33 Business Domain Routers (Mounted cleanly on /api/<domain> with Zero-Trust Session Auth & CryptoVault Encryption)
-app.use('/api/accounting', requireAuthSession, vaultFor('accounting_tax'), createAccountingRouter(sqliteDb, db));
-app.use('/api/auto', requireAuthSession, vaultFor('auto_workshop'), createAutoRouter(sqliteDb, db));
-app.use('/api/bakery', requireAuthSession, vaultFor('bakery_confectionery'), createBakeryRouter(sqliteDb, db));
-app.use('/api/salon', requireAuthSession, vaultFor('beauty_salon'), createSalonRouter(sqliteDb, db));
-app.use('/api/car-rental', requireAuthSession, vaultFor('car_rental'), createCarRentalRouter(sqliteDb, db));
-app.use('/api/catering', requireAuthSession, vaultFor('catering_services'), createCateringRouter(sqliteDb, db));
-app.use('/api/cleaning', requireAuthSession, vaultFor('cleaning_janitorial'), createCleaningRouter(sqliteDb, db));
-app.use('/api/coaching', requireAuthSession, vaultFor('coaching_academy'), createCoachingRouter(sqliteDb, db));
-app.use('/api/construction', requireAuthSession, vaultFor('construction_contractor'), createConstructionRouter(sqliteDb, db));
-app.use('/api/dental', requireAuthSession, vaultFor('dental_clinic'), createDentalRouter(sqliteDb, db));
-app.use('/api/diagnostic-lab', requireAuthSession, vaultFor('diagnostic_lab'), createLabRouter(sqliteDb, db));
-app.use('/api/marketing', requireAuthSession, vaultFor('digital_marketing_agency'), createMarketingRouter(sqliteDb, db));
+app.use('/api/accounting', requireAuthSession, requireActiveSubscription, vaultFor('accounting_tax'), createAccountingRouter(sqliteDb, db));
+app.use('/api/auto', requireAuthSession, requireActiveSubscription, vaultFor('auto_workshop'), createAutoRouter(sqliteDb, db));
+app.use('/api/bakery', requireAuthSession, requireActiveSubscription, vaultFor('bakery_confectionery'), createBakeryRouter(sqliteDb, db));
+app.use('/api/salon', requireAuthSession, requireActiveSubscription, vaultFor('beauty_salon'), createSalonRouter(sqliteDb, db));
+app.use('/api/car-rental', requireAuthSession, requireActiveSubscription, vaultFor('car_rental'), createCarRentalRouter(sqliteDb, db));
+app.use('/api/catering', requireAuthSession, requireActiveSubscription, vaultFor('catering_services'), createCateringRouter(sqliteDb, db));
+app.use('/api/cleaning', requireAuthSession, requireActiveSubscription, vaultFor('cleaning_janitorial'), createCleaningRouter(sqliteDb, db));
+app.use('/api/coaching', requireAuthSession, requireActiveSubscription, vaultFor('coaching_academy'), createCoachingRouter(sqliteDb, db));
+app.use('/api/construction', requireAuthSession, requireActiveSubscription, vaultFor('construction_contractor'), createConstructionRouter(sqliteDb, db));
+app.use('/api/dental', requireAuthSession, requireActiveSubscription, vaultFor('dental_clinic'), createDentalRouter(sqliteDb, db));
+app.use('/api/diagnostic-lab', requireAuthSession, requireActiveSubscription, vaultFor('diagnostic_lab'), createLabRouter(sqliteDb, db));
+app.use('/api/marketing', requireAuthSession, requireActiveSubscription, vaultFor('digital_marketing_agency'), createMarketingRouter(sqliteDb, db));
 
 const ecommerceRouter = createEcommerceRouter(sqliteDb, db);
 const fulfillmentRouter = createFulfillmentRouter(sqliteDb, db);
-app.use('/api/ecommerce', requireAuthSession, vaultFor('ecommerce_fulfillment'), ecommerceRouter);
-app.use('/api/ecommerce', requireAuthSession, vaultFor('ecommerce_fulfillment'), fulfillmentRouter);
-app.use('/api/fulfillment', requireAuthSession, vaultFor('ecommerce_fulfillment'), fulfillmentRouter);
+app.use('/api/ecommerce', requireAuthSession, requireActiveSubscription, vaultFor('ecommerce_fulfillment'), ecommerceRouter);
+app.use('/api/ecommerce', requireAuthSession, requireActiveSubscription, vaultFor('ecommerce_fulfillment'), fulfillmentRouter);
+app.use('/api/fulfillment', requireAuthSession, requireActiveSubscription, vaultFor('ecommerce_fulfillment'), fulfillmentRouter);
 
-app.use('/api/events', requireAuthSession, vaultFor('event_management'), createEventsRouter(sqliteDb, db));
-app.use('/api/gym', requireAuthSession, vaultFor('gym_fitness'), createGymRouter(sqliteDb, db));
-app.use('/api/clinic', requireAuthSession, vaultFor('hospital_clinic'), createClinicRouter(sqliteDb, db));
-app.use('/api/hospital', requireAuthSession, vaultFor('hospital_clinic'), createHospitalRouter(sqliteDb, db));
-app.use('/api/hotel', requireAuthSession, vaultFor('hotel_hospitality'), createHotelRouter(sqliteDb, db));
+app.use('/api/events', requireAuthSession, requireActiveSubscription, vaultFor('event_management'), createEventsRouter(sqliteDb, db));
+app.use('/api/gym', requireAuthSession, requireActiveSubscription, vaultFor('gym_fitness'), createGymRouter(sqliteDb, db));
+app.use('/api/clinic', requireAuthSession, requireActiveSubscription, vaultFor('hospital_clinic'), createClinicRouter(sqliteDb, db));
+app.use('/api/hospital', requireAuthSession, requireActiveSubscription, vaultFor('hospital_clinic'), createHospitalRouter(sqliteDb, db));
+app.use('/api/hotel', requireAuthSession, requireActiveSubscription, vaultFor('hotel_hospitality'), createHotelRouter(sqliteDb, db));
 
 const legalRouter = createLegalRouter(sqliteDb, db);
-app.use('/api/law-firm', requireAuthSession, vaultFor('law_firm'), legalRouter);
-app.use('/api/legal', requireAuthSession, vaultFor('law_firm'), legalRouter);
+app.use('/api/law-firm', requireAuthSession, requireActiveSubscription, vaultFor('law_firm'), legalRouter);
+app.use('/api/legal', requireAuthSession, requireActiveSubscription, vaultFor('law_firm'), legalRouter);
 
 const logisticsRouter = createLogisticsRouter(sqliteDb, db);
-app.use('/api/logistics', requireAuthSession, vaultFor('logistics_courier'), logisticsRouter);
-app.use('/api/cargo', requireAuthSession, vaultFor('logistics_courier'), logisticsRouter);
+app.use('/api/logistics', requireAuthSession, requireActiveSubscription, vaultFor('logistics_courier'), logisticsRouter);
+app.use('/api/cargo', requireAuthSession, requireActiveSubscription, vaultFor('logistics_courier'), logisticsRouter);
 
-app.use('/api/manufacturing', requireAuthSession, vaultFor('manufacturing_plant'), createManufacturingRouter(sqliteDb, db));
-app.use('/api/ngo', requireAuthSession, vaultFor('ngo_charity'), createNgoRouter(sqliteDb, db));
-app.use('/api/pharmacy', requireAuthSession, vaultFor('pharmacy_store'), createPharmacyRouter(sqliteDb, db));
-app.use('/api/media-studio', requireAuthSession, vaultFor('photography_studio'), createMediaRouter(sqliteDb, db));
+app.use('/api/manufacturing', requireAuthSession, requireActiveSubscription, vaultFor('manufacturing_plant'), createManufacturingRouter(sqliteDb, db));
+app.use('/api/ngo', requireAuthSession, requireActiveSubscription, vaultFor('ngo_charity'), createNgoRouter(sqliteDb, db));
+app.use('/api/pharmacy', requireAuthSession, requireActiveSubscription, vaultFor('pharmacy_store'), createPharmacyRouter(sqliteDb, db));
+app.use('/api/media-studio', requireAuthSession, requireActiveSubscription, vaultFor('photography_studio'), createMediaRouter(sqliteDb, db));
 
 const propertyRouter = createPropertyRouter(sqliteDb, db);
 const realEstateRouter = createRealEstateRouter(sqliteDb, db);
-app.use('/api/properties', requireAuthSession, vaultFor('real_estate'), propertyRouter);
-app.use('/api/realty', requireAuthSession, vaultFor('real_estate'), realEstateRouter);
-app.use('/api/real-estate', requireAuthSession, vaultFor('real_estate'), realEstateRouter);
+app.use('/api/properties', requireAuthSession, requireActiveSubscription, vaultFor('real_estate'), propertyRouter);
+app.use('/api/realty', requireAuthSession, requireActiveSubscription, vaultFor('real_estate'), realEstateRouter);
+app.use('/api/real-estate', requireAuthSession, requireActiveSubscription, vaultFor('real_estate'), realEstateRouter);
 
-app.use('/api/restaurant', requireAuthSession, vaultFor('restaurant_cafe'), createRestaurantRouter(sqliteDb, db));
-app.use('/api/retail', requireAuthSession, vaultFor('retail_pos'), createRetailRouter(sqliteDb, db));
+app.use('/api/restaurant', requireAuthSession, requireActiveSubscription, vaultFor('restaurant_cafe'), createRestaurantRouter(sqliteDb, db));
+app.use('/api/retail', requireAuthSession, requireActiveSubscription, vaultFor('retail_pos'), createRetailRouter(sqliteDb, db));
 app.use('/api/school', requireSchoolSessionGate, vaultFor('school_business'), createSchoolRouter(sqliteDb, db, getCollectionDocs, null, syncEngine));
-app.use('/api/solar', requireAuthSession, vaultFor('solar_energy'), createSolarRouter(sqliteDb, db));
-app.use('/api/supermarket', requireAuthSession, vaultFor('supermarket_grocery'), createSupermarketRouter(sqliteDb, db));
-app.use('/api/travel', requireAuthSession, vaultFor('travel_agency'), createTravelRouter(sqliteDb, db));
-app.use('/api/veterinary', requireAuthSession, vaultFor('veterinary_clinic'), createVeterinaryRouter(sqliteDb, db));
-app.use('/api/vocational', requireAuthSession, vaultFor('vocational_training'), createVocationalRouter(sqliteDb, db));
-app.use('/api/wholesale', requireAuthSession, vaultFor('wholesale_distribution'), createWholesaleRouter(sqliteDb, db));
+app.use('/api/solar', requireAuthSession, requireActiveSubscription, vaultFor('solar_energy'), createSolarRouter(sqliteDb, db));
+app.use('/api/supermarket', requireAuthSession, requireActiveSubscription, vaultFor('supermarket_grocery'), createSupermarketRouter(sqliteDb, db));
+app.use('/api/travel', requireAuthSession, requireActiveSubscription, vaultFor('travel_agency'), createTravelRouter(sqliteDb, db));
+app.use('/api/veterinary', requireAuthSession, requireActiveSubscription, vaultFor('veterinary_clinic'), createVeterinaryRouter(sqliteDb, db));
+app.use('/api/vocational', requireAuthSession, requireActiveSubscription, vaultFor('vocational_training'), createVocationalRouter(sqliteDb, db));
+app.use('/api/wholesale', requireAuthSession, requireActiveSubscription, vaultFor('wholesale_distribution'), createWholesaleRouter(sqliteDb, db));
 
 // ===========================================================================
 // 5. STATIC FRONTEND HOSTING, AUTOMATED BUILD GUARD & SPA FALLBACK

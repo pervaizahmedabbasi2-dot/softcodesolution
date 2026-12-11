@@ -92,6 +92,7 @@ var safeHostRegexGo = regexp.MustCompile(`^[a-zA-Z0-9.\-:\[\]]+$`)
 
 type platformPricingGo struct {
 	Slug          string
+	PlanID        string
 	BillingCycle  string
 	Currency      string
 	MonthlyPKR    float64
@@ -127,6 +128,7 @@ type platformTxGo struct {
 	InvoiceNumber        string  `json:"invoiceNumber"`
 	TenantID             string  `json:"tenantId"`
 	BusinessType         string  `json:"businessType"`
+	PlanID               string  `json:"planId,omitempty"`
 	CustomerName         string  `json:"customerName"`
 	CustomerEmail        string  `json:"customerEmail"`
 	CustomerPhone        string  `json:"customerPhone"`
@@ -143,6 +145,12 @@ type platformTxGo struct {
 	GatewayPaymentIntent string  `json:"gatewayPaymentIntent"`
 	PaidAt               string  `json:"paidAt,omitempty"`
 	CreatedAt            string  `json:"createdAt"`
+}
+
+var schoolPlanFallbackPKRGo = map[string]struct{ monthly, yearly float64 }{
+	"starter":    {monthly: 4500, yearly: 43200},
+	"pro":        {monthly: 9500, yearly: 91200},
+	"enterprise": {monthly: 16500, yearly: 158400},
 }
 
 func resolveSuitePricingGo(businessType, softwareTitle, billingCycle string) platformPricingGo {
@@ -170,12 +178,60 @@ func resolveSuitePricingGo(businessType, softwareTitle, billingCycle string) pla
 	}
 	return platformPricingGo{
 		Slug:          slug,
+		PlanID:        "pro",
 		BillingCycle:  cycle,
 		Currency:      "PKR",
 		MonthlyPKR:    monthly,
 		AmountNumeric: total,
 		AmountDisplay: fmt.Sprintf("RS %d", int64(total)),
 	}
+}
+
+func resolveSuitePricingWithPlanGo(ctx context.Context, db *sql.DB, businessType, softwareTitle, rawPlanID, billingCycle string) platformPricingGo {
+	base := resolveSuitePricingGo(businessType, softwareTitle, billingCycle)
+	cleanPlan := strings.ToLower(strings.TrimSpace(rawPlanID))
+	if cleanPlan != "starter" && cleanPlan != "pro" && cleanPlan != "enterprise" {
+		return base
+	}
+	base.PlanID = cleanPlan
+
+	if db != nil {
+		pg := isPostgresDriverConfigured()
+		var mPrice, yPrice sql.NullFloat64
+		if db.QueryRowContext(ctx, rebindHybridSQL(`
+			SELECT monthly_price, yearly_price
+			FROM business_plan_matrix
+			WHERE business_type = ? AND plan_id = ? AND status = 'active'
+			LIMIT 1
+		`, pg), base.Slug, cleanPlan).Scan(&mPrice, &yPrice) == nil {
+			total := mPrice.Float64
+			if base.BillingCycle == "yearly" && yPrice.Float64 > 0 {
+				total = yPrice.Float64
+			} else if base.BillingCycle == "yearly" && mPrice.Float64 > 0 {
+				total = math.Round(mPrice.Float64 * 12 * 0.8)
+			}
+			if total > 0 {
+				base.MonthlyPKR = mPrice.Float64
+				base.AmountNumeric = total
+				base.AmountDisplay = fmt.Sprintf("RS %d", int64(math.Round(total)))
+				return base
+			}
+		}
+	}
+
+	if base.Slug == "school_college" {
+		if tier, ok := schoolPlanFallbackPKRGo[cleanPlan]; ok {
+			total := tier.monthly
+			if base.BillingCycle == "yearly" {
+				total = tier.yearly
+			}
+			base.MonthlyPKR = tier.monthly
+			base.AmountNumeric = total
+			base.AmountDisplay = fmt.Sprintf("RS %d", int64(total))
+			return base
+		}
+	}
+	return base
 }
 
 func ensurePlatformBillingSchemaGo(ctx context.Context, db *sql.DB) error {
@@ -598,6 +654,10 @@ func ensurePlatformBillingSchemaGo(ctx context.Context, db *sql.DB) error {
 }
 
 func requirePlatformSuperadminGo(ctx context.Context, w http.ResponseWriter, r *http.Request) (*sql.DB, authUser, bool) {
+	if extractDemoTokenGo(r) != "" {
+		writeAPIError(w, http.StatusForbidden, "DEMO_ACTION_BLOCKED", "SuperAdmin governance routes are disabled in Live Demo.")
+		return nil, authUser{}, false
+	}
 	db, err := openRegisterDB(ctx)
 	if err != nil {
 		writeAPIError(w, http.StatusInternalServerError, "DB_ERROR", "Database connection failed")
@@ -1002,7 +1062,7 @@ func findPlatformTransactionGo(ctx context.Context, db *sql.DB, txID, invoiceNum
 	const rootTid = "tenant-root-platform"
 	cols := `id, invoice_number, tenant_id, business_type, customer_name, customer_email, customer_phone,
 		software_title, billing_cycle, currency, amount, amount_numeric, gateway_id, payment_method,
-		status, slip_reference, gateway_session_id, gateway_payment_intent, paid_at, created_at`
+		status, slip_reference, gateway_session_id, gateway_payment_intent, paid_at, metadata_json, created_at`
 
 	var row *sql.Row
 	switch {
@@ -1017,11 +1077,11 @@ func findPlatformTransactionGo(ctx context.Context, db *sql.DB, txID, invoiceNum
 	}
 
 	var tx platformTxGo
-	var tID, bType, cName, cEmail, cPhone, slip, gSess, gPI, paidAt, createdAt sql.NullString
+	var tID, bType, cName, cEmail, cPhone, slip, gSess, gPI, paidAt, metaJSON, createdAt sql.NullString
 	if err := row.Scan(
 		&tx.ID, &tx.InvoiceNumber, &tID, &bType, &cName, &cEmail, &cPhone,
 		&tx.SoftwareTitle, &tx.BillingCycle, &tx.Currency, &tx.Amount, &tx.AmountNumeric,
-		&tx.GatewayID, &tx.PaymentMethod, &tx.Status, &slip, &gSess, &gPI, &paidAt, &createdAt,
+		&tx.GatewayID, &tx.PaymentMethod, &tx.Status, &slip, &gSess, &gPI, &paidAt, &metaJSON, &createdAt,
 	); err != nil {
 		return nil, err
 	}
@@ -1035,6 +1095,14 @@ func findPlatformTransactionGo(ctx context.Context, db *sql.DB, txID, invoiceNum
 	tx.GatewayPaymentIntent = gPI.String
 	tx.PaidAt = paidAt.String
 	tx.CreatedAt = createdAt.String
+	if metaJSON.Valid && strings.TrimSpace(metaJSON.String) != "" {
+		var metaMap map[string]interface{}
+		if json.Unmarshal([]byte(metaJSON.String), &metaMap) == nil {
+			if p, ok := metaMap["planId"].(string); ok && strings.TrimSpace(p) != "" {
+				tx.PlanID = strings.ToLower(strings.TrimSpace(p))
+			}
+		}
+	}
 	return &tx, nil
 }
 
@@ -1100,7 +1168,10 @@ func settlePlatformTransactionGo(ctx context.Context, db *sql.DB, txID, invoiceN
 	}
 
 	if strings.TrimSpace(txRecord.TenantID) != "" {
-		planSlug := txRecord.BusinessType
+		planSlug := strings.ToLower(strings.TrimSpace(txRecord.PlanID))
+		if planSlug != "starter" && planSlug != "pro" && planSlug != "enterprise" {
+			planSlug = txRecord.BusinessType
+		}
 		if planSlug == "" {
 			planSlug = txRecord.SoftwareTitle
 		}
@@ -1138,6 +1209,14 @@ func settlePlatformTransactionGo(ctx context.Context, db *sql.DB, txID, invoiceN
 			} else {
 				_, _ = dbTx.ExecContext(ctx, `RELEASE SAVEPOINT sp_tenant_activate`)
 			}
+			_, _ = dbTx.ExecContext(ctx, `SAVEPOINT sp_auth_activate`)
+			if _, aErr := dbTx.ExecContext(ctx, `
+				UPDATE auth_users SET status = 'active', updated_at = NOW() WHERE tenant_id = $1
+			`, txRecord.TenantID); aErr != nil {
+				_, _ = dbTx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT sp_auth_activate`)
+			} else {
+				_, _ = dbTx.ExecContext(ctx, `RELEASE SAVEPOINT sp_auth_activate`)
+			}
 		} else {
 			_, _ = dbTx.ExecContext(ctx, `
 				UPDATE local_tenants
@@ -1146,6 +1225,35 @@ func settlePlatformTransactionGo(ctx context.Context, db *sql.DB, txID, invoiceN
 					updated_at = $2
 				WHERE tenant_id = $3 OR id = $4
 			`, txRecord.BusinessType, nowIso, txRecord.TenantID, txRecord.TenantID)
+			_, _ = dbTx.ExecContext(ctx, `
+				UPDATE auth_users SET status = 'active', updated_at = $1 WHERE tenant_id = $2
+			`, nowIso, txRecord.TenantID)
+		}
+
+		// Sync tenant_subscriptions & tenant_modules cleanly when entitlement tables exist
+		if planSlug == "starter" || planSlug == "pro" || planSlug == "enterprise" {
+			_, _ = dbTx.ExecContext(ctx, `
+				INSERT INTO tenant_subscriptions (tenant_id, plan_id, status, billing_cycle, amount, updated_at)
+				VALUES ($1, $2, 'active', $3, $4, $5)
+				ON CONFLICT (tenant_id) DO UPDATE SET
+					plan_id = excluded.plan_id,
+					status = 'active',
+					billing_cycle = excluded.billing_cycle,
+					amount = excluded.amount,
+					updated_at = excluded.updated_at
+			`, txRecord.TenantID, planSlug, cycle, txRecord.AmountNumeric, nowIso)
+			if txRecord.BusinessType != "" {
+				_, _ = dbTx.ExecContext(ctx, `
+					INSERT INTO tenant_modules (tenant_id, module_id, enabled, source, updated_at)
+					SELECT $1, bpm.module_id, true, 'plan', $2
+					FROM business_plan_modules bpm
+					WHERE bpm.business_type = $3 AND bpm.plan_id = $4
+					ON CONFLICT (tenant_id, module_id) DO UPDATE SET
+						enabled = true,
+						source = 'plan',
+						updated_at = excluded.updated_at
+				`, txRecord.TenantID, nowIso, txRecord.BusinessType, planSlug)
+			}
 		}
 	}
 
@@ -1572,6 +1680,10 @@ func handlePublicCheckoutGo(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Method not allowed")
 		return
 	}
+	if extractDemoTokenGo(r) != "" {
+		writeAPIError(w, http.StatusForbidden, "DEMO_ACTION_BLOCKED", "Real payment checkout is disabled inside the ephemeral Live Demo sandbox.")
+		return
+	}
 
 	var body struct {
 		CustomerName  string `json:"customerName"`
@@ -1579,6 +1691,8 @@ func handlePublicCheckoutGo(w http.ResponseWriter, r *http.Request) {
 		CustomerPhone string `json:"customerPhone"`
 		SoftwareTitle string `json:"softwareTitle"`
 		BillingCycle  string `json:"billingCycle"`
+		PlanID        string `json:"planId"`
+		PlanIDAlt     string `json:"plan_id"`
 		GatewayID     string `json:"gatewayId"`
 		PaymentMethod string `json:"paymentMethod"`
 		SlipReference string `json:"slipReference"`
@@ -1677,7 +1791,11 @@ func handlePublicCheckoutGo(w http.ResponseWriter, r *http.Request) {
 		effectiveTenantID = strings.TrimSpace(nullStringValue(callerUser.TenantID))
 	}
 
-	pricing := resolveSuitePricingGo(body.BusinessType, softwareTitle, body.BillingCycle)
+	rawPlanID := strings.TrimSpace(body.PlanID)
+	if rawPlanID == "" {
+		rawPlanID = strings.TrimSpace(body.PlanIDAlt)
+	}
+	pricing := resolveSuitePricingWithPlanGo(ctx, db, body.BusinessType, softwareTitle, rawPlanID, body.BillingCycle)
 	subtotal := pricing.AmountNumeric
 	discountAmount := 0.0
 	var appliedCoupon *platformCouponGo
@@ -1884,6 +2002,7 @@ func handlePublicCheckoutGo(w http.ResponseWriter, r *http.Request) {
 	metaBytes, _ := json.Marshal(map[string]interface{}{
 		"source":         "public_checkout",
 		"cycle":          pricing.BillingCycle,
+		"planId":         pricing.PlanID,
 		"subtotal":       subtotal,
 		"discountAmount": discountAmount,
 		"couponCode":     appliedCodeStr,
@@ -1977,6 +2096,10 @@ func handlePublicCheckoutGo(w http.ResponseWriter, r *http.Request) {
 		if status == "PENDING_APPROVAL" {
 			pendingSubStatus = "pending_approval"
 		}
+		subPlanSlug := pricing.PlanID
+		if subPlanSlug == "" {
+			subPlanSlug = pricing.Slug
+		}
 		_, _ = dbTx.ExecContext(ctx, `
 			INSERT INTO platform_subscriptions (tenant_id, plan_id, status, billing_cycle, amount, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6)
@@ -1986,7 +2109,7 @@ func handlePublicCheckoutGo(w http.ResponseWriter, r *http.Request) {
 				billing_cycle = excluded.billing_cycle,
 				amount = excluded.amount,
 				updated_at = excluded.updated_at
-		`, effectiveTenantID, pricing.Slug, pendingSubStatus, pricing.BillingCycle, finalAmountNumeric, nowIso)
+		`, effectiveTenantID, subPlanSlug, pendingSubStatus, pricing.BillingCycle, finalAmountNumeric, nowIso)
 	}
 
 	if err = dbTx.Commit(); err != nil {
@@ -2008,6 +2131,8 @@ func handlePublicCheckoutGo(w http.ResponseWriter, r *http.Request) {
 		"redirectForm":    redirectForm,
 		"tenantActivated": false,
 		"tenantId":        effectiveTenantID,
+		"planId":          pricing.PlanID,
+		"billingCycle":    pricing.BillingCycle,
 		"transaction": map[string]interface{}{
 			"id":               txID,
 			"invoiceNumber":    invoiceNumber,
@@ -2016,6 +2141,7 @@ func handlePublicCheckoutGo(w http.ResponseWriter, r *http.Request) {
 			"customerPhone":    customerPhone,
 			"softwareTitle":    softwareTitle,
 			"billingCycle":     pricing.BillingCycle,
+			"planId":           pricing.PlanID,
 			"currency":         pricing.Currency,
 			"subtotal":         subtotal,
 			"discountAmount":   discountAmount,

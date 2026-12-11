@@ -975,6 +975,14 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
               WHERE tenant_id = ? OR id = ?
             `).run(matchedPlanName, txRecord.billingCycle || 'monthly', Number(txRecord.amountNumeric || 0), tenantKey, tenantKey);
           } catch {}
+
+          try {
+            sqliteDb.prepare(`
+              UPDATE auth_users
+              SET status = 'active', updated_at = ?
+              WHERE tenant_id = ? AND status IN ('pending', 'pending_verification', 'pending_payment')
+            `).run(nowIso, tenantKey);
+          } catch {}
         }
         sqliteDb.exec('COMMIT');
       } catch (txErr) {
@@ -1942,6 +1950,14 @@ export function createBillingRouter(sqliteDb, db, getCollectionDocs, existingSes
     const gwEntry = buildGatewayRegistry(sqliteDb).find((g) => g.id === gatewayId);
     if (gwEntry && !gwEntry.enabled) {
       return res.status(400).json({ ok: false, code: 'GATEWAY_DISABLED', message: `${gwEntry.name} is currently disabled.` });
+    }
+
+    if (req.demoSandbox || req.headers?.['x-scs-demo-token']) {
+      return res.status(403).json({
+        ok: false,
+        code: 'DEMO_ACTION_BLOCKED',
+        message: 'Real checkout execution is disabled in Live Demo mode.'
+      });
     }
 
     // Tenant scope integrity: logged-in users cannot attach orders to a different tenant_id.

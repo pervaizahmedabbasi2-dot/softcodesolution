@@ -1,9 +1,10 @@
 import { Component, OnInit, OnDestroy, ChangeDetectorRef, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
 import { LocalizationService, CountryInfo, LanguageInfo } from '../services/localization.service';
 import { RegionProfileService } from '../services/region-profile.service';
-import { clearClientAuthState } from '../auth_security/session-client';
+import { clearClientAuthState, getStoredSessionToken, invalidateSessionCache, verifyServerSession } from '../auth_security/session-client';
 import { DashboardAnalyticsComponent } from '../softcodesolution_platform/analytics/analytics.component';
 import { SecurityComponent } from '../auth_security/security/security.component';
 import { FeatureFlagsComponent } from '../softcodesolution_platform/feature-flags/feature-flags.component';
@@ -309,6 +310,7 @@ interface SuperadminClientsResponse {
   },
   imports: [
     CommonModule,
+    MatIconModule,
     PaginationBarComponent,
     LucideAngularModule,
     DashboardOverviewComponent,
@@ -1962,6 +1964,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
   activeSubscriptionDetails: any = null;
   activationBillingCycle: 'monthly' | 'yearly' = 'monthly';
   selectedActivationPlanId: 'starter' | 'pro' | 'enterprise' = 'pro';
+  tenantBusinessType: string = 'school_college';
+  activationPlanTiers: Record<'starter' | 'pro' | 'enterprise', { name: string; monthlyPrice: number; yearlyPrice: number; moduleCount: number }> = {
+    starter: { name: 'Starter', monthlyPrice: 4500, yearlyPrice: 43200, moduleCount: 9 },
+    pro: { name: 'Pro Campus', monthlyPrice: 9500, yearlyPrice: 91200, moduleCount: 19 },
+    enterprise: { name: 'Enterprise', monthlyPrice: 16500, yearlyPrice: 158400, moduleCount: 28 },
+  };
 
   get isAccountActivationRequired(): boolean {
     if (this.userRole === 'SUPER_ADMIN' || this.backendRole === 'super_admin') return false;
@@ -1979,10 +1987,53 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return this.pendingPaymentApproval || st === 'PAYMENT_VERIFICATION_PENDING';
   }
 
+  getActivationPlanName(planId: 'starter' | 'pro' | 'enterprise'): string {
+    return this.activationPlanTiers[planId]?.name || planId;
+  }
+
+  getActivationPlanModuleCount(planId: 'starter' | 'pro' | 'enterprise'): number {
+    return this.activationPlanTiers[planId]?.moduleCount || (planId === 'starter' ? 9 : planId === 'pro' ? 19 : 28);
+  }
+
+  getActivationPlanPriceFormatted(planId: 'starter' | 'pro' | 'enterprise'): string {
+    const tier = this.activationPlanTiers[planId];
+    const amount = this.activationBillingCycle === 'yearly' ? tier.yearlyPrice : tier.monthlyPrice;
+    return `RS ${Number(amount || 0).toLocaleString('en-US')}`;
+  }
+
+  private async loadActivationPlanMatrix(): Promise<void> {
+    try {
+      const bType = encodeURIComponent(this.tenantBusinessType || 'school_college');
+      const res = await fetch(`/api/public/business-plan-matrix?business_type=${bType}&_live=${Date.now()}`, {
+        cache: 'no-store'
+      });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (!data?.ok || !Array.isArray(data.plans)) return;
+      for (const p of data.plans) {
+        const pid = String(p?.id || p?.plan_id || '').toLowerCase();
+        if (pid === 'starter' || pid === 'pro' || pid === 'enterprise') {
+          const modIds = Array.isArray(p.module_ids) ? p.module_ids : [];
+          this.activationPlanTiers[pid] = {
+            name: String(p.name || this.activationPlanTiers[pid].name),
+            monthlyPrice: Number(p.monthly_price || this.activationPlanTiers[pid].monthlyPrice),
+            yearlyPrice: Number(p.yearly_price || this.activationPlanTiers[pid].yearlyPrice),
+            moduleCount: modIds.length || this.activationPlanTiers[pid].moduleCount,
+          };
+        }
+      }
+      this.cdr.markForCheck();
+    } catch {}
+  }
+
   payAndActivatePlan(planId: 'starter' | 'pro' | 'enterprise'): void {
+    const suite = this.tenantBusinessType || 'school_college';
+    const title = suite === 'school_college'
+      ? 'School / College Management'
+      : (this.businessCatalog.find(b => b.id === suite)?.name || 'School / College Management');
     const payload = {
-      title: 'School / College Management',
-      businessType: 'school_college',
+      title,
+      businessType: suite,
       planId: planId,
       billingCycle: this.activationBillingCycle,
       timestamp: Date.now()
@@ -1993,7 +2044,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     void this.router.navigate(['/'], {
       fragment: 'store',
       queryParams: {
-        checkoutSuite: 'school_college',
+        checkoutSuite: suite,
         planId: planId,
         billingCycle: this.activationBillingCycle
       }
@@ -2005,6 +2056,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   async refreshActivationStatus(): Promise<void> {
+    invalidateSessionCache();
     await this.loadCurrentUser();
     if (!this.isAccountActivationRequired) {
       this.showActionPopup('Activated ✓', 'Workspace activated successfully! Welcome to your dashboard.', true);
@@ -4277,7 +4329,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   private hydrateInitialUserRole(): void {
     try {
-      const rawUser = typeof localStorage !== 'undefined' ? localStorage.getItem('user_data') : null;
+      const token = getStoredSessionToken();
+      const rawUser = token && typeof localStorage !== 'undefined' ? localStorage.getItem('user_data') : null;
       if (rawUser) {
         const u = JSON.parse(rawUser);
         if (u && u.email) {
@@ -4287,13 +4340,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
           this.userRole = (u.role === 'super_admin' || u.role === 'SUPER_ADMIN') ? 'SUPER_ADMIN' : 'CLIENT';
           this.userName = this.nameFromEmail(u.email);
           this.companyName = u.company_name || (this.userRole === 'SUPER_ADMIN' ? 'SoftCode Solution' : 'Al-Huda Academy');
+          this.accountStatus = String(u.status || (this.userRole === 'SUPER_ADMIN' ? 'ACTIVE' : 'PENDING')).toUpperCase();
+          this.hasActiveSubscription = this.userRole === 'SUPER_ADMIN' ? true : (typeof u.hasActiveSubscription === 'boolean' ? u.hasActiveSubscription : this.accountStatus === 'ACTIVE');
+          this.requiresActivation = this.userRole === 'SUPER_ADMIN' ? false : (typeof u.requiresActivation === 'boolean' ? u.requiresActivation : !this.hasActiveSubscription);
+          this.pendingPaymentApproval = Boolean(u.pendingPaymentApproval || this.accountStatus === 'PAYMENT_VERIFICATION_PENDING');
+          this.pendingInvoice = u.pendingInvoice || null;
+          this.tenantBusinessType = String(u.business_type || 'school_college').trim() || 'school_college';
           return;
         }
-      }
-      if (this.router?.url?.startsWith('/superadmin')) {
-        this.userRole = 'SUPER_ADMIN';
-        this.backendRole = 'super_admin';
-        this.companyName = 'SoftCode Solution';
       }
     } catch {}
   }
@@ -4486,33 +4540,27 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private async loadCurrentUser(): Promise<void> {
     this.isAuthLoading = true;
     try {
-      let result: AuthMeResponse | null = null;
-      const rawUser = localStorage.getItem('user_data');
-      if (rawUser) {
+      let verifiedUser: any = null;
+      const verified = await verifyServerSession();
+      if (verified.ok && verified.user) {
+        verifiedUser = verified.user;
+      } else if (verified.status === 0 && getStoredSessionToken()) {
         try {
-          const u = JSON.parse(rawUser);
-          if (u && u.email) {
-            result = { ok: true, user: u } as AuthMeResponse;
+          const rawUser = localStorage.getItem('user_data');
+          if (rawUser) {
+            const parsed = JSON.parse(rawUser);
+            if (parsed && parsed.email) verifiedUser = parsed;
           }
-        } catch (e) {}
+        } catch {}
       }
 
-      if (!result) {
-        result = {
-          ok: true,
-          user: {
-            id: 'root-admin-01',
-            email: 'pervaizahmedabbasi786@gmail.com',
-            role: 'super_admin',
-            status: 'ACTIVE'
-          }
-        } as AuthMeResponse;
-      }
-      if (!result?.ok || !result.user) {
+      if (!verifiedUser || !verifiedUser.email) {
+        clearClientAuthState();
         await this.router.navigateByUrl('/login');
         return;
       }
-      const user = result.user;
+
+      const user: any = verifiedUser;
       this.userEmail = user.email;
       this.tenantId = user.tenant_id || '';
       this.backendRole = user.role;
@@ -4526,10 +4574,44 @@ export class DashboardComponent implements OnInit, OnDestroy {
       } else {
         this.companyName = 'Al-Huda Academy';
       }
+
+      if (user.role === 'super_admin') {
+        this.accountStatus = 'ACTIVE';
+        this.hasActiveSubscription = true;
+        this.requiresActivation = false;
+        this.pendingPaymentApproval = false;
+        this.pendingInvoice = null;
+        this.activeSubscriptionDetails = null;
+      } else {
+        this.accountStatus = String(user.status || 'PENDING').toUpperCase();
+        this.hasActiveSubscription = typeof user.hasActiveSubscription === 'boolean'
+          ? user.hasActiveSubscription
+          : this.accountStatus === 'ACTIVE';
+        this.requiresActivation = typeof user.requiresActivation === 'boolean'
+          ? user.requiresActivation
+          : !this.hasActiveSubscription;
+        this.pendingPaymentApproval = Boolean(
+          user.pendingPaymentApproval || this.accountStatus === 'PAYMENT_VERIFICATION_PENDING'
+        );
+        this.pendingInvoice = user.pendingInvoice || null;
+        this.activeSubscriptionDetails = user.activeSubscription || null;
+        this.tenantBusinessType = String(user.business_type || 'school_college').trim() || 'school_college';
+        const rawPlan = String(user.planId || '').toLowerCase();
+        if (rawPlan === 'starter' || rawPlan === 'pro' || rawPlan === 'enterprise') {
+          this.selectedActivationPlanId = rawPlan;
+        }
+        const rawCycle = String(user.billingCycle || '').toLowerCase();
+        if (rawCycle === 'yearly' || rawCycle === 'monthly') {
+          this.activationBillingCycle = rawCycle;
+        }
+      }
+
       this.categories = this.allCategories.filter((cat) => cat.roles.includes(user.role));
       if (user.role === 'super_admin') {
         this.activeView = 'home';
         this.clientStatusTab = 'all';
+      } else if (this.isAccountActivationRequired) {
+        this.activeView = 'home';
       } else {
         const savedPortal = localStorage.getItem('activeSchoolPortal');
         const savedRole = localStorage.getItem('activeSchoolRole');
@@ -4553,6 +4635,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
         await this.loadSuperadminClients(true);
         void this.loadSupportUnreadCount();
         void this.loadSmtpSettingsIntoForm();
+      } else if (this.isAccountActivationRequired) {
+        void this.loadActivationPlanMatrix();
       } else {
         await this.loadClientAllowedModules();
       }

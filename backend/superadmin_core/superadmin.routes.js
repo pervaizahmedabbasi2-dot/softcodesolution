@@ -174,8 +174,12 @@ export function createSuperAdminRouter(sqliteDb, db, existingSessionAuth = null)
 
       if (sqliteDb) {
         try {
+          const tRow = sqliteDb.prepare('SELECT tenant_id FROM local_tenants WHERE id = ? LIMIT 1').get(clientId);
           sqliteDb.prepare('UPDATE local_tenants SET is_synced = ?, status = ?, updated_at = ? WHERE id = ?')
             .run(status.toLowerCase() === 'approved' ? 1 : 0, status.toUpperCase(), new Date().toISOString(), clientId);
+          if (status.toLowerCase() === 'approved' && tRow?.tenant_id) {
+            sqliteDb.prepare("UPDATE auth_users SET status = 'active', updated_at = ? WHERE tenant_id = ?").run(new Date().toISOString(), tRow.tenant_id);
+          }
         } catch (e) {}
       }
 
@@ -203,7 +207,14 @@ export function createSuperAdminRouter(sqliteDb, db, existingSessionAuth = null)
   router.post('/clients/approve', requireSuperAdmin, async (req, res) => {
     const id = req.body?.id || req.body?.clientId;
     if (sqliteDb && id) {
-      try { sqliteDb.prepare("UPDATE local_tenants SET is_synced = 1, status = 'APPROVED', updated_at = ? WHERE id = ?").run(new Date().toISOString(), id); } catch (e) {}
+      try {
+        const nowIso = new Date().toISOString();
+        const tRow = sqliteDb.prepare('SELECT tenant_id FROM local_tenants WHERE id = ? LIMIT 1').get(id);
+        sqliteDb.prepare("UPDATE local_tenants SET is_synced = 1, status = 'APPROVED', updated_at = ? WHERE id = ?").run(nowIso, id);
+        if (tRow?.tenant_id) {
+          sqliteDb.prepare("UPDATE auth_users SET status = 'active', updated_at = ? WHERE tenant_id = ?").run(nowIso, tRow.tenant_id);
+        }
+      } catch (e) {}
     }
     await syncClientToFirestore(id, { status: 'approved', approved_at: new Date().toISOString() });
     res.json({ ok: true, message: 'Client approved successfully' });

@@ -410,12 +410,198 @@ export function createSessionAuth(sqliteDb) {
     };
   };
 
+  const computeTenantActivationState = (tenantId, role = 'client_admin', email = '') => {
+    const normRole = String(role || 'client_admin').trim().toLowerCase();
+    if (normRole === 'super_admin') {
+      return {
+        accountStatus: 'ACTIVE',
+        hasActiveSubscription: true,
+        requiresActivation: false,
+        pendingPaymentApproval: false,
+        pendingInvoice: null,
+        planId: 'enterprise',
+        billingCycle: 'monthly',
+        activeSubscription: null
+      };
+    }
+
+    const cleanTid = String(tenantId || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!sqliteDb) {
+      return {
+        accountStatus: 'ACTIVE',
+        hasActiveSubscription: true,
+        requiresActivation: false,
+        pendingPaymentApproval: false,
+        pendingInvoice: null,
+        planId: '',
+        billingCycle: 'monthly',
+        activeSubscription: null
+      };
+    }
+
+    let subRow = null;
+    try {
+      if (cleanTid) {
+        subRow = sqliteDb
+          .prepare('SELECT plan_id, status, billing_cycle, amount, updated_at FROM platform_subscriptions WHERE tenant_id = ? LIMIT 1')
+          .get(cleanTid);
+      }
+    } catch {}
+
+    let tenantRow = null;
+    try {
+      if (cleanTid) {
+        tenantRow = sqliteDb
+          .prepare('SELECT id, tenant_id, status, business_type FROM local_tenants WHERE tenant_id = ? OR id = ? LIMIT 1')
+          .get(cleanTid, cleanTid);
+      }
+      if (!tenantRow && cleanEmail) {
+        const emailBlindIdx = vault.blindIndex(cleanEmail, 'email');
+        if (emailBlindIdx) {
+          tenantRow = sqliteDb
+            .prepare('SELECT id, tenant_id, status, business_type FROM local_tenants WHERE email_blind_idx = ? LIMIT 1')
+            .get(emailBlindIdx);
+        }
+      }
+    } catch {}
+
+    let authRow = null;
+    try {
+      if (cleanEmail) {
+        const emailBlindIdx = vault.blindIndex(cleanEmail, 'email');
+        if (emailBlindIdx) {
+          authRow = sqliteDb
+            .prepare('SELECT status, role FROM auth_users WHERE email_blind_idx = ? LIMIT 1')
+            .get(emailBlindIdx);
+        }
+      }
+      if (!authRow && cleanTid) {
+        authRow = sqliteDb
+          .prepare("SELECT status, role FROM auth_users WHERE tenant_id = ? AND role = 'client_admin' LIMIT 1")
+          .get(cleanTid);
+      }
+    } catch {}
+
+    let pendingTx = null;
+    try {
+      if (cleanTid) {
+        pendingTx = sqliteDb
+          .prepare(`
+            SELECT id, invoice_number, amount, amount_numeric, gateway_id, payment_method, status, billing_cycle, created_at
+            FROM platform_transactions
+            WHERE tenant_id = ? AND status IN ('PENDING_APPROVAL', 'PENDING_PAYMENT')
+            ORDER BY created_at DESC LIMIT 1
+          `)
+          .get(cleanTid);
+      }
+    } catch {}
+
+    const subStatusLower = String(subRow?.status || '').trim().toLowerCase();
+    const subActive = ['active', 'trial', 'manual'].includes(subStatusLower);
+    const tStatusUpper = String(tenantRow?.status || '').trim().toUpperCase();
+    const uStatusUpper = String(authRow?.status || '').trim().toUpperCase();
+    const tenantActive = ['ACTIVE', 'APPROVED'].includes(tStatusUpper);
+
+    const PENDING_SET = new Set([
+      'PENDING',
+      'PENDING_VERIFICATION',
+      'PENDING_PAYMENT',
+      'PAYMENT_VERIFICATION_PENDING',
+      'PENDING_APPROVAL'
+    ]);
+
+    const explicitlyPending =
+      (tenantRow && PENDING_SET.has(tStatusUpper)) ||
+      (!tenantRow && authRow && PENDING_SET.has(uStatusUpper));
+
+    const hasActiveSubscription = subActive || tenantActive || !explicitlyPending;
+    const requiresActivation = !hasActiveSubscription;
+    const pendingPaymentApproval =
+      requiresActivation &&
+      Boolean(pendingTx && String(pendingTx.status || '').toUpperCase() === 'PENDING_APPROVAL');
+
+    let accountStatus = tStatusUpper || uStatusUpper || 'ACTIVE';
+    if (hasActiveSubscription) {
+      accountStatus = 'ACTIVE';
+    } else if (pendingPaymentApproval) {
+      accountStatus = 'PAYMENT_VERIFICATION_PENDING';
+    } else if (!PENDING_SET.has(accountStatus)) {
+      accountStatus = 'PENDING';
+    }
+
+    const pendingInvoice = pendingTx
+      ? {
+          id: pendingTx.id,
+          invoice_number: pendingTx.invoice_number,
+          amount: Number(pendingTx.amount_numeric || 0) || pendingTx.amount,
+          gateway_id: pendingTx.gateway_id,
+          payment_method: pendingTx.payment_method,
+          status: pendingTx.status,
+          created_at: pendingTx.created_at
+        }
+      : null;
+
+    return {
+      accountStatus,
+      hasActiveSubscription,
+      requiresActivation,
+      pendingPaymentApproval,
+      pendingInvoice,
+      planId: String(subRow?.plan_id || '').trim().toLowerCase(),
+      billingCycle: String(subRow?.billing_cycle || pendingTx?.billing_cycle || 'monthly').trim().toLowerCase(),
+      activeSubscription: subRow
+        ? {
+            planId: subRow.plan_id,
+            status: subRow.status,
+            billingCycle: subRow.billing_cycle,
+            amount: Number(subRow.amount || 0),
+            updatedAt: subRow.updated_at || ''
+          }
+        : null
+    };
+  };
+
+  const requireActiveSubscription = (req, res, next) => {
+    if (req.demoSandbox) {
+      return next();
+    }
+    const runCheck = () => {
+      const role = String(req.user?.role || '').toLowerCase();
+      if (role === 'super_admin') {
+        return next();
+      }
+      const tid = String(req.tenantId || req.user?.tenant_id || '').trim();
+      const state = computeTenantActivationState(tid, role, req.user?.email || '');
+      if (state.requiresActivation) {
+        return res.status(402).json({
+          ok: false,
+          code: 'SUBSCRIPTION_ACTIVATION_REQUIRED',
+          error: 'SUBSCRIPTION_ACTIVATION_REQUIRED',
+          requiresActivation: true,
+          pendingPaymentApproval: state.pendingPaymentApproval,
+          accountStatus: state.accountStatus,
+          message: state.pendingPaymentApproval
+            ? 'Payment verification is pending SuperAdmin approval. Workspace writes are locked until approved.'
+            : 'Please activate a subscription plan to access production ERP modules.'
+        });
+      }
+      return next();
+    };
+    if (!req.user) {
+      return requireAuthSession(req, res, runCheck);
+    }
+    return runCheck();
+  };
+
   return {
     issueSessionToken,
     verifySessionRequest,
     attachSessionContext,
     requireAuthSession,
     requireSuperAdmin,
-    requireRoles
+    requireRoles,
+    computeTenantActivationState,
+    requireActiveSubscription
   };
 }

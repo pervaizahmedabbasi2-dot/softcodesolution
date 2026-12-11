@@ -131,6 +131,8 @@ export class LoginComponent implements OnInit {
   private isCheckoutRedirect = false;
   private checkoutSuiteParam = '';
   private checkoutPlanParam = '';
+  private checkoutPlanIdParam = '';
+  private checkoutBillingCycleParam: 'monthly' | 'yearly' = 'monthly';
 
   ngOnInit(): void {
     this.formLoadedAt = Date.now();
@@ -143,9 +145,26 @@ export class LoginComponent implements OnInit {
 
     // Smart Gateway: Check if redirected from a specific portal link or Store checkout
     this.route.queryParams.subscribe(params => {
-      this.isCheckoutRedirect = params['redirect'] === 'checkout';
-      this.checkoutSuiteParam = String(params['suite'] || '').trim();
-      this.checkoutPlanParam = String(params['plan'] || '').trim();
+      let storedPending: any = null;
+      if (typeof localStorage !== 'undefined') {
+        try {
+          const raw = localStorage.getItem('scs_pending_checkout');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && (!parsed.timestamp || Date.now() - Number(parsed.timestamp) < 30 * 60 * 1000)) {
+              storedPending = parsed;
+            }
+          }
+        } catch {}
+      }
+
+      this.isCheckoutRedirect = params['redirect'] === 'checkout' || Boolean(storedPending);
+      this.checkoutSuiteParam = String(params['suite'] || storedPending?.businessType || '').trim();
+      this.checkoutPlanParam = String(params['plan'] || storedPending?.title || '').trim();
+      const rawPlanId = String(params['planId'] || storedPending?.planId || '').trim().toLowerCase();
+      this.checkoutPlanIdParam = ['starter', 'pro', 'enterprise'].includes(rawPlanId) ? rawPlanId : '';
+      const rawCycle = String(params['billingCycle'] || storedPending?.billingCycle || '').trim().toLowerCase();
+      this.checkoutBillingCycleParam = rawCycle === 'yearly' ? 'yearly' : 'monthly';
 
       const p = (params['portal'] || params['role'] || '').toLowerCase();
       if (p.includes('student')) {
@@ -791,8 +810,13 @@ export class LoginComponent implements OnInit {
 
       if (this.isCheckoutRedirect && !isSuperAdminRole) {
         const suiteParam = this.checkoutSuiteParam || this.checkoutPlanParam || 'active';
+        const checkoutQuery: Record<string, string> = {
+          checkoutSuite: suiteParam,
+          billingCycle: this.checkoutBillingCycleParam || 'monthly'
+        };
+        if (this.checkoutPlanIdParam) checkoutQuery['planId'] = this.checkoutPlanIdParam;
         await this.router.navigate(['/'], {
-          queryParams: { checkoutSuite: suiteParam },
+          queryParams: checkoutQuery,
           fragment: 'store'
         });
         return;
@@ -1005,8 +1029,13 @@ export class LoginComponent implements OnInit {
 
       if (this.isCheckoutRedirect && !isSuperAdminRole) {
         const suiteParam = this.checkoutSuiteParam || this.checkoutPlanParam || 'active';
+        const checkoutQuery: Record<string, string> = {
+          checkoutSuite: suiteParam,
+          billingCycle: this.checkoutBillingCycleParam || 'monthly'
+        };
+        if (this.checkoutPlanIdParam) checkoutQuery['planId'] = this.checkoutPlanIdParam;
         await this.router.navigate(['/'], {
-          queryParams: { checkoutSuite: suiteParam },
+          queryParams: checkoutQuery,
           fragment: 'store'
         });
         return;
@@ -1037,13 +1066,14 @@ export class LoginComponent implements OnInit {
 
   goToRegister(): void {
     if (this.isCheckoutRedirect) {
-      this.router.navigate(['/register'], {
-        queryParams: {
-          redirect: 'checkout',
-          suite: this.checkoutSuiteParam,
-          plan: this.checkoutPlanParam
-        }
-      });
+      const regQuery: Record<string, string> = {
+        redirect: 'checkout',
+        suite: this.checkoutSuiteParam,
+        plan: this.checkoutPlanParam,
+        billingCycle: this.checkoutBillingCycleParam || 'monthly'
+      };
+      if (this.checkoutPlanIdParam) regQuery['planId'] = this.checkoutPlanIdParam;
+      this.router.navigate(['/register'], { queryParams: regQuery });
       return;
     }
     this.router.navigate(['/register']);

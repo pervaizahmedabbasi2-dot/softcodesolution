@@ -112,7 +112,7 @@ jobs:
   deploy-production:
     name: Deploy to Cloud Run (Main Branch Only)
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: [backend-lint-test-backup, frontend-tests-and-build, concurrency-load-gate]
+    needs: [backend-lint-test-backup, frontend-tests-and-build, go-backend-verify, concurrency-load-gate]
     runs-on: ubuntu-latest
     environment: production
     steps:

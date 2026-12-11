@@ -116,7 +116,12 @@ export class StoreComponent implements OnInit {
 
   selectedCategory: StoreCategory = 'All';
   selectedProduct: StoreProduct | null = null;
+  demoPortalModalProduct: StoreProduct | null = null;
+  demoModalPlanId: 'starter' | 'pro' | 'enterprise' = 'starter';
+  demoModalBilling: 'monthly' | 'yearly' = 'monthly';
   authGateProduct: StoreProduct | null = null;
+  authGatePlanId: '' | 'starter' | 'pro' | 'enterprise' = '';
+  authGateBillingCycle: 'monthly' | 'yearly' = 'monthly';
   searchText = '';
   currentPage = 1;
   itemsPerPage = 6;
@@ -131,6 +136,85 @@ export class StoreComponent implements OnInit {
   selectedSchoolPlanId: 'starter' | 'pro' | 'enterprise' = 'pro';
   checkoutPlanId: '' | 'starter' | 'pro' | 'enterprise' = '';
   schoolTotalModulesCount = 28;
+
+  readonly demoRolePortalCards: {
+    id: 'owner' | 'principal' | 'accountant' | 'teacher' | 'student' | 'parent';
+    title: string;
+    badge: string;
+    description: string;
+    buttonLabel: string;
+    icon: string;
+    iconBgClass: string;
+    badgeClass: string;
+    buttonClass: string;
+  }[] = [
+    {
+      id: 'owner',
+      title: 'Owner Portal',
+      badge: 'Campus Owner',
+      description: 'Executive campus control, branches & wings, daily closing approvals, payroll & RBAC permissions.',
+      buttonLabel: 'Open Owner Portal',
+      icon: 'admin_panel_settings',
+      iconBgClass: 'bg-gradient-to-tr from-indigo-600 via-indigo-600 to-blue-600 shadow-indigo-500/25',
+      badgeClass: 'text-indigo-700',
+      buttonClass: 'bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 shadow-indigo-500/20'
+    },
+    {
+      id: 'principal',
+      title: 'Principal Portal',
+      badge: 'Executive Head',
+      description: 'Campus supervision, teacher substitutions, syllabus tracker & daily discipline.',
+      buttonLabel: 'Open Principal Portal',
+      icon: 'workspace_premium',
+      iconBgClass: 'bg-gradient-to-tr from-amber-500 via-amber-600 to-yellow-600 shadow-amber-500/25',
+      badgeClass: 'text-amber-700',
+      buttonClass: 'bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 shadow-amber-500/20'
+    },
+    {
+      id: 'accountant',
+      title: 'Accountant Portal',
+      badge: 'Fee Counter',
+      description: 'Generate fee challans, receive cash/bank receipts & submit Daily Closing to Owner.',
+      buttonLabel: 'Open Accountant Portal',
+      icon: 'account_balance_wallet',
+      iconBgClass: 'bg-gradient-to-tr from-teal-600 via-emerald-600 to-cyan-600 shadow-teal-500/25',
+      badgeClass: 'text-teal-700',
+      buttonClass: 'bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 shadow-teal-500/20'
+    },
+    {
+      id: 'teacher',
+      title: 'Teacher Portal',
+      badge: 'Faculty Hub',
+      description: 'Class attendance marker, exams gradebook, homework uploader & weekly routine.',
+      buttonLabel: 'Open Teacher Portal',
+      icon: 'groups',
+      iconBgClass: 'bg-gradient-to-tr from-emerald-500 via-emerald-600 to-teal-600 shadow-emerald-500/25',
+      badgeClass: 'text-emerald-700',
+      buttonClass: 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-emerald-500/20'
+    },
+    {
+      id: 'student',
+      title: 'Student Portal',
+      badge: 'Academic ID',
+      description: 'Digital Student ID, terminal report cards, fee challan generator & live schedule.',
+      buttonLabel: 'Open Student Portal',
+      icon: 'school',
+      iconBgClass: 'bg-gradient-to-tr from-sky-500 via-blue-600 to-indigo-600 shadow-sky-500/25',
+      badgeClass: 'text-sky-700',
+      buttonClass: 'bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 shadow-sky-500/20'
+    },
+    {
+      id: 'parent',
+      title: 'Parent Portal',
+      badge: 'Guardian Hub',
+      description: 'Child RFID gate telemetry, online leave submissions, fee ledger & direct teacher chat.',
+      buttonLabel: 'Open Parent Portal',
+      icon: 'favorite',
+      iconBgClass: 'bg-gradient-to-tr from-purple-600 via-purple-600 to-indigo-600 shadow-purple-500/25',
+      badgeClass: 'text-purple-700',
+      buttonClass: 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 shadow-purple-500/20'
+    }
+  ];
 
   schoolPlanTiers: SchoolPlanTier[] = [
     {
@@ -346,13 +430,35 @@ export class StoreComponent implements OnInit {
         return;
       }
 
+      const demoExpired = String(params['demoExpired'] || '').trim();
+      if (demoExpired === '1') {
+        this.checkoutBannerTone = 'info';
+        this.checkoutBannerMessage = 'Your 1-hour interactive Live Demo session ended. Select a plan below to provision your dedicated workspace.';
+        this.cdr.detectChanges();
+      }
+
       const requestedSuite = String(params['checkoutSuite'] || '').trim();
       if (!requestedSuite || !this.isUserAuthenticated()) return;
 
-      const matched = this.findProductBySuiteOrTitle(requestedSuite);
+      let pendingCheckout: any = null;
       if (typeof localStorage !== 'undefined') {
+        try {
+          const rawPending = localStorage.getItem('scs_pending_checkout');
+          if (rawPending) pendingCheckout = JSON.parse(rawPending);
+        } catch {}
         localStorage.removeItem('scs_pending_checkout');
       }
+
+      const rawPlanId = String(params['planId'] || pendingCheckout?.planId || '').trim().toLowerCase();
+      const resolvedPlanId =
+        rawPlanId === 'starter' || rawPlanId === 'pro' || rawPlanId === 'enterprise'
+          ? (rawPlanId as 'starter' | 'pro' | 'enterprise')
+          : undefined;
+      const rawCycle = String(params['billingCycle'] || pendingCheckout?.billingCycle || '').trim().toLowerCase();
+      const resolvedCycle: 'monthly' | 'yearly' | undefined =
+        rawCycle === 'yearly' ? 'yearly' : rawCycle === 'monthly' ? 'monthly' : undefined;
+
+      const matched = this.findProductBySuiteOrTitle(requestedSuite);
       if (matched) {
         void this.router.navigate([], {
           relativeTo: this.route,
@@ -364,7 +470,7 @@ export class StoreComponent implements OnInit {
           if (typeof document !== 'undefined') {
             document.getElementById('store')?.scrollIntoView({ behavior: 'smooth' });
           }
-          this.openCheckout(matched);
+          this.openCheckout(matched, undefined, resolvedPlanId, resolvedCycle);
         }, 120);
       }
     });
@@ -372,8 +478,72 @@ export class StoreComponent implements OnInit {
 
   launchLiveDemo(p: StoreProduct, event?: Event): void {
     if (event) event.stopPropagation();
-    const suiteSlug = this.getBusinessTypeSlug(p);
-    void this.router.navigate(['/demo', suiteSlug]);
+    if (this.getProductLaunchStatus(p) !== 'live') {
+      this.requestEarlyAccess(p, event);
+      return;
+    }
+    this.selectedProduct = null;
+    this.demoPortalModalProduct = p;
+    this.demoModalPlanId = 'starter';
+    this.demoModalBilling = 'monthly';
+    if (this.isSchoolProduct(p)) {
+      void this.loadSchoolPlanMatrix();
+    }
+    this.cdr.detectChanges();
+  }
+
+  closeDemoPortalModal(): void {
+    this.demoPortalModalProduct = null;
+    this.cdr.detectChanges();
+  }
+
+  setDemoModalPlan(planId: 'starter' | 'pro' | 'enterprise'): void {
+    this.demoModalPlanId = planId;
+    this.cdr.detectChanges();
+  }
+
+  setDemoModalBilling(cycle: 'monthly' | 'yearly'): void {
+    this.demoModalBilling = cycle;
+    this.cdr.detectChanges();
+  }
+
+  getDemoModalPlanTiers(): SchoolPlanTier[] {
+    return this.schoolPlanTiers.filter(
+      (t): t is SchoolPlanTier & { id: 'starter' | 'pro' | 'enterprise' } =>
+        t.id === 'starter' || t.id === 'pro' || t.id === 'enterprise'
+    );
+  }
+
+  getDemoPlanPriceFormatted(tier: SchoolPlanTier | undefined): string {
+    if (!tier || tier.id === 'custom') return this.formatProductPrice('RS 0');
+    const amount = this.demoModalBilling === 'yearly' ? tier.yearlyPrice : tier.monthlyPrice;
+    return this.formatProductPrice(`RS ${amount}`);
+  }
+
+  switchDemoPopupToCompareModal(): void {
+    const prod = this.demoPortalModalProduct;
+    if (!prod) return;
+    this.demoPortalModalProduct = null;
+    this.selectedSchoolPlanId = this.demoModalPlanId;
+    this.schoolPreviewBilling = this.demoModalBilling;
+    this.openModal(prod);
+  }
+
+  launchDemoPortalRole(
+    roleId: 'owner' | 'principal' | 'accountant' | 'teacher' | 'student' | 'parent',
+    event?: Event
+  ): void {
+    if (event) event.stopPropagation();
+    const prod = this.demoPortalModalProduct;
+    if (!prod) return;
+    const suiteSlug = this.getBusinessTypeSlug(prod);
+    const plan = this.demoModalPlanId || 'starter';
+    const billingCycle = this.demoModalBilling || 'monthly';
+    this.demoPortalModalProduct = null;
+    this.cdr.detectChanges();
+    void this.router.navigate(['/demo', suiteSlug], {
+      queryParams: { role: roleId, plan, billingCycle }
+    });
   }
 
   private async loadCatalogLaunchStatuses(): Promise<void> {
@@ -1456,42 +1626,60 @@ export class StoreComponent implements OnInit {
     if (!this.authGateProduct) return;
     const p = this.authGateProduct;
     const suiteSlug = this.getBusinessTypeSlug(p);
+    const planId = this.authGatePlanId || (this.isSchoolProduct(p) ? 'starter' : '');
+    const billingCycle = this.authGateBillingCycle || 'monthly';
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(
         'scs_pending_checkout',
-        JSON.stringify({ title: p.title, businessType: suiteSlug, timestamp: Date.now() })
+        JSON.stringify({
+          title: p.title,
+          businessType: suiteSlug,
+          planId: planId || undefined,
+          billingCycle,
+          timestamp: Date.now()
+        })
       );
     }
     this.authGateProduct = null;
     this.cdr.detectChanges();
-    void this.router.navigate(['/register'], {
-      queryParams: {
-        suite: suiteSlug,
-        plan: p.title,
-        redirect: 'checkout'
-      }
-    });
+    const queryParams: Record<string, string> = {
+      suite: suiteSlug,
+      plan: p.title,
+      billingCycle,
+      redirect: 'checkout'
+    };
+    if (planId) queryParams['planId'] = planId;
+    void this.router.navigate(['/register'], { queryParams });
   }
 
   proceedToLogin() {
     if (!this.authGateProduct) return;
     const p = this.authGateProduct;
     const suiteSlug = this.getBusinessTypeSlug(p);
+    const planId = this.authGatePlanId || (this.isSchoolProduct(p) ? 'starter' : '');
+    const billingCycle = this.authGateBillingCycle || 'monthly';
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(
         'scs_pending_checkout',
-        JSON.stringify({ title: p.title, businessType: suiteSlug, timestamp: Date.now() })
+        JSON.stringify({
+          title: p.title,
+          businessType: suiteSlug,
+          planId: planId || undefined,
+          billingCycle,
+          timestamp: Date.now()
+        })
       );
     }
     this.authGateProduct = null;
     this.cdr.detectChanges();
-    void this.router.navigate(['/login'], {
-      queryParams: {
-        redirect: 'checkout',
-        suite: suiteSlug,
-        plan: p.title
-      }
-    });
+    const queryParams: Record<string, string> = {
+      redirect: 'checkout',
+      suite: suiteSlug,
+      plan: p.title,
+      billingCycle
+    };
+    if (planId) queryParams['planId'] = planId;
+    void this.router.navigate(['/login'], { queryParams });
   }
 
   goToDashboard() {
@@ -1522,15 +1710,38 @@ export class StoreComponent implements OnInit {
       return;
     }
     this.selectedProduct = null;
+    this.demoPortalModalProduct = null;
+
+    const suiteSlug = this.getBusinessTypeSlug(p);
+    const effectivePlanId: '' | 'starter' | 'pro' | 'enterprise' =
+      preferredPlanId || (this.isSchoolProduct(p) ? 'starter' : '');
+    const effectiveCycle: 'monthly' | 'yearly' = preferredCycle || 'monthly';
 
     const authUser = this.getAuthenticatedUser();
     if (!authUser) {
       this.authGateProduct = p;
+      this.authGatePlanId = effectivePlanId;
+      this.authGateBillingCycle = effectiveCycle;
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem(
+            'scs_pending_checkout',
+            JSON.stringify({
+              title: p.title,
+              businessType: suiteSlug,
+              planId: effectivePlanId || undefined,
+              billingCycle: effectiveCycle,
+              timestamp: Date.now()
+            })
+          );
+        } catch {}
+      }
       this.cdr.detectChanges();
       return;
     }
 
     this.authGateProduct = null;
+    this.authGatePlanId = '';
     this.checkoutProduct = p;
     this.checkoutSuccessData = null;
     this.validationError = '';

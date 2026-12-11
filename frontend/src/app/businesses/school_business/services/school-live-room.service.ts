@@ -25,6 +25,11 @@ import {
   LiveWhiteboardStroke
 } from '../models/school-live-class.models';
 import { isOwnerAuditReadOnlyActive } from '../utils/owner-audit-readonly.util';
+import {
+  getActiveDemoToken,
+  isActiveDemoSandbox,
+  notifyDemoSessionExpired
+} from '../utils/demo-sandbox.util';
 
 export type LiveConnectionState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'ended' | 'error';
 export type LiveQualityKey = '360p' | '480p' | '720p' | '1080p' | '1440p' | '2160p';
@@ -290,10 +295,13 @@ export class SchoolLiveRoomService {
   }
 
   private buildHeaders(ctx: LiveRequestContext, json = true): Record<string, string> {
+    const demoActive = isActiveDemoSandbox();
     const h: Record<string, string> = {
-      'x-tenant-id': ctx.tenantId || 'tenant-root-platform',
+      'x-tenant-id': demoActive ? 'demo-school-sandbox' : (ctx.tenantId || 'tenant-root-platform'),
       'x-user-role': ctx.role || 'owner'
     };
+    const demoToken = demoActive ? getActiveDemoToken() : '';
+    if (demoToken) h['X-SCS-Demo-Token'] = demoToken;
     if (json) h['Content-Type'] = 'application/json';
     if (ctx.userId) h['x-user-id'] = ctx.userId;
     if (ctx.userName) h['x-user-name'] = ctx.userName;
@@ -311,6 +319,7 @@ export class SchoolLiveRoomService {
   }
 
   private readCache<T>(ctx: LiveRequestContext, slot: string): T | null {
+    if (isActiveDemoSandbox()) return null;
     if (typeof localStorage === 'undefined') return null;
     try {
       const raw = localStorage.getItem(this.cacheKeyFor(ctx, slot));
@@ -321,6 +330,7 @@ export class SchoolLiveRoomService {
   }
 
   private writeCache(ctx: LiveRequestContext, slot: string, value: unknown): void {
+    if (isActiveDemoSandbox()) return;
     if (typeof localStorage === 'undefined') return;
     try {
       localStorage.setItem(this.cacheKeyFor(ctx, slot), JSON.stringify(value));
@@ -328,6 +338,7 @@ export class SchoolLiveRoomService {
   }
 
   private enqueueOfflineMutation(url: string, headers: Record<string, string>, body: unknown): void {
+    if (isActiveDemoSandbox()) return;
     if (typeof localStorage === 'undefined') return;
     try {
       const existing = JSON.parse(localStorage.getItem(this.outboxKey) || '[]') as Array<{
@@ -341,6 +352,7 @@ export class SchoolLiveRoomService {
   }
 
   async flushOfflineOutbox(): Promise<void> {
+    if (isActiveDemoSandbox()) return;
     if (typeof localStorage === 'undefined' || typeof fetch === 'undefined') return;
     try {
       const queue = JSON.parse(localStorage.getItem(this.outboxKey) || '[]') as Array<{
@@ -370,7 +382,8 @@ export class SchoolLiveRoomService {
 
   private async liveFetch(input: string, init: RequestInit = {}): Promise<Response> {
     const method = String(init.method || 'GET').trim().toUpperCase();
-    if (method !== 'GET' && method !== 'HEAD' && isOwnerAuditReadOnlyActive()) {
+    const demoActive = isActiveDemoSandbox();
+    if (!demoActive && method !== 'GET' && method !== 'HEAD' && isOwnerAuditReadOnlyActive()) {
       const isSilentJoin =
         input.includes('/join-token') &&
         typeof init.body === 'string' &&
@@ -386,7 +399,18 @@ export class SchoolLiveRoomService {
         );
       }
     }
-    return fetch(input, init);
+    let nextInit = init;
+    const demoToken = demoActive ? getActiveDemoToken() : '';
+    if (demoToken) {
+      const h = new Headers(init.headers || {});
+      if (!h.has('X-SCS-Demo-Token')) h.set('X-SCS-Demo-Token', demoToken);
+      nextInit = { ...init, headers: h };
+    }
+    const res = await fetch(input, nextInit);
+    if (demoActive && res.status === 410) {
+      notifyDemoSessionExpired();
+    }
+    return res;
   }
 
   private async fetchWithTimeout(input: string, init: RequestInit, timeoutMs = 4500): Promise<Response> {

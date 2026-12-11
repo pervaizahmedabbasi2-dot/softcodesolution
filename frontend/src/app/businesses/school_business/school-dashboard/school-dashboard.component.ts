@@ -191,7 +191,13 @@ import { SchoolModalsSecondaryComponent } from '../components/school-modals-seco
 import { OwnerAuditReadOnlyDirective } from '../directives/owner-audit-readonly.directive';
 import { setOwnerAuditReadOnlyRuntime } from '../utils/owner-audit-readonly.util';
 import {
+  clearActiveDemoSandbox,
+  setActiveDemoRole,
+  setActiveDemoSandbox
+} from '../utils/demo-sandbox.util';
+import {
   RuntimeCatalogModuleState,
+  SCHOOL_CANONICAL_CATALOG_MODULES,
   SCHOOL_CANONICAL_NAME_MAP,
   SCHOOL_TAB_TO_CATALOG_IDS,
   isSchoolCatalogModule,
@@ -1098,6 +1104,124 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     this.switchPortal(role, personaId);
   }
 
+  private _demoMode = false;
+  private _demoToken = '';
+  private _demoPlanId: 'starter' | 'pro' | 'enterprise' = 'starter';
+  private _demoRole: SchoolPortalRole = 'owner';
+  private _demoPlanCatalog: { plans?: any[]; modules?: any[] } | null = null;
+  private readonly demoMemoryStore = new Map<string, string>();
+  private hasDemoInitialized = false;
+
+  @Output() demoExpired = new EventEmitter<void>();
+  @Output() demoRoleChanged = new EventEmitter<SchoolPortalRole>();
+
+  @Input()
+  set demoMode(val: boolean) {
+    const next = Boolean(val);
+    if (next === this._demoMode) return;
+    this._demoMode = next;
+    if (next) {
+      setActiveDemoSandbox({
+        active: true,
+        token: this._demoToken,
+        role: this._demoRole,
+        onExpired: () => this.demoExpired.emit()
+      });
+      this.tableSchemaService.setTenantId('demo-school-sandbox');
+      this.syncAuditReadOnlyRuntime();
+      this.applyDemoPlanEntitlements();
+    } else {
+      clearActiveDemoSandbox(false);
+    }
+  }
+  get demoMode(): boolean {
+    return this._demoMode;
+  }
+
+  @Input()
+  set demoToken(val: string) {
+    const next = String(val || '').trim();
+    if (next === this._demoToken) return;
+    this._demoToken = next;
+    if (this._demoMode) {
+      setActiveDemoSandbox({
+        active: true,
+        token: next,
+        role: this._demoRole,
+        onExpired: () => this.demoExpired.emit()
+      });
+      if (this.hasDemoInitialized && next) {
+        void this.loadStateFromBackend();
+      }
+    }
+  }
+  get demoToken(): string {
+    return this._demoToken;
+  }
+
+  @Input()
+  set demoPlanCatalog(val: { plans?: any[]; modules?: any[] } | null) {
+    this._demoPlanCatalog = val || null;
+    if (this._demoMode) {
+      this.applyDemoPlanEntitlements();
+    }
+  }
+  get demoPlanCatalog(): { plans?: any[]; modules?: any[] } | null {
+    return this._demoPlanCatalog;
+  }
+
+  @Input()
+  set demoPlanId(val: string) {
+    const clean = String(val || 'starter').trim().toLowerCase();
+    const normalized: 'starter' | 'pro' | 'enterprise' =
+      clean === 'pro' || clean === 'enterprise' ? clean : 'starter';
+    if (normalized === this._demoPlanId && this.hasRuntimeCatalogLoaded) return;
+    this._demoPlanId = normalized;
+    if (this._demoMode) {
+      this.applyDemoPlanEntitlements();
+    }
+  }
+  get demoPlanId(): string {
+    return this._demoPlanId;
+  }
+
+  @Input()
+  set demoRole(val: SchoolPortalRole | string) {
+    const clean = String(val || 'owner').trim().toLowerCase() as SchoolPortalRole;
+    if (!['owner', 'principal', 'teacher', 'student', 'parent', 'accountant'].includes(clean)) return;
+    this._demoRole = clean;
+    setActiveDemoRole(clean);
+    if (this._demoMode && this.hasDemoInitialized && this.currentPortalRole !== clean) {
+      this.switchPortal(clean);
+    }
+  }
+  get demoRole(): SchoolPortalRole {
+    return this._demoRole;
+  }
+
+  private getSessionPrefItem(key: string): string | null {
+    if (this._demoMode) {
+      return this.demoMemoryStore.get(key) ?? null;
+    }
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  private setSessionPrefItem(key: string, value: string): void {
+    if (this._demoMode) {
+      this.demoMemoryStore.set(key, value);
+      return;
+    }
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(key, value);
+    } catch {}
+  }
+
   private _inputTenantId = '';
   @Input()
   set activeTenantId(val: string) {
@@ -1105,9 +1229,12 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     if (clean === this._inputTenantId) return;
     this._inputTenantId = clean;
     this.tableSchemaService.setTenantId(this.activeTenantId);
-    void this.loadRuntimeSchoolModules();
+    if (!this._demoMode) {
+      void this.loadRuntimeSchoolModules();
+    }
   }
   get activeTenantId(): string {
+    if (this._demoMode) return 'demo-school-sandbox';
     if (this._inputTenantId) return this._inputTenantId;
     if (typeof localStorage === 'undefined') return 'tenant-root-platform';
     try {
@@ -1583,10 +1710,11 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     return this._currentPortalRole === 'owner';
   }
   get isOwnerAuditReadOnly(): boolean {
+    if (this._demoMode) return false;
     return this.isOwnerSession && !this.isSuperAdminPreview && this._currentPortalRole !== 'owner';
   }
   private syncAuditReadOnlyRuntime(): void {
-    const active = this.isOwnerAuditReadOnly;
+    const active = this._demoMode ? false : this.isOwnerAuditReadOnly;
     setOwnerAuditReadOnlyRuntime(active);
     this.backend.setOwnerAuditReadOnly(active);
   }
@@ -2251,10 +2379,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       void this.refreshLiveWorkspace();
     }
     const emittedTab = `principal-${tab}`;
-    try {
-      localStorage.setItem('activeSchoolRole', 'principal');
-      localStorage.setItem('activeSchoolPortal', emittedTab);
-    } catch {}
+    this.setSessionPrefItem('activeSchoolRole', 'principal');
+    this.setSessionPrefItem('activeSchoolPortal', emittedTab);
     this._lastEmittedTab = emittedTab;
     this.tabChanged.emit(emittedTab);
     this.cdr.detectChanges();
@@ -2381,10 +2507,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     const emittedTab = (tab === 'feed' || tab === 'events')
       ? tab
       : (tab === 'overview' ? 'parent-portal' : `parent-${tab}`);
-    try {
-      localStorage.setItem('activeSchoolRole', 'parent');
-      localStorage.setItem('activeSchoolPortal', emittedTab === 'feed' || emittedTab === 'events' ? 'parent-portal' : emittedTab);
-    } catch {}
+    this.setSessionPrefItem('activeSchoolRole', 'parent');
+    this.setSessionPrefItem('activeSchoolPortal', emittedTab === 'feed' || emittedTab === 'events' ? 'parent-portal' : emittedTab);
     this._lastEmittedTab = emittedTab;
     this.tabChanged.emit(emittedTab);
     this.cdr.detectChanges();
@@ -2441,10 +2565,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     const emittedTab = (tab === 'feed' || tab === 'events')
       ? tab
       : (tab === 'overview' ? 'student-portal' : (tab === 'routine' ? 'student-timetable' : `student-${tab}`));
-    try {
-      localStorage.setItem('activeSchoolRole', 'student');
-      localStorage.setItem('activeSchoolPortal', emittedTab === 'feed' || emittedTab === 'events' ? 'student-portal' : emittedTab);
-    } catch {}
+    this.setSessionPrefItem('activeSchoolRole', 'student');
+    this.setSessionPrefItem('activeSchoolPortal', emittedTab === 'feed' || emittedTab === 'events' ? 'student-portal' : emittedTab);
     this._lastEmittedTab = emittedTab;
     this.tabChanged.emit(emittedTab);
     this.cdr.detectChanges();
@@ -2478,10 +2600,8 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     const emittedTab = (tab === 'feed' || tab === 'events')
       ? tab
       : (tab === 'overview' ? 'teacher-portal' : `teacher-${tab}`);
-    try {
-      localStorage.setItem('activeSchoolRole', 'teacher');
-      localStorage.setItem('activeSchoolPortal', emittedTab === 'feed' || emittedTab === 'events' ? 'teacher-portal' : emittedTab);
-    } catch {}
+    this.setSessionPrefItem('activeSchoolRole', 'teacher');
+    this.setSessionPrefItem('activeSchoolPortal', emittedTab === 'feed' || emittedTab === 'events' ? 'teacher-portal' : emittedTab);
     this._lastEmittedTab = emittedTab;
     this.tabChanged.emit(emittedTab);
     this.cdr.detectChanges();
@@ -2636,6 +2756,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   get isSuperAdminPreview(): boolean {
+    if (this._demoMode) return false;
     if (typeof localStorage === 'undefined') return false;
     try {
       const userData = localStorage.getItem('user_data');
@@ -2650,6 +2771,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   getRealUserRole(): string {
+    if (this._demoMode) return 'owner';
     if (typeof localStorage === 'undefined') return '';
     try {
       const userData = localStorage.getItem('user_data');
@@ -2673,6 +2795,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   getLockedNonOwnerRole(): SchoolPortalRole | null {
+    if (this._demoMode) return null;
     if (this.isSuperAdminPreview) return null;
     if (typeof localStorage === 'undefined') return null;
     try {
@@ -2707,6 +2830,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
   }
 
   get isOwnerSession(): boolean {
+    if (this._demoMode) return true;
     // 1. Super Admin preview mode ALWAYS has full administrative preview & exit to owner capability
     if (this.isSuperAdminPreview) return true;
 
@@ -2785,7 +2909,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     }
     this._activeTab = val;
     const v = val.toLowerCase();
-    const savedRole = (typeof localStorage !== 'undefined') ? localStorage.getItem('activeSchoolRole') : null;
+    const savedRole = this.getSessionPrefItem('activeSchoolRole');
     const lockedRole = this.getLockedNonOwnerRole();
 
     // 1. Role-specific explicit switches ONLY when Owner/SuperAdmin session; otherwise strictly locked to user's own role
@@ -3324,9 +3448,155 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
     return this.hasRuntimeCatalogLoaded && this.schoolCatalogActiveCount < this.schoolCatalogTotalCount;
   }
 
+  private getDemoPlanModuleSet(planId: string, plansList: any[]): Set<string> {
+    const clean = String(planId || 'starter').trim().toLowerCase();
+    const matchedPlan = (plansList || []).find(
+      (p: any) => String(p?.id || p?.plan_id || '').trim().toLowerCase() === clean
+    );
+    if (matchedPlan && Array.isArray(matchedPlan.module_ids) && matchedPlan.module_ids.length > 0) {
+      return new Set(matchedPlan.module_ids.map((id: any) => String(id || '').trim()).filter(Boolean));
+    }
+    const starterIds = [
+      'school_management', 'students', 'school_admissions', 'teachers',
+      'classes_sections', 'attendance', 'fees', 'school_invoices_expenses', 'school_reports'
+    ];
+    const proExtraIds = [
+      'school_biometric_face_ai', 'school_qr_scanner', 'school_live_classes', 'timetable',
+      'school_lesson_plans', 'school_homework', 'exams_results', 'school_certificates',
+      'parents_portal', 'library'
+    ];
+    if (clean === 'starter') return new Set(starterIds);
+    if (clean === 'pro') return new Set([...starterIds, ...proExtraIds]);
+    return new Set(SCHOOL_CANONICAL_CATALOG_MODULES.map((m) => m.id));
+  }
+
+  private applySchoolCatalogMatrix(mods: any[], plansList: any[], subData: any): void {
+    const schoolMods = mods.filter((m: any) => {
+      const id = String(m?.id || '').trim();
+      const cat = String(m?.category || '').toLowerCase();
+      return cat === 'school' || Boolean(SCHOOL_CANONICAL_NAME_MAP[id]) || isSchoolCatalogModule(id);
+    });
+
+    const nextMap = new Map<string, RuntimeCatalogModuleState>();
+    const nextCustom: Array<RuntimeCatalogModuleState & { tabId: string; price_monthly?: number; price_yearly?: number; description?: string }> = [];
+
+    for (const m of schoolMods) {
+      const id = String(m?.id || '').trim();
+      if (!id) continue;
+      const enabledFlag = m.enabled !== false && m.enabled !== 0 && String(m.status || 'active') === 'active';
+      const state: RuntimeCatalogModuleState = {
+        id,
+        name: String(m.name || SCHOOL_CANONICAL_NAME_MAP[id] || id).trim(),
+        category: String(m.category || 'school').toLowerCase(),
+        enabled: enabledFlag,
+        status: String(m.status || 'active'),
+        route: String(m.route || ''),
+        icon: String(m.icon || 'Package'),
+        sort_order: Number(m.sort_order || 0)
+      };
+      nextMap.set(id, state);
+
+      if (!isSchoolCatalogModule(id) && state.enabled && String(m.category || '').toLowerCase() === 'school') {
+        nextCustom.push({
+          ...state,
+          tabId: `custom_mod:${id}`,
+          price_monthly: Number(m.price_monthly || 0),
+          price_yearly: Number(m.price_yearly || 0),
+          description: String(m.description || '')
+        });
+      }
+    }
+
+    this.runtimeCatalogById = nextMap;
+    this.customSchoolModules = nextCustom;
+    this.hasRuntimeCatalogLoaded = true;
+
+    const totalCount = Array.from(nextMap.values()).filter((m) => m.category === 'school' || isSchoolCatalogModule(m.id)).length;
+    const activeCount = Array.from(nextMap.values()).filter((m) => (m.category === 'school' || isSchoolCatalogModule(m.id)) && m.enabled).length;
+    this.schoolCatalogTotalCount = totalCount > 0 ? totalCount : 28;
+    this.schoolCatalogActiveCount = activeCount;
+
+    const rawPlanId = String(subData?.plan_id || '').trim().toLowerCase();
+    this.activeSubscriptionPlanId = rawPlanId;
+    this.activeSubscriptionBillingCycle = String(subData?.billing_cycle || '').toLowerCase() === 'yearly' ? 'yearly' : 'monthly';
+    this.activeSubscriptionAmount = Number(subData?.amount || 0);
+    const matchedPlan = plansList.find((p: any) => String(p?.id || p?.plan_id || '').toLowerCase() === rawPlanId);
+    this.activeSubscriptionPlanName = matchedPlan?.name ? String(matchedPlan.name) : '';
+
+    for (const [tabKey] of Object.entries(SCHOOL_TAB_TO_CATALOG_IDS)) {
+      this.enabledModules[tabKey] = resolveSchoolTabEnabled(tabKey, nextMap);
+    }
+
+    this.rebuildSyncedSidebarItems();
+
+    if (String(this.currentTab).startsWith('custom_mod:')) {
+      const activeMatch = nextCustom.find((c) => c.tabId === String(this.currentTab)) || null;
+      this.activeCustomCatalogModule = activeMatch;
+      if (!activeMatch) {
+        this.currentTab = 'overview';
+      }
+    } else if (this.currentTab !== 'overview' && !this.isModuleEnabled(String(this.currentTab))) {
+      this.currentTab = 'overview';
+    }
+
+    if (this.principalTab !== 'overview' && !this.isModuleEnabled(`principal-${this.principalTab}`)) {
+      this.principalTab = 'overview';
+    }
+    if (this.teacherTab !== 'overview' && !this.isModuleEnabled(this.resolveRoleFeatureKey(this.teacherTab))) {
+      this.teacherTab = 'overview';
+    }
+    if (this.studentTab !== 'overview' && !this.isModuleEnabled(this.resolveRoleFeatureKey(this.studentTab))) {
+      this.studentTab = 'overview';
+    }
+    if (this.parentTab !== 'overview' && !this.isModuleEnabled(this.resolveRoleFeatureKey(this.parentTab))) {
+      this.parentTab = 'overview';
+    }
+    if (this.accountantTab !== 'overview' && !this.isModuleEnabled(this.resolveRoleFeatureKey(this.accountantTab))) {
+      this.accountantTab = 'overview';
+    }
+
+    this.cdr.detectChanges();
+  }
+
+  private applyDemoPlanEntitlements(): void {
+    const rawMods = Array.isArray(this._demoPlanCatalog?.modules) && this._demoPlanCatalog!.modules!.length > 0
+      ? this._demoPlanCatalog!.modules!
+      : SCHOOL_CANONICAL_CATALOG_MODULES;
+    const plansList = Array.isArray(this._demoPlanCatalog?.plans) ? this._demoPlanCatalog!.plans! : [];
+    const allowedSet = this.getDemoPlanModuleSet(this._demoPlanId, plansList);
+    const planAwareMods = rawMods.map((m: any) => ({
+      ...m,
+      enabled: allowedSet.has(String(m?.id || '').trim()),
+      status: 'active'
+    }));
+    const matchedPlan = plansList.find((p: any) => String(p?.id || p?.plan_id || '').toLowerCase() === this._demoPlanId);
+    this.applySchoolCatalogMatrix(planAwareMods, plansList, {
+      plan_id: this._demoPlanId,
+      billing_cycle: 'monthly',
+      amount: Number(matchedPlan?.monthly_price || 0)
+    });
+  }
+
   async loadRuntimeSchoolModules(): Promise<void> {
     if (typeof fetch === 'undefined') return;
     try {
+      if (this._demoMode) {
+        if (!this._demoPlanCatalog?.modules?.length) {
+          const pubRes = await fetch(`/api/public/business-plan-matrix?business_type=school_college&_live=${Date.now()}`, { cache: 'no-store' });
+          if (pubRes.ok) {
+            const pubData = await pubRes.json();
+            if (Array.isArray(pubData?.modules) && pubData.modules.length > 0) {
+              this._demoPlanCatalog = {
+                modules: pubData.modules,
+                plans: Array.isArray(pubData?.plans) ? pubData.plans : []
+              };
+            }
+          }
+        }
+        this.applyDemoPlanEntitlements();
+        return;
+      }
+
       const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('scs_auth_session') || '') : '';
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -3364,92 +3634,7 @@ export class SchoolDashboardComponent implements OnInit, OnDestroy {
       }
 
       if (!mods.length) return;
-
-      const schoolMods = mods.filter((m: any) => {
-        const id = String(m?.id || '').trim();
-        const cat = String(m?.category || '').toLowerCase();
-        return cat === 'school' || Boolean(SCHOOL_CANONICAL_NAME_MAP[id]) || isSchoolCatalogModule(id);
-      });
-
-      const nextMap = new Map<string, RuntimeCatalogModuleState>();
-      const nextCustom: Array<RuntimeCatalogModuleState & { tabId: string; price_monthly?: number; price_yearly?: number; description?: string }> = [];
-
-      for (const m of schoolMods) {
-        const id = String(m?.id || '').trim();
-        if (!id) continue;
-        const enabledFlag = m.enabled !== false && m.enabled !== 0 && String(m.status || 'active') === 'active';
-        const state: RuntimeCatalogModuleState = {
-          id,
-          name: String(m.name || SCHOOL_CANONICAL_NAME_MAP[id] || id).trim(),
-          category: String(m.category || 'school').toLowerCase(),
-          enabled: enabledFlag,
-          status: String(m.status || 'active'),
-          route: String(m.route || ''),
-          icon: String(m.icon || 'Package'),
-          sort_order: Number(m.sort_order || 0)
-        };
-        nextMap.set(id, state);
-
-        if (!isSchoolCatalogModule(id) && state.enabled && String(m.category || '').toLowerCase() === 'school') {
-          nextCustom.push({
-            ...state,
-            tabId: `custom_mod:${id}`,
-            price_monthly: Number(m.price_monthly || 0),
-            price_yearly: Number(m.price_yearly || 0),
-            description: String(m.description || '')
-          });
-        }
-      }
-
-      this.runtimeCatalogById = nextMap;
-      this.customSchoolModules = nextCustom;
-      this.hasRuntimeCatalogLoaded = true;
-
-      const totalCount = Array.from(nextMap.values()).filter((m) => m.category === 'school' || isSchoolCatalogModule(m.id)).length;
-      const activeCount = Array.from(nextMap.values()).filter((m) => (m.category === 'school' || isSchoolCatalogModule(m.id)) && m.enabled).length;
-      this.schoolCatalogTotalCount = totalCount > 0 ? totalCount : 28;
-      this.schoolCatalogActiveCount = activeCount;
-
-      const rawPlanId = String(subData?.plan_id || '').trim().toLowerCase();
-      this.activeSubscriptionPlanId = rawPlanId;
-      this.activeSubscriptionBillingCycle = String(subData?.billing_cycle || '').toLowerCase() === 'yearly' ? 'yearly' : 'monthly';
-      this.activeSubscriptionAmount = Number(subData?.amount || 0);
-      const matchedPlan = plansList.find((p: any) => String(p?.id || p?.plan_id || '').toLowerCase() === rawPlanId);
-      this.activeSubscriptionPlanName = matchedPlan?.name ? String(matchedPlan.name) : '';
-
-      for (const [tabKey] of Object.entries(SCHOOL_TAB_TO_CATALOG_IDS)) {
-        this.enabledModules[tabKey] = resolveSchoolTabEnabled(tabKey, nextMap);
-      }
-
-      this.rebuildSyncedSidebarItems();
-
-      if (String(this.currentTab).startsWith('custom_mod:')) {
-        const activeMatch = nextCustom.find((c) => c.tabId === String(this.currentTab)) || null;
-        this.activeCustomCatalogModule = activeMatch;
-        if (!activeMatch) {
-          this.currentTab = 'overview';
-        }
-      } else if (this.currentTab !== 'overview' && !this.isModuleEnabled(String(this.currentTab))) {
-        this.currentTab = 'overview';
-      }
-
-      if (this.principalTab !== 'overview' && !this.isModuleEnabled(`principal-${this.principalTab}`)) {
-        this.principalTab = 'overview';
-      }
-      if (this.teacherTab !== 'overview' && !this.isModuleEnabled(this.resolveRoleFeatureKey(this.teacherTab))) {
-        this.teacherTab = 'overview';
-      }
-      if (this.studentTab !== 'overview' && !this.isModuleEnabled(this.resolveRoleFeatureKey(this.studentTab))) {
-        this.studentTab = 'overview';
-      }
-      if (this.parentTab !== 'overview' && !this.isModuleEnabled(this.resolveRoleFeatureKey(this.parentTab))) {
-        this.parentTab = 'overview';
-      }
-      if (this.accountantTab !== 'overview' && !this.isModuleEnabled(this.resolveRoleFeatureKey(this.accountantTab))) {
-        this.accountantTab = 'overview';
-      }
-
-      this.cdr.detectChanges();
+      this.applySchoolCatalogMatrix(mods, plansList, subData);
     } catch {}
   }
 
@@ -6496,9 +6681,7 @@ INSTRUCTIONS:
   }
 
   saveMasterInvoicesToStorage(): void {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('masterSchoolInvoices', JSON.stringify(this.masterInvoices));
-    }
+    this.setSessionPrefItem('masterSchoolInvoices', JSON.stringify(this.masterInvoices));
   }
 
   // ==========================================
@@ -9264,9 +9447,7 @@ INSTRUCTIONS:
   isSidebarDocked: boolean = false;
   toggleSidebarDock() {
     this.isSidebarDocked = !this.isSidebarDocked;
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('scs_school_sidebar_docked', JSON.stringify(this.isSidebarDocked));
-    }
+    this.setSessionPrefItem('scs_school_sidebar_docked', JSON.stringify(this.isSidebarDocked));
     this.cdr.detectChanges();
   }
   toggleClassicSidebar() {
@@ -11160,11 +11341,15 @@ INSTRUCTIONS:
   };
 
   ngOnInit(): void {
+    this.hasDemoInitialized = true;
     const lockedRole = this.getLockedNonOwnerRole();
-    const savedRole = typeof localStorage !== 'undefined' ? localStorage.getItem('activeSchoolRole') : null;
-    if (lockedRole) {
+    const savedRole = this._demoMode ? this._demoRole : this.getSessionPrefItem('activeSchoolRole');
+    if (this._demoMode) {
+      this.currentPortalRole = this._demoRole || 'owner';
+      setActiveDemoRole(this.currentPortalRole);
+    } else if (lockedRole) {
       this.currentPortalRole = lockedRole;
-      try { localStorage.setItem('activeSchoolRole', lockedRole); } catch {}
+      this.setSessionPrefItem('activeSchoolRole', lockedRole);
     } else if (savedRole && ['owner', 'principal', 'teacher', 'student', 'parent', 'accountant'].includes(savedRole)) {
       this.currentPortalRole = savedRole as SchoolPortalRole;
     }
@@ -11413,7 +11598,12 @@ INSTRUCTIONS:
     ) {
       if (blockCrossPortalSwitch('accountant')) return;
       this.currentPortalRole = 'accountant';
-      try { localStorage.setItem('activeSchoolRole', 'accountant'); } catch {}
+      this.setSessionPrefItem('activeSchoolRole', 'accountant');
+      if (this._demoMode) {
+        this._demoRole = 'accountant';
+        setActiveDemoRole('accountant');
+        this.demoRoleChanged.emit('accountant');
+      }
       const sub = a.replace('accountant-', '').replace('accountant', '').trim();
       if (!sub || sub === 'portal' || sub === 'overview') {
         this.setAccountantTab('overview');
@@ -11444,7 +11634,12 @@ INSTRUCTIONS:
     ) {
       if (blockCrossPortalSwitch('principal')) return;
       this.currentPortalRole = 'principal';
-      try { localStorage.setItem('activeSchoolRole', 'principal'); } catch {}
+      this.setSessionPrefItem('activeSchoolRole', 'principal');
+      if (this._demoMode) {
+        this._demoRole = 'principal';
+        setActiveDemoRole('principal');
+        this.demoRoleChanged.emit('principal');
+      }
       const sub = a.replace('principal-', '').replace('principal', '').trim();
       if (!sub || sub === 'portal' || sub === 'overview') {
         this.setPrincipalTab('overview');
@@ -11517,7 +11712,12 @@ INSTRUCTIONS:
     if (a === 'teacher' || a === 'teacher-portal' || a.startsWith('teacher-') || isTeacherSub) {
       if (blockCrossPortalSwitch('teacher')) return;
       this.currentPortalRole = 'teacher';
-      try { localStorage.setItem('activeSchoolRole', 'teacher'); } catch {}
+      this.setSessionPrefItem('activeSchoolRole', 'teacher');
+      if (this._demoMode) {
+        this._demoRole = 'teacher';
+        setActiveDemoRole('teacher');
+        this.demoRoleChanged.emit('teacher');
+      }
       const sub = a.replace('teacher-', '').replace('teacher', '').trim();
       if (sub.includes('live_classes') || sub.includes('live-classes')) {
         this.setTeacherTab('live_classes');
@@ -11561,7 +11761,12 @@ INSTRUCTIONS:
     if (a === 'student' || a === 'student-portal' || a.startsWith('student-') || isStudentSub) {
       if (blockCrossPortalSwitch('student')) return;
       this.currentPortalRole = 'student';
-      try { localStorage.setItem('activeSchoolRole', 'student'); } catch {}
+      this.setSessionPrefItem('activeSchoolRole', 'student');
+      if (this._demoMode) {
+        this._demoRole = 'student';
+        setActiveDemoRole('student');
+        this.demoRoleChanged.emit('student');
+      }
       const sub = a.replace('student-', '').replace('student', '').trim();
       if (sub.includes('live_classes') || sub.includes('live-classes')) {
         this.setStudentTab('live_classes');
@@ -11599,7 +11804,12 @@ INSTRUCTIONS:
     if (a === 'parent' || a === 'parent-portal' || a.startsWith('parent-') || isParentSub) {
       if (blockCrossPortalSwitch('parent')) return;
       this.currentPortalRole = 'parent';
-      try { localStorage.setItem('activeSchoolRole', 'parent'); } catch {}
+      this.setSessionPrefItem('activeSchoolRole', 'parent');
+      if (this._demoMode) {
+        this._demoRole = 'parent';
+        setActiveDemoRole('parent');
+        this.demoRoleChanged.emit('parent');
+      }
       const sub = a.replace('parent-', '').replace('parent', '').trim();
       if (sub.includes('live_classes') || sub.includes('live-classes')) {
         this.setParentTab('live_classes');
@@ -11763,9 +11973,14 @@ INSTRUCTIONS:
         a === 'syllabus' ? 'syllabus' :
         a === 'safeguarding' ? 'safeguarding' : 'directives';
       this.currentPortalRole = 'principal';
+      this.setSessionPrefItem('activeSchoolRole', 'principal');
+      if (this._demoMode) {
+        this._demoRole = 'principal';
+        setActiveDemoRole('principal');
+        this.demoRoleChanged.emit('principal');
+      }
       try {
-        localStorage.setItem('activeSchoolRole', 'principal');
-        if (typeof window !== 'undefined') {
+        if (!this._demoMode && typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('school-role-changed', { detail: { role: 'principal' } }));
         }
       } catch {}
@@ -11786,6 +12001,9 @@ INSTRUCTIONS:
   }
 
   private getScopedItem(key: string): string | null {
+    if (this._demoMode) {
+      return this.demoMemoryStore.get(this.tKey(key)) ?? null;
+    }
     if (typeof localStorage === 'undefined') return null;
     const scoped = localStorage.getItem(this.tKey(key));
     if (scoped !== null) return scoped;
@@ -11796,6 +12014,10 @@ INSTRUCTIONS:
   }
 
   private setScopedItem(key: string, value: string): void {
+    if (this._demoMode) {
+      this.demoMemoryStore.set(this.tKey(key), value);
+      return;
+    }
     if (typeof localStorage === 'undefined') return;
     localStorage.setItem(this.tKey(key), value);
     if (this.activeTenantId === 'tenant-root-platform') {
@@ -12139,9 +12361,9 @@ INSTRUCTIONS:
         try { this.enabledModules = JSON.parse(savedModules); } catch {}
       }
 
-      const savedHostel = this.getScopedItem('scs_school_hostel_rooms_v1') || localStorage.getItem('scs_school_hostel_rooms_v1');
-      const savedAlumni = this.getScopedItem('scs_school_alumni_list_v1') || localStorage.getItem('scs_school_alumni_list_v1');
-      const savedSms = this.getScopedItem('scs_school_sms_gateway_v1') || localStorage.getItem('scs_school_sms_gateway_v1');
+      const savedHostel = this.getScopedItem('scs_school_hostel_rooms_v1') || (!this._demoMode && typeof localStorage !== 'undefined' ? localStorage.getItem('scs_school_hostel_rooms_v1') : null);
+      const savedAlumni = this.getScopedItem('scs_school_alumni_list_v1') || (!this._demoMode && typeof localStorage !== 'undefined' ? localStorage.getItem('scs_school_alumni_list_v1') : null);
+      const savedSms = this.getScopedItem('scs_school_sms_gateway_v1') || (!this._demoMode && typeof localStorage !== 'undefined' ? localStorage.getItem('scs_school_sms_gateway_v1') : null);
 
       if (savedHostel) this.hostelRooms = JSON.parse(savedHostel);
       else this.hostelRooms = this.getInitialHostelRooms();
@@ -12198,10 +12420,10 @@ INSTRUCTIONS:
         } catch {}
       }
 
-      const savedExpenses = this.getScopedItem('scs_school_expenses_v1') || localStorage.getItem('scs_school_expenses_v1');
+      const savedExpenses = this.getScopedItem('scs_school_expenses_v1') || (!this._demoMode && typeof localStorage !== 'undefined' ? localStorage.getItem('scs_school_expenses_v1') : null);
       if (savedExpenses) this.schoolExpenses = JSON.parse(savedExpenses);
 
-      const savedRecentPay = this.getScopedItem('scs_school_recent_payments_v1') || localStorage.getItem('scs_school_recent_payments_v1');
+      const savedRecentPay = this.getScopedItem('scs_school_recent_payments_v1') || (!this._demoMode && typeof localStorage !== 'undefined' ? localStorage.getItem('scs_school_recent_payments_v1') : null);
       if (savedRecentPay) {
         try {
           const parsedRecent = JSON.parse(savedRecentPay);
@@ -12220,32 +12442,32 @@ INSTRUCTIONS:
         } catch {}
       }
 
-      const savedPrincipalAdmissions = localStorage.getItem('scs_school_principal_admissions_v1');
+      const savedPrincipalAdmissions = this.getSessionPrefItem('scs_school_principal_admissions_v1');
       if (savedPrincipalAdmissions) {
         try { this.admissionReviewList = JSON.parse(savedPrincipalAdmissions); } catch {}
       }
 
-      const savedPrincipalConcessions = localStorage.getItem('scs_school_principal_concessions_v1');
+      const savedPrincipalConcessions = this.getSessionPrefItem('scs_school_principal_concessions_v1');
       if (savedPrincipalConcessions) {
         try { this.feeConcessionRequests = JSON.parse(savedPrincipalConcessions); } catch {}
       }
 
-      const savedPrincipalComplaints = localStorage.getItem('scs_school_principal_complaints_v1');
+      const savedPrincipalComplaints = this.getSessionPrefItem('scs_school_principal_complaints_v1');
       if (savedPrincipalComplaints) {
         try { this.parentComplaintList = JSON.parse(savedPrincipalComplaints); } catch {}
       }
 
-      const savedPrincipalSafeguard = localStorage.getItem('scs_school_principal_safeguard_v1');
+      const savedPrincipalSafeguard = this.getSessionPrefItem('scs_school_principal_safeguard_v1');
       if (savedPrincipalSafeguard) {
         try { this.safeguardingIncidents = JSON.parse(savedPrincipalSafeguard); } catch {}
       }
 
-      const savedPrincipalFacilities = localStorage.getItem('scs_school_principal_facilities_v1');
+      const savedPrincipalFacilities = this.getSessionPrefItem('scs_school_principal_facilities_v1');
       if (savedPrincipalFacilities) {
         try { this.facilityMaintenanceLogs = JSON.parse(savedPrincipalFacilities); } catch {}
       }
 
-      const savedBioPolicy = localStorage.getItem('scs_attendance_biometric_policy_v1');
+      const savedBioPolicy = this.getSessionPrefItem('scs_attendance_biometric_policy_v1');
       if (savedBioPolicy) {
         try { this.ownerBiometricPolicy = { ...this.ownerBiometricPolicy, ...JSON.parse(savedBioPolicy) }; } catch {}
       }
@@ -12314,12 +12536,12 @@ INSTRUCTIONS:
         } catch {}
       }
 
-      const savedDocked = localStorage.getItem('scs_school_sidebar_docked');
+      const savedDocked = this.getSessionPrefItem('scs_school_sidebar_docked');
       if (savedDocked !== null) {
         try { this.isSidebarDocked = JSON.parse(savedDocked); } catch {}
       }
 
-      const savedMasterInvoices = localStorage.getItem('masterSchoolInvoices');
+      const savedMasterInvoices = this.getSessionPrefItem('masterSchoolInvoices');
       if (savedMasterInvoices) {
         try { this.masterInvoices = JSON.parse(savedMasterInvoices); } catch { this.masterInvoices = this.getInitialMasterInvoices(); }
       } else {
@@ -12954,7 +13176,7 @@ INSTRUCTIONS:
   }
 
   hydrateActivePortalIdentity(): void {
-    if (typeof localStorage === 'undefined') return;
+    if (this._demoMode || typeof localStorage === 'undefined') return;
     try {
       const savedPortalUserRaw = localStorage.getItem('activeSchoolPortalUser');
       const userDataRaw = localStorage.getItem('user_data');
@@ -13136,7 +13358,9 @@ INSTRUCTIONS:
       this.setScopedItem('scs_school_announcements_v2', JSON.stringify(this.announcements));
       const portalUsersJson = JSON.stringify(this.portalUsers);
       this.setScopedItem('scs_school_portal_users_v1', portalUsersJson);
-      localStorage.setItem('scs_school_portal_users_v1', portalUsersJson);
+      if (!this._demoMode && typeof localStorage !== 'undefined') {
+        localStorage.setItem('scs_school_portal_users_v1', portalUsersJson);
+      }
       this.setScopedItem('scs_school_role_perms_v1', JSON.stringify(this.rolePermissions));
       this.setScopedItem('scs_school_homeworks_v1', JSON.stringify(this.teacherHomeworks));
       this.setScopedItem('scs_school_custom_classes_v1', JSON.stringify(this.customSchoolClasses));
@@ -15229,20 +15453,23 @@ INSTRUCTIONS:
       }
       this.populateAccountantClosingFromReceipts();
     }
-    try {
-      localStorage.setItem('activeSchoolRole', role);
-      localStorage.setItem('activeSchoolPortal', role === 'owner' ? 'overview' : role + '-portal');
-      if (personaId) {
-        if (role === 'principal') localStorage.setItem('activeSchoolTargetPrincipal', personaId);
-        else if (role === 'accountant') localStorage.setItem('activeSchoolTargetAccountant', personaId);
-        else if (role === 'teacher') localStorage.setItem('activeSchoolTargetTeacher', personaId);
-        else if (role === 'student') localStorage.setItem('activeSchoolTargetStudent', personaId);
-        else if (role === 'parent') localStorage.setItem('activeSchoolTargetParent', personaId);
-      }
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('school-role-changed', { detail: { role } }));
-      }
-    } catch {}
+    this.setSessionPrefItem('activeSchoolRole', role);
+    this.setSessionPrefItem('activeSchoolPortal', role === 'owner' ? 'overview' : role + '-portal');
+    if (personaId) {
+      if (role === 'principal') this.setSessionPrefItem('activeSchoolTargetPrincipal', personaId);
+      else if (role === 'accountant') this.setSessionPrefItem('activeSchoolTargetAccountant', personaId);
+      else if (role === 'teacher') this.setSessionPrefItem('activeSchoolTargetTeacher', personaId);
+      else if (role === 'student') this.setSessionPrefItem('activeSchoolTargetStudent', personaId);
+      else if (role === 'parent') this.setSessionPrefItem('activeSchoolTargetParent', personaId);
+    }
+    if (this._demoMode) {
+      this._demoRole = role as SchoolPortalRole;
+      setActiveDemoRole(role);
+      this.demoRoleChanged.emit(role as SchoolPortalRole);
+    }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('school-role-changed', { detail: { role } }));
+    }
     const roleLabels: { [key in SchoolPortalRole]: string } = {
       owner: 'School Owner Executive ERP',
       principal: 'Principal & Academic Director Portal',
@@ -17036,12 +17263,10 @@ INSTRUCTIONS:
       }
       this.currentPortalRole = 'principal';
       this.tableSchemaService.setPortalRole('principal');
-      try {
-        localStorage.setItem('activeSchoolRole', 'principal');
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('school-role-changed', { detail: { role: 'principal' } }));
-        }
-      } catch {}
+      this.setSessionPrefItem('activeSchoolRole', 'principal');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('school-role-changed', { detail: { role: 'principal' } }));
+      }
       this.setPrincipalTab(principalOnlyTabs[tab]);
       return;
     }
@@ -17049,7 +17274,7 @@ INSTRUCTIONS:
     if ((tab as string) === 'all_certificates') {
       nextTab = 'result_cards';
     }
-    const storedRole = typeof localStorage !== 'undefined' ? localStorage.getItem('activeSchoolRole') : null;
+    const storedRole = this.getSessionPrefItem('activeSchoolRole');
     if (this.currentPortalRole !== 'owner' && storedRole && storedRole !== 'owner' && nextTab === 'attendance') {
       if (this.currentPortalRole === 'parent') {
         this.setParentTab('attendance');
@@ -17072,13 +17297,11 @@ INSTRUCTIONS:
       this.currentPortalRole = 'owner';
       this.tableSchemaService.setPortalRole('owner');
       void this.tableSchemaService.loadFromBackend();
-      try {
-        localStorage.setItem('activeSchoolRole', 'owner');
-        localStorage.setItem('activeSchoolPortal', 'overview');
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('school-role-changed', { detail: { role: 'owner' } }));
-        }
-      } catch {}
+      this.setSessionPrefItem('activeSchoolRole', 'owner');
+      this.setSessionPrefItem('activeSchoolPortal', 'overview');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('school-role-changed', { detail: { role: 'owner' } }));
+      }
     }
     if (String(tab).startsWith('custom_mod:')) {
       const match = this.customSchoolModules.find((c) => c.tabId === String(tab)) || null;
@@ -18127,9 +18350,7 @@ INSTRUCTIONS:
   }
 
   saveAllMarksEntry() {
-    try {
-      localStorage.setItem('scs_school_marks_map_v1', JSON.stringify(this.studentMarksMap));
-    } catch {}
+    this.setSessionPrefItem('scs_school_marks_map_v1', JSON.stringify(this.studentMarksMap));
     this.showToast(`Marks for ${this.selectedMarksSubject} (${this.selectedMarksClass}) saved and locked!`, 'success');
   }
 
@@ -23338,9 +23559,7 @@ INSTRUCTIONS:
   saveFineRateSettings(): void {
     this.dailyFineRatePKR = Math.max(1, Number(this.dailyFineRatePKR) || 50);
     this.checkAndUpdateOverdueBooks();
-    try {
-      localStorage.setItem('scs_school_library_fine_rate_v1', String(this.dailyFineRatePKR));
-    } catch {}
+    this.setSessionPrefItem('scs_school_library_fine_rate_v1', String(this.dailyFineRatePKR));
     this.closeFineSettingsModal();
     this.showToast(`Daily late penalty rate updated to PKR ${this.dailyFineRatePKR}/day. Overdue fines recalculated!`, 'success');
   }
@@ -24387,9 +24606,7 @@ INSTRUCTIONS:
         }
       });
 
-      try {
-        localStorage.setItem('scs_school_alert_logs_v1', JSON.stringify(this.dispatchAlertLogs));
-      } catch {}
+      this.setSessionPrefItem('scs_school_alert_logs_v1', JSON.stringify(this.dispatchAlertLogs));
 
       this.isDispatchingReminders = false;
       this.closeAutomatedReminderModal();
@@ -24416,11 +24633,7 @@ INSTRUCTIONS:
 
   // --- FEE DEFAULTER PROMISSORY NOTE & RESTRUCTURING METHODS ---
   saveFeeDefaultersToStorage(): void {
-    if (typeof localStorage !== 'undefined') {
-      try {
-        localStorage.setItem('scs_school_fee_defaulters_v1', JSON.stringify(this.studentFeeDefaulters));
-      } catch {}
-    }
+    this.setSessionPrefItem('scs_school_fee_defaulters_v1', JSON.stringify(this.studentFeeDefaulters));
   }
 
   openPromissoryModal(defaulter: StudentFeeDefaulterRecord): void {
@@ -27116,22 +27329,24 @@ INSTRUCTIONS:
     role: string;
     portalType: string;
   } {
-    let baseTenantId = 'tenant-root-platform';
+    let baseTenantId = this._demoMode ? 'demo-school-sandbox' : 'tenant-root-platform';
     let loggedEmail = '';
     let loggedName = '';
     let loggedUserId = '';
     let loggedRole = 'client_admin';
-    try {
-      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('user_data') : null;
-      if (raw) {
-        const u = JSON.parse(raw);
-        if (u?.tenant_id) baseTenantId = String(u.tenant_id);
-        if (u?.email) loggedEmail = String(u.email);
-        if (u?.full_name || u?.company_name) loggedName = String(u.full_name || u.company_name);
-        if (u?.id) loggedUserId = String(u.id);
-        if (u?.role) loggedRole = String(u.role);
-      }
-    } catch {}
+    if (!this._demoMode) {
+      try {
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('user_data') : null;
+        if (raw) {
+          const u = JSON.parse(raw);
+          if (u?.tenant_id) baseTenantId = String(u.tenant_id);
+          if (u?.email) loggedEmail = String(u.email);
+          if (u?.full_name || u?.company_name) loggedName = String(u.full_name || u.company_name);
+          if (u?.id) loggedUserId = String(u.id);
+          if (u?.role) loggedRole = String(u.role);
+        }
+      } catch {}
+    }
 
     const portal = this.currentPortalRole;
     if (portal === 'principal') {
@@ -32855,6 +33070,10 @@ INSTRUCTIONS:
   // FEATURE 7: FIRESTORE CLOUD PERSISTENCE
   // ==========================================
   async syncToCloud(isManual: boolean = false) {
+    if (this._demoMode) {
+      if (isManual) this.showToast('Demo Sandbox Mode: Changes stay strictly ephemeral in memory and never write to SQLite, PostgreSQL, or Firestore.', 'info');
+      return;
+    }
     if (this.isOwnerAuditReadOnly) {
       if (isManual) this.guardOwnerAuditReadOnly('Cloud sync writes');
       return;
@@ -32947,6 +33166,7 @@ INSTRUCTIONS:
   }
 
   async loadStateFromCloud() {
+    if (this._demoMode) return;
     try {
       const cloudData = await this.firebaseDb.loadSchoolData(this.activeTenantId);
       if (cloudData) {

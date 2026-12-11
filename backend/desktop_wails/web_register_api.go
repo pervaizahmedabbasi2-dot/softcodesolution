@@ -123,6 +123,13 @@ func registerHTTPRoutes(
 	registerPhase3HardwareHTTPRoutes(mux)
 	registerPhase3PKGatewaysHTTPRoutes(mux)
 	registerPhase3SchoolHTTPRoutes(mux)
+	registerPlatformCoreHTTPRoutesGo(mux)
+	registerLicensesHTTPRoutesGo(mux)
+	registerI18nHTTPRoutesGo(mux)
+	registerSupportHTTPRoutesGo(mux)
+	registerAuthSecurityHTTPRoutesGo(mux)
+	registerBusinessVerticalsHTTPRoutesGo(mux)
+	registerDemoSandboxHTTPRoutesGo(mux)
 	mux.HandleFunc("/api/register", handleRegister)
 	mux.HandleFunc("/api/auth/register", handleRegister)
 	mux.HandleFunc("/api/client/register", handleRegister)
@@ -266,19 +273,64 @@ func handleRegister(w http.ResponseWriter, r *http.Request) {
 		syncStatus = "pending"
 	}
 
-	writeAPIJSON(w, statusCode, map[string]interface{}{
-		"ok":              true,
-		"message":         message,
-		"id":              cloudID,
-		"local_id":        localID,
-		"status":          cloudStatus,
-		"created_at":      cloudCreatedAt,
-		"idempotency_key": payload.IdempotencyKey,
-		"request_id":      requestID,
-		"local_saved":     true,
-		"cloud_synced":    cloudSynced,
-		"sync_status":     syncStatus,
-	})
+	var sessionToken string
+	if regDB, regErr := openRegisterDB(ctx); regErr == nil {
+		if ensureAuthSchemaAndSeed(ctx, regDB) == nil {
+			emailBlind := vaultBlindIndex(payload.Email, "email")
+			if ensureErr := ensurePendingAuthUserForRegisterGo(ctx, regDB, localID, payload.TenantID, payload.Email, emailBlind, passwordHash); ensureErr == nil {
+				regUser := authUser{
+					ID:       localID,
+					TenantID: sql.NullString{String: payload.TenantID, Valid: true},
+					Email:    payload.Email,
+					Role:     "client_admin",
+					Status:   "pending",
+				}
+				if tok, expAt, sessErr := createAuthSession(ctx, regDB, regUser, false, r); sessErr == nil {
+					sessionToken = tok
+					setAuthCookie(w, tok, expAt)
+				}
+			}
+		}
+		_ = regDB.Close()
+	}
+
+	resp := map[string]interface{}{
+		"ok":                     true,
+		"message":                message,
+		"id":                     cloudID,
+		"local_id":               localID,
+		"tenant_id":              payload.TenantID,
+		"status":                 "PENDING",
+		"accountStatus":          "PENDING",
+		"hasActiveSubscription":  false,
+		"requiresActivation":     true,
+		"pendingPaymentApproval": false,
+		"created_at":             cloudCreatedAt,
+		"idempotency_key":        payload.IdempotencyKey,
+		"request_id":             requestID,
+		"local_saved":            true,
+		"cloud_synced":           cloudSynced,
+		"sync_status":            syncStatus,
+		"user": map[string]interface{}{
+			"id":                     localID,
+			"tenant_id":              payload.TenantID,
+			"email":                  payload.Email,
+			"full_name":              payload.FullName,
+			"company_name":           payload.CompanyName,
+			"business_type":          payload.BusinessType,
+			"role":                   "client_admin",
+			"status":                 "PENDING",
+			"hasActiveSubscription":  false,
+			"requiresActivation":     true,
+			"pendingPaymentApproval": false,
+		},
+	}
+	if sessionToken != "" {
+		resp["token"] = sessionToken
+		resp["sessionToken"] = sessionToken
+	}
+
+	writeAPIJSON(w, statusCode, resp)
 }
 
 func (p *registerPayload) normalize(requestID string) {
@@ -612,21 +664,23 @@ func saveRegistrationToSQLiteFirst(ctx context.Context, payload registerPayload,
 	createdAt := time.Now().UTC()
 	created := createdAt.Format(time.RFC3339)
 
+	emailBlind := vaultBlindIndex(payload.Email, "email")
 	result, err := db.ExecContext(ctx, `
 INSERT OR IGNORE INTO local_tenants (
-	id, idempotency_key, tenant_id, full_name, email, country_code, phone,
+	id, idempotency_key, tenant_id, full_name, email, email_blind_idx, status, country_code, phone,
 	company_name, business_reg_no, business_type, business_size, country,
 	city, state, postal_code, address, custom_domain, hear_about_us,
 	password_hash, enable_passkey, terms_accepted, is_synced, sync_error_log,
 	version, created_at, updated_at
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 `,
 		localID,
 		payload.IdempotencyKey,
 		payload.TenantID,
 		payload.FullName,
 		payload.Email,
+		emailBlind,
 		payload.CountryCode,
 		payload.Phone,
 		payload.CompanyName,
@@ -652,6 +706,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 
 	if err != nil {
 		return "", time.Time{}, err
 	}
+	_ = ensurePendingAuthUserForRegisterGo(ctx, db, localID, payload.TenantID, payload.Email, emailBlind, passwordHash)
 
 	rows, _ := result.RowsAffected()
 	if rows > 0 {
@@ -862,6 +917,28 @@ CREATE INDEX IF NOT EXISTS idx_local_pending_sync ON local_tenants(is_synced) WH
 CREATE INDEX IF NOT EXISTS idx_local_tenant_id ON local_tenants(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_local_email ON local_tenants(email);
 `)
+	if err != nil {
+		return err
+	}
+	_, _ = db.ExecContext(ctx, `ALTER TABLE local_tenants ADD COLUMN status TEXT DEFAULT 'PENDING';`)
+	_, _ = db.ExecContext(ctx, `ALTER TABLE local_tenants ADD COLUMN email_blind_idx TEXT;`)
+	return nil
+}
+
+func ensurePendingAuthUserForRegisterGo(ctx context.Context, db *sql.DB, userID, tenantID, email, emailBlind, passwordHash string) error {
+	if db == nil {
+		return nil
+	}
+	if err := ensureAuthSchemaAndSeed(ctx, db); err != nil {
+		return err
+	}
+	pg := isPostgresDriverConfigured()
+	_, _ = db.ExecContext(ctx, `ALTER TABLE auth_users ADD COLUMN email_blind_idx TEXT;`)
+	_, err := db.ExecContext(ctx, rebindHybridSQL(`
+		INSERT INTO auth_users (id, tenant_id, email, email_blind_idx, password_hash, role, status, failed_login_count)
+		VALUES (?, ?, ?, ?, ?, 'client_admin', 'pending', 0)
+		ON CONFLICT (email) DO NOTHING
+	`, pg), userID, tenantID, strings.ToLower(strings.TrimSpace(email)), emailBlind, passwordHash)
 	return err
 }
 
@@ -1139,8 +1216,8 @@ func apiCORSHeaders(w http.ResponseWriter) {
 	}
 
 	w.Header().Set("Access-Control-Allow-Origin", origin)
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-ID, Idempotency-Key")
+	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-ID, Idempotency-Key, X-SCS-Session, X-SCS-Demo-Token")
 }
 
 func nullableString(value string) interface{} {

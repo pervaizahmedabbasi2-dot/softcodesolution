@@ -223,6 +223,8 @@ export class RegisterComponent implements OnInit {
 
   private pendingSuite = '';
   private pendingPlan = '';
+  private pendingPlanId = '';
+  private pendingBillingCycle: 'monthly' | 'yearly' = 'monthly';
   private pendingRedirect = '';
 
   readonly regionProfile = inject(RegionProfileService);
@@ -243,9 +245,26 @@ export class RegisterComponent implements OnInit {
   ngOnInit(): void {
     this.formLoadedAt = Date.now();
     const qp = this.route.snapshot.queryParams || {};
-    this.pendingSuite = String(qp['suite'] || '').trim();
-    this.pendingPlan = String(qp['plan'] || '').trim();
-    this.pendingRedirect = String(qp['redirect'] || '').trim();
+    let storedPending: any = null;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('scs_pending_checkout');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && (!parsed.timestamp || Date.now() - Number(parsed.timestamp) < 30 * 60 * 1000)) {
+            storedPending = parsed;
+          }
+        }
+      } catch {}
+    }
+
+    this.pendingSuite = String(qp['suite'] || storedPending?.businessType || '').trim();
+    this.pendingPlan = String(qp['plan'] || storedPending?.title || '').trim();
+    const rawPlanId = String(qp['planId'] || storedPending?.planId || '').trim().toLowerCase();
+    this.pendingPlanId = ['starter', 'pro', 'enterprise'].includes(rawPlanId) ? rawPlanId : '';
+    const rawCycle = String(qp['billingCycle'] || storedPending?.billingCycle || '').trim().toLowerCase();
+    this.pendingBillingCycle = rawCycle === 'yearly' ? 'yearly' : 'monthly';
+    this.pendingRedirect = String(qp['redirect'] || (storedPending ? 'checkout' : '')).trim();
 
     this.registerForm = this.fb.group(
       {
@@ -1006,9 +1025,14 @@ export class RegisterComponent implements OnInit {
 
     const suiteParam = this.pendingSuite || this.pendingPlan;
     if (this.pendingRedirect === 'checkout' && suiteParam) {
+      const checkoutQuery: Record<string, string> = {
+        checkoutSuite: suiteParam,
+        billingCycle: this.pendingBillingCycle || 'monthly'
+      };
+      if (this.pendingPlanId) checkoutQuery['planId'] = this.pendingPlanId;
       setTimeout(() => {
         void this.router.navigate(['/'], {
-          queryParams: { checkoutSuite: suiteParam },
+          queryParams: checkoutQuery,
           fragment: 'store'
         });
       }, 600);
@@ -1044,13 +1068,14 @@ export class RegisterComponent implements OnInit {
 
   goToLogin(): void {
     if (this.pendingRedirect === 'checkout') {
-      void this.router.navigate(['/login'], {
-        queryParams: {
-          redirect: 'checkout',
-          suite: this.pendingSuite,
-          plan: this.pendingPlan
-        }
-      });
+      const loginQuery: Record<string, string> = {
+        redirect: 'checkout',
+        suite: this.pendingSuite,
+        plan: this.pendingPlan,
+        billingCycle: this.pendingBillingCycle || 'monthly'
+      };
+      if (this.pendingPlanId) loginQuery['planId'] = this.pendingPlanId;
+      void this.router.navigate(['/login'], { queryParams: loginQuery });
       return;
     }
     void this.router.navigate(['/login']);

@@ -5,6 +5,12 @@ import {
   isOwnerAuditReadOnlyActive,
   setOwnerAuditReadOnlyRuntime
 } from '../businesses/school_business/utils/owner-audit-readonly.util';
+import {
+  getActiveDemoRole,
+  getActiveDemoToken,
+  isActiveDemoSandbox,
+  notifyDemoSessionExpired
+} from '../businesses/school_business/utils/demo-sandbox.util';
 
 export interface EnterpriseClient {
   id: string;
@@ -710,7 +716,8 @@ export class BackendService {
 
   private async schoolFetch(input: string, init: RequestInit = {}): Promise<Response> {
     const method = String(init.method || 'GET').trim().toUpperCase();
-    if (method !== 'GET' && method !== 'HEAD' && this.isOwnerPortalAuditReadOnly()) {
+    const demoActive = isActiveDemoSandbox();
+    if (!demoActive && method !== 'GET' && method !== 'HEAD' && this.isOwnerPortalAuditReadOnly()) {
       return new Response(
         JSON.stringify({
           ok: false,
@@ -720,10 +727,46 @@ export class BackendService {
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
     }
-    return fetch(input, init);
+
+    const demoToken = demoActive ? getActiveDemoToken() : '';
+    let nextInit: RequestInit = init;
+    if (demoToken) {
+      const mergedHeaders = new Headers(init.headers || {});
+      if (!mergedHeaders.has('X-SCS-Demo-Token')) {
+        mergedHeaders.set('X-SCS-Demo-Token', demoToken);
+      }
+      nextInit = { ...init, headers: mergedHeaders };
+    }
+
+    const res = await fetch(input, nextInit);
+    if (demoActive && res.status === 410) {
+      try {
+        const clone = await res.clone().json().catch(() => null);
+        if (!clone || clone.code === 'DEMO_SESSION_EXPIRED' || clone.expired) {
+          notifyDemoSessionExpired();
+        }
+      } catch {
+        notifyDemoSessionExpired();
+      }
+    }
+    return res;
   }
 
   private getSchoolHeaders(includeJson = true): Record<string, string> {
+    if (isActiveDemoSandbox()) {
+      const headers: Record<string, string> = {
+        'x-tenant-id': 'demo-school-sandbox',
+        'x-user-role': getActiveDemoRole() || 'owner',
+        'x-user-name': 'Live Demo Visitor'
+      };
+      const demoToken = getActiveDemoToken();
+      if (demoToken) {
+        headers['X-SCS-Demo-Token'] = demoToken;
+      }
+      if (includeJson) headers['Content-Type'] = 'application/json';
+      return headers;
+    }
+
     let tenantId = 'tenant-root-platform';
     let userRole = '';
     let userName = '';
